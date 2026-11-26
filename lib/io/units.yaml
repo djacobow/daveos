@@ -1,0 +1,67 @@
+# Units for IO descriptions (docs/spec/io.md). Read by tools/daveos_io/units.py.
+#
+# Dimensions are exponents over the base list. A unit is either a base
+# definition (`dimension:`) or a scaled form of another unit (`of:` with
+# `scale:` and, for affine units such as degC, `offset:` in the base unit).
+# Every unit is listed explicitly; there is no automatic SI-prefix machinery.
+# `u` spellings are canonical; `aliases` adds the micro-sign forms.
+
+dimensions: [length, mass, time, current, temperature, information]
+
+# Names that bindings use for property types.
+quantities:
+  dimensionless: {}
+  length: {length: 1}
+  time: {time: 1}
+  frequency: {time: -1}
+  voltage: {mass: 1, length: 2, time: -3, current: -1}
+  current: {current: 1}
+  resistance: {mass: 1, length: 2, time: -3, current: -2}
+  capacitance: {mass: -1, length: -2, time: 4, current: 2}
+  power: {mass: 1, length: 2, time: -3}
+  pressure: {mass: 1, length: -1, time: -2}
+  temperature: {temperature: 1}
+  information: {information: 1}
+
+units:
+  # dimensionless
+  percent: {dimension: {}, scale: 1/100}
+  ppm: {dimension: {}, scale: 1/1000000}
+  # length
+  m: {dimension: {length: 1}}
+  mm: {of: m, scale: 1/1000}
+  # time
+  s: {dimension: {time: 1}}
+  ms: {of: s, scale: 1/1000}
+  us: {of: s, scale: 1/1000000, aliases: [µs]}
+  ns: {of: s, scale: 1/1000000000}
+  # frequency
+  Hz: {dimension: {time: -1}}
+  kHz: {of: Hz, scale: 1000}
+  MHz: {of: Hz, scale: 1000000}
+  # electrical
+  V: {dimension: {mass: 1, length: 2, time: -3, current: -1}}
+  mV: {of: V, scale: 1/1000}
+  uV: {of: V, scale: 1/1000000, aliases: [µV]}
+  A: {dimension: {current: 1}}
+  mA: {of: A, scale: 1/1000}
+  uA: {of: A, scale: 1/1000000, aliases: [µA]}
+  ohm: {dimension: {mass: 1, length: 2, time: -3, current: -2}, aliases: [Ω]}
+  kohm: {of: ohm, scale: 1000, aliases: [kΩ]}
+  Mohm: {of: ohm, scale: 1000000, aliases: [MΩ]}
+  F: {dimension: {mass: -1, length: -2, time: 4, current: 2}}
+  uF: {of: F, scale: 1/1000000, aliases: [µF]}
+  nF: {of: F, scale: 1/1000000000}
+  pF: {of: F, scale: 1/1000000000000}
+  W: {dimension: {mass: 1, length: 2, time: -3}}
+  mW: {of: W, scale: 1/1000}
+  # pressure
+  Pa: {dimension: {mass: 1, length: -1, time: -2}}
+  hPa: {of: Pa, scale: 100}
+  kPa: {of: Pa, scale: 1000}
+  # temperature: degC is affine; see units.py for absolute vs difference use
+  K: {dimension: {temperature: 1}}
+  degC: {of: K, offset: 27315/100, aliases: [°C]}
+  # information
+  bytes: {dimension: {information: 1}, aliases: [byte]}
+  KiB: {of: bytes, scale: 1024}

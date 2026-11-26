@@ -138,6 +138,11 @@ tests/io_check/               # pytest: good/bad description pairs, golden error
 9. **Meson and CI.**
    - A `custom_target` runs `check` and writes `io_report.txt`, with a
      depfile listing every description and binding.
+   - `io_report.txt` is the first generated output, so it introduces the
+     shared provenance header (see the design's
+     [generated code](io.md#generated-code) section). The header names the
+     generator and lists every input path, from the same list as the
+     depfile. A test checks that the header list equals the depfile's.
    - It is wired into the STM32 example build, so a broken description
      fails `meson compile`.
    - `tests/io_check` is registered as a `unit` suite test, following
@@ -194,6 +199,7 @@ behavior and the HIL results are unchanged.
    - `daveos_io gen-cpp` reads only the IR and emits `io_config.hpp` (configs,
      topology tables, init order) and `io_composition.hpp` (the `gen::Io`
      aggregate).
+   - Both headers start with the provenance header.
    - Golden-file tests for the generated text.
    - A compile test that instantiates the generated aggregate on host with
      fake providers.

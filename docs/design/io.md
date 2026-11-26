@@ -1379,6 +1379,18 @@ all logic stays in the hand-written driver and runtime types.
 | `io_report.txt` | Human-readable summary: tree, effective presence, resource map, per-domain budget. |
 | `io.d` | Depfile listing every input YAML, binding and include, for Meson. |
 
+**Provenance header.** Every generated output records the inputs it was
+generated from:
+- C++ headers and text reports start with a comment block naming the
+  generator and listing the repository-relative path of every input. That
+  covers each description, include, component and binding, plus
+  `lib/io/units.yaml`, `interfaces.yaml`, `conversions.yaml` and `io.lock`.
+  This is the same list the depfile gives Meson.
+- `io.json` cannot hold comments, so it carries the same list in
+  `_meta.inputs`.
+- Paths are sorted, and the header has no timestamps or absolute paths, so
+  identical inputs produce byte-identical outputs.
+
 ### Composition sketch
 
 ```cpp
