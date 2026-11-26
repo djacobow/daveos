@@ -75,6 +75,13 @@ ACCEPTED = {
         c: {k: "min(a, b)", "j": 'p[0]'}
         """, {"a": "it's # not a comment", "b": "tab\tnewA", "quoted key": "x: y",
               "c": {"k": "min(a, b)", "j": "p[0]"}}),
+    "flow items in block sequences": ("""
+        overlays:
+          - {set: {node: a, rate: 1}}
+          - [x, y]
+          - {delete: {node: b}, note: c}
+        """, {"overlays": [{"set": {"node": "a", "rate": "1"}}, ["x", "y"],
+                           {"delete": {"node": "b"}, "note": "c"}]}),
     "nested sequences": ("""
         a:
           - - x

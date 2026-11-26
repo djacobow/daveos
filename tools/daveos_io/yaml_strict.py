@@ -247,6 +247,8 @@ class _Parser:
                 node.items.append(self.block(found[1]))
             elif self.is_sequence_entry(self.pos):
                 node.items.append(self.block(self.column()))
+            elif self.peek() in "[{":
+                node.items.append(self.inline_value())  # a flow collection, not a key
             elif self.looks_like_key(self.pos):
                 node.items.append(self.block(self.column()))
             else:
