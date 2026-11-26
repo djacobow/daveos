@@ -190,8 +190,10 @@ configure_file(input: 'build-config.json.in', output: 'build-config.json',
 # fails the build; io.hpp holds gen::Io. Outputs sit beside the firmware;
 # io.svg needs Graphviz.
 io_chip = {'h563': 'stm32h5', 'h755': 'stm32h7'}[board]
+# i2c-bitbang selects an overlay that replaces I2C1's provider in the graph.
+io_description = 'i2c-bitbang' in features ? 'bitbang.io.yaml' : 'app.io.yaml'
 io_outputs = custom_target('io-check',
-  input: ['app.io.yaml', 'io.lock'],
+  input: [io_description, 'io.lock'],
   output: ['io_report.txt', 'io.dot', 'io.mmd', 'io.hpp'],
   depfile: 'io.d',
   command: [python, files('../../tools/io_check.py'), 'check', '@INPUT0@',

@@ -23,6 +23,8 @@ Driver templates substitute:
                   in SI units, e.g. 80 kHz -> 80000; symbols as written)
     $port.count   number of consumers attached to a provided port
     $port.table   their attachment keys in index order, e.g. {0x68}, {0x3c}
+    $pin.port     for a pin property, its port letter (PB8 -> B)
+    $pin.index    for a pin property, its index (PB8 -> 8)
     $port.device  for a consumed port, the handle from the provider member:
                   I2c4::device<kExp0Bus>(i2c4)
     $path         the node path as a string literal
@@ -96,6 +98,12 @@ def substitute(model: Model, path: str, template: str) -> str:
             return literal(device.properties[name], location)
         if attribute == "device":
             return _device_handle(model, path, name, location)
+        if attribute in ("port", "index"):
+            spec = device.binding.properties.get(name)
+            if spec is None or spec.type != "pin":
+                raise error(location, f"'${name}.{attribute}' needs a pin property")
+            pin = device.properties[name]  # e.g. PB8
+            return pin[1] if attribute == "port" else str(int(pin[2:]))
         if name not in device.binding.provides:
             raise error(location, f"driver template names unknown port '{name}'")
         users = attachments(model, path, name)

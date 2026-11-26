@@ -326,7 +326,7 @@ REPOSITORY_BINDINGS = ["platform/stm32/bus", "platform/stm32h5", "platform/stm32
 class RepositoryBindings(unittest.TestCase):
     def test_all_load(self):
         found = discover([ROOT / path for path in REPOSITORY_BINDINGS], INTERFACES)
-        self.assertEqual(sorted(found), ["microchip/mcp3425", "nxp/nca9555", "solomon/ssd1306",
+        self.assertEqual(sorted(found), ["daveos/i2c-bitbang", "microchip/mcp3425", "nxp/nca9555", "solomon/ssd1306",
                                          "st/stm32-i2c", "st/stm32-spi", "st/stm32h563zi",
                                          "st/stm32h755zi"])
         self.assertEqual(len(found["st/stm32h563zi"].pins), 114)

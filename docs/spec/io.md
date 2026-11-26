@@ -419,6 +419,60 @@ an expander pin, as a copyable handle over function-pointer operations:
 
 The H755 console selects it with the `nca9555` feature.
 
+## Bit-banged I2C
+
+`hal::i2c::BitBang<Lines, Timing>` (`lib/hal/i2c/bitbang.hpp`) is an I2C
+backend for the same `hal::Controller` as the hardware peripheral. Device
+handles, deadlines, probe, statistics, leases, bus-clear recovery and the
+`io` tools are therefore shared code, and only the wire engine differs:
+- **Lines.** Two open-drain lines (`OpenDrainPin<'B', 8>` on STM32), only
+  ever released or driven low.
+- **Timing.** Each bit is three DaveOS timer steps:
+  - `rise` releases SCL;
+  - half a bit later, `fall` waits for SCL high (clock stretching), samples
+    SDA and pulls SCL low;
+  - 2 µs later, `hold` changes SDA. Many targets need at least 300 ns of
+    data hold.
+- **Protocol.** START, repeated START and STOP keep half-bit setup and hold.
+  Each action is an addressed phase; only the last ends with STOP. A NACK
+  ends the transaction with STOP and `nack`, and a released data bit read
+  back low gives `arbitration_lost`.
+- **Arming.** A timer is always armed with at least 2 µs of lead, retried on
+  a fresh clock reading: the clock moves between reading it and arming.
+- **Diagnostics.** `counters()` reports polls, steps, early wakes and the
+  largest step lateness.
+
+The binding `daveos/i2c-bitbang` (`platform/stm32/bus/bitbang.hpp`, provider
+`BitBangI2c`) takes `scl` and `sda` pins, `rate` (default 20 kHz, at most
+40 kHz) and `name`, the bus name the commands print. Pin properties expose
+`$pin.port` and `$pin.index` to driver templates.
+
+**Swapping providers.** The console's `i2c-bitbang` feature selects
+`examples/stm32_console/bitbang.io.yaml`. It includes the normal description
+and replaces node `i2c1` with the bit-banged provider on the same pins.
+Because the node keeps its label and lock ID, consumers, generated indexes
+and commands are unchanged.
+
+**Measured (2026-11-26):**
+- **H563.** The unchanged `tests/hil/h563/test_i2c.py` passes on the
+  bit-banged bus: scans, 30 MCP3425 conversions, and command and startup
+  recovery from a deliberately interrupted read.
+
+  | Operation | Hardware I2C | Bit-banged |
+  | --- | --- | --- |
+  | `i2c scan` | 113 ms | 113 ms |
+  | `adc sample` | 63–65 ms | 67–69 ms |
+
+  The scan is paced by the 1 ms tick, and the sample by the ADC's own
+  conversion.
+- **H755.** The M7 runs from the 64 MHz HSI. Timer-paced steps land 20–45 µs
+  late, so the effective rate is near 9 kHz. A 129-byte SSD1306 page then
+  needs about 130 ms, beyond the driver's fixed 100 ms per-page deadline:
+  the display test fails on the bit-banged bus, and the CPU load also makes
+  the expander on I2C4 time out once at boot. Short transfers and scans
+  work. This is the case for deadlines that include transport overhead
+  ([design](../design/io.md#small-additions-to-the-transport-contract)).
+
 ## Not yet implemented
 
 The following are designed in [io.md](../design/io.md) but not implemented,
