@@ -3,7 +3,9 @@
 Description files (`schema: daveos-io/1`) may contain:
     include:    paths relative to this file, loaded first, depth-first, once
     variables:  presence variables {name: {kind: build|runtime, values: [...]}}
-    devices:    {label: {compatible: vendor/part, when: ..., <entries>}}
+    devices:    {label: {compatible: vendor/part, when: ..., optional: true,
+                         <entries>}}   optional: present only while another
+                                       present node connects to it
     instances:  {name: {component: path, when: ..., <param>: <reference>}}
     overlays:   ordered [{set: {node: path, ...}} | {delete: {node: path}} |
                          {replace: {node: path, with: {...}}}]
@@ -34,7 +36,7 @@ from .yaml_strict import Mapping, Node, Scalar, load_file
 DESCRIPTION_FORMAT = "daveos-io/1"
 _LABEL = re.compile(r"[a-z][a-z0-9_]*$")
 _PATH = re.compile(r"[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$")
-RESERVED_ENTRIES = ("compatible", "when")
+RESERVED_ENTRIES = ("compatible", "when", "optional")
 NOT_YET = {"signals": "phase 4", "groups": "phase 4"}
 
 
@@ -83,6 +85,7 @@ class DeviceNode:
     when_node: Node | None
     scope: Scope
     location: Location
+    optional: bool = False                        # present only while used
 
 
 @dataclass
@@ -115,6 +118,7 @@ class _Pending:
     entries: dict[str, Entry] = field(default_factory=dict)
     when_node: Node | None = None
     compatible_node: Scalar | None = None
+    optional: bool = False
 
 
 class _Resolver:
@@ -235,6 +239,7 @@ class _Resolver:
             raise error(body.location, f"node '{pending.path}' has no compatible")
         pending.compatible_node = scalar(compatible, "compatible")
         pending.when_node = body.get("when")
+        pending.optional = boolean(body.get("optional")) if "optional" in body else False
         pending.entries = {}
         for key, value in body.entries:
             if key.value in RESERVED_ENTRIES:
@@ -417,7 +422,8 @@ def resolve(root: Path | str, assignment: dict[str, object] | None = None) -> De
             continue
         compatible = scalar(pending.compatible_node).value
         nodes[path] = DeviceNode(path, compatible, pending.compatible_node, pending.entries,
-                                 when, pending.when_node, pending.scope, pending.location)
+                                 when, pending.when_node, pending.scope, pending.location,
+                                 pending.optional)
     return Description(display(root_path), resolver.files, resolver.variables, assignment,
                        nodes, removed, resolver.headers)
 

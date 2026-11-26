@@ -165,6 +165,7 @@ net`. The table lives at the top of the root `meson.build`.
 | `file-transfer` | Files and directories on TCP port 1002 | STM32, `net,fatfs` |
 | `ssd1306` | 128×64 I2C display and shared bus diagnostics | STM32 |
 | `i2c-adc` | I2C1 PB8/PB9 bus diagnostics and MCP3425 | H563 |
+| `nca9555` | I2C4 PF14/PF15 for the NCA9555 expander fixture (`io scan i2c4`) | H755 |
 | `ota` | Firmware updates; over TCP with `net`, from an SD file with `fatfs` | `-Dbootloader=true`, and `net` or `fatfs` |
 | `otp-emulator` | OTP commands on the bank-B flash emulator | H563, `-Dbootloader=true` |
 | `otp-h563` | OTP commands on real H563 OTP (read-only unless `otp_programming`) | H563, `-Dbootloader=true` |

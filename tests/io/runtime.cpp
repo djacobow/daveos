@@ -10,6 +10,7 @@
 #include "drivers/mcp3425.h"
 #include "hal/controller.hpp"
 #include "io.hpp"
+#include "named_bus.hpp"
 #include "platform/fake/bus.hpp"
 #include "support.hpp"
 
@@ -52,6 +53,8 @@ namespace {
       {"b", "test/b", 4, 2},
   }};
 
+  // Init only: the scheduler is destroyed on return, so callers must not run
+  // tasks or commands that log afterwards.
   template <typename Runtime>
   core::Status Init(Runtime& runtime) {
     test::Fake platform;
@@ -132,6 +135,120 @@ TEST_CASE("io runtime rolls back real HAL controllers (was hal::BusRegistry)") {
   spi::Completion done;
   const std::array actions{spi::idle_clocks(80)};
   CHECK(done.start(first.device<0>(), actions) == hal::Status::not_initialized);
+}
+
+namespace {
+  constexpr std::array<io::NodeInfo, 3> kBuses{{
+      {"mcu", "test/mcu", 1, io::NodeInfo::kNoMember},
+      {"i2c1", "test/i2c", 2, 0},
+      {"i2c4", "test/i2c", 3, 1},
+  }};
+
+  template <typename Runtime>
+  void Ticks(Runtime& runtime, std::size_t count) {
+    for (std::size_t i = 0; i < count; ++i) {
+      runtime.Tick();
+    }
+  }
+}  // namespace
+
+TEST_CASE("io scan maps every I2C bus, or one by path") {
+  test::Fake platform;
+  test::NamedBus first{"I2C1"}, second{"I2C4"};
+  second.responding = 0x20;
+  io::Runtime<test::Event, test::NamedBus, test::NamedBus> runtime{
+      "io", kBuses, first, second};
+  test::Sink sink;
+  auto logger =
+      core::make_logger(platform, core::SubscriberList{sink.subscriber()});
+  auto scheduler = core::make_scheduler<test::Event>(
+      platform, core::ModuleList{&runtime}, logger);
+  REQUIRE(scheduler.init() == core::Status::ok);
+  REQUIRE(runtime.Scan(std::nullopt) == core::Status::ok);
+  REQUIRE(runtime.Scan(std::nullopt) == core::Status::busy);
+  CHECK(first.leased);
+  CHECK(second.leased);
+  Ticks(runtime, 230);
+  while (logger.dispatch()) {  // drain the fixed record buffer
+  }
+  CHECK_FALSE(first.leased);
+  CHECK_FALSE(second.leased);
+  CHECK(first.addresses.size() == 112);
+  CHECK(second.addresses.size() == 112);
+  CHECK(second.addresses.back() == 0x77);
+  // One bus by node path; the other is never leased or probed.
+  REQUIRE(runtime.Scan(std::string_view{"i2c4"}) == core::Status::ok);
+  CHECK_FALSE(first.leased);
+  Ticks(runtime, 120);
+  while (logger.dispatch()) {
+  }
+  CHECK(first.probes == 112);
+  CHECK(second.probes == 224);
+  CHECK(runtime.Scan(std::string_view{"spi1"}) ==
+        core::Status::invalid_argument);
+  CHECK(runtime.Scan(std::string_view{"mcu"}) ==
+        core::Status::invalid_argument);
+  while (logger.dispatch()) {
+  }
+#if DAVEOS_LOGGING
+  auto logged = [&](const std::string& text) {
+    return std::any_of(sink.records.begin(), sink.records.end(),
+                       [&](const auto& record) {
+                         return record.message.find(text) != std::string::npos;
+                       });
+  };
+  CHECK(logged("I2C1 ACK map (7-bit; reserved addresses not probed)"));
+  CHECK(logged("I2C4 ACK map"));
+  CHECK(logged("20 *"));
+  CHECK(logged("60                 *"));
+  CHECK(logged("I2C scan complete"));
+  CHECK(logged("no I2C bus spi1"));
+#endif
+}
+
+TEST_CASE("io scan rolls back leases when a later bus is busy") {
+  test::Fake platform;
+  test::NamedBus first{"I2C1"}, second{"I2C4"};
+  io::Runtime<test::Event, test::NamedBus, test::NamedBus> runtime{
+      "io", kBuses, first, second};
+  // The scheduler outlives every Tick: the runtime logs through it.
+  auto scheduler =
+      core::make_scheduler<test::Event>(platform, core::ModuleList{&runtime});
+  REQUIRE(scheduler.init() == core::Status::ok);
+  second.leased = true;  // a client sequence holds I2C4
+  REQUIRE(runtime.Scan(std::nullopt) == core::Status::busy);
+  CHECK_FALSE(first.leased);
+  CHECK(first.probes == 0);
+  second.leased = false;
+  first.fail_at = 9;  // an error aborts that bus and moves on
+  REQUIRE(runtime.Scan(std::nullopt) == core::Status::ok);
+  Ticks(runtime, 120);
+  CHECK(first.probes == 2);
+  CHECK(second.probes == 112);
+  CHECK_FALSE(first.leased);
+}
+
+TEST_CASE("io runtime defers startup recovery of a faulted bus to its task") {
+  test::Fake platform;
+  test::NamedBus first{"I2C1"}, second{"I2C4"};
+  second.stuck = true;
+  io::Runtime<test::Event, test::NamedBus, test::NamedBus> runtime{
+      "io", kBuses, first, second};
+  // The scheduler outlives every Tick: the runtime logs through it.
+  auto scheduler =
+      core::make_scheduler<test::Event>(platform, core::ModuleList{&runtime});
+  REQUIRE(scheduler.init() == core::Status::ok);
+  CHECK(second.resets == 0);  // nothing runs during module init
+  CHECK(second.leased);
+  CHECK_FALSE(first.leased);  // only the faulted bus is reserved
+  CHECK(runtime.Scan(std::nullopt) == core::Status::busy);
+  Ticks(runtime, 2);
+  CHECK(second.resets == 1);
+  CHECK(first.resets == 0);
+  CHECK_FALSE(second.leased);
+  REQUIRE(runtime.Reset(std::string_view{"i2c1"}) == core::Status::ok);
+  Ticks(runtime, 2);
+  CHECK(first.resets == 1);
 }
 
 TEST_CASE("generated gen::Io wires providers and device indexes") {

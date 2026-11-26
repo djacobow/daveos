@@ -33,7 +33,7 @@ endif
 # (needs -Dbootloader=true). Order here is the resolved order.
 is_stm32 = platform in ['stm32h5', 'stm32h7']
 feature_order = ['uart', 'usb', 'net', 'tcp', 'health', 'sd', 'sd-dma', 'fatfs', 'file-transfer',
-                 'i2c-adc', 'ssd1306', 'ota', 'otp-emulator', 'otp-h563']
+                 'i2c-adc', 'ssd1306', 'nca9555', 'ota', 'otp-emulator', 'otp-h563']
 feature_rules = {
   'uart': {'stm32': true},
   'usb': {'stm32': true},
@@ -47,6 +47,8 @@ feature_rules = {
   'file-transfer': {'stm32': true, 'requires': ['net', 'fatfs']},
   'ssd1306': {'stm32': true},
   'i2c-adc': {'stm32': true, 'boards': ['h563']},
+  # NCA9555 expander on I2C4 (PF14/PF15) of the H755 fixture; docs/design/io.md.
+  'nca9555': {'stm32': true, 'boards': ['h755']},
   'ota': {'stm32': true, 'bootloader': true},
   'otp-emulator': {'stm32': true, 'boards': ['h563'], 'bootloader': true},
   'otp-h563': {'stm32': true, 'boards': ['h563'], 'bootloader': true},

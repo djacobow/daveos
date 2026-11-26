@@ -177,6 +177,7 @@ def build(description: Description, bindings: dict[str, Binding],
             if connection is not None:
                 device.connections[name] = connection
     stage.finish()
+    _prune(model)
     stage.run(_pins, model)
     stage.finish()
     _graph(model)
@@ -464,6 +465,32 @@ def _attachment(model: Model, device: Device, consumed: Consumed, interface: Int
     if problems:
         raise IoError(problems)
     return result
+
+
+# ----- optional nodes --------------------------------------------------------
+def _prune(model: Model) -> None:
+    """Remove `optional: true` nodes that no present node uses, to a fixpoint.
+
+    A board can describe every bus it has; only the buses an application
+    uses are built, claim pins, and get generated members.
+    """
+    from .resolve import Removed
+    while True:
+        used = set()
+        for device in model.devices.values():
+            for connection in device.connections.values():
+                if connection.provider is not None:
+                    used.add(connection.provider.node)
+            for claim in device.claims:
+                used.add(claim.key[1])
+        unused = [path for path, device in model.devices.items()
+                  if device.node.optional and path not in used]
+        if not unused:
+            return
+        for path in unused:
+            device = model.devices.pop(path)
+            model.description.removed[path] = Removed(path, "optional and unused",
+                                                      device.node.location)
 
 
 # ----- pins and instances ----------------------------------------------------

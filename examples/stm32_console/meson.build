@@ -16,13 +16,20 @@ endif
 sd_dma = 'sd-dma' in features
 file_ota = 'ota' in features and 'fatfs' in features
 components = {
+  # gen::Io comes from app.io.yaml (io.hpp). Its `io` runtime initializes and
+  # recovers the buses the selected devices use, and provides io tree/stats/
+  # scan/reset; it registers before any module using those buses.
+  'io': {
+    'deps': ['drivers_dep', 'io_dep'], 'include': ['io.hpp'],
+    'members': ['gen::Io io{platform};'],
+    'modules': ['io.runtime'],
+  },
+  # I2C1 users: IRQ routing and the `i2c` commands (until IO phase 3).
   'i2c-bus': {
-    'deps': ['drivers_dep', 'io_dep'], 'sources': ['irqs/i2c.cpp'],
+    'sources': ['irqs/i2c.cpp'],
     'include': ['i2c_probe.hpp'],
-    # gen::Io comes from app.io.yaml (io.hpp); its runtime initializes I2C1
-    # before the i2c command module's startup-recovery check.
-    'members': ['gen::Io io{platform};', 'I2cProbe i2c{io.i2c1};'],
-    'modules': ['io.runtime', 'i2c'],
+    'members': ['I2cProbe i2c{io.i2c1};'],
+    'modules': ['i2c'],
   },
   'i2c-adc': {
     'include': ['adc_probe.hpp'],
@@ -35,6 +42,9 @@ components = {
     'members': ['Display display{io.i2c1, I2cBus::device<gen::kOledBus>(io.i2c1)};',
                 'DebugDisplay debug_display{platform, display, daveos::build::kApplicationVersion, {nullptr, DebugDisplayLine}};'],
     'modules': ['display', 'debug_display'],
+  },
+  'nca9555': {
+    'sources': ['irqs/i2c4.cpp'],
   },
   'sd': {
     'deps': ['hal_dep'],
@@ -108,10 +118,11 @@ components = {
     'members': ['stm32::UsbConsole<Event> usb{platform};'], 'consoles': ['usb'],
   },
 }
-component_order = ['i2c-bus', 'i2c-adc', 'ssd1306', 'sd', 'fatfs', 'health', 'boot', 'otp-emulator',
+component_order = ['io', 'i2c-bus', 'i2c-adc', 'ssd1306', 'nca9555', 'sd', 'fatfs', 'health', 'boot', 'otp-emulator',
                    'otp-h563', 'ota', 'net', 'ota-net', 'file-transfer', 'tcp', 'uart', 'usb']
 selected = features + (get_option('bootloader') ? ['boot'] : [])
 selected += ('i2c-adc' in features or 'ssd1306' in features) ? ['i2c-bus'] : []
+selected += ('i2c-adc' in features or 'ssd1306' in features or 'nca9555' in features) ? ['io'] : []
 selected += 'ota' in features and 'net' in features ? ['ota-net'] : []
 
 component_includes = []

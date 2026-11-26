@@ -7,5 +7,7 @@ nodes:
   spi1: 3
   adc0: 4
   oled: 5
+  i2c4: 6
+  exp0: 7
 retired:
   nodes: []

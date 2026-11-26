@@ -1,14 +1,19 @@
 #pragma once
 
 #include <array>
+#include <atomic>
+#include <chrono>
 #include <cinttypes>
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <string_view>
 #include <tuple>
 
 #include "core/enum/enum.h"
 #include "core/schedule/module.hpp"
+#include "core/state_machine/state_machine.hpp"
+#include "hal/i2c/action.hpp"
 #include "hal/status.h"
 #include "hal/transaction.hpp"
 
@@ -49,11 +54,29 @@ namespace daveos::io {
   //   nodes already initialized are deinit()ed in reverse order, the failure
   //   is logged and kept, and init returns initialization_failed.
   // Execution: task context only; no interrupts are routed here.
+  // Bus tools: `io scan [bus]` and `io reset [bus]` work on every member that
+  //   is an I2C provider (acquire/release, probe, reset). Each request leases
+  //   all selected buses at task time, rolling back on busy, so client
+  //   sequences are never interleaved. A provider that is faulted after init
+  //   (for example a held-low bus) gets one deferred startup reset.
   // Lifetime: borrows the table and nodes; both outlive the module.
   template <typename Event, typename... Nodes>
   class Runtime : public core::Module<Runtime<Event, Nodes...>, Event> {
     using Base = core::Module<Runtime<Event, Nodes...>, Event>;
     static constexpr std::size_t kCount = sizeof...(Nodes);
+    static constexpr auto kProbeTimeout = std::chrono::milliseconds{10};
+    static constexpr auto kResetTimeout = std::chrono::milliseconds{100};
+
+    template <typename Node>
+    static constexpr bool kI2cBus =
+        requires(Node & node, hal::i2c::Callback probe,
+                 hal::Callback<hal::ResetResult> reset) {
+          node.acquire();
+          node.release();
+          node.probe(hal::i2c::Address{0x08}, probe, std::nullopt);
+          node.reset(reset, std::nullopt);
+        };
+    static constexpr std::array<bool, kCount> kI2cMembers{kI2cBus<Nodes>...};
 
    public:
     Runtime(const char* name, std::span<const NodeInfo> table, Nodes&... nodes)
@@ -61,13 +84,23 @@ namespace daveos::io {
 
     static constexpr const char* name() { return "io"; }
 
+    static constexpr auto tasks() {
+      return std::array{
+          DAVEOS_PERIODIC(Runtime, Tick, std::chrono::milliseconds{1})};
+    }
+
     static constexpr auto commands() {
       return std::array{
           DAVEOS_COMMAND(
               Runtime, Tree, "tree",
               "List IO nodes in init order with identity and health"),
           DAVEOS_COMMAND(Runtime, Stats, "stats",
-                         "Show transfer counters for IO nodes that keep them")};
+                         "Show transfer counters for IO nodes that keep them"),
+          DAVEOS_COMMAND(Runtime, Scan, "scan",
+                         "Map ACK addresses on one or all I2C buses",
+                         core::arg("bus")),
+          DAVEOS_COMMAND(Runtime, Reset, "reset",
+                         "Recover one or all I2C buses", core::arg("bus"))};
     }
 
     core::Status init(core::InitStage stage) {
@@ -101,6 +134,21 @@ namespace daveos::io {
         });
       }
       if (!failure_) {
+        // Deferred startup recovery: no transfer or GPIO pulse runs during
+        // module initialization; the first task tick performs it.
+        std::array<bool, kCount> faulted{};
+        bool any = false;
+        for (std::size_t index = 0; index < kCount; ++index) {
+          VisitBus(index, [&](auto& node) {
+            if constexpr (requires { node.needs_reset(); }) {
+              faulted[index] = node.needs_reset();
+              any |= faulted[index];
+            }
+          });
+        }
+        if (any) {
+          (void)Request(faulted, true);
+        }
         return core::Status::ok;
       }
       for (std::size_t index = kCount; index-- > 0;) {
@@ -170,7 +218,221 @@ namespace daveos::io {
       return core::Status::ok;
     }
 
+    // An absent `bus` selects every I2C provider; otherwise a node path.
+    core::Status Scan(std::optional<std::string_view> bus) {
+      return Select(bus, false);
+    }
+
+    core::Status Reset(std::optional<std::string_view> bus) {
+      return Select(bus, true);
+    }
+
+    void Tick() { tools_.tick(*this); }
+
    private:
+    core::Status Select(std::optional<std::string_view> bus, bool reset) {
+      std::array<bool, kCount> selected{};
+      bool any = false;
+      for (const auto& row : table_) {
+        if (row.member == NodeInfo::kNoMember || !kI2cMembers[row.member]) {
+          continue;
+        }
+        if (!bus || *bus == row.path) {
+          selected[row.member] = any = true;
+        }
+      }
+      if (!any) {
+        E_("no I2C bus %.*s", bus ? static_cast<int>(bus->size()) : 0,
+           bus ? bus->data() : "");
+        return core::Status::invalid_argument;
+      }
+      return Request(selected, reset);
+    }
+
+    core::Status Request(const std::array<bool, kCount>& selected, bool reset) {
+      if (requested_) {
+        return core::Status::busy;
+      }
+      // Task-only, nonblocking reservation; roll back partial acquisition.
+      for (std::size_t index = 0; index < kCount; ++index) {
+        if (!selected[index]) {
+          continue;
+        }
+        bool acquired = true;
+        VisitBus(index, [&](auto& node) { acquired = node.acquire(); });
+        if (!acquired) {
+          for (std::size_t previous = 0; previous < index; ++previous) {
+            if (selected[previous]) {
+              VisitBus(previous, [](auto& node) { node.release(); });
+            }
+          }
+          return core::Status::busy;
+        }
+      }
+      selected_ = selected;
+      reset_requested_ = reset;
+      requested_ = true;
+      return core::Status::ok;
+    }
+
+    enum class State : std::uint8_t { idle, probing, resetting };
+
+    class Tools : public core::StateMachine<Tools, State, State::idle, 3> {
+     public:
+      void Step(State cs, State& ns, Runtime& self) {
+        switch (cs) {
+          case State::idle:
+            if (self.requested_) {
+              self.bus_ = self.Next(0);
+              self.BeginBus();
+              ns = self.reset_requested_ ? State::resetting : State::probing;
+            }
+            break;
+          case State::probing:
+            if (self.ready_.load(std::memory_order_acquire)) {
+              const auto status = self.completion_;
+              const bool error =
+                  status != hal::Status::ok && status != hal::Status::nack;
+              if (error) {
+                self.ScanError(status);
+              } else if (status == hal::Status::ok) {
+                self.map_[self.address_] = '*';
+              }
+              if (error || ++self.address_ == 0x78) {
+                if (!error) {
+                  self.PrintMap();
+                }
+                self.bus_ = self.Next(self.bus_ + 1);
+                if (self.bus_ == kCount) {
+                  self.Finish();
+                  ns = State::idle;
+                } else {
+                  self.BeginBus();
+                }
+              } else {
+                self.StartProbe();
+              }
+            }
+            break;
+          case State::resetting:
+            if (self.ready_.load(std::memory_order_acquire)) {
+              self.ReportReset();
+              self.bus_ = self.Next(self.bus_ + 1);
+              if (self.bus_ == kCount) {
+                self.Finish();
+                ns = State::idle;
+              } else {
+                self.BeginBus();
+              }
+            }
+            break;
+        }
+      }
+    };
+
+    std::size_t Next(std::size_t from) const {
+      while (from < kCount && !selected_[from]) {
+        ++from;
+      }
+      return from;
+    }
+
+    template <typename Function>
+    void VisitBus(std::size_t target, Function function) {
+      Visit(target, [&](auto& node) {
+        if constexpr (kI2cBus<std::remove_cvref_t<decltype(node)>>) {
+          function(node);
+        }
+      });
+    }
+
+    const char* BusName(std::size_t member) {
+      const char* name = Path(member);
+      VisitBus(member, [&](auto& node) {
+        if constexpr (requires { node.name(); }) {
+          name = node.name();
+        }
+      });
+      return name;
+    }
+
+    void Publish(hal::Status status) {
+      completion_ = status;
+      ready_.store(true, std::memory_order_release);
+    }
+
+    void ProbeDone(const hal::i2c::Result& result) { Publish(result.status); }
+
+    void ResetDone(const hal::ResetResult& result) { Publish(result.status); }
+
+    void BeginBus() {
+      map_.fill(' ');
+      address_ = 8;
+      if (!reset_requested_) {
+        StartProbe();
+        return;
+      }
+      ready_.store(false, std::memory_order_relaxed);
+      VisitBus(bus_, [&](auto& node) {
+        const auto status = node.reset(
+            hal::Callback<hal::ResetResult>::template bind<&Runtime::ResetDone>(
+                *this),
+            kResetTimeout);
+        if (status != hal::Status::ok) {
+          Publish(status);
+        }
+      });
+    }
+
+    void StartProbe() {
+      ready_.store(false, std::memory_order_relaxed);
+      VisitBus(bus_, [&](auto& node) {
+        const auto status = node.probe(
+            hal::i2c::Address{address_},
+            hal::i2c::Callback::template bind<&Runtime::ProbeDone>(*this),
+            kProbeTimeout);
+        if (status != hal::Status::ok) {
+          Publish(status);
+        }
+      });
+    }
+
+    void ReportReset() {
+      if (completion_ == hal::Status::ok) {
+        I_("%s reset: ok", BusName(bus_));
+      } else {
+        E_("%s reset: %s", BusName(bus_), enum_name(completion_));
+      }
+    }
+
+    void Finish() {
+      for (std::size_t index = 0; index < kCount; ++index) {
+        if (selected_[index]) {
+          VisitBus(index, [](auto& node) { node.release(); });
+        }
+      }
+      requested_ = false;
+      I_("I2C %s complete", reset_requested_ ? "reset" : "scan");
+    }
+
+    void ScanError([[maybe_unused]] hal::Status status) {
+      E_("%s scan aborted at 0x%02" PRIx32 ": %s", BusName(bus_),
+         static_cast<std::uint32_t>(address_), enum_name(status));
+    }
+
+    void PrintMap() {
+      I_("%s ACK map (7-bit; reserved addresses not probed)", BusName(bus_));
+      I_("   0 1 2 3 4 5 6 7 8 9 a b c d e f");
+      for (std::uint32_t row = 0; row < 8; ++row) {
+        std::array<char, 31> cells;
+        cells.fill(' ');
+        for (std::size_t column = 0; column < 16; ++column) {
+          cells[column * 2] = map_[row * 16 + column];
+        }
+        I_("%02" PRIx32 " %.*s", row * 16, 31, cells.data());
+      }
+    }
+
     const char* Path(std::size_t member) const {
       for (const auto& row : table_) {
         if (row.member == member) {
@@ -203,6 +465,15 @@ namespace daveos::io {
     std::tuple<Nodes*...> nodes_;
     std::array<bool, kCount> initialized_{};
     std::optional<InitFailure> failure_;
+    // Bus tools state (scan/reset); the state machine is the only transition.
+    Tools tools_;
+    std::array<bool, kCount> selected_{};
+    std::array<char, 128> map_{};
+    std::atomic<bool> ready_{false};
+    hal::Status completion_ = hal::Status::ok;
+    std::size_t bus_ = 0;
+    std::uint8_t address_ = 8;
+    bool requested_ = false, reset_requested_ = false;
   };
 
 

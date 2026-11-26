@@ -74,8 +74,16 @@ class ConsoleDescriptions(unittest.TestCase):
         model = build(resolve(APP, {"board": "h563", "features": ["uart"]}),
                       discover(bindings_for("h563"), interfaces), interfaces)
         self.assertNotIn("i2c1", model.devices)
-        self.assertIn("features has i2c-adc or features has ssd1306",
-                      model.description.removed["i2c1"].reason)
+        self.assertEqual(model.description.removed["i2c1"].reason, "optional and unused")
+
+    def test_h755_expander_on_i2c4(self):
+        interfaces = load_interfaces()
+        model = build(resolve(APP, {"board": "h755", "features": ["nca9555"]}),
+                      discover(bindings_for("h755"), interfaces), interfaces)
+        self.assertEqual(model.order, ["mcu", "i2c4", "exp0"])
+        self.assertEqual(model.devices["exp0"].connections["bus"].attachment, {"address": 0x20})
+        for unused in ("i2c1", "spi1"):  # pruned, so their pins stay free
+            self.assertEqual(model.description.removed[unused].reason, "optional and unused")
 
     def test_lock_covers_both_boards(self):
         for board in CHIPS:
@@ -151,7 +159,7 @@ class CommandLine(unittest.TestCase):
         self.assertIn("node 'extra' (new) has no ID", stderr)
         code, _, stderr = run(*args, "--update-lock")
         self.assertEqual(code, 0, stderr)
-        self.assertIn("  extra: 6\n", lock.read_text())
+        self.assertIn("  extra: 8\n", lock.read_text())
 
     def test_list_bindings(self):
         code, stdout, _ = run("list-bindings", "--bindings", *bindings_for("h755"))

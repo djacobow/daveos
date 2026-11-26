@@ -111,7 +111,8 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
   recovery) and H755 test_display.py 1/1 on the hil profile; `io tree`/`io stats` checked on both boards.
   Deferred to phase 3: `io scan`/`io reset` (with I2cModule removal) and generated consumer drivers.
 - [ ] Phase 3: GPIO lines/pins, readiness and recovery, bit-banged I2C on H563 PB8/PB9; remove `I2cModule`.
-- [ ] Phase 3a: NCA9555 driver and HIL, once the expander is connected.
+- [ ] Phase 3a: NCA9555 driver and HIL. Expander connected on the H755: I2C4 PF14/PF15, address 0x20 (A2..A0 low),
+  P1.0-P1.2 joined through 500 ohm, INT unwired; `io scan i2c4` ACKs 0x20. Binding added; driver pending.
 - [ ] Phase 4: signal layer on the button, LEDs and MCP3425; remove `AdcProbe`.
 - [ ] Phase 5: remote bus over UDP; HIL on the H563 + H755 fixture.
 

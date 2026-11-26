@@ -266,6 +266,15 @@ Deviations from the steps above:
 - **Feature gate.** I2C1 is gated by an overlay on `i2c-adc`/`ssd1306`, so
   builds without them never touch the peripheral.
 
+**Pulled forward from phase 3 (2026-11-26),** when the NCA9555 was
+connected:
+- `io scan [bus]` / `io reset [bus]` over every I2C provider, and startup
+  recovery, now live in `io::Runtime`. `I2cModule` keeps only the
+  I2C1-specific `i2c` commands until step 8 below.
+- I2C4 on the H755 (`I2C4Traits`, feature `nca9555`).
+- `optional: true` devices are pruned when unused, so board files can
+  describe every bus.
+
 ## Phase 3: GPIO, readiness and bit-banged I2C
 
 **Goal.** Line classes, readiness generations and recovery, and the first

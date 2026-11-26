@@ -2,8 +2,11 @@
 
 #include "hal/adapters/i2c_module.hpp"
 #include "hal/controller.hpp"
+#include "named_bus.hpp"
 #include "platform/fake/bus.hpp"
 #include "support.hpp"
+
+using testing::NamedBus;
 
 namespace {
   namespace hal = daveos::hal;
@@ -126,68 +129,6 @@ TEST_CASE("MCP3425 times out a converter that never becomes ready") {
   REQUIRE(f.clock.now() >= 250000);
 }
 
-namespace {
-  struct NamedBus {
-    const char* label;
-    bool leased = false, stuck = false;
-    std::size_t resets = 0;
-    hal::Statistics counters{};
-    std::size_t probes = 0, snapshots = 0, releases = 0;
-    std::uint8_t responding = 0x68;
-    std::optional<std::uint8_t> fail_at{};
-    std::vector<std::uint8_t> addresses{};
-
-    const char* name() const { return label; }
-
-    hal::Status init(testing::core::SchedulerInterface<testing::Event>&) {
-      return hal::Status::ok;
-    }
-
-    void deinit() {}
-
-    bool acquire() {
-      if (leased) {
-        return false;
-      }
-      leased = true;
-      return true;
-    }
-
-    void release() {
-      leased = false;
-      ++releases;
-    }
-
-    hal::Statistics statistics() {
-      ++snapshots;
-      return counters;
-    }
-
-    bool needs_reset() const { return stuck; }
-
-    hal::Status reset(hal::Callback<hal::ResetResult> callback,
-                      std::optional<hal::Duration>) {
-      REQUIRE(leased);
-      ++resets;
-      stuck = false;
-      callback({hal::Status::ok});
-      return hal::Status::ok;
-    }
-
-    hal::Status probe(i2c::Address address, i2c::Callback callback,
-                      std::optional<hal::Duration>) {
-      REQUIRE(leased);
-      ++probes;
-      addresses.push_back(address.value);
-      const auto status = fail_at == address.value      ? hal::Status::timeout
-                          : address.value == responding ? hal::Status::ok
-                                                        : hal::Status::nack;
-      callback({status, status == hal::Status::ok ? 1u : 0u, {}});
-      return hal::Status::ok;
-    }
-  };
-}  // namespace
-
 TEST_CASE("I2C diagnostics enumerate and label every configured bus") {
   namespace core = testing::core;
   testing::Fake platform;
@@ -258,12 +199,11 @@ TEST_CASE("I2C diagnostic errors do not hide later configured buses") {
   REQUIRE(module.Scan() == core::Status::ok);
 }
 
-TEST_CASE("I2C module defers startup recovery and marks counter overflow") {
+TEST_CASE("I2C module marks counter overflow") {
   namespace core = testing::core;
   testing::Fake platform;
   testing::Sink sink;
   NamedBus bus{"I2C1"};
-  bus.stuck = true;
   bus.counters.read_attempts = std::uint64_t{UINT32_MAX} + 1;
   hal::I2cModule<testing::Event, NamedBus> module{bus};
   auto logger =
@@ -271,12 +211,8 @@ TEST_CASE("I2C module defers startup recovery and marks counter overflow") {
   auto scheduler = core::make_scheduler<testing::Event>(
       platform, core::ModuleList{&module}, logger);
   REQUIRE(scheduler.init() == core::Status::ok);
+  // Startup recovery belongs to the bus owner (io::Runtime; tests/io).
   REQUIRE(bus.resets == 0);
-  REQUIRE(bus.leased);
-  REQUIRE(module.Scan() == core::Status::busy);
-  module.Tick();
-  module.Tick();
-  REQUIRE(bus.resets == 1);
   REQUIRE_FALSE(bus.leased);
   REQUIRE(module.Stats() == core::Status::ok);
   while (logger.dispatch()) {

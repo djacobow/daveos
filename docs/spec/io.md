@@ -175,7 +175,12 @@ A description starts with `schema: daveos-io/1` and may contain:
 - **`variables`:** `{name: {kind: build|runtime, values: [...]}}`. Two build
   variables are built in: `board` (a symbol) and `features` (a list).
 - **`devices`:** `{label: {compatible: vendor/part, when: <predicate>,
-  renamed_from: <path>, <property>: <value>, <port>: <connection>}}`.
+  renamed_from: <path>, optional: true, <property>: <value>,
+  <port>: <connection>}}`. An `optional` device is present only while
+  another present node connects to it (or claims one of its lines). Unused
+  optional devices are removed, transitively, before pins are claimed. Board
+  files mark their buses optional, so an application builds only the buses
+  its devices use.
   Labels match `[a-z][a-z0-9_]*`.
 - **`instances`:** `{name: {component: path, when: ..., <param>:
   <reference>}}`.
@@ -335,7 +340,18 @@ namespace app::gen {
   - `io tree` lists every node with init index, lock ID, path, compatible and
     health (`ready`, `faulted` from the member's `faulted()`, `down`, or `-`
     for nodes without a member);
-  - `io stats` prints transfer counters for members with `statistics()`.
+  - `io stats` prints transfer counters for members with `statistics()`;
+  - `io scan [bus]` probes 0x08–0x77 on every I2C provider member, or on
+    the named node, and prints an ACK map per bus;
+  - `io reset [bus]` recovers every I2C provider, or the named one.
+
+  An I2C provider is a member with `acquire`/`release`, `probe` and `reset`.
+  A scan or reset leases every selected bus first, at task time, rolling back
+  on `busy`, so a client's transaction sequence is never interleaved. Output
+  matches the `i2c` commands (`I2C1 ACK map …`, `I2C scan complete`).
+- **Startup recovery.** After a successful init, every I2C provider that
+  reports `needs_reset()` gets one reset, run from the module's first task
+  tick rather than during initialization.
 
 **STM32 I2C** (`st/stm32-i2c`) generates
 `platform/stm32/bus/i2c_controller.hpp`'s `I2cController`:
@@ -345,8 +361,11 @@ namespace app::gen {
   traits hold the peripheral, IRQs, pin setup, recovery pins, TIMINGR and its
   effective rate.
 - It `static_assert`s that the description's rate equals the traits' rate.
-- The console routes I2C1's IRQs to `components.io.i2c1`. The `i2c` command
-  module stays until IO phase 3, but no longer initializes buses.
+- The console routes I2C1's IRQs to `components.io.i2c1`, and on the H755
+  with `nca9555`, I2C4's IRQs to `components.io.i2c4`. I2C4's traits are
+  `I2C4Traits` in `platform/stm32/nucleo/h755/i2c4.hpp` (PF14/PF15, AF4, its
+  own kernel-clock selection). The `i2c` command module stays until the end
+  of IO phase 3 for I2C1, but neither initializes nor recovers buses.
 
 ## Not yet implemented
 
@@ -354,8 +373,10 @@ The following are designed in [io.md](../design/io.md) but not implemented,
 and no current check enforces them:
 - **Generated consumers:** drivers are still constructed by application
   modules from generated device handles.
-- **Bus commands:** `io scan`/`io reset`, which replace the `i2c` commands
-  (phase 3).
+- **Removing the `i2c` commands:** `I2cModule` stays until the end of
+  phase 3.
+- **NCA9555 driver:** `nxp/nca9555` has a binding but no driver yet
+  (phase 3a).
 - **GPIO line classes and check 8** (phase 3).
 - **Runtime presence (check 9):** enumerating runtime variants.
 - **Signals:** checks 10 and 11, signals, groups, `io.json` and its model

@@ -1711,7 +1711,7 @@ commands (`net status`, `help`) over each ST-LINK UART at 1 Mbaud, 8N1.
 | Board | ST-LINK serial | USB CDC console (serial) | IP (DHCP) | MAC | I2C device | Identified by |
 | --- | --- | --- | --- | --- | --- | --- |
 | NUCLEO-H563ZI | `0043001A3433510E37363934` | `DaveOS H563 console` (`0064004D3332511138363236`) | 192.168.1.207 | 02:00:3d:14:5b:ab | MCP3425 @ 0x68, I2C1 | `adc` command module present |
-| NUCLEO-H755ZI-Q | `002E002D3234510233353533` | `DaveOS H755 console` (`001C00373233510C33373736`) | 192.168.1.147 | 02:00:44:06:41:41 | SSD1306 @ 0x3c, I2C1 | `display` command module present; user confirmed H755 |
+| NUCLEO-H755ZI-Q | `002E002D3234510233353533` | `DaveOS H755 console` (`001C00373233510C33373736`) | 192.168.1.147 | 02:00:44:06:41:41 | SSD1306 @ 0x3c, I2C1; NCA9555 @ 0x20, I2C4 | `display` command module present; user confirmed H755 |
 
 - **Network.** Both boards and the host (`enp1s0`, 192.168.1.16) are on one
   switched /24 LAN with gateway 192.168.1.1, at 100M full duplex. There is no
@@ -1719,6 +1719,15 @@ commands (`net status`, `help`) over each ST-LINK UART at 1 Mbaud, 8N1.
   stable identities are the ST-LINK serials and the MACs.
 - **Firmware at recording.** Both boards ran `cca30ac` (dirty), with about
   33 days of uptime.
+- **NCA9555 expander (H755, added 2026-11-26).**
+  - Connected to I2C4 on PF14 (SCL) / PF15 (SDA), AF4.
+  - A2..A0 are strapped low, so the address is 0x20, confirmed by `io scan
+    i2c4`.
+  - P1.0 and P1.2 are joined through 500 ohm, for loopback tests. INT is not
+    wired.
+  - The CN10 header positions (D4/D2) are recalled from the Nucleo-144 user
+    manual, not verified.
+  - Build feature: `nca9555`.
 - **Host access.** The ST-LINK UARTs
   (`/dev/serial/by-id/usb-STMicroelectronics_STLINK-V3_<serial>-if02`, 1 Mbaud)
   are world-accessible. The DaveOS USB CDC consoles

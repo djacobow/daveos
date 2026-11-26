@@ -106,6 +106,26 @@ class Accepted(unittest.TestCase):
         self.assertIsNone(connection.provider)
         self.assertIn("absent", connection.note)
 
+    def test_optional_nodes_are_pruned_when_unused(self):
+        result = model("""
+            devices:
+              b: {compatible: test/bridge, bus: {from: spi1, cs: mcu.PD14, mode: 0, rate: 1 MHz}, optional: true}
+              spare: {compatible: st/stm32-i2c, instance: I2C2, scl: PB10, sda: PB11, rate: 100 kHz, optional: true}
+            """)
+        # Unused optional nodes vanish, transitively (the bridge's SPI use
+        # does not keep it), and claim no pins.
+        self.assertNotIn("spare", result.devices)
+        self.assertNotIn("b", result.devices)
+        self.assertEqual(result.description.removed["spare"].reason, "optional and unused")
+        pins = {claim.key[-1] for device in result.devices.values() for claim in device.claims}
+        self.assertNotIn("PB10", pins)
+        used = model("""
+            devices:
+              b: {compatible: test/bridge, bus: {from: spi1, cs: mcu.PD14, mode: 0, rate: 1 MHz}, optional: true}
+              s: {compatible: test/sensor, bus: b.i2c @ 0x40}
+            """)
+        self.assertIn("b", used.devices)  # a present consumer keeps it
+
     def test_graph_views(self):
         result = model("""
             devices:

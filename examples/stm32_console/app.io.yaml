@@ -6,6 +6,5 @@ headers: [application.h]   # app::Event and app::Platform for generated code
 devices:
   adc0: {compatible: microchip/mcp3425, bus: i2c1 @ 0x68, when: features has i2c-adc}
   oled: {compatible: solomon/ssd1306, bus: i2c1 @ 0x3c, when: features has ssd1306}
-overlays:
-  # I2C1 is only brought up when a feature uses it.
-  - set: {node: i2c1, when: features has i2c-adc or features has ssd1306}
+  # H755 fixture: A2..A0 low; P1.0 and P1.2 joined through 500 ohm; INT unwired.
+  exp0: {compatible: nxp/nca9555, bus: i2c4 @ 0x20, when: features has nca9555}
