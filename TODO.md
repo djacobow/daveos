@@ -102,7 +102,14 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
   differential fuzz against PyYAML during development), format/lint, fresh H563/H755/default ARM builds with GCC 15.2;
   seeded description error fails the H563 build. No firmware change; no hardware testing.
   Open: verify the MCU pin lists in platform/stm32h5/platform.h and platform/stm32h7/platform.h against the datasheets.
-- [ ] Phase 2: generated composition for the existing I2C devices; remove `hal::Registry`/`BusRegistry`.
+- [x] Phase 2: generated composition for the existing I2C devices; remove `hal::Registry`/`BusRegistry`.
+  `gen::Io` (io.hpp) builds the STM32 I2C controller and device table from the description, with `k<Device><Port>`
+  indexes for the app modules; `io` runtime module (provider-first init with rollback, `io tree`, `io stats`);
+  board traits for I2C1 and a description/TIMINGR rate static_assert. Validation: host 48/48, ASan/UBSan 47/47,
+  TSan 46/46, fake 39/39, logging-disabled 48/48, format/lint; fresh H563/H755 standalone, A/B and UART-only ARM
+  builds (about +2.2 KB flash per board). HIL: H563 test_i2c.py 2/2 (scans, 30 conversions, interrupted-read
+  recovery) and H755 test_display.py 1/1 on the hil profile; `io tree`/`io stats` checked on both boards.
+  Deferred to phase 3: `io scan`/`io reset` (with I2cModule removal) and generated consumer drivers.
 - [ ] Phase 3: GPIO lines/pins, readiness and recovery, bit-banged I2C on H563 PB8/PB9; remove `I2cModule`.
 - [ ] Phase 3a: NCA9555 driver and HIL, once the expander is connected.
 - [ ] Phase 4: signal layer on the button, LEDs and MCP3425; remove `AdcProbe`.

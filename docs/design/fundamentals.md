@@ -233,6 +233,13 @@ meson setup build/h563-storage --cross-file meson/stm32.ini \
   read these options (`tests/hil/conftest.py`, `test_i2c.py`, `test_otp*.py`,
   `sd_cases.py`, `sd_timeout_cases.py`).
 
+**Later application (2026-11-26, IO phase 2).** Generated IO wiring follows
+the same boundary. The IO generator emits `gen::Io`, an aggregate of member
+declarations with brace initializers plus `constexpr` tables, and no function
+bodies. It is produced at build time by a custom target, so the
+configure-time composition holds it as one member (`gen::Io io{platform};`)
+rather than splicing its text. See [IO descriptions](../spec/io.md).
+
 ## F6. Time units in public scheduling APIs
 
 **Question.** Keep raw-microsecond integers in `schedule` / `timer`

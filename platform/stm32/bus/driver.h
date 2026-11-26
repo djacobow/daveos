@@ -2,11 +2,16 @@
 
 // clang-format off
 /* daveos-io-binding/1
-# STM32 I2C controller (H5 and H7 backends in platform/stm32/bus/driver.h).
-# The C++ provider is the board's hand-written wrapper, which also holds the
-# board-validated TIMINGR value; this binding only describes it.
+# STM32 I2C controller (H5 and H7 backends below). Generated code instantiates
+# I2cController with board traits board::io::<instance>Traits (pins, clocks,
+# the board-validated TIMINGR and its rate) from a header the board
+# description lists under `headers:`; the description's rate must match.
 compatible: st/stm32-i2c
 description: STM32 I2C controller, interrupt driven, 7-bit addressing.
+driver:
+  type: daveos::platform::stm32::I2cController<Event, Platform, board::io::$instanceTraits, $rate, $i2c.count>
+  header: platform/stm32/bus/i2c_controller.hpp
+  init: "{platform, {{$i2c.table}}}"
 properties:
   instance: {type: instance, required: true}
   scl: {type: pin, required: true}

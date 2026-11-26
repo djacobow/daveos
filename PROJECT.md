@@ -70,6 +70,7 @@ network listeners beyond the current single-client TCP console.
 | `daveos::watchdog` | Watchdog controller, trial-image confirmation and the `HealthModule` scheduler module; see [services](docs/spec/services.md#watchdog-and-application-health). |
 | `daveos::net` | Optional standalone lwIP service, TCP server, and thin module adapter. |
 | `daveos::net::stm32` | Shared H5/H7 Ethernet driver and board network configuration. |
+| `daveos::io` | IO runtime module for generated provider aggregates; see [IO descriptions](docs/spec/io.md). |
 
 The core platform contract belongs in `daveos::core`; concrete implementations
 belong under `daveos::platform`. Application modules and event payload types use

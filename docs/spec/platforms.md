@@ -254,13 +254,11 @@ value, empty before readiness; once ready, it contains the published result.
 
 ### Controller/device registration and ownership
 
-Use separate application-defined enum aliases for controllers and attached
-devices, resolved through fixed configuration tables. For example:
-
-```cpp
-enum class SpiBus { external, sensors };
-enum class SpiDevice { sd_card, accelerometer };
-```
+Controllers and attached devices are named by labels in the application's
+[IO description](io.md) (for example `i2c1` and `adc0`), resolved at build
+time into generated configuration: a provider object per controller and a
+device-index constant per attached device. Hand-wired applications may use
+their own enums and tables, following the same rules.
 
 Controller entries supply the backend handles, peripheral specifiers, and bus
 pin assignments required by the platform. SPI device entries reference a
@@ -277,24 +275,27 @@ if a concrete device integration requires them.
 
 Fail initialization if any configured controller or attached-device entry is
 invalid, and identify the failing entry in the error diagnostics. Validate
-aliases and controller references at compile time where possible; validate
+names and controller references before the build (the IO checker) or at
+compile time where possible; validate
 backend handles, pins, and other runtime-only properties during initialization.
 Do not silently omit an invalid entry and report successful initialization.
 
 Validate all configuration before beginning hardware setup. If hardware setup
-fails partway through, disable controllers already initialized by this registry
-and safely quiesce any partially configured controller. Leave configured SPI
-chip selects inactive and keep the entire registry unavailable; no device
-handle may submit a transfer through a partially initialized registry. Report
+fails partway through, disable controllers already initialized by the IO
+runtime and safely quiesce any partially configured controller. Leave
+configured SPI chip selects inactive and keep every controller unavailable; no
+device handle may submit a transfer through a partially initialized set of
+controllers. Report
 the failing configuration entry and error. Initialization is all-or-nothing,
 not partial availability of the controllers that happened to succeed.
 
-Reject registration of the same physical controller under multiple bus aliases,
-two SPI device entries using the same physical CS pin, or two I2C device entries
-using the same address on one controller. The same I2C address on different
+Reject the same physical controller under multiple names, two SPI devices
+using the same physical CS pin, or two I2C devices using the same address on
+one controller. The same I2C address on different
 controllers is valid. These checks preserve a single ownership/synchronization
 domain for each physical controller and unambiguous device selection. Check at
-compile time where configuration permits, otherwise during initialization.
+build time (IO checker check 7) where configuration permits, otherwise during
+initialization.
 
 The STM32H5 SPI backend manages CS through GPIO outputs rather than the SPI
 peripheral's hardware NSS output. See the
@@ -350,41 +351,42 @@ mutex acquisition or spin-wait for another owner is permitted.
 
 ### Application-facing device handles
 
-The registry provides a small, non-owning device handle. Application wiring
-selects the registered device by its application-defined alias and injects the
-handle into the portable device driver. The driver need not know the alias enum,
-registry template parameters, or concrete platform type.
+The controller provides a small, non-owning device handle. Application wiring
+selects the device by its generated index and injects the handle into the
+portable device driver. The driver need not know the index, the controller's
+template parameters, or the concrete platform type.
 
 The handle is allocation-free and copyable by value, holding borrowed device
 context and a function-pointer operation interface. Backend implementation
-continues to use CRTP/static dispatch. The registry resolves controller and
-device configuration and enforces shared-controller ownership for operations
+continues to use CRTP/static dispatch. The controller resolves device
+configuration and enforces shared-controller ownership for operations
 submitted through any handle copy.
 
 Creating a handle is passive: no hardware access and no requirement that HAL
 initialization has run. Handle construction/binding must follow the project's
 construction-order independence rules. Transfer/reset operations before the
-registry is ready return `not_initialized`. The registry must outlive all
-handles and outstanding operations. Handles own neither controllers nor buffers.
-The application owns registry and drivers; the registry owns bus state; drivers
-own their transaction storage.
+controller is initialized return `not_initialized`. The controller must
+outlive all handles and outstanding operations. Handles own neither
+controllers nor buffers. The application owns the generated aggregate and its
+drivers; the controller owns bus state; drivers own their transaction storage.
 
-Application device-alias lookup:
+Generated device lookup:
 
 ```cpp
-auto flash_device = spi.device<SpiDevice::flash>();
-FlashDriver flash{flash_device};
+auto adc_device = gen::Io::I2c1::device<gen::kAdc0Bus>(io.i2c1);
+daveos::drivers::Mcp3425 adc{adc_device};
 ```
 
 The portable driver stores a `daveos::hal::spi::Device` handle by value. Use the
 same injection pattern for I2C devices. Device handles expose transaction
 submission and per-device statistics. Controller reset and controller-wide
-statistics are registry operations selected by bus alias, for example
-`buses.controller<SpiBus::external>().reset(on_reset)`. They remain application-level operations
+statistics are operations on the controller object, for example
+`io.i2c1.reset(on_reset, timeout)`. They remain application-level operations
 because they affect hardware shared by all attached devices on that controller.
-Device lookup is compile-time through a template alias, as shown above. An
-alias absent from the registered device table is a compile-time error. Runtime
-device lookup is outside the initial API; apply the same rule to SPI and I2C.
+Device lookup is compile-time through a template index, as shown above. An
+index outside the controller's device table is a compile-time error, and a
+device absent from the description has no generated constant. Runtime device
+lookup is outside the initial API; apply the same rule to SPI and I2C.
 
 ### SPI transactions and pauses
 
@@ -778,14 +780,15 @@ card or display. Full device-protocol models are not required for this phase.
 ### Implementation and validation
 
 - `lib/hal/` owns shared statuses, borrowed handles, actions, exact duration
-  conversion, callback/polling completion, alias registries, and per-controller
+  conversion, callback/polling completion, and per-controller
   state machines. `daveos-hal` is the Meson dependency. The separate
   `lib/hal/adapters/daveos.hpp` header supplies the scheduler timer adapter.
 - `Controller::bind<Index>(controller)` takes an address without accessing an
   unconstructed dependency. Instance `device<Index>()` requires a live object.
-  Bus registries validate all entries before setup and roll back initialized
-  controllers if a later initialization fails. Registry initialization runs
-  before application transfers are allowed.
+  The IO runtime (`daveos::io::Runtime`, [IO descriptions](io.md)) validates
+  every generated provider before setup and rolls back initialized ones if a
+  later initialization fails. It runs before application transfers are
+  allowed.
 - The shared CRTP machine performs all transitions through its `Step` switch.
   Public submissions publish requests; the bus interrupt drains bounded work.
   Application completion is delivered only after the tick returns and internal

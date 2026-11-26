@@ -2,6 +2,6 @@
 // boards).
 #include "components.hpp"
 
-extern "C" void I2C1_EV_IRQHandler() { app::components.i2c1.interrupt(); }
+extern "C" void I2C1_EV_IRQHandler() { app::components.io.i2c1.interrupt(); }
 
-extern "C" void I2C1_ER_IRQHandler() { app::components.i2c1.interrupt(); }
+extern "C" void I2C1_ER_IRQHandler() { app::components.io.i2c1.interrupt(); }

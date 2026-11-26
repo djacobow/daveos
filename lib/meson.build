@@ -1,5 +1,6 @@
 subdir('core')
 subdir('hal')
+subdir('io')
 subdir('drivers')
 if 'fatfs' in features
   subdir('storage')

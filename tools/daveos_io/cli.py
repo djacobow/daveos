@@ -2,7 +2,7 @@
 
     io_check.py check DESCRIPTION --bindings DIR... [--set NAME=VALUE...]
                 [--lock FILE [--update-lock]] [--report FILE] [--dot FILE]
-                [--mermaid FILE] [--depfile FILE]
+                [--mermaid FILE] [--cpp FILE [--namespace NS]] [--depfile FILE]
     io_check.py list-bindings --bindings DIR...
 
 `check` exits 1 with compiler-style diagnostics on stderr. Outputs are
@@ -19,6 +19,7 @@ from . import lock as io_lock
 from .bindings import BINDING_MARKER, HEADER_SUFFIXES, INTERFACES_FILE, discover, \
     load_interfaces
 from .diagnostics import IoError
+from .gen_cpp import generate
 from .graph import dot, mermaid
 from .model import Model, build
 from .provenance import header, inputs
@@ -44,6 +45,9 @@ def main(argv: list[str] | None = None) -> int:
     check.add_argument("--report", type=Path)
     check.add_argument("--dot", type=Path)
     check.add_argument("--mermaid", type=Path)
+    check.add_argument("--cpp", type=Path, help="generated C++ header (gen::Io)")
+    check.add_argument("--namespace", default="app",
+                       help="application namespace for --cpp (default app)")
     check.add_argument("--depfile", type=Path, help="Make-style dependencies for the first output")
     listing = commands.add_parser("list-bindings", help="list bindings in directories")
     listing.add_argument("--bindings", type=Path, nargs="+", required=True)
@@ -93,6 +97,10 @@ def _check(args) -> int:
     if args.mermaid:
         _write(args.mermaid, mermaid(model))
         outputs.append(args.mermaid)
+    if args.cpp:
+        _write(args.cpp, generate(model, ids, args.namespace,
+                                  str(_shown(args.lock)) if args.lock else None))
+        outputs.append(args.cpp)
     if args.depfile:
         if not outputs:
             raise SystemExit("--depfile needs --report, --dot or --mermaid")

@@ -9,12 +9,14 @@
 namespace app {
 
 
-  // ADC behavior borrows the I2C module's device and task-time lease. Hardware
-  // setup, interrupts and bus diagnostics belong to I2cBus.
+  // ADC behavior borrows a generated device handle and the bus's task-time
+  // lease. Hardware setup and interrupts belong to the bus; the IO runtime
+  // initializes it.
   class AdcProbe : public core::Module<AdcProbe, Event> {
    public:
-    AdcProbe(Platform& platform, I2cBus& i2c)
-        : platform_(platform), i2c_(i2c), adc_(I2cBus::device(i2c)) {}
+    AdcProbe(Platform& platform, I2cBus& i2c,
+             const daveos::hal::i2c::Device& device)
+        : platform_(platform), i2c_(i2c), adc_(device) {}
 
     static constexpr const char* name() { return "adc"; }
 

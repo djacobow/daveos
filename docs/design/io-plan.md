@@ -247,6 +247,25 @@ behavior and the HIL results are unchanged.
 - `io tree` and `io scan i2c1` are checked by hand on both boards and
   recorded in the commit.
 
+**Phase 2 outcome (2026-11-26).** See
+[generated code and runtime](../spec/io.md#generated-code-and-runtime).
+Deviations from the steps above:
+- **Generated code wires providers, not consumers.** The generator builds the
+  I2C controller and its device table and emits `k<Device><Port>` indexes.
+  `AdcProbe` and the display module still construct their drivers from those
+  handles, so `Mcp3425` and `Ssd1306` need no node interface yet. Generating
+  consumer drivers waits until a driver needs readiness or recovery
+  (phase 3).
+- **`io scan`/`io reset` move to phase 3** together with removing
+  `I2cModule`. Phase 2 adds `io tree` and `io stats`; `I2cModule` keeps the
+  scan/reset commands but no longer initializes buses.
+- **Board traits are named `board::io::<instance>Traits`,** because CMSIS
+  defines `I2C1` as a macro.
+- **Rate cross-check.** The description's rate is a template argument that
+  must equal the traits' TIMINGR-derived rate (a `static_assert`).
+- **Feature gate.** I2C1 is gated by an overlay on `i2c-adc`/`ssd1306`, so
+  builds without them never touch the peripheral.
+
 ## Phase 3: GPIO, readiness and bit-banged I2C
 
 **Goal.** Line classes, readiness generations and recovery, and the first

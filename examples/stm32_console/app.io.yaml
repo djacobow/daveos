@@ -1,7 +1,11 @@
-# STM32 console IO. Reproduces the I2C1 device table that
-# examples/stm32_console/i2c_probe.hpp still hard-codes (phase 2 generates it).
+# STM32 console IO. The build generates io.hpp (gen::Io) from this file; the
+# I2C1 controller and its device table come from here.
 schema: daveos-io/1
 include: [../../platform/stm32/nucleo/$board/board.io.yaml]
+headers: [application.h]   # app::Event and app::Platform for generated code
 devices:
   adc0: {compatible: microchip/mcp3425, bus: i2c1 @ 0x68, when: features has i2c-adc}
   oled: {compatible: solomon/ssd1306, bus: i2c1 @ 0x3c, when: features has ssd1306}
+overlays:
+  # I2C1 is only brought up when a feature uses it.
+  - set: {node: i2c1, when: features has i2c-adc or features has ssd1306}

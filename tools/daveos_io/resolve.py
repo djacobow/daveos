@@ -100,6 +100,7 @@ class Description:
     assignment: dict[str, object]
     nodes: dict[str, DeviceNode]
     removed: dict[str, Removed]
+    headers: list[str] = field(default_factory=list)   # C++ includes for generated code
 
 
 # ----- resolution ------------------------------------------------------------
@@ -126,6 +127,7 @@ class _Resolver:
         self.overlays: list[tuple[Mapping, Location]] = []
         self.components: dict[Path, Mapping] = {}
         self.top = Scope("", set())
+        self.headers: list[str] = []
 
     # files ---------------------------------------------------------------
     def read(self, path: Path) -> Mapping:
@@ -145,8 +147,8 @@ class _Resolver:
             return
         self.loaded.add(path)
         root = self.read(path)
-        known_keys(root, ("schema", "include", "variables", "devices", "instances",
-                          "overlays") + tuple(NOT_YET), "description")
+        known_keys(root, ("schema", "include", "headers", "variables", "devices",
+                          "instances", "overlays") + tuple(NOT_YET), "description")
         fmt = root.get("schema")
         if fmt is None or scalar(fmt).value != DESCRIPTION_FORMAT:
             raise error(root.location, f"a description starts with 'schema: {DESCRIPTION_FORMAT}'")
@@ -159,6 +161,12 @@ class _Resolver:
             if not target.is_file():
                 raise error(item.location, f"included file not found: {name}")
             self.description(target, chain + [(path, item.location)])
+        for item in sequence(root.get("headers")).items if "headers" in root else []:
+            name = scalar(item).value
+            if not re.match(r"[A-Za-z0-9_./-]+\.(h|hpp)$", name):
+                raise error(item.location, f"'{name}' is not a C++ header path")
+            if name not in self.headers:
+                self.headers.append(name)
         if "variables" in root:
             self.declare_variables(root.get("variables"))
         self.collect(root, path, self.top, [])
@@ -411,7 +419,7 @@ def resolve(root: Path | str, assignment: dict[str, object] | None = None) -> De
         nodes[path] = DeviceNode(path, compatible, pending.compatible_node, pending.entries,
                                  when, pending.when_node, pending.scope, pending.location)
     return Description(display(root_path), resolver.files, resolver.variables, assignment,
-                       nodes, removed)
+                       nodes, removed, resolver.headers)
 
 
 def parse_assignments(items: list[str]) -> dict[str, object]:

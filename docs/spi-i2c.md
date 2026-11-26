@@ -92,32 +92,23 @@ scheduler is running.
 Use `controller.device<0>()` after construction, or the static
 `ControllerType::bind<0>(controller)` when wiring references without accessing
 an unconstructed dependency. A handle remains borrowed: all controllers,
-registries, backends, clocks and callback targets must outlive their operations.
+backends, clocks and callback targets must outlive their operations.
 Quiesce interrupts before destroying any of them.
 
-```cpp
-enum class DeviceId { flash, display };
-hal::Registry<spi::Action, DeviceId::flash, DeviceId::display> devices{
-    std::array{spi1.device<0>(), spi2.device<0>()}};
-auto flash = devices.device<DeviceId::flash>();
-```
+Applications that use an [IO description](spec/io.md) get this wiring
+generated:
+- `gen::Io` holds one provider object per controller, with the device table
+  taken from the description.
+- `gen::k<Device><Port>` constants give each consumer its handle index.
+- The `io` runtime module validates every controller before any hardware
+  setup, initializes them in dependency order, and on failure rolls back the
+  ones already initialized and reports the failing node.
 
-Aliases are checked at compile time. Use `hal::BusRegistry` to validate all
-controllers before hardware setup and roll back partial initialization:
-
-```cpp
-enum class BusId { external, sensors };
-hal::BusRegistry buses{hal::bus<BusId::external>(spi1),
-                       hal::bus<BusId::sensors>(spi2)};
-auto status = buses.init();
-// On failure: buses.initialization_failure() provides the entry index/status.
-auto& external = buses.controller<BusId::external>();
-```
-
-Tables reject duplicate physical controller identities, duplicate SPI CS pins,
-and duplicate I2C addresses on one controller. Separate controllers can use the
-same I2C address. Initialization and registry wiring are task-context operations
-performed before transfers are allowed.
+The checker rejects duplicate pins, chip selects and I2C addresses before the
+build. Separate controllers can use the same I2C address. Hand-wired
+applications construct controllers and pass `device<Index>()` handles
+directly. Initialization and wiring are task-context operations performed
+before transfers are allowed.
 
 `hal::DaveOsClock` in `lib/hal/adapters/daveos.hpp` adapts scheduler timers. It can be
 constructed with a platform reference alone and bound to a scheduler during
@@ -319,8 +310,10 @@ Commands:
 `lib/hal/adapters/i2c_module.hpp` provides `hal::I2cModule<Event, Buses...>` over
 borrowed named bus adapters. The H563 composition passes only `I2C1`; adding
 another adapter includes it in both scan and stats without changing the command
-handlers. The module initializes the buses and reserves them for a scan,
-rolling back partial reservations on `busy`. ADC sampling holds a task-time
+handlers. The buses' owner initializes them first. In the console that is the
+generated `io` runtime, registered before this module. The module reserves the
+buses for a scan, rolling back partial reservations on `busy`. It is scheduled
+for removal at the end of IO phase 3, when `io scan/reset/stats` replace it. ADC sampling holds a task-time
 lease through the conversion and all HAL completions, so scanning cannot change
 the client sequence between transactions. `adc` is a separate module with only `sample`;
 it does not own interrupt routing or bus initialization.

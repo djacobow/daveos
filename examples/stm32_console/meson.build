@@ -17,20 +17,22 @@ sd_dma = 'sd-dma' in features
 file_ota = 'ota' in features and 'fatfs' in features
 components = {
   'i2c-bus': {
-    'deps': ['drivers_dep'], 'sources': ['irqs/i2c.cpp'],
+    'deps': ['drivers_dep', 'io_dep'], 'sources': ['irqs/i2c.cpp'],
     'include': ['i2c_probe.hpp'],
-    'members': ['I2cBus i2c1{platform};', 'I2cProbe i2c{i2c1};'],
-    'modules': ['i2c'],
+    # gen::Io comes from app.io.yaml (io.hpp); its runtime initializes I2C1
+    # before the i2c command module's startup-recovery check.
+    'members': ['gen::Io io{platform};', 'I2cProbe i2c{io.i2c1};'],
+    'modules': ['io.runtime', 'i2c'],
   },
   'i2c-adc': {
     'include': ['adc_probe.hpp'],
-    'members': ['AdcProbe adc{platform, i2c1};'],
+    'members': ['AdcProbe adc{platform, io.i2c1, I2cBus::device<gen::kAdc0Bus>(io.i2c1)};'],
     'modules': ['adc'],
   },
   'ssd1306': {
     'include': ['display.hpp', 'debug_display.hpp'],
     'deps': ['util_dep'],
-    'members': ['Display display{i2c1, I2cBus::device<1>(i2c1)};',
+    'members': ['Display display{io.i2c1, I2cBus::device<gen::kOledBus>(io.i2c1)};',
                 'DebugDisplay debug_display{platform, display, daveos::build::kApplicationVersion, {nullptr, DebugDisplayLine}};'],
     'modules': ['display', 'debug_display'],
   },
@@ -170,12 +172,13 @@ build_config.set('FEATURES',
 configure_file(input: 'build-config.json.in', output: 'build-config.json',
   configuration: build_config)
 
-# IO description check (phase 1 of docs/design/io-plan.md): a bad description
-# fails the build. Outputs sit beside the firmware; io.svg needs Graphviz.
+# IO description check and generation (docs/spec/io.md): a bad description
+# fails the build; io.hpp holds gen::Io. Outputs sit beside the firmware;
+# io.svg needs Graphviz.
 io_chip = {'h563': 'stm32h5', 'h755': 'stm32h7'}[board]
 io_outputs = custom_target('io-check',
   input: ['app.io.yaml', 'io.lock'],
-  output: ['io_report.txt', 'io.dot', 'io.mmd'],
+  output: ['io_report.txt', 'io.dot', 'io.mmd', 'io.hpp'],
   depfile: 'io.d',
   command: [python, files('../../tools/io_check.py'), 'check', '@INPUT0@',
     '--bindings', meson.project_source_root() / 'platform/stm32/bus',
@@ -183,7 +186,8 @@ io_outputs = custom_target('io-check',
     meson.project_source_root() / 'lib/drivers',
     '--set', 'board=' + board, '--set', 'features=' + ','.join(features),
     '--lock', '@INPUT1@', '--report', '@OUTPUT0@', '--dot', '@OUTPUT1@',
-    '--mermaid', '@OUTPUT2@', '--depfile', '@DEPFILE@'],
+    '--mermaid', '@OUTPUT2@', '--cpp', '@OUTPUT3@', '--namespace', 'app',
+    '--depfile', '@DEPFILE@'],
   build_by_default: true)
 graphviz = find_program('dot', required: false)
 if graphviz.found()
@@ -191,7 +195,7 @@ if graphviz.found()
     command: [graphviz, '-Tsvg', '@INPUT@', '-o', '@OUTPUT@'], build_by_default: true)
 endif
 
-firmware = executable('stm32-console', ['appmain.cpp'] + component_sources,
+firmware = executable('stm32-console', ['appmain.cpp', io_outputs[3]] + component_sources,
   dependencies: component_deps, name_suffix: 'elf',
   # libstdc++ assertion reporting pulls in allocating stdio on this toolchain.
   override_options: ['b_ndebug=true'],

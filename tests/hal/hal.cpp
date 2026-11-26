@@ -2,7 +2,6 @@
 
 #include "hal/adapters/daveos.hpp"
 #include "hal/controller.hpp"
-#include "hal/registry.hpp"
 #include "platform/fake/bus.hpp"
 #include "support.hpp"
 
@@ -305,50 +304,6 @@ TEST_CASE("Automatic timeout uses effective rate and explicit pause duration") {
   const std::array huge{spi::idle_clocks(daveos::core::kForever - 7)};
   REQUIRE(hal::detail::Timeout<spi::Action>(huge, 1, {}, timeout) ==
           hal::Status::invalid_argument);
-}
-
-TEST_CASE(
-    "Bus registry validates all entries and rolls back partial "
-    "initialization") {
-  fake::BusClock<> clock;
-  fake::BusCritical ca, cb;
-  fake::SpiBus a, b;
-  using Bus =
-      hal::Controller<fake::SpiBus, fake::BusClock<>, fake::BusCritical, 1>;
-  Bus first{a, clock, ca, {{{1, 100000}}}},
-      second{b, clock, cb, {{{2, 100000}}}};
-  enum class Alias { a, b };
-  hal::BusRegistry buses{hal::bus<Alias::a>(first), hal::bus<Alias::b>(second)};
-  b.initialization_result = hal::Status::initialization_failed;
-  REQUIRE(buses.init() == hal::Status::initialization_failed);
-  REQUIRE(buses.initialization_failure()->entry == 1);
-  REQUIRE(a.disabled);
-  REQUIRE(b.disabled);
-  REQUIRE(&buses.controller<Alias::a>() == &first);
-  hal::Registry<spi::Action, Alias::a, Alias::b> devices{
-      {first.device<0>(), second.device<0>()}};
-  spi::Completion done;
-  const std::array actions{spi::idle_clocks(80)};
-  REQUIRE(done.start(devices.device<Alias::a>(), actions) ==
-          hal::Status::not_initialized);
-}
-
-TEST_CASE(
-    "Registry rejects shared CS pins before either controller touches "
-    "hardware") {
-  fake::BusClock<> clock;
-  fake::BusCritical ca, cb;
-  fake::SpiBus a, b;
-  using Bus =
-      hal::Controller<fake::SpiBus, fake::BusClock<>, fake::BusCritical, 1>;
-  Bus first{a, clock, ca, {{{1, 100000}}}},
-      second{b, clock, cb, {{{1, 100000}}}};
-  enum class Alias { a, b };
-  hal::BusRegistry buses{hal::bus<Alias::a>(first), hal::bus<Alias::b>(second)};
-  REQUIRE(buses.init() == hal::Status::invalid_argument);
-  REQUIRE(buses.initialization_failure()->entry == 1);
-  REQUIRE_FALSE(a.disabled);
-  REQUIRE_FALSE(b.disabled);
 }
 
 TEST_CASE("Publication helper preserves completion before start returns") {

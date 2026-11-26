@@ -1,0 +1,8 @@
+# Host test description: generated into io.hpp (namespace testing_io::gen).
+schema: daveos-io/1
+headers: [io_types.hpp]
+devices:
+  mcu: {compatible: test/mcu}
+  bus: {compatible: test/fake-i2c, instance: I2C1, rate: 400 kHz}
+  adc0: {compatible: microchip/mcp3425, bus: bus @ 0x68}
+  oled: {compatible: solomon/ssd1306, bus: bus @ 0x3c}

@@ -194,7 +194,7 @@ board, bootloader, logging and the resolved feature list. The HIL fixtures read
 it, and copy it into `build/hil/manifest.json` with each run.
 
 It also checks its IO description (`examples/stm32_console/app.io.yaml`) on
-every build and writes `io_report.txt`, `io.dot`, `io.mmd` and, when Graphviz
+every build, generates `io.hpp` (the I2C wiring), and writes `io_report.txt`, `io.dot`, `io.mmd` and, when Graphviz
 is installed, `io.svg` beside the firmware. A description error fails the
 build. See the [IO description specification](spec/io.md).
 

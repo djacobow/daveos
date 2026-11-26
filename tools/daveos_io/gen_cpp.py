@@ -1,0 +1,156 @@
+"""C++ generation from a checked model (io.hpp).
+
+Following fundamentals F5, the output holds declarations and constant data
+only (no function bodies):
+
+    namespace <ns>::gen {
+      inline constexpr std::size_t kAdc0Bus = 0;          // consumer indexes
+      inline constexpr std::array<daveos::io::NodeInfo, 5> kNodes{...};
+      struct Io {                                          // an aggregate
+        using I2c1 = <driver type>;
+        Platform& platform;
+        I2c1 i2c1{<driver init>};                          // provider-first
+        daveos::io::Runtime<Event, I2c1> runtime{"io", kNodes, i2c1};
+      };
+    }
+
+An application holds `gen::Io io{platform};` and registers `io.runtime`.
+Members exist only for nodes whose binding names a driver with an `init`
+template; `Event` and `Platform` resolve in the application's namespace.
+
+Driver templates substitute:
+    $property     the node's property as a C++ literal (quantities as integers
+                  in SI units, e.g. 80 kHz -> 80000; symbols as written)
+    $port.count   number of consumers attached to a provided port
+    $port.table   their attachment keys in index order, e.g. {0x68}, {0x3c}
+    $path         the node path as a string literal
+"""
+from __future__ import annotations
+
+from fractions import Fraction
+import re
+
+from .diagnostics import error
+from .model import Model
+from .provenance import header, inputs
+from .units import Quantity
+
+_TEMPLATE = re.compile(r"\$([a-z_][a-z0-9_]*)(?:\.([a-z_]+))?")
+
+
+def camel(path: str) -> str:
+    return "".join(part[:1].upper() + part[1:] for part in re.split(r"[._]", path) if part)
+
+
+def identifier(path: str) -> str:
+    return path.replace(".", "_")
+
+
+def literal(value, location) -> str:
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, int):
+        return str(value)
+    if isinstance(value, Fraction):
+        if value.denominator != 1:
+            raise error(location, f"{value} is not an integer; C++ templates need integers")
+        return str(value.numerator)
+    if isinstance(value, Quantity):
+        if value.value.denominator != 1:
+            raise error(location, f"{float(value.value):g} (SI) is not an integer; express "
+                        "the property so its SI value is whole")
+        return str(value.value.numerator)
+    return str(value)
+
+
+def attachments(model: Model, node: str, port: str) -> list[tuple[str, str, object]]:
+    """(consumer path, consumer port, key value) in index order: consumer init order."""
+    result = []
+    for path in model.order:
+        for connection in model.devices[path].connections.values():
+            provider = connection.provider
+            if provider and provider.node == node and provider.port == port:
+                interface = model.interfaces[model.devices[node].binding.provides[port].interface]
+                key = connection.attachment.get(interface.key) if interface.key else None
+                result.append((path, connection.port, key))
+    return result
+
+
+def _key(value) -> str:
+    if isinstance(value, int) and not isinstance(value, bool):
+        return f"{{0x{value:02x}}}"
+    return "{" + str(value) + "}"
+
+
+def substitute(model: Model, path: str, template: str) -> str:
+    device = model.devices[path]
+    location = device.binding.driver.location
+
+    def replace(match: re.Match) -> str:
+        name, attribute = match.group(1), match.group(2)
+        if attribute is None:
+            if name == "path":
+                return '"' + path + '"'
+            return literal(device.properties[name], location)
+        if name not in device.binding.provides:
+            raise error(location, f"driver template names unknown port '{name}'")
+        users = attachments(model, path, name)
+        if attribute == "count":
+            if not users:
+                raise error(device.node.location, f"'{path}.{name}' has no attached devices, "
+                            "but its driver needs at least one; gate the node with when:")
+            return str(len(users))
+        return ", ".join(_key(key) for _, _, key in users)
+
+    return _TEMPLATE.sub(replace, template)
+
+
+def generate(model: Model, ids: dict[str, int], namespace: str, lock_path: str | None) -> str:
+    members = [path for path in model.order
+               if model.devices[path].binding.driver is not None
+               and model.devices[path].binding.driver.init is not None]
+    used = inputs(model) + ([lock_path] if lock_path else [])
+    out = [header("cpp", sorted(used), "//"), "#pragma once\n\n",
+           "#include <array>\n#include <cstddef>\n\n",
+           '#include "io/runtime.hpp"\n']
+    includes: list[str] = []
+    for path in members:
+        driver = model.devices[path].binding.driver
+        for name in [driver.header] + driver.includes:
+            if name not in includes:
+                includes.append(name)
+    for name in model.description.headers + includes:
+        out.append(f'#include "{name}"\n')
+    out.append(f"\nnamespace {namespace}::gen {{\n\n")
+    out.append("  // Device index of each consumer on its provider (attachment order).\n")
+    for path in members:
+        for port in model.devices[path].binding.provides:
+            for index, (consumer, consumer_port, key) in enumerate(attachments(model, path, port)):
+                shown = f" @ 0x{key:02x}" if isinstance(key, int) else ""
+                out.append(f"  inline constexpr std::size_t k{camel(consumer)}"
+                           f"{camel(consumer_port)} = {index};  // {path}.{port}{shown}\n")
+    out.append("\n  // Every node present in this build, in init order.\n")
+    out.append(f"  inline constexpr std::array<daveos::io::NodeInfo, {len(model.order)}> "
+               "kNodes{{\n")
+    for path in model.order:
+        device = model.devices[path]
+        member = str(members.index(path)) if path in members else \
+            "daveos::io::NodeInfo::kNoMember"
+        out.append(f'      {{"{path}", "{device.compatible}", {ids.get(path, 0)}, {member}}},\n')
+    out.append("  }};\n\n")
+    out.append("  // Hold one in the application (`gen::Io io{platform};`) and register\n"
+               "  // `io.runtime`. Members are declared provider-first.\n")
+    out.append("  struct Io {\n")
+    for path in members:
+        out.append(f"    using {camel(path)} = "
+                   f"{substitute(model, path, model.devices[path].binding.driver.type)};\n")
+    out.append("\n    Platform& platform;\n")
+    for path in members:
+        init = substitute(model, path, model.devices[path].binding.driver.init)
+        out.append(f"    {camel(path)} {identifier(path)}{init};\n")
+    types = "".join(f", {camel(path)}" for path in members)
+    names = "".join(f", {identifier(path)}" for path in members)
+    out.append(f"    daveos::io::Runtime<Event{types}> runtime{{\"io\", kNodes{names}}};\n")
+    out.append("  };\n\n")
+    out.append(f"}}  // namespace {namespace}::gen\n")
+    return "".join(out)

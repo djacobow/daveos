@@ -14,6 +14,7 @@ and command source. Stop at the level your application needs.
 2. [Logging and commands](docs/02-logging-and-commands.md): add subscribers and command sources independently.
 3. [A hardware console](docs/03-hardware-console.md): use a device starter and the configured Nucleo support.
 4. [Custom components](docs/04-custom-components.md): add your own transport, board, or application wiring.
+5. [IO descriptions](docs/05-io.md): describe buses and chips, and let the build check and wire them.
 
 ## Build and try
 

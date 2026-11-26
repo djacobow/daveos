@@ -2,6 +2,8 @@
 # match platform/stm32/nucleo/h563 board code and docs/spi-i2c.md; board
 # wrapper types keep the TIMINGR and clock selection.
 schema: daveos-io/1
+# C++ traits for I2C1 (pins, clocks, TIMINGR) used by generated code.
+headers: [platform/stm32/nucleo/i2c1.hpp]
 devices:
   mcu: {compatible: st/stm32h563zi}
   # Arduino-header I2C (D15 SCL / D14 SDA), HSI 64 MHz, TIMINGR 0xf0421317.

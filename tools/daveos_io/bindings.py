@@ -154,6 +154,8 @@ class Driver:
     header: str
     dependency: str | None
     location: Location
+    init: str | None = None              # brace-initializer template for generated members
+    includes: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -265,16 +267,28 @@ def load_binding_text(text: str, shown: str, first_line: int,
     if not _COMPATIBLE.match(compatible):
         raise error(compatible_node.location, f"compatible '{compatible}' must look like "
                     "vendor/part (lowercase)")
+    properties = _specs(root.get("properties"))
     description = scalar(root.get("description")).value if "description" in root else ""
     driver = None
     if "driver" in root:
         body = mapping(root.get("driver"), "driver")
-        known_keys(body, ("type", "header", "dependency"), "driver")
+        known_keys(body, ("type", "header", "dependency", "init", "includes"), "driver")
         header_name = scalar(body.get("header")).value if "header" in body else header
         driver = Driver(scalar(_need(body, "type")).value, header_name,
                         scalar(body.get("dependency")).value if "dependency" in body else None,
                         body.location)
-    properties = _specs(root.get("properties"))
+        if "init" in body:
+            driver.init = scalar(body.get("init")).value
+        if "includes" in body:
+            driver.includes = [scalar(item).value for item in sequence(body.get("includes")).items]
+        for template in (driver.type, driver.init or ""):
+            for match in re.finditer(r"\$([a-z_][a-z0-9_]*)(?:\.([a-z_]+))?", template):
+                name, attribute = match.group(1), match.group(2)
+                if attribute is None and name not in properties and name not in ("path",):
+                    raise error(body.location, f"driver template uses unknown property '${name}'")
+                if attribute is not None and attribute not in ("count", "table"):
+                    raise error(body.location, f"driver template '${name}.{attribute}': use "
+                                ".count or .table")
     consumes = {name.value: _consumed(name, node, interfaces, properties)
                 for name, node in mapping(root.get("consumes") or Mapping(root.location)).entries}
     provides = {name.value: _provided(name, node, interfaces, properties)

@@ -13,11 +13,14 @@ namespace daveos::hal {
 
 
   // Optional DaveOS command adapter over application-owned named buses.
-  // Each bus supplies name(), init(scheduler), deinit(), acquire()/release(),
-  // probe(address, callback, timeout), reset(callback, timeout), needs_reset(),
-  // and statistics(). A task-time lease excludes other clients throughout
-  // their transaction sequences. Probes never mutate configured addresses.
-  // Startup recovery is deferred until task dispatch. Constructors are passive.
+  // Each bus supplies name(), acquire()/release(), probe(address, callback,
+  // timeout), reset(callback, timeout), needs_reset(), and statistics(). The
+  // buses' owner initializes them before this module's stage1 (the IO
+  // runtime, registered earlier). A task-time lease excludes other clients
+  // throughout their transaction sequences. Probes never mutate configured
+  // addresses. Startup recovery is deferred until task dispatch.
+  // Constructors are passive. Scheduled for removal at the end of IO phase 3,
+  // when `io scan/reset/stats` replace these commands.
   template <typename Event, typename... Buses>
   class I2cModule : public core::Module<I2cModule<Event, Buses...>, Event> {
     static_assert(sizeof...(Buses) > 0);
@@ -52,17 +55,6 @@ namespace daveos::hal {
     core::Status init(core::InitStage stage) {
       if (stage != core::InitStage::stage1) {
         return core::Status::ok;
-      }
-      for (std::size_t index = 0; index < kBusCount; ++index) {
-        auto status = Status::ok;
-        Visit(index, [&](auto& bus) { status = bus.init(this->scheduler()); });
-        if (status != Status::ok) {
-          for (std::size_t initialized = 0; initialized <= index;
-               ++initialized) {
-            Visit(initialized, [](auto& bus) { bus.deinit(); });
-          }
-          return core::Status::initialization_failed;
-        }
       }
       bool recover = false;
       std::apply(

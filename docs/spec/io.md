@@ -16,10 +16,10 @@ changes, and link to it rather than duplicating requirements.
 
 This specification states what is implemented. The rationale and the full
 target design are in [the IO design](../design/io.md), and the remaining work
-is in [the implementation plan](../design/io-plan.md). Phase 1 (this
-document) checks descriptions only. Nothing is generated into firmware yet:
-the STM32 console's I2C table is still written by hand, and a test keeps it
-equal to the description.
+is in [the implementation plan](../design/io-plan.md). Phases 1 and 2 are
+implemented. Descriptions are checked on every build, and the STM32 console's
+I2C controller, its device table and the device indexes its modules use are
+generated from the description.
 
 ## Contents
 
@@ -33,6 +33,7 @@ equal to the description.
 - [Checks](#checks)
 - [Stable identities](#stable-identities)
 - [Checker and outputs](#checker-and-outputs)
+- [Generated code and runtime](#generated-code-and-runtime)
 - [Not yet implemented](#not-yet-implemented)
 
 ## Files
@@ -154,7 +155,7 @@ compatible: microchip/mcp3425
 | --- | --- |
 | `compatible` | `vendor/part`, lowercase. A comma would split the value inside YAML flow mappings, so it is not used. |
 | `description` | Text |
-| `driver` | `{type, dependency?, header?}`; `header` defaults to the containing file's include path (relative to `lib/`, otherwise the repository) |
+| `driver` | `{type, init?, header?, includes?, dependency?}`. `header` defaults to the containing file's include path (relative to `lib/`, otherwise the repository). `type` and `init` are C++ templates for [generated members](#generated-code-and-runtime). |
 | `properties` | Property specs |
 | `consumes` | Ports: `interface`, `optional` (+ `without: [features]`), `shared` (shared_read only), `span` (I2C only, default 1), `attachment` (narrowing `min`/`max`/`enum`/`default` of interface fields), `requires` |
 | `provides` | Ports: `interface`, `count` (an int expression that may use `$properties`) or `names` (pin lists such as `PA0-PA15`), `capabilities` (values may use `$properties`) |
@@ -164,6 +165,9 @@ compatible: microchip/mcp3425
 
 A description starts with `schema: daveos-io/1` and may contain:
 
+- **`headers`:** C++ headers the generated code includes, such as board traits
+  (`platform/stm32/nucleo/i2c1.hpp`) or the application's `Event` and
+  `Platform` types (`application.h`).
 - **`include`:** paths relative to the including file. They are loaded
   depth-first, each once, and cycles are errors that show the include chain.
   A path may contain `$name` for a scalar build variable, for example
@@ -278,13 +282,80 @@ python3 tools/io_check.py list-bindings --bindings platform/stm32/bus lib/driver
 - `io.svg` is rendered from `io.dot` when Graphviz's `dot` is installed.
 - Outputs are written beside the firmware in
   `<build>/examples/stm32_console/`.
-- Host builds run the checker's tests in the `io_check` unit suite.
+- The same target writes `io.hpp`, which the firmware compiles.
+- Host builds run the checker's tests in the `io_check` unit suite. The `io`
+  suite generates `tests/io/app.io.yaml` into a header with a fake provider,
+  then compiles and runs it.
+
+## Generated code and runtime
+
+`check --cpp io.hpp --namespace app` writes one header. Following F5, it
+holds declarations and constant data only, with no function bodies:
+
+```cpp
+namespace app::gen {
+  inline constexpr std::size_t kAdc0Bus = 0;   // i2c1.i2c @ 0x68
+  inline constexpr std::size_t kOledBus = 1;   // i2c1.i2c @ 0x3c
+  inline constexpr std::array<daveos::io::NodeInfo, 5> kNodes{...};
+  struct Io {
+    using I2c1 = daveos::platform::stm32::I2cController<Event, Platform,
+                                                         board::io::I2C1Traits, 80000, 2>;
+    Platform& platform;
+    I2c1 i2c1{platform, {{{0x68}, {0x3c}}}};
+    daveos::io::Runtime<Event, I2c1> runtime{"io", kNodes, i2c1};
+  };
+}
+```
+
+- **Members.** A node gets a member only if its binding names a driver with
+  an `init` template. Members are declared in provider-first order, so each
+  initializer names only earlier members.
+- **Templates.** `driver.type` and `driver.init` substitute `$property` (a C++
+  literal: quantities become integers in SI units, so `80 kHz` becomes
+  `80000`), `$port.count` (the number of attached consumers, at least one),
+  `$port.table` (their attachment keys in index order) and `$path`. `Event`
+  and `Platform` resolve in the application namespace.
+- **Device indexes.** `k<Consumer><Port>` is the consumer's index on its
+  provider, in consumer init order. App code passes it to the provider's
+  `device<Index>()`.
+- **`kNodes`** lists every present node in init order, with its lock ID and
+  member index (`NodeInfo::kNoMember` for nodes without a C++ object, such
+  as the MCU).
+- **The application** holds `gen::Io io{platform};` and registers
+  `io.runtime` before any module that uses the providers.
+
+**`daveos::io::Runtime`** (`lib/io/runtime.hpp`, Meson dependency
+`daveos-io`) is a scheduler module named `io`:
+- **Init.** At stage 1 it calls `validate()` on every member, then
+  `init(scheduler)` (or `init()`) in member order. Every hook is optional. The
+  first failure deinitializes the members already initialized, in reverse
+  order. It logs the failing node, keeps the failure
+  (`initialization_failure()`), and fails initialization.
+- **Commands:**
+  - `io tree` lists every node with init index, lock ID, path, compatible and
+    health (`ready`, `faulted` from the member's `faulted()`, `down`, or `-`
+    for nodes without a member);
+  - `io stats` prints transfer counters for members with `statistics()`.
+
+**STM32 I2C** (`st/stm32-i2c`) generates
+`platform/stm32/bus/i2c_controller.hpp`'s `I2cController`:
+- It is parameterized by board traits `board::io::<instance>Traits`, from a
+  header the board description lists (`I2C1Traits` in
+  `platform/stm32/nucleo/i2c1.hpp`; the plain `I2C1` is a CMSIS macro). The
+  traits hold the peripheral, IRQs, pin setup, recovery pins, TIMINGR and its
+  effective rate.
+- It `static_assert`s that the description's rate equals the traits' rate.
+- The console routes I2C1's IRQs to `components.io.i2c1`. The `i2c` command
+  module stays until IO phase 3, but no longer initializes buses.
 
 ## Not yet implemented
 
 The following are designed in [io.md](../design/io.md) but not implemented,
 and no current check enforces them:
-- **Generation:** generated C++ composition (phase 2).
+- **Generated consumers:** drivers are still constructed by application
+  modules from generated device handles.
+- **Bus commands:** `io scan`/`io reset`, which replace the `i2c` commands
+  (phase 3).
 - **GPIO line classes and check 8** (phase 3).
 - **Runtime presence (check 9):** enumerating runtime variants.
 - **Signals:** checks 10 and 11, signals, groups, `io.json` and its model

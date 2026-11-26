@@ -25,6 +25,12 @@ def bindings_for(board):
     return [ROOT / "platform/stm32/bus", ROOT / "platform" / CHIPS[board], ROOT / "lib/drivers"]
 
 
+def with_device(text, line):
+    """The description with one more device, placed first under devices:."""
+    assert "\ndevices:\n" in text
+    return text.replace("\ndevices:\n", f"\ndevices:\n  {line}\n", 1)
+
+
 def run(*args):
     stdout, stderr = io.StringIO(), io.StringIO()
     with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
@@ -45,22 +51,31 @@ class ConsoleDescriptions(unittest.TestCase):
                     for feature, node in expected.items():
                         self.assertEqual(node in model.devices, feature in features)
 
-    def test_matches_the_hand_written_i2c_table(self):
-        """Until phase 2 generates it, the C++ device table must equal the description."""
-        source = (ROOT / "examples/stm32_console/i2c_probe.hpp").read_text()
-        table = re.search(r"bus_\(backend_, clock_, critical_, \{\{(.*?)\}\}\)", source)
-        self.assertIsNotNone(table, "I2C table not found in i2c_probe.hpp")
-        hand_written = [int(value, 16) for value in re.findall(r"0x[0-9a-fA-F]+", table.group(1))]
-        interfaces = load_interfaces()
+    def test_generated_header(self):
+        """io.hpp gives I2C1 the described table and each module its index."""
         for board in CHIPS:
             with self.subTest(board):
-                model = build(resolve(APP, {"board": board, "features": ["i2c-adc", "ssd1306"]}),
-                              discover(bindings_for(board), interfaces), interfaces)
-                described = [connection.attachment["address"]
-                             for path in model.order
-                             for connection in model.devices[path].connections.values()
-                             if connection.provider and connection.provider.node == "i2c1"]
-                self.assertEqual(described, hand_written)
+                output = WORK / f"io_{board}.hpp"
+                WORK.mkdir(parents=True, exist_ok=True)
+                code, _, stderr = run("check", APP, "--bindings", *bindings_for(board),
+                                      "--set", f"board={board}",
+                                      "--set", "features=i2c-adc,ssd1306", "--lock", LOCK,
+                                      "--cpp", output)
+                self.assertEqual(code, 0, stderr)
+                text = output.read_text()
+                self.assertIn("board::io::I2C1Traits, 80000, 2>;", text)
+                self.assertIn("I2c1 i2c1{platform, {{{0x68}, {0x3c}}}};", text)
+                self.assertIn("inline constexpr std::size_t kAdc0Bus = 0;", text)
+                self.assertIn("inline constexpr std::size_t kOledBus = 1;", text)
+                self.assertIn('#include "platform/stm32/nucleo/i2c1.hpp"', text)
+
+    def test_i2c1_only_with_an_i2c_feature(self):
+        interfaces = load_interfaces()
+        model = build(resolve(APP, {"board": "h563", "features": ["uart"]}),
+                      discover(bindings_for("h563"), interfaces), interfaces)
+        self.assertNotIn("i2c1", model.devices)
+        self.assertIn("features has i2c-adc or features has ssd1306",
+                      model.description.removed["i2c1"].reason)
 
     def test_lock_covers_both_boards(self):
         for board in CHIPS:
@@ -113,24 +128,24 @@ class CommandLine(unittest.TestCase):
         self.assertEqual((WORK / "io_report.txt").stat().st_mtime_ns, before)
 
     def test_bad_description_fails_without_outputs(self):
-        text = APP.read_text() + "  dup: {compatible: microchip/mcp3425, bus: i2c1 @ 0x68}\n"
+        text = with_device(APP.read_text(), "dup: {compatible: microchip/mcp3425, bus: i2c1 @ 0x68}")
         bad = WORK / "app.io.yaml"
         bad.write_text(text)  # build/io_check_cli is two levels below the root, like APP
         code, _, stderr = self.outputs(bad)
         self.assertEqual(code, 1)
-        self.assertIn("app.io.yaml:8:45: error: I2C address 0x68 on 'i2c1.i2c' overlaps 'adc0'",
-                      stderr)
+        self.assertRegex(stderr, r"app\.io\.yaml:\d+:\d+: error: I2C address 0x68 on "
+                         r"'i2c1\.i2c' overlaps 'dup'")
         self.assertIn("1 error", stderr)
         self.assertFalse((WORK / "io_report.txt").exists())
 
     def test_new_node_needs_lock_update(self):
         lock = WORK / "io.lock"
         shutil.copy(LOCK, lock)
-        text = APP.read_text() + "  extra: {compatible: microchip/mcp3425, bus: i2c1 @ 0x69}\n"
+        text = with_device(APP.read_text(), "extra: {compatible: microchip/mcp3425, bus: i2c1 @ 0x69}")
         description = WORK / "app.io.yaml"
         description.write_text(text)
         args = ("check", description, "--bindings", *bindings_for("h563"), "--set", "board=h563",
-                "--set", "features=", "--lock", lock)
+                "--set", "features=i2c-adc", "--lock", lock)
         code, _, stderr = run(*args)
         self.assertEqual(code, 1)
         self.assertIn("node 'extra' (new) has no ID", stderr)
