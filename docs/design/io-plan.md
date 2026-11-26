@@ -69,8 +69,8 @@ builds and fails with compiler-style errors. No C++ is generated yet.
 **Layout.**
 
 ```
-tools/io/                     # Python package, standard library only
-  __main__.py                 # `python3 -m tools.io check|report|list-bindings`
+tools/daveos_io/              # Python package, standard library only (not `io`: avoids shadowing the stdlib module)
+  cli.py                      # entry point, run as `python3 tools/io_check.py check|report|list-bindings`
   yaml_strict.py              # strict-subset parser with locations
   diagnostics.py              # Diagnostic(file, line, col, message, notes)
   units.py                    # quantities, dimensions, exact rationals
@@ -108,8 +108,8 @@ tests/io_check/               # pytest: good/bad description pairs, golden error
    - Discovery from the directories of the selected Meson dependencies.
      Duplicate compatibles are an error.
 4. **First bindings and MCU resource tables.**
-   - `platform/stm32/bus/i2c.io.yaml` (`st,stm32-i2c`) and `spi.io.yaml`
-     (`st,stm32-spi`).
+   - `platform/stm32/bus/i2c.io.yaml` (`st/stm32-i2c`) and `spi.io.yaml`
+     (`st/stm32-spi`).
    - `lib/drivers/mcp3425.io.yaml` and `lib/drivers/ssd1306.io.yaml`.
    - `platform/stm32h5/stm32h563zi.io.yaml` and
      `platform/stm32h7/stm32h755zi.io.yaml`: valid pin names and peripheral
@@ -191,7 +191,7 @@ behavior and the HIL results are unchanged.
    - Driver behavior must not change. `tests/mcp3425` and `tests/ssd1306`
      keep every existing case, with only construction code adapted.
 4. **Generator.**
-   - `tools/io gen-cpp` reads only the IR and emits `io_config.hpp` (configs,
+   - `daveos_io gen-cpp` reads only the IR and emits `io_config.hpp` (configs,
      topology tables, init order) and `io_composition.hpp` (the `gen::Io`
      aggregate).
    - Golden-file tests for the generated text.
@@ -244,7 +244,7 @@ bridge provider, validated on hardware without rewiring.
    - A fake deferred expander (latency and failure injection) for host
      tests.
 3. **Binding and check 8.**
-   - `platform/stm32/gpio.io.yaml` (`st,stm32-gpio`, immediate,
+   - `platform/stm32/gpio.io.yaml` (`st/stm32-gpio`, immediate,
      switchable).
    - Check 8 with golden cases, for example a chip select on a deferred pin.
 4. **Readiness generations and recovery.**
@@ -345,7 +345,7 @@ expander is wired up. It needs phase 3's `gpio::Pin` and readiness work.
    pipelines.
 6. **Signal IDs in `io.lock`, `io.json` and the model package.**
    - `io.json` follows `lib/io/schema/model.schema.json`.
-   - The Python package `daveos_io.model` (under `tools/io/model.py`) loads
+   - The Python package `daveos_io.model` (`tools/daveos_io/model.py`) loads
      it into typed dataclasses.
    - A round-trip test covers both.
 7. **Console.** `io read <signal>`, `io write <signal> <value>`,
@@ -379,7 +379,7 @@ the same drivers.
 2. **Protocol codec.**
    - `lib/io/remote/protocol.h`: frames, CRC32, operations and the reserved
      security fields (D3).
-   - A Python reference encoder in `tools/io/remote.py` for cross-checks and
+   - A Python reference encoder in `tools/daveos_io/remote.py` for cross-checks and
      host tooling.
    - Tests: round trips, malformed frames, nonzero reserved fields rejected
      with `unsupported`, and table-driven fuzz cases.

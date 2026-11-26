@@ -195,19 +195,19 @@ include:
 
 devices:
   i2c1:                              # node label: unique, [a-z][a-z0-9_]*
-    compatible: st,stm32-i2c
+    compatible: st/stm32-i2c
     instance: I2C1                   # checked against the MCU resource table
     pins: {scl: PB8, sda: PB9}
     rate: 100 kHz
     recovery: true                   # supplies bus-clear GPIO hooks
 
   adc0:
-    compatible: microchip,mcp3425
+    compatible: microchip/mcp3425
     bus: i2c1 @ 0x68                 # consumed port "bus": i2c, address 0x68
     gain: 1
 
   oled:
-    compatible: solomon,ssd1306
+    compatible: solomon/ssd1306
     bus: i2c1 @ 0x3c
     size: 128x64
 ```
@@ -217,6 +217,10 @@ The `<port>: <provider> @ <attachment>` form is shorthand. The long form is:
 ```yaml
     bus: {from: i2c1, address: 0x68}
 ```
+
+A compatible is written `vendor/part`, not Zephyr's `vendor,part`. A comma
+would end the value inside a flow mapping (`{compatible: microchip,mcp3425,
+...}` splits at the comma), so every compact device line would need quotes.
 
 The attachment schema (`address` for I2C; `cs`, `mode` and `rate` for SPI)
 comes from the interface definition. A provider that offers several ports of
@@ -253,16 +257,17 @@ params:
   irq: {interface: gpio-in, optional: true}
 
 devices:
-  exp:   {compatible: nxp,nca9555,   bus: $bus @ 0x20, irq: $irq}
-  adc_a: {compatible: ti,ads7138,    bus: $bus @ 0x10}
-  rh:    {compatible: ti,hdc3020,    bus: $bus @ 0x44}
-  baro:  {compatible: st,lps22hh,    bus: $bus @ 0x5c}
+  exp:   {compatible: nxp/nca9555,   bus: $bus @ 0x20, irq: $irq}
+  adc_a: {compatible: ti/ads7138,    bus: $bus @ 0x10}
+  rh:    {compatible: ti/hdc3020,    bus: $bus @ 0x44}
+  baro:  {compatible: st/lps22hh,    bus: $bus @ 0x5c}
 
 signals:
   h2a_diff_press_Pa:
     from: adc_a.ch[0]
     unit: Pa
-    convert: [sdp816_pa: {vdd: 3.1448 V, scale: 133 Pa, range: [-125 Pa, 125 Pa]}]
+    convert:
+      - sdp816_pa: {vdd: 3.1448 V, scale: 133 Pa, range: [-125 Pa, 125 Pa]}
 ```
 
 Using a component:
@@ -291,7 +296,7 @@ overlays:
                                          # or the check fails
   - replace:
       node: sam.baro
-      with: {compatible: st,lps22df, bus: $bus @ 0x5c}
+      with: {compatible: st/lps22df, bus: $bus @ 0x5c}
   - set:    {signal: sam.h2a_diff_press_Pa, filter: {ewma: {alpha: 1/8}}}
 ```
 
@@ -318,7 +323,7 @@ variables:
 
 devices:
   heater_dac:
-    compatible: microchip,mcp4728
+    compatible: microchip/mcp4728
     bus: i2c2 @ 0x60
     when: board_rev >= b and zone == north
 ```
@@ -337,7 +342,7 @@ so nothing has to hard-code per-driver knowledge again.
 
 ```yaml
 # lib/drivers/sc18is604.io.yaml
-compatible: nxp,sc18is604
+compatible: nxp/sc18is604
 description: SPI to I2C bridge with 6 GPIO
 driver:
   type: daveos::drivers::Sc18is604        # C++ type the generator instantiates
@@ -372,7 +377,7 @@ provides:
 
 ```yaml
 # lib/drivers/mcp3425.io.yaml
-compatible: microchip,mcp3425
+compatible: microchip/mcp3425
 driver: {type: daveos::drivers::Mcp3425, header: drivers/mcp3425.h}
 consumes:
   bus:
@@ -403,7 +408,7 @@ reviewed and tested like a driver change.
 
 ## Static checking
 
-The checker (`tools/io/`) runs at Meson configure/build time. Its errors are
+The checker (`tools/daveos_io/`) runs at Meson configure/build time. Its errors are
 compiler-style: `app.io.yaml:41:9: error: ...` followed by notes pointing at
 related locations. It runs in this order, and each stage only runs if the
 previous one passed:
@@ -845,7 +850,7 @@ this as an **alternative set of provided ports**:
 ```yaml
 provides:
   one_of:
-    - i2c:      {interface: i2c, ...}
+    - i2c:      {interface: i2c, capabilities: {max_write: 32 bytes}}
     - sampled:  {interface: analog-in, count: dynamic, mode: offloaded}
 ```
 
@@ -1030,7 +1035,8 @@ signals:
   valve_pct:
     to: dac0.ch[1]
     unit: percent
-    convert: [linear: {gain: (1.7288 V - 0.4 V) / 100 percent, offset: 0.4 V}]
+    convert:
+      - linear: {gain: (1.7288 V - 0.4 V) / 100 percent, offset: 0.4 V}
     limit: [0 percent, 100 percent]
     readback: true                        # provider can report the actual output
 
@@ -1355,7 +1361,7 @@ telemetry, age reporting and alerts.
 
 ## Generated code
 
-The generator (`tools/io/gen_cpp.py`) reads the **checked IR** only, never the
+The generator (`tools/daveos_io/gen_cpp.py`) reads the **checked IR** only, never the
 YAML. It stays inside F5's boundary. It emits exactly what the existing
 `examples/stm32_console/meson.build` composition already emits: includes,
 member declarations with brace initializers (for example
@@ -1457,8 +1463,8 @@ location keys can be derived generically.
 
 - **Same description, different providers.** A host build applies a platform
   overlay (`platform/host/io.yaml`) that maps each MCU-root compatible to a
-  fake provider: `st,stm32-i2c` to `fake,i2c-script`, MCU GPIO to
-  `fake,gpio`. Chip drivers and bridges above them are the *real* drivers.
+  fake provider: `st/stm32-i2c` to `fake/i2c-script`, MCU GPIO to
+  `fake/gpio`. Chip drivers and bridges above them are the *real* drivers.
   This means bridge state machines are tested on the host against scripted
   upstream behavior, including injected NACK, timeout, and node-lost-config
   cases.
@@ -1480,18 +1486,21 @@ schema: daveos-io/1
 include: [platform/stm32/nucleo/h563/board.io.yaml]   # defines i2c1, spi1, mcu gpio
 
 devices:
-  adc0: {compatible: microchip,mcp3425, bus: i2c1 @ 0x68}
-  oled: {compatible: solomon,ssd1306,   bus: i2c1 @ 0x3c, when: features has display}
+  adc0: {compatible: microchip/mcp3425, bus: i2c1 @ 0x68}
+  oled: {compatible: solomon/ssd1306,   bus: i2c1 @ 0x3c, when: features has display}
 
   bridge0:
-    compatible: nxp,sc18is604
+    compatible: nxp/sc18is604
     bus: {from: spi1, cs: mcu.PD14, mode: 3, rate: 1 MHz}
     reset: mcu.PF3
     irq: mcu.PF4
     i2c_rate: 100 kHz
 
 instances:
-  sam: {component: components/sam2.io.yaml, bus: bridge0.i2c, irq: bridge0.gpio[0]}
+  sam:
+    component: components/sam2.io.yaml
+    bus: bridge0.i2c
+    irq: bridge0.gpio[0]           # brackets need block form or quotes in YAML
 
 signals:
   probe_V:
@@ -1575,8 +1584,8 @@ hardware validation stated explicitly per [AGENTS.md](../../AGENTS.md).
 
 1. **Language and checker, no codegen.**
    - Strict loader, binding schema, IR, checks 1 to 7 and 12.
-   - Bindings for `st,stm32-i2c`, `st,stm32-spi`, `microchip,mcp3425` and
-     `solomon,ssd1306`.
+   - Bindings for `st/stm32-i2c`, `st/stm32-spi`, `microchip/mcp3425` and
+     `solomon/ssd1306`.
    - A description of the current H563/H755 console that reproduces today's
      hard-coded `I2cBus` address table (`{0x68, 0x3c}`).
    - Golden-error tests.
