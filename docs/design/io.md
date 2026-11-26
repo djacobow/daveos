@@ -594,9 +594,15 @@ retired: [7, 9]          # never reused
 
 The rules:
 
-- A build fails if a path in the lock is missing and not retired.
-- A build fails if a signal has no lock entry, unless `--update-lock` is
-  passed. CI never passes it.
+- A build fails if a present node or signal has no lock entry, unless
+  `--update-lock` is passed. CI never passes it, so additions and renames
+  always arrive as a reviewed lock diff.
+- IDs are never reused: removing an entry by hand means adding its ID to
+  `retired`.
+- A locked path that is absent from a build is **not** an error. One lock
+  serves every build variant, such as both boards, and a node may exist on
+  only one of them. (An earlier draft made this an error; that would fail
+  every single-board build.)
 - Wire protocols, telemetry, logs and `io.json` use IDs, so adding a signal
   never renumbers others. Renames need an explicit `renamed_from:`, which
   keeps the ID.
