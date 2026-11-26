@@ -154,15 +154,27 @@ class _Resolver:
             if key in root:
                 raise error(root.key(key).location, f"'{key}' is not implemented yet ({phase})")
         for item in sequence(root.get("include")).items if "include" in root else []:
-            target = (path.parent / scalar(item).value)
+            name = self.substitute(scalar(item))
+            target = (path.parent / name)
             if not target.is_file():
-                raise error(item.location, f"included file not found: {scalar(item).value}")
+                raise error(item.location, f"included file not found: {name}")
             self.description(target, chain + [(path, item.location)])
         if "variables" in root:
             self.declare_variables(root.get("variables"))
         self.collect(root, path, self.top, [])
         for item in sequence(root.get("overlays")).items if "overlays" in root else []:
             self.overlays.append((mapping(item, "overlay"), item.location))
+
+    def substitute(self, item: Scalar) -> str:
+        """Replace $variable in an include path with a scalar build variable's value."""
+        def replace(match: re.Match) -> str:
+            name = match.group(1)
+            value = self.assignment.get(name)
+            if value is None or isinstance(value, (list, tuple)):
+                raise error(item.location, f"include path uses ${name}, which needs a single "
+                            f"build value (--set {name}=...)")
+            return str(value)
+        return re.sub(r"\$([a-z][a-z0-9_]*)", replace, item.value)
 
     def declare_variables(self, node: Node) -> None:
         for name, body_node in mapping(node, "variables").entries:

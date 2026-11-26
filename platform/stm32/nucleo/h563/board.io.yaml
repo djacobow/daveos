@@ -1,0 +1,10 @@
+# NUCLEO-H563ZI resources used by DaveOS IO descriptions. Pins and timing
+# match platform/stm32/nucleo/h563 board code and docs/spi-i2c.md; board
+# wrapper types keep the TIMINGR and clock selection.
+schema: daveos-io/1
+devices:
+  mcu: {compatible: st/stm32h563zi}
+  # Arduino-header I2C (D15 SCL / D14 SDA), HSI 64 MHz, TIMINGR 0xf0421317.
+  i2c1: {compatible: st/stm32-i2c, instance: I2C1, scl: PB8, sda: PB9, rate: 80 kHz, recovery: true}
+  # SD fixture: PA5 SCK, PG9 MISO, PB5 MOSI; the card's chip select is PD14.
+  spi1: {compatible: st/stm32-spi, instance: SPI1, sck: PA5, miso: PG9, mosi: PB5}

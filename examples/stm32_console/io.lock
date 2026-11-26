@@ -1,0 +1,11 @@
+# Stable IO identities; see tools/daveos_io/lock.py. Update with
+# --update-lock and review the diff. Never renumber or reuse IDs.
+lock: daveos-io-lock/1
+nodes:
+  mcu: 1
+  i2c1: 2
+  spi1: 3
+  adc0: 4
+  oled: 5
+retired:
+  nodes: []

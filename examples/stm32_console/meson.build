@@ -170,6 +170,27 @@ build_config.set('FEATURES',
 configure_file(input: 'build-config.json.in', output: 'build-config.json',
   configuration: build_config)
 
+# IO description check (phase 1 of docs/design/io-plan.md): a bad description
+# fails the build. Outputs sit beside the firmware; io.svg needs Graphviz.
+io_chip = {'h563': 'stm32h5', 'h755': 'stm32h7'}[board]
+io_outputs = custom_target('io-check',
+  input: ['app.io.yaml', 'io.lock'],
+  output: ['io_report.txt', 'io.dot', 'io.mmd'],
+  depfile: 'io.d',
+  command: [python, files('../../tools/io_check.py'), 'check', '@INPUT0@',
+    '--bindings', meson.project_source_root() / 'platform/stm32/bus',
+    meson.project_source_root() / 'platform' / io_chip,
+    meson.project_source_root() / 'lib/drivers',
+    '--set', 'board=' + board, '--set', 'features=' + ','.join(features),
+    '--lock', '@INPUT1@', '--report', '@OUTPUT0@', '--dot', '@OUTPUT1@',
+    '--mermaid', '@OUTPUT2@', '--depfile', '@DEPFILE@'],
+  build_by_default: true)
+graphviz = find_program('dot', required: false)
+if graphviz.found()
+  custom_target('io-svg', input: io_outputs[1], output: 'io.svg',
+    command: [graphviz, '-Tsvg', '@INPUT@', '-o', '@OUTPUT@'], build_by_default: true)
+endif
+
 firmware = executable('stm32-console', ['appmain.cpp'] + component_sources,
   dependencies: component_deps, name_suffix: 'elf',
   # libstdc++ assertion reporting pulls in allocating stdio on this toolchain.
