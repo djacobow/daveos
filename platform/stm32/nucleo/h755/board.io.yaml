@@ -11,7 +11,6 @@ devices:
   i2c1: {compatible: st/stm32-i2c, instance: I2C1, scl: PB8, sda: PB9, rate: 80 kHz, recovery: true, optional: true}
   # SD fixture: PA5 SCK, PA6 MISO, PB5 MOSI; the card's chip select is PD14.
   spi1: {compatible: st/stm32-spi, instance: SPI1, sck: PA5, miso: PA6, mosi: PB5, optional: true}
-  # PF14 SCL / PF15 SDA (CN10, D4/D2 as recalled; confirm in the Nucleo-144
-  # user manual), AF4, same 64 MHz HSI timing as I2C1. Unused unless a device
-  # attaches, like every optional node here.
+  # PF14 SCL / PF15 SDA (CN10 D4/D2), AF4, same 64 MHz HSI timing as I2C1.
+  # Unused unless a device attaches, like every optional node here.
   i2c4: {compatible: st/stm32-i2c, instance: I2C4, scl: PF14, sda: PF15, rate: 80 kHz, recovery: true, optional: true}

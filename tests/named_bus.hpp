@@ -24,6 +24,7 @@ namespace testing {
     std::size_t probes = 0, snapshots = 0, releases = 0;
     std::uint8_t responding = 0x68;
     std::optional<std::uint8_t> fail_at{};
+    std::size_t busy = 0;  // reject this many probes/resets as busy
     std::vector<std::uint8_t> addresses{};
 
     const char* name() const { return label; }
@@ -66,6 +67,10 @@ namespace testing {
     hal::Status probe(i2c::Address address, i2c::Callback callback,
                       std::optional<hal::Duration>) {
       REQUIRE(leased);
+      if (busy) {
+        --busy;
+        return hal::Status::busy;
+      }
       ++probes;
       addresses.push_back(address.value);
       const auto status = fail_at == address.value      ? hal::Status::timeout

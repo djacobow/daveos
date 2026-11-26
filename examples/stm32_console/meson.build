@@ -45,6 +45,9 @@ components = {
   },
   'nca9555': {
     'sources': ['irqs/i2c4.cpp'],
+    'include': ['expander.hpp'],
+    'members': ['Expander exp{platform, io.exp0};'],
+    'modules': ['exp'],
   },
   'sd': {
     'deps': ['hal_dep'],

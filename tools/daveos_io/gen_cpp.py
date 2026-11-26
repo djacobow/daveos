@@ -23,6 +23,8 @@ Driver templates substitute:
                   in SI units, e.g. 80 kHz -> 80000; symbols as written)
     $port.count   number of consumers attached to a provided port
     $port.table   their attachment keys in index order, e.g. {0x68}, {0x3c}
+    $port.device  for a consumed port, the handle from the provider member:
+                  I2c4::device<kExp0Bus>(i2c4)
     $path         the node path as a string literal
 """
 from __future__ import annotations
@@ -92,6 +94,8 @@ def substitute(model: Model, path: str, template: str) -> str:
             if name == "path":
                 return '"' + path + '"'
             return literal(device.properties[name], location)
+        if attribute == "device":
+            return _device_handle(model, path, name, location)
         if name not in device.binding.provides:
             raise error(location, f"driver template names unknown port '{name}'")
         users = attachments(model, path, name)
@@ -103,6 +107,24 @@ def substitute(model: Model, path: str, template: str) -> str:
         return ", ".join(_key(key) for _, _, key in users)
 
     return _TEMPLATE.sub(replace, template)
+
+
+def _device_handle(model: Model, path: str, port: str, location) -> str:
+    """`$port.device`: the handle a consumer gets from its provider member."""
+    device = model.devices[path]
+    if port not in device.binding.consumes:
+        raise error(location, f"driver template names unknown consumed port '{port}'")
+    connection = device.connections.get(port)
+    if connection is None or connection.provider is None:
+        raise error(device.node.location, f"'{path}.{port}' is not connected, but its driver "
+                    "needs it")
+    provider = connection.provider.node
+    driver = model.devices[provider].binding.driver
+    if driver is None or driver.init is None:
+        raise error(device.node.location, f"'{path}.{port}' is connected to '{provider}', "
+                    "which has no generated C++ object to take a handle from")
+    return (f"{camel(provider)}::device<k{camel(path)}{camel(port)}>"
+            f"({identifier(provider)})")
 
 
 def generate(model: Model, ids: dict[str, int], namespace: str, lock_path: str | None) -> str:
@@ -150,7 +172,8 @@ def generate(model: Model, ids: dict[str, int], namespace: str, lock_path: str |
         out.append(f"    {camel(path)} {identifier(path)}{init};\n")
     types = "".join(f", {camel(path)}" for path in members)
     names = "".join(f", {identifier(path)}" for path in members)
-    out.append(f"    daveos::io::Runtime<Event{types}> runtime{{\"io\", kNodes{names}}};\n")
+    out.append(f"    daveos::io::Runtime<Event, Platform{types}> runtime{{\"io\", kNodes, "
+               f"platform{names}}};\n")
     out.append("  };\n\n")
     out.append(f"}}  // namespace {namespace}::gen\n")
     return "".join(out)

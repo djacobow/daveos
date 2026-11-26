@@ -1723,10 +1723,11 @@ commands (`net status`, `help`) over each ST-LINK UART at 1 Mbaud, 8N1.
   - Connected to I2C4 on PF14 (SCL) / PF15 (SDA), AF4.
   - A2..A0 are strapped low, so the address is 0x20, confirmed by `io scan
     i2c4`.
-  - P1.0 and P1.2 are joined through 500 ohm, for loopback tests. INT is not
+  - P1.0 and P1.3 are joined through 500 ohm, for loopback tests. This was
+    measured on the board: driving P1.0 low pulls P1.3 low and nothing else,
+    though P1.2 was first reported. `exp loopback 8 11` passes. INT is not
     wired.
-  - The CN10 header positions (D4/D2) are recalled from the Nucleo-144 user
-    manual, not verified.
+  - PF14/PF15 are on CN10 at D4/D2 (confirmed by the user).
   - Build feature: `nca9555`.
 - **Host access.** The ST-LINK UARTs
   (`/dev/serial/by-id/usb-STMicroelectronics_STLINK-V3_<serial>-if02`, 1 Mbaud)

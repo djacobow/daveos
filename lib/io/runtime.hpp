@@ -53,19 +53,25 @@ namespace daveos::io {
   // Failure: initialization is all-or-nothing. On the first failure the
   //   nodes already initialized are deinit()ed in reverse order, the failure
   //   is logged and kept, and init returns initialization_failed.
-  // Execution: task context only; no interrupts are routed here.
+  // Execution: task context only; no interrupts are routed here. A 1 ms
+  //   task ticks members that have tick(now), in init order, with the
+  //   platform's monotonic microseconds.
   // Bus tools: `io scan [bus]` and `io reset [bus]` work on every member that
   //   is an I2C provider (acquire/release, probe, reset). Each request leases
   //   all selected buses at task time, rolling back on busy, so client
-  //   sequences are never interleaved. A provider that is faulted after init
-  //   (for example a held-low bus) gets one deferred startup reset.
+  //   sequences are never interleaved. A probe or reset rejected as busy by
+  //   another client's in-flight transfer is retried on later ticks. A provider
+  //   that is faulted after init (for example a held-low bus) gets one deferred
+  //   startup reset.
   // Lifetime: borrows the table and nodes; both outlive the module.
-  template <typename Event, typename... Nodes>
-  class Runtime : public core::Module<Runtime<Event, Nodes...>, Event> {
-    using Base = core::Module<Runtime<Event, Nodes...>, Event>;
+  template <typename Event, typename Platform, typename... Nodes>
+  class Runtime
+      : public core::Module<Runtime<Event, Platform, Nodes...>, Event> {
+    using Base = core::Module<Runtime<Event, Platform, Nodes...>, Event>;
     static constexpr std::size_t kCount = sizeof...(Nodes);
     static constexpr auto kProbeTimeout = std::chrono::milliseconds{10};
     static constexpr auto kResetTimeout = std::chrono::milliseconds{100};
+    static constexpr std::size_t kBusyRetries = 1000;  // ticks, about 1 s
 
     template <typename Node>
     static constexpr bool kI2cBus =
@@ -79,8 +85,9 @@ namespace daveos::io {
     static constexpr std::array<bool, kCount> kI2cMembers{kI2cBus<Nodes>...};
 
    public:
-    Runtime(const char* name, std::span<const NodeInfo> table, Nodes&... nodes)
-        : Base(name), table_(table), nodes_(&nodes...) {}
+    Runtime(const char* name, std::span<const NodeInfo> table,
+            Platform& platform, Nodes&... nodes)
+        : Base(name), table_(table), platform_(platform), nodes_(&nodes...) {}
 
     static constexpr const char* name() { return "io"; }
 
@@ -227,7 +234,24 @@ namespace daveos::io {
       return Select(bus, true);
     }
 
-    void Tick() { tools_.tick(*this); }
+    // Every 1 ms: members with tick(now) run in init order (after a failed
+    // init, none do), then the bus tools advance.
+    void Tick() {
+      if (!failure_) {
+        const core::Time now = platform_.now();
+        for (std::size_t index = 0; index < kCount; ++index) {
+          if (!initialized_[index]) {
+            continue;
+          }
+          Visit(index, [&](auto& node) {
+            if constexpr (requires { node.tick(now); }) {
+              node.tick(now);
+            }
+          });
+        }
+      }
+      tools_.tick(*this);
+    }
 
    private:
     core::Status Select(std::optional<std::string_view> bus, bool reset) {
@@ -291,6 +315,10 @@ namespace daveos::io {
           case State::probing:
             if (self.ready_.load(std::memory_order_acquire)) {
               const auto status = self.completion_;
+              if (self.RetryBusy(status)) {
+                self.StartProbe();  // another client's transfer: same address
+                break;
+              }
               const bool error =
                   status != hal::Status::ok && status != hal::Status::nack;
               if (error) {
@@ -316,6 +344,10 @@ namespace daveos::io {
             break;
           case State::resetting:
             if (self.ready_.load(std::memory_order_acquire)) {
+              if (self.RetryBusy(self.completion_)) {
+                self.BeginBus();
+                break;
+              }
               self.ReportReset();
               self.bus_ = self.Next(self.bus_ + 1);
               if (self.bus_ == kCount) {
@@ -329,6 +361,18 @@ namespace daveos::io {
         }
       }
     };
+
+    // `busy` means another client's transfer holds the controller (clients
+    // with single-transaction operations, such as an expander, do not take
+    // the lease). Retry the same step on later ticks, up to a bound.
+    bool RetryBusy(hal::Status status) {
+      if (status == hal::Status::busy && busy_retries_ < kBusyRetries) {
+        ++busy_retries_;
+        return true;
+      }
+      busy_retries_ = 0;
+      return false;
+    }
 
     std::size_t Next(std::size_t from) const {
       while (from < kCount && !selected_[from]) {
@@ -462,6 +506,7 @@ namespace daveos::io {
     }
 
     std::span<const NodeInfo> table_;
+    Platform& platform_;
     std::tuple<Nodes*...> nodes_;
     std::array<bool, kCount> initialized_{};
     std::optional<InitFailure> failure_;
@@ -473,6 +518,7 @@ namespace daveos::io {
     hal::Status completion_ = hal::Status::ok;
     std::size_t bus_ = 0;
     std::uint8_t address_ = 8;
+    std::size_t busy_retries_ = 0;
     bool requested_ = false, reset_requested_ = false;
   };
 

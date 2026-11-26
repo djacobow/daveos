@@ -286,9 +286,9 @@ def load_binding_text(text: str, shown: str, first_line: int,
                 name, attribute = match.group(1), match.group(2)
                 if attribute is None and name not in properties and name not in ("path",):
                     raise error(body.location, f"driver template uses unknown property '${name}'")
-                if attribute is not None and attribute not in ("count", "table"):
+                if attribute is not None and attribute not in ("count", "table", "device"):
                     raise error(body.location, f"driver template '${name}.{attribute}': use "
-                                ".count or .table")
+                                ".count, .table or .device")
     consumes = {name.value: _consumed(name, node, interfaces, properties)
                 for name, node in mapping(root.get("consumes") or Mapping(root.location)).entries}
     provides = {name.value: _provided(name, node, interfaces, properties)

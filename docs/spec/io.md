@@ -307,7 +307,7 @@ namespace app::gen {
                                                          board::io::I2C1Traits, 80000, 2>;
     Platform& platform;
     I2c1 i2c1{platform, {{{0x68}, {0x3c}}}};
-    daveos::io::Runtime<Event, I2c1> runtime{"io", kNodes, i2c1};
+    daveos::io::Runtime<Event, Platform, I2c1> runtime{"io", kNodes, platform, i2c1};
   };
 }
 ```
@@ -318,8 +318,13 @@ namespace app::gen {
 - **Templates.** `driver.type` and `driver.init` substitute `$property` (a C++
   literal: quantities become integers in SI units, so `80 kHz` becomes
   `80000`), `$port.count` (the number of attached consumers, at least one),
-  `$port.table` (their attachment keys in index order) and `$path`. `Event`
-  and `Platform` resolve in the application namespace.
+  `$port.table` (their attachment keys in index order), `$port.device` (for a
+  consumed port, the handle from its provider member, for example
+  `I2c4::device<kExp0Bus>(i2c4)`) and `$path`. `Event` and `Platform` resolve
+  in the application namespace.
+- **Consumers.** A consumer whose binding has `driver.init` is generated too.
+  `exp0` (`drivers::Nca9555`) is built from its I2C4 handle, after its
+  provider.
 - **Device indexes.** `k<Consumer><Port>` is the consumer's index on its
   provider, in consumer init order. App code passes it to the provider's
   `device<Index>()`.
@@ -331,6 +336,9 @@ namespace app::gen {
 
 **`daveos::io::Runtime`** (`lib/io/runtime.hpp`, Meson dependency
 `daveos-io`) is a scheduler module named `io`:
+- **Ticks.** A 1 ms task calls `tick(now)` on every initialized member that
+  has one, in init order, with the platform's microseconds (the runtime takes
+  the platform: `Runtime<Event, Platform, Members...>`).
 - **Init.** At stage 1 it calls `validate()` on every member, then
   `init(scheduler)` (or `init()`) in member order. Every hook is optional. The
   first failure deinitializes the members already initialized, in reverse
@@ -347,8 +355,11 @@ namespace app::gen {
 
   An I2C provider is a member with `acquire`/`release`, `probe` and `reset`.
   A scan or reset leases every selected bus first, at task time, rolling back
-  on `busy`, so a client's transaction sequence is never interleaved. Output
-  matches the `i2c` commands (`I2C1 ACK map …`, `I2C scan complete`).
+  on `busy`, so a client's transaction sequence is never interleaved. Clients
+  whose operations are single transactions (the expander) take no lease. A
+  probe or reset rejected as `busy` by such a transfer is retried on later
+  ticks, up to about one second. Output matches the `i2c` commands
+  (`I2C1 ACK map …`, `I2C scan complete`).
 - **Startup recovery.** After a successful init, every I2C provider that
   reports `needs_reset()` gets one reset, run from the module's first task
   tick rather than during initialization.
@@ -367,16 +378,56 @@ namespace app::gen {
   own kernel-clock selection). The `i2c` command module stays until the end
   of IO phase 3 for I2C1, but neither initializes nor recovers buses.
 
+## GPIO pins and the NCA9555
+
+**`daveos::io::gpio::Pin`** (`lib/io/gpio.hpp`) is a deferred line, such as
+an expander pin, as a copyable handle over function-pointer operations:
+- **Requests.** `write(level)` and `set_direction(direction, level)` record a
+  request from task context; switching to output requires the level. The
+  provider's tick flushes requests, and `pending()` is true until hardware
+  has confirmed them.
+- **Reads.** `read()` returns a `Sample`: the last attempt's status and
+  `last`, the last good `{level, age}`. `last` is empty until the first
+  successful sample (D7).
+- **Direction.** `direction()` is the confirmed direction, or empty while
+  unknown.
+- **Ordering and recovery.** Providers commit an output level before
+  enabling the driver, and release a line to input before changing its
+  output value. After a failure they re-apply the last commanded state,
+  never a default.
+
+**`drivers::Nca9555<Platform>`** (`lib/drivers/nca9555.h`, binding
+`nxp/nca9555`) provides lines 0–15 (P0.0–P1.7):
+- **Transfers.** One I2C transaction at a time, each a single transaction,
+  so no bus lease; a `busy` controller is retried on the next tick.
+- **Startup.** It writes the power-on state (all inputs, outputs high) to
+  learn the hardware, and samples both input ports every 10 ms.
+- **Failure.** A failed transfer marks it faulted, forgets the hardware
+  state, and retries after 100 ms. The first success re-applies the
+  commanded state and increments `generation()`.
+- **Runtime hooks.** It exposes `faulted()` and `statistics()` to the
+  runtime.
+
+**`drivers::ExpanderModule`** (`lib/drivers/adapters/nca9555.hpp`, module
+`exp`) provides:
+- `exp status`: health, then each port's directions and levels;
+- `exp dir`, `exp write`, `exp read`;
+- `exp loopback <out> <in>`: for two lines joined by a resistor, drive low,
+  high, low and check each level from a sample taken after the write was
+  confirmed, in both directions, then return both lines to inputs; 200 ms
+  per step.
+
+The H755 console selects it with the `nca9555` feature.
+
 ## Not yet implemented
 
 The following are designed in [io.md](../design/io.md) but not implemented,
 and no current check enforces them:
-- **Generated consumers:** drivers are still constructed by application
-  modules from generated device handles.
+- **Generated consumers (partly):** the expander is generated, but the
+  MCP3425 and SSD1306 are still constructed by application modules from
+  generated device handles.
 - **Removing the `i2c` commands:** `I2cModule` stays until the end of
   phase 3.
-- **NCA9555 driver:** `nxp/nca9555` has a binding but no driver yet
-  (phase 3a).
 - **GPIO line classes and check 8** (phase 3).
 - **Runtime presence (check 9):** enumerating runtime variants.
 - **Signals:** checks 10 and 11, signals, groups, `io.json` and its model

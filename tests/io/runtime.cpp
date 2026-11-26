@@ -65,10 +65,12 @@ namespace {
 }  // namespace
 
 TEST_CASE("io runtime validates every node before initializing in order") {
+  test::Fake platform;
   calls.clear();
   Node a{"a"}, b{"b"};
   Bare bare;
-  io::Runtime<test::Event, Node, Bare, Node> runtime{"io", kTable, a, bare, b};
+  io::Runtime<test::Event, test::Fake, Node, Bare, Node> runtime{
+      "io", kTable, platform, a, bare, b};
   REQUIRE(Init(runtime) == core::Status::ok);
   CHECK(calls == std::vector<std::string>{"validate a", "validate b", "init a",
                                           "init b"});
@@ -80,11 +82,13 @@ TEST_CASE("io runtime validates every node before initializing in order") {
 }
 
 TEST_CASE("io runtime validation failure touches no node") {
+  test::Fake platform;
   calls.clear();
   Node a{"a"}, b{"b"};
   b.validate_status = hal::Status::invalid_argument;
   Bare bare;
-  io::Runtime<test::Event, Node, Bare, Node> runtime{"io", kTable, a, bare, b};
+  io::Runtime<test::Event, test::Fake, Node, Bare, Node> runtime{
+      "io", kTable, platform, a, bare, b};
   REQUIRE(Init(runtime) != core::Status::ok);
   CHECK(calls == std::vector<std::string>{"validate a", "validate b"});
   REQUIRE(runtime.initialization_failure());
@@ -96,12 +100,14 @@ TEST_CASE("io runtime validation failure touches no node") {
 }
 
 TEST_CASE("io runtime rolls back initialized nodes in reverse on failure") {
+  test::Fake platform;
   calls.clear();
   Node a{"a"}, b{"b"}, c{"c"};
   c.init_status = hal::Status::initialization_failed;
   constexpr std::array<io::NodeInfo, 3> table{
       {{"a", "test/a", 1, 0}, {"b", "test/b", 2, 1}, {"c", "test/c", 3, 2}}};
-  io::Runtime<test::Event, Node, Node, Node> runtime{"io", table, a, b, c};
+  io::Runtime<test::Event, test::Fake, Node, Node, Node> runtime{
+      "io", table, platform, a, b, c};
   REQUIRE(Init(runtime) != core::Status::ok);
   CHECK(calls == std::vector<std::string>{"validate a", "validate b",
                                           "validate c", "init a", "init b",
@@ -113,6 +119,7 @@ TEST_CASE("io runtime rolls back initialized nodes in reverse on failure") {
 }
 
 TEST_CASE("io runtime rolls back real HAL controllers (was hal::BusRegistry)") {
+  test::Fake platform;
   namespace fake = daveos::platform::fake;
   namespace spi = hal::spi;
   fake::BusClock<> clock;
@@ -125,7 +132,8 @@ TEST_CASE("io runtime rolls back real HAL controllers (was hal::BusRegistry)") {
   b.initialization_result = hal::Status::initialization_failed;
   constexpr std::array<io::NodeInfo, 2> table{
       {{"spi_a", "test/spi", 1, 0}, {"spi_b", "test/spi", 2, 1}}};
-  io::Runtime<test::Event, Bus, Bus> runtime{"io", table, first, second};
+  io::Runtime<test::Event, test::Fake, Bus, Bus> runtime{"io", table, platform,
+                                                         first, second};
   REQUIRE(Init(runtime) != core::Status::ok);
   CHECK(runtime.initialization_failure()->member == 1);
   CHECK(runtime.initialization_failure()->status ==
@@ -156,8 +164,8 @@ TEST_CASE("io scan maps every I2C bus, or one by path") {
   test::Fake platform;
   test::NamedBus first{"I2C1"}, second{"I2C4"};
   second.responding = 0x20;
-  io::Runtime<test::Event, test::NamedBus, test::NamedBus> runtime{
-      "io", kBuses, first, second};
+  io::Runtime<test::Event, test::Fake, test::NamedBus, test::NamedBus> runtime{
+      "io", kBuses, platform, first, second};
   test::Sink sink;
   auto logger =
       core::make_logger(platform, core::SubscriberList{sink.subscriber()});
@@ -209,8 +217,8 @@ TEST_CASE("io scan maps every I2C bus, or one by path") {
 TEST_CASE("io scan rolls back leases when a later bus is busy") {
   test::Fake platform;
   test::NamedBus first{"I2C1"}, second{"I2C4"};
-  io::Runtime<test::Event, test::NamedBus, test::NamedBus> runtime{
-      "io", kBuses, first, second};
+  io::Runtime<test::Event, test::Fake, test::NamedBus, test::NamedBus> runtime{
+      "io", kBuses, platform, first, second};
   // The scheduler outlives every Tick: the runtime logs through it.
   auto scheduler =
       core::make_scheduler<test::Event>(platform, core::ModuleList{&runtime});
@@ -228,12 +236,28 @@ TEST_CASE("io scan rolls back leases when a later bus is busy") {
   CHECK_FALSE(first.leased);
 }
 
+TEST_CASE("io scan retries a probe while another client's transfer is busy") {
+  test::Fake platform;
+  test::NamedBus first{"I2C1"}, second{"I2C4"};
+  second.busy = 3;  // an expander transfer occupies the controller briefly
+  io::Runtime<test::Event, test::Fake, test::NamedBus, test::NamedBus> runtime{
+      "io", kBuses, platform, first, second};
+  auto scheduler =
+      core::make_scheduler<test::Event>(platform, core::ModuleList{&runtime});
+  REQUIRE(scheduler.init() == core::Status::ok);
+  REQUIRE(runtime.Scan(std::string_view{"i2c4"}) == core::Status::ok);
+  Ticks(runtime, 130);
+  CHECK(second.probes == 112);  // no address skipped, scan not aborted
+  CHECK(second.addresses.front() == 8);
+  CHECK_FALSE(second.leased);
+}
+
 TEST_CASE("io runtime defers startup recovery of a faulted bus to its task") {
   test::Fake platform;
   test::NamedBus first{"I2C1"}, second{"I2C4"};
   second.stuck = true;
-  io::Runtime<test::Event, test::NamedBus, test::NamedBus> runtime{
-      "io", kBuses, first, second};
+  io::Runtime<test::Event, test::Fake, test::NamedBus, test::NamedBus> runtime{
+      "io", kBuses, platform, first, second};
   // The scheduler outlives every Tick: the runtime logs through it.
   auto scheduler =
       core::make_scheduler<test::Event>(platform, core::ModuleList{&runtime});
