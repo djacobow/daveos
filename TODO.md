@@ -89,6 +89,19 @@ hardware testing still requires a card; SD DMA timeout injection was deferred.
 - [x] Add the CRTP state-machine helper with deferred hooks, dwell/per-state statistics, read-only snapshots, and unit tests; convert the OTA Engine using a private nested machine.
 - [x] Convert the journal, OTA writer/package reader/protocol, watchdog controller/confirmation, host FileFlash, and scheduler lifecycle to the shared state-machine helper. Keep state enums and implementation classes nested; derived status snapshots and persistent image metadata remain data. Validation: host 25/25, ASan/UBSan 25/25, fake 19/19, logging-disabled 26/26, TSan 24/24; H563/H755 ARM builds, format/lint, and H563 HIL 13/13 passed. Bootloader is 18,224 bytes of its 32 KiB reservation. H755 hardware remains deferred.
 
+## IO layer
+
+Design: [docs/design/io.md](docs/design/io.md). Plan and per-phase exit
+criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
+
+- [x] Phase 0: design and implementation plan reviewed and committed.
+- [ ] Phase 1: description language and checker (no firmware change).
+- [ ] Phase 2: generated composition for the existing I2C devices; remove `hal::Registry`/`BusRegistry`.
+- [ ] Phase 3: GPIO lines/pins, readiness and recovery, bit-banged I2C on H563 PB8/PB9; remove `I2cModule`.
+- [ ] Phase 3a: NCA9555 driver and HIL, once the expander is connected.
+- [ ] Phase 4: signal layer on the button, LEDs and MCP3425; remove `AdcProbe`.
+- [ ] Phase 5: remote bus over UDP; HIL on the H563 + H755 fixture.
+
 ## Test organization
 
 - [x] Keep Catch2 C++ tests and migrate Python tooling/process/starter runners to pytest; install the pinned test dependency in CI.
