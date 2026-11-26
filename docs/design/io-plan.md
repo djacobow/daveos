@@ -163,6 +163,24 @@ tests/io_check/               # pytest: good/bad description pairs, golden error
 **Validation:** host tests, both ARM builds. Hardware: none needed, since
 firmware is unchanged.
 
+**Phase 1 outcome (2026-11-26).** Done; see [docs/spec/io.md](../spec/io.md).
+Deviations from the steps above, all reflected in the design document:
+- Bindings are YAML block comments inside the driver headers, not separate
+  files (review request).
+- Compatibles are written `vendor/part`, because a comma splits values in
+  YAML flow mappings.
+- Line indexes are written `gpio.2`, because brackets need quoting in flow
+  mappings.
+- Include paths may use `$board`-style build variables.
+- A locked path absent from a build is not an error, because one lock serves
+  both boards.
+- The checker package is `tools/daveos_io`, which avoids shadowing Python's
+  `io` module.
+- Graph outputs (`io.dot`, `io.mmd`, optional `io.svg`) were added on
+  request.
+- The provenance header lists the inputs used; the depfile lists every input
+  scanned.
+
 ## Phase 2: generated composition for existing I2C devices
 
 **Goal.** The console's I2C wiring comes from the description. Firmware

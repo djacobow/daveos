@@ -2,7 +2,7 @@
 
 ## Specification map
 
-These four documents together define the agreed behavior. Tutorials show usage;
+These five documents together define the agreed behavior. Tutorials show usage;
 these specifications own the contracts. Change the owning spec when behavior
 changes, and link to it rather than duplicating requirements.
 
@@ -12,6 +12,7 @@ changes, and link to it rather than duplicating requirements.
 | [Utilities and services](services.md) | Reusable networking, console plumbing, CRC/version utilities, boot/update policy, watchdog health checks, and OTP storage/modules. |
 | [Platforms](platforms.md) | Injected platform contract, host/fake adapters, file-backed hardware models, and build/programming conventions. |
 | [STM32 integration](stm32.md) | H563/H755 board support, console integration, H563/H755 boot/OTA, H563 OTP hardware, and qualification boundaries. |
+| [IO descriptions](io.md) | Board IO description language, bindings, checks, stable identities, and checker outputs. |
 
 This document defines platform contracts and host/fake implementations.
 Board-specific composition and hardware qualification live in the

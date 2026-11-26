@@ -1,0 +1,293 @@
+# IO descriptions
+
+## Specification map
+
+These five documents together define the agreed behavior. Tutorials show usage;
+these specifications own the contracts. Change the owning spec when behavior
+changes, and link to it rather than duplicating requirements.
+
+| Specification | Scope |
+| --- | --- |
+| [Concept and core](../../PROJECT.md) | Project principles, modules, scheduling, events, timers, queues, logging, commands, composition, and state machines. |
+| [Utilities and services](services.md) | Reusable networking, console plumbing, CRC/version utilities, boot/update policy, watchdog health checks, and OTP storage/modules. |
+| [Platforms](platforms.md) | Injected platform contract, host/fake adapters, file-backed hardware models, and build/programming conventions. |
+| [STM32 integration](stm32.md) | H563/H755 board support, console integration, H563/H755 boot/OTA, H563 OTP hardware, and qualification boundaries. |
+| [IO descriptions](io.md) | Board IO description language, bindings, checks, stable identities, and checker outputs. |
+
+This specification states what is implemented. The rationale and the full
+target design are in [the IO design](../design/io.md), and the remaining work
+is in [the implementation plan](../design/io-plan.md). Phase 1 (this
+document) checks descriptions only. Nothing is generated into firmware yet:
+the STM32 console's I2C table is still written by hand, and a test keeps it
+equal to the description.
+
+## Contents
+
+- [Files](#files)
+- [YAML subset](#yaml-subset)
+- [Values, units and expressions](#values-units-and-expressions)
+- [Interfaces](#interfaces)
+- [Bindings](#bindings)
+- [Descriptions](#descriptions)
+- [References](#references)
+- [Checks](#checks)
+- [Stable identities](#stable-identities)
+- [Checker and outputs](#checker-and-outputs)
+- [Not yet implemented](#not-yet-implemented)
+
+## Files
+
+| File | Role |
+| --- | --- |
+| `lib/io/units.yaml` | Dimensions, quantity type names and every accepted unit |
+| `lib/io/interfaces.yaml` | Interface kinds: multiplicity, attachment fields, capabilities, requirements |
+| C++ headers beside each driver or platform backend | Bindings, embedded as YAML block comments |
+| `*.io.yaml` | Descriptions and components |
+| `io.lock` | Stable node IDs, committed beside the top-level description |
+| `tools/io_check.py`, `tools/daveos_io/` | The checker (Python standard library only) |
+
+Current bindings:
+- `st/stm32-i2c` and `st/stm32-spi` in `platform/stm32/bus/driver.h`;
+- `st/stm32h563zi` and `st/stm32h755zi` in `platform/stm32h5/platform.h` and
+  `platform/stm32h7/platform.h`;
+- `microchip/mcp3425` in `lib/drivers/mcp3425.h`;
+- `solomon/ssd1306` in `lib/drivers/ssd1306.h`.
+
+The MCU pin lists are marked unverified in their headers until they are
+checked against the datasheets.
+
+## YAML subset
+
+Every IO file uses a strict YAML subset. Any document it accepts means the
+same thing to an ordinary YAML 1.1 or 1.2 parser; a differential test checks
+this against PyYAML when it is installed.
+
+- **Accepted:**
+  - one document;
+  - block mappings and sequences, including a sequence at its parent key's
+    indentation and compact mappings in sequence items;
+  - flow mappings and sequences, which may span lines between tokens;
+  - plain, single-quoted and double-quoted scalars (quoted scalars on one
+    line);
+  - comments.
+- **All scalars are strings.** Types come from bindings, never from YAML's
+  implicit typing: `yes` is not a boolean and `0x68` is not an integer until
+  a property type says so.
+- **Rejected, with a located error:**
+  - anchors, aliases, tags and merge keys;
+  - block scalars and complex keys;
+  - document markers and directives;
+  - tabs outside quotes;
+  - duplicate keys (with a note at the first definition) and empty values.
+- **Also rejected:** plain scalars that YAML would read differently. That
+  covers a `: ` inside a value; a value starting with an indicator character
+  (`, [ ] { } # : & * ! | > ? % @ backtick`); and, inside flow collections,
+  values containing brackets, `?` or a parenthesised comma (quote these). An
+  implicit flow key's `:` must be on the key's line.
+
+## Values, units and expressions
+
+A **quantity** is an exact rational value in SI units with a dimension.
+Literals are a number followed by an optional unit: `100 kHz`, `0x68`,
+`0b1010`, `64_000_000`, `1e3`, `.5`, `3.3 V`. Units are exactly those listed
+in `lib/io/units.yaml`; there is no automatic prefix machinery.
+
+Expressions use `+ - * / ^`, parentheses, `min`, `max`, `clamp`, `abs`, and
+`$name` references where the context allows them. Rules:
+- Exponents are dimensionless integers within ±64.
+- Every intermediate value is bounded by 2^96.
+- Addition, subtraction and function arguments need matching dimensions.
+- A unit follows a number, never a parenthesised expression.
+- `degC` is affine. A lone literal (including a signed one, `-40 degC`) is
+  an absolute temperature, or a difference where a property declares
+  `difference: true`. Using `degC` in arithmetic is an error; use `K`.
+
+**Property types** are `int`, `number`, `bool` (`true`/`false` only),
+`string`, `enum` (ordered `values`, weakest first), `pin` (`PB8`),
+`instance` (`I2C1`), `line` (a [line reference](#references)), and every
+quantity name in `units.yaml` (`frequency`, `voltage`, `information`, …). A
+spec may add `default`, `required`, `enum` (allowed values), `min`, `max` and
+`description`.
+
+## Interfaces
+
+Each interface in `lib/io/interfaces.yaml` declares:
+
+| Field | Meaning |
+| --- | --- |
+| `multiplicity` | `multi_drop` (many consumers with distinct attachment keys), `exclusive` (one consumer), or `shared_read` (several, all `shared`) |
+| `attachment` | Property specs for the fields a consumer supplies when connecting |
+| `key` | The attachment field that must be unique per provided port (required for `multi_drop`) |
+| `capabilities` | Property specs a provider may declare |
+| `requirements` | What a consumer may require: `{capability, relation}` with relation `<=`, `>=` or `==` (provider relation required; enums compare by order) |
+| `satisfies` | Other interfaces whose consumers this one can serve; capabilities must match by name and type |
+
+Defined: `i2c` (key `address`, 0x08–0x77), `spi` (key `cs`, a line; `mode`,
+`rate`, `order`), `gpio` (satisfies `gpio-in` and `gpio-out`), `gpio-in`,
+`gpio-out`, and `analog-in`.
+
+## Bindings
+
+A binding is YAML in a block comment in the header it describes:
+
+```cpp
+// clang-format off
+/* daveos-io-binding/1
+compatible: microchip/mcp3425
+...
+*/
+// clang-format on
+```
+
+- **Block format.** The opening line is exactly `/* daveos-io-binding/1`.
+  The YAML follows at column 1, and `*/` closes the block alone on its line.
+  Any other line mentioning `daveos-io-binding` is an error.
+- **Formatting guards.** The `// clang-format off/on` guards are required,
+  because the repository style reflows long comments.
+- **Several per header.** A header may hold several bindings.
+- **Discovery.** Bindings are found by scanning `*.h`/`*.hpp` directly
+  inside the directories the build passes. Duplicate compatibles are an
+  error, with a note at the first definition.
+- **Errors** use the header's own line numbers.
+
+| Key | Content |
+| --- | --- |
+| `compatible` | `vendor/part`, lowercase. A comma would split the value inside YAML flow mappings, so it is not used. |
+| `description` | Text |
+| `driver` | `{type, dependency?, header?}`; `header` defaults to the containing file's include path (relative to `lib/`, otherwise the repository) |
+| `properties` | Property specs |
+| `consumes` | Ports: `interface`, `optional` (+ `without: [features]`), `shared` (shared_read only), `span` (I2C only, default 1), `attachment` (narrowing `min`/`max`/`enum`/`default` of interface fields), `requires` |
+| `provides` | Ports: `interface`, `count` (an int expression that may use `$properties`) or `names` (pin lists such as `PA0-PA15`), `capabilities` (values may use `$properties`) |
+| `resources` | MCU only: `pins` and `instances`. A binding with resources is a platform root. |
+
+## Descriptions
+
+A description starts with `schema: daveos-io/1` and may contain:
+
+- **`include`:** paths relative to the including file. They are loaded
+  depth-first, each once, and cycles are errors that show the include chain.
+  A path may contain `$name` for a scalar build variable, for example
+  `../../platform/stm32/nucleo/$board/board.io.yaml`.
+- **`variables`:** `{name: {kind: build|runtime, values: [...]}}`. Two build
+  variables are built in: `board` (a symbol) and `features` (a list).
+- **`devices`:** `{label: {compatible: vendor/part, when: <predicate>,
+  renamed_from: <path>, <property>: <value>, <port>: <connection>}}`.
+  Labels match `[a-z][a-z0-9_]*`.
+- **`instances`:** `{name: {component: path, when: ..., <param>:
+  <reference>}}`.
+- **`overlays`:** an ordered list, each item exactly one operation:
+  - `set: {node: path, key: value...}` (cannot change `compatible`);
+  - `delete: {node: path}`;
+  - `replace: {node: path, with: {...}}`.
+
+  Every value touched by an overlay records the overlay's location.
+
+A **component** file starts with `component: <name>` and declares
+`params: {name: {interface, optional}}`. It may contain `devices` and
+`instances`, but not overlays. Nodes in an instance are named
+`<instance>.<label>`. A component sees only its own labels and its
+parameters (`$bus`), never the including file's labels.
+
+**Predicates** (`when:`):
+- Operators are `and`, `or`, `not`, parentheses, `true`/`false`,
+  `==`/`!=`, the ordering comparisons (for declared ordered values), and
+  `has` (for list variables).
+- Values are checked against the declared values.
+- Build variables come from `--set` and are substituted. A node whose
+  predicate is false is absent from the build, with the reason recorded.
+- A runtime variable remains as a residual predicate. Presence checks over
+  runtime variants are not implemented yet.
+
+**Connections** are written as `provider` (or `provider @ key-value`, for
+the interface's attachment key) or `{from: provider, <field>: value...}`.
+
+## References
+
+A reference names a node, optionally a provided port, and optionally one
+line: `i2c1`, `bridge.i2c`, `bridge.gpio.2`, `mcu.PD14`, or `$param`.
+- **Node.** The node is the longest dotted prefix that names one.
+- **Port.** A bare node selects its unique port of the needed interface;
+  several matching ports must be named.
+- **Line.** A numeric last segment selects an indexed line, checked against
+  `count`. A pin name selects a named line. Brackets are not used.
+- **GPIO consumers** must select one line.
+
+## Checks
+
+The checker reports every problem found at a stage before stopping. Errors
+are compiler-style (`file:line:column: error:`), with notes.
+
+| # | Check | Rule |
+| --- | --- | --- |
+| 1 | Parse | The [YAML subset](#yaml-subset) |
+| 2 | Schema | Each device entry is a declared property or consumed port; required properties and non-optional ports are present; values are typed; defaults are filled |
+| 3 | Resolve | Includes, components, overlays and predicates, as [above](#descriptions) |
+| 4 | Typing | Each connection resolves to a provided port whose interface equals or satisfies the consumer's; attachment fields are known, typed and complete; line fields resolve to a line. An optional port whose provider is absent, or whose optional parameter is not supplied, stays unconnected. |
+| 5 | Graph | Edges run from consumer to provider, including MCU pin and instance claims. The graph is acyclic (a cycle is reported with its path), and every node reaches a platform root. Init order is provider-first, ties in declaration order. |
+| 6 | Capabilities | Each consumer requirement holds against the provider's declared capability; an undeclared capability fails |
+| 7 | Resources | Attachment keys are unique per provided port. I2C address spans must not overlap. An exclusive line has one consumer. Shared reads are allowed only when every reader declares `shared`. MCU pins (including chip selects and other line references) and peripheral instances are claimed once, and must exist on the description's single MCU node. |
+| 12 | Identity | See [stable identities](#stable-identities) |
+
+Checks 8 to 11 are [not yet implemented](#not-yet-implemented).
+
+## Stable identities
+
+`io.lock` (`lock: daveos-io-lock/1`) maps node paths to IDs from 1 to 65535:
+- **Every present node needs an ID.** A new node fails the check until
+  `--update-lock` assigns one, so additions and renames arrive as a reviewed
+  diff. CI never passes `--update-lock`.
+- **IDs are never reused.** A new ID is above every assigned and retired ID.
+  Removing an entry by hand requires listing its ID under `retired`.
+- **Absent nodes keep their entries.** A locked node that is absent from a
+  build is not an error, because one lock serves every build variant (both
+  boards).
+- **Renames keep the ID.** `renamed_from: <old path>` on a node moves the old
+  path's ID to the new path.
+
+## Checker and outputs
+
+```sh
+python3 tools/io_check.py check examples/stm32_console/app.io.yaml \
+  --bindings platform/stm32/bus platform/stm32h5 lib/drivers \
+  --set board=h563 --set features=i2c-adc,ssd1306 \
+  --lock examples/stm32_console/io.lock \
+  --report io_report.txt --dot io.dot --mermaid io.mmd --depfile io.d
+python3 tools/io_check.py list-bindings --bindings platform/stm32/bus lib/drivers
+```
+
+- **Exit status.** `check` exits 1, printing the diagnostics and a count on
+  stderr. Outputs are written only after every check passes, and only when
+  their content changes.
+- **`io_report.txt`:** nodes in init order with IDs and residual predicates,
+  connections with attachments, pin and instance claims, and absent nodes
+  with reasons.
+- **`io.dot` and `io.mmd`:** the graph for Graphviz and Mermaid, drawn
+  bottom to top. The MCU is highlighted, and absent nodes are dashed.
+- **Provenance header.** Each output starts with a comment naming the
+  generator and listing the sorted, repository-relative inputs it used: the
+  descriptions, the headers of bindings in use, `units.yaml`,
+  `interfaces.yaml` and the lock. Identical inputs give identical bytes.
+- **Depfile.** It lists a superset of those inputs: every scanned header and
+  the checker's own source.
+
+**Build integration:**
+- The STM32 example (`examples/stm32_console/meson.build`) runs `check` as a
+  default target, with the board's binding directories and the resolved
+  feature list. A bad description fails `meson compile`, and edits to any
+  listed input rerun it.
+- `io.svg` is rendered from `io.dot` when Graphviz's `dot` is installed.
+- Outputs are written beside the firmware in
+  `<build>/examples/stm32_console/`.
+- Host builds run the checker's tests in the `io_check` unit suite.
+
+## Not yet implemented
+
+The following are designed in [io.md](../design/io.md) but not implemented,
+and no current check enforces them:
+- **Generation:** generated C++ composition (phase 2).
+- **GPIO line classes and check 8** (phase 3).
+- **Runtime presence (check 9):** enumerating runtime variants.
+- **Signals:** checks 10 and 11, signals, groups, `io.json` and its model
+  package (phase 4).
+- **Transfer splitting:** the binding `chunk` field. Drivers state fixed
+  `max_write`/`max_read` requirements today.

@@ -95,7 +95,13 @@ Design: [docs/design/io.md](docs/design/io.md). Plan and per-phase exit
 criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
 
 - [x] Phase 0: design and implementation plan reviewed and committed.
-- [ ] Phase 1: description language and checker (no firmware change).
+- [x] Phase 1: description language and checker (no firmware change). Spec: [docs/spec/io.md](docs/spec/io.md).
+  Strict YAML subset, exact units, bindings embedded in driver headers, descriptions with components/overlays/`when:`,
+  checks 1-7 and 12, `io.lock`, report/dot/Mermaid/optional SVG with provenance headers, depfile, and a build-time
+  check of the STM32 console description. Validation: host 47/47 (io_check 68 tests, 216 subtests, plus 800k-input
+  differential fuzz against PyYAML during development), format/lint, fresh H563/H755/default ARM builds with GCC 15.2;
+  seeded description error fails the H563 build. No firmware change; no hardware testing.
+  Open: verify the MCU pin lists in platform/stm32h5/platform.h and platform/stm32h7/platform.h against the datasheets.
 - [ ] Phase 2: generated composition for the existing I2C devices; remove `hal::Registry`/`BusRegistry`.
 - [ ] Phase 3: GPIO lines/pins, readiness and recovery, bit-banged I2C on H563 PB8/PB9; remove `I2cModule`.
 - [ ] Phase 3a: NCA9555 driver and HIL, once the expander is connected.

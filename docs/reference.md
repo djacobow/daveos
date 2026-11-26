@@ -193,6 +193,11 @@ The STM32 console writes `build-config.json` beside its firmware, recording
 board, bootloader, logging and the resolved feature list. The HIL fixtures read
 it, and copy it into `build/hil/manifest.json` with each run.
 
+It also checks its IO description (`examples/stm32_console/app.io.yaml`) on
+every build and writes `io_report.txt`, `io.dot`, `io.mmd` and, when Graphviz
+is installed, `io.svg` beside the firmware. A description error fails the
+build. See the [IO description specification](spec/io.md).
+
 Build directories set up before `features` existed record the removed options
 (`networking`, `fatfs`, `uart_console`, `usb_console`, `tcp_console`,
 `spi_sd_probe`, `spi_sd_dma`, `i2c_adc_probe`, `otp_backend`) and fail to
