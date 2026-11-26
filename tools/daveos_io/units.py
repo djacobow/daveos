@@ -129,6 +129,34 @@ class UnitTable:
         return value / unit.scale
 
 
+def format_quantity(quantity: Quantity, units: "UnitTable | None" = None) -> str:
+    """Human-readable form using the largest non-affine unit that keeps |value| >= 1."""
+    units = units or table()
+    if quantity.affine is not None:
+        value = (quantity.value - quantity.affine.offset) / quantity.affine.scale
+        return f"{_number(value)} {quantity.affine.name}"
+    candidates = sorted({unit.name: unit for unit in units.units.values()
+                         if unit.dimension == quantity.dimension and not unit.affine
+                         and unit.name.isascii()}.values(), key=lambda unit: unit.scale)
+    if not any(quantity.dimension) and not any(u.scale == 1 for u in candidates):
+        return _number(quantity.value)
+    if not candidates:
+        return f"{_number(quantity.value)} {units.describe(quantity.dimension)} (SI)"
+    choice = candidates[0]
+    for unit in candidates:
+        if unit.scale <= abs(quantity.value) or quantity.value == 0 and unit.scale == 1:
+            choice = unit
+    if not any(quantity.dimension) and choice.scale != 1:
+        return _number(quantity.value)
+    return f"{_number(quantity.value / choice.scale)} {choice.name}"
+
+
+def _number(value: Fraction) -> str:
+    if value.denominator == 1:
+        return str(value.numerator)
+    return f"{float(value):.6g}"
+
+
 def _display(path: Path) -> str:
     try:
         return str(path.relative_to(ROOT))

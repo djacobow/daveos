@@ -178,7 +178,7 @@ could be added later without touching the checker or the generator.
 
 | File | Contents |
 | --- | --- |
-| `<driver>.io.yaml` beside each driver or platform backend (e.g. `lib/drivers/mcp3425.io.yaml`, `platform/stm32h5/i2c.io.yaml`) | One binding per compatible: schema, consumed/provided ports, capabilities, driver type. Shared by all boards. |
+| `<driver>.binding.yaml` beside each driver or platform backend (e.g. `lib/drivers/mcp3425.binding.yaml`, `platform/stm32/bus/i2c.binding.yaml`) | One binding per compatible: schema, consumed/provided ports, capabilities, driver type. Shared by all boards. |
 | `lib/io/interfaces.yaml` | Interface kinds and their attachment schemas (`i2c`, `spi`, `gpio`, `analog-in`, ...). |
 | `lib/io/units.yaml`, `lib/io/conversions.yaml` | Unit dimensions and the conversion/filter library signatures. |
 | `platform/<board>/board.io.yaml` | MCU resources and on-board devices. |
@@ -341,7 +341,8 @@ A binding is the single source of truth for a node type. Every tool reads it,
 so nothing has to hard-code per-driver knowledge again.
 
 ```yaml
-# lib/drivers/sc18is604.io.yaml
+# lib/drivers/sc18is604.binding.yaml
+binding: daveos-io-binding/1
 compatible: nxp/sc18is604
 description: SPI to I2C bridge with 6 GPIO
 driver:
@@ -353,47 +354,59 @@ properties:
   i2c_rate: {type: frequency, enum: [369 kHz, 197 kHz, 100 kHz, 7.2 kHz], default: 100 kHz}
 
 consumes:
-  bus:   {interface: spi, mode: [0, 3], max_rate: 1.2 MHz, order: msb}
-  reset: {interface: gpio-out, optional: true, line: immediate, active: low}
-  irq:   {interface: gpio-in,  optional: true, line: any, active: low}
+  bus:
+    interface: spi
+    attachment: {mode: {enum: [0, 3]}, rate: {max: 1.2 MHz}}   # narrows the interface's fields
+  reset:                                  # active low; polarity is the driver's business
+    interface: gpio-out
+    optional: true
+    without: [hardware_reset]
+    requires: {line: immediate}
+  irq:
+    interface: gpio-in
+    optional: true
+    without: [irq_completion]             # falls back to polling the status register
 
 provides:
   i2c:
     interface: i2c
     capabilities:
+      rate: $i2c_rate
       max_write: 96 bytes
       max_read: 96 bytes
       repeated_start: write_then_read_only   # no read-then-write, no >2 phases
       probe: true
-      nack_fidelity: per_transaction         # reports NACK, but not which byte
       completion: interrupt                  # completes from SPI IRQ chain
-      latency: {per_transaction: 150 us, per_byte: 95 us}  # at 100 kHz
+      latency_per_transaction: 150 us        # at 100 kHz
+      latency_per_byte: 95 us
   gpio:
     interface: gpio
     count: 6
-    line: deferred                           # each access is a bus transaction
-    directions: [in, out, open_drain]
+    capabilities: {line: deferred, switchable: true, open_drain: true}  # each access is a bus transaction
 ```
 
 ```yaml
-# lib/drivers/mcp3425.io.yaml
+# lib/drivers/mcp3425.binding.yaml
+binding: daveos-io-binding/1
 compatible: microchip/mcp3425
 driver: {type: daveos::drivers::Mcp3425, header: drivers/mcp3425.h}
-consumes:
-  bus:
-    interface: i2c
-    address: {range: [0x68, 0x6f]}
-    requires: {max_rate: 400 kHz, max_write: 1 byte, max_read: 3 bytes}
 properties:
   gain:       {type: int, enum: [1, 2, 4, 8], default: 1}
   resolution: {type: int, enum: [12, 14, 16], default: 16}
+consumes:
+  bus:
+    interface: i2c
+    attachment: {address: {min: 0x68, max: 0x6f}}
+    requires: {max_rate: 400 kHz, max_write: 1 byte, max_read: 3 bytes}
 provides:
   ch:
     interface: analog-in
     count: 1
-    raw: {bits: $resolution, signed: true}
-    full_scale: 2.048 V / $gain
-    conversion_time: 1 / (240 Hz * 2^(16 - $resolution) / 4)   # informational, feeds the planner
+    capabilities:
+      bits: $resolution
+      signed: true
+      full_scale: 2.048 V / $gain
+      conversion_time: 1 / (240 Hz * 2^(16 - $resolution) / 4)   # informational, feeds the planner
 ```
 
 Interface definitions live in `lib/io/interfaces.yaml`. Each one states
@@ -1639,7 +1652,7 @@ Recorded from review on 2026-11-26.
 | D3 | Remote protocol security | **Out of scope.** Only placeholders: reserved frame flag and trailer, and a `net::Datagram` consumed port that a future secure transport node could provide. |
 | D4 | g2 compatibility | **None.** No porting of g2 targets and no ioconfig converter. The FERN lab setup is not used. Bridging is validated on the local H563 + H755 Ethernet fixture. |
 | D5 | Output safety | **Application state machines.** The signal layer has no `safe:` values. The device layer only re-applies the last commanded state after recovery. |
-| D6 | Binding location | **Next to each driver.** `lib/drivers/mcp3425.h` has `lib/drivers/mcp3425.io.yaml`; MCU provider bindings sit beside their platform backend. Only cross-cutting definitions (interface kinds, units, conversion signatures, schemas) live in `lib/io/`. The checker finds bindings through the selected Meson dependencies' directories, not a global search path; duplicate compatibles are an error. `io-check --list-bindings` prints the full set. |
+| D6 | Binding location | **Next to each driver.** `lib/drivers/mcp3425.h` has `lib/drivers/mcp3425.binding.yaml` (bindings use `.binding.yaml`, descriptions `.io.yaml`); MCU provider bindings sit beside their platform backend. Only cross-cutting definitions (interface kinds, units, conversion signatures, schemas) live in `lib/io/`. The checker finds bindings through the selected Meson dependencies' directories, not a global search path; duplicate compatibles are an error. `io-check --list-bindings` prints the full set. |
 | D7 | Freshness | **Expose age, not staleness.** No `stale_after:` or `stale` status. `Sample` carries the last attempt's status and an `std::optional` last good reading with its age. A never-read signal has no reading and no age, fixing ioconfig's time-since-boot age. See [C++ API](#c-api). |
 | D8 | Signal direction | **One namespace, fixed direction.** Inputs and outputs share one declaration map, ID space and descriptor table. Direction (`in`, `out`, `inout`) is fixed and encoded in the handle type, so writing an input is a compile error. Only `inout` signals have a mutable mode, as a deferred, task-context request that cannot change the native kind. Configurable channels use exclusive groups of fixed-direction signals. Outputs may expose a `readback` view. See [Direction and mode](#direction-and-mode). |
 

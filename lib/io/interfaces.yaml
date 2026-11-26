@@ -1,0 +1,104 @@
+# Interface kinds for IO descriptions (docs/spec/io.md).
+#
+# For each interface:
+#   multiplicity  how many consumers one provided port admits:
+#                 multi_drop (each with a distinct attachment key),
+#                 exclusive (exactly one), shared_read (several, all `shared`).
+#   attachment    fields a consumer supplies when it connects (property specs);
+#                 a consumer's binding may narrow them.
+#   key           attachment field that must be unique per provided port
+#                 (I2C addresses also honour the consumer's `span`).
+#   capabilities  what a provider declares about the port (property specs).
+#   requirements  what a consumer may demand, each checked against one
+#                 capability: provider <relation> required. For enums the
+#                 order of `values` is weakest first.
+#   satisfies     other interfaces whose consumers this provider can serve;
+#                 their capabilities and requirements must match by name.
+schema: daveos-io-interfaces/1
+
+interfaces:
+  i2c:
+    description: I2C controller bus with unshifted 7-bit addresses.
+    multiplicity: multi_drop
+    attachment:
+      address: {type: int, required: true, min: 0x08, max: 0x77}
+    key: address
+    capabilities:
+      rate: {type: frequency, description: Configured SCL rate.}
+      max_write: {type: information, description: Largest single write action.}
+      max_read: {type: information, description: Largest single read action.}
+      repeated_start: {type: enum, values: [none, write_then_read_only, full]}
+      probe: {type: bool}
+      completion: {type: enum, values: [interrupt, task], description: Upstream completion context (diagnostics only).}
+      latency_per_transaction: {type: time}
+      latency_per_byte: {type: time}
+    requirements:
+      max_rate: {capability: rate, relation: "<="}
+      max_write: {capability: max_write, relation: ">="}
+      max_read: {capability: max_read, relation: ">="}
+      repeated_start: {capability: repeated_start, relation: ">="}
+      probe: {capability: probe, relation: "=="}
+
+  spi:
+    description: SPI controller bus; each device has its own chip select.
+    multiplicity: multi_drop
+    attachment:
+      cs: {type: line, required: true}
+      mode: {type: int, required: true, enum: [0, 1, 2, 3]}
+      rate: {type: frequency, required: true}
+      order: {type: enum, values: [msb, lsb], default: msb}
+    key: cs
+    capabilities:
+      max_rate: {type: frequency}
+      max_transfer: {type: information}
+      completion: {type: enum, values: [interrupt, task]}
+      latency_per_transaction: {type: time}
+    requirements:
+      max_transfer: {capability: max_transfer, relation: ">="}
+
+  gpio:
+    description: Individually addressable digital lines.
+    multiplicity: exclusive
+    satisfies: [gpio-in, gpio-out]   # a gpio line can serve either consumer
+    attachment: {}
+    capabilities:
+      line: {type: enum, values: [deferred, immediate]}
+      switchable: {type: bool, description: Direction can change at runtime.}
+      open_drain: {type: bool}
+      readback: {type: bool}
+      glitch_free: {type: bool}
+    requirements:
+      line: {capability: line, relation: ">="}
+      switchable: {capability: switchable, relation: "=="}
+      open_drain: {capability: open_drain, relation: "=="}
+
+  gpio-in:
+    description: One digital input line.
+    multiplicity: shared_read
+    attachment: {}
+    capabilities:
+      line: {type: enum, values: [deferred, immediate]}
+    requirements:
+      line: {capability: line, relation: ">="}
+
+  gpio-out:
+    description: One digital output line.
+    multiplicity: exclusive
+    attachment: {}
+    capabilities:
+      line: {type: enum, values: [deferred, immediate]}
+      open_drain: {type: bool}
+    requirements:
+      line: {capability: line, relation: ">="}
+
+  analog-in:
+    description: Sampled analog input channels with raw-code metadata.
+    multiplicity: shared_read
+    attachment: {}
+    capabilities:
+      bits: {type: int, min: 1, max: 32}
+      signed: {type: bool}
+      full_scale: {type: voltage}
+      conversion_time: {type: time}
+    requirements:
+      bits: {capability: bits, relation: ">="}

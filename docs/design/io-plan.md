@@ -108,11 +108,11 @@ tests/io_check/               # pytest: good/bad description pairs, golden error
    - Discovery from the directories of the selected Meson dependencies.
      Duplicate compatibles are an error.
 4. **First bindings and MCU resource tables.**
-   - `platform/stm32/bus/i2c.io.yaml` (`st/stm32-i2c`) and `spi.io.yaml`
+   - `platform/stm32/bus/i2c.binding.yaml` (`st/stm32-i2c`) and `spi.binding.yaml`
      (`st/stm32-spi`).
-   - `lib/drivers/mcp3425.io.yaml` and `lib/drivers/ssd1306.io.yaml`.
-   - `platform/stm32h5/stm32h563zi.io.yaml` and
-     `platform/stm32h7/stm32h755zi.io.yaml`: valid pin names and peripheral
+   - `lib/drivers/mcp3425.binding.yaml` and `lib/drivers/ssd1306.binding.yaml`.
+   - `platform/stm32h5/stm32h563zi.binding.yaml` and
+     `platform/stm32h7/stm32h755zi.binding.yaml`: valid pin names and peripheral
      instances only (decision D1).
 5. **Resolution to IR.**
    - Includes, components with typed parameters, labels and scoping,
@@ -250,7 +250,7 @@ bridge provider, validated on hardware without rewiring.
    - A fake deferred expander (latency and failure injection) for host
      tests.
 3. **Binding and check 8.**
-   - `platform/stm32/gpio.io.yaml` (`st/stm32-gpio`, immediate,
+   - `platform/stm32/gpio.binding.yaml` (`st/stm32-gpio`, immediate,
      switchable).
    - Check 8 with golden cases, for example a chip select on a deferred pin.
 4. **Readiness generations and recovery.**
@@ -305,7 +305,7 @@ expander is wired up. It needs phase 3's `gpio::Pin` and readiness work.
    [fixture section](io.md#two-board-fixture). Confirm it with a read-only
    `io scan`.
 2. **Driver.**
-   - `lib/drivers/nca9555.h` plus `nca9555.io.yaml`: it consumes `i2c` and
+   - `lib/drivers/nca9555.h` plus `nca9555.binding.yaml`: it consumes `i2c` and
      an optional interrupt `gpio-in`, and provides 16 deferred `gpio` pins
      that are `switchable`.
    - Coalesced flushes per port, re-application of commanded state after
