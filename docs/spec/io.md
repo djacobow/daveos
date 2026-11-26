@@ -396,6 +396,29 @@ an expander pin, as a copyable handle over function-pointer operations:
   output value. After a failure they re-apply the last commanded state,
   never a default.
 
+**`daveos::io::gpio::Line`** is an immediate line, such as an MCU pin:
+- **Access.** `set(level)` and `get()` are single register accesses, safe
+  from task or interrupt context and never waiting. `get()` reads the pin.
+- **Configuration.** `configure(mode)` (`input`, `pull_up`, `pull_down`,
+  `output`, `open_drain`) is task context only. Calling `set()` before
+  `configure(output)` makes the line become an output at that level.
+- **Provider.** The MCU node is a generated `daveos::platform::stm32::Gpio`
+  member. A consumer connected to `mcu.PE11` gets
+  `Mcu::line<'E', 11>()`, built at compile time over BSRR/IDR.
+- **Line class (check 8).** It is the ordinary capability check: a consumer
+  that `requires: {line: immediate}` cannot connect to a provider that
+  declares `line: deferred`, such as an expander pin.
+
+**`drivers::LineLoopback`** (binding `daveos/line-loopback`) consumes two
+immediate lines joined by a resistor:
+- **Check.** In each direction it makes one line a pulled-up input and drives
+  the other low, high and low, reading each level one tick later.
+- **Afterwards** it returns both lines to pulled-up inputs.
+- **Wire fault.** A missing wire reads high at the first low step.
+
+The `wire` module (`wire loopback`, `wire read`) drives it, enabled on the
+H755 by the `gpio-loopback` feature.
+
 **`drivers::Nca9555<Platform>`** (`lib/drivers/nca9555.h`, binding
 `nxp/nca9555`) provides lines 0–15 (P0.0–P1.7):
 - **Transfers.** One I2C transaction at a time, each a single transaction,
@@ -482,7 +505,6 @@ and no current check enforces them:
   generated device handles.
 - **Removing the `i2c` commands:** `I2cModule` stays until the end of
   phase 3.
-- **GPIO line classes and check 8** (phase 3).
 - **Runtime presence (check 9):** enumerating runtime variants.
 - **Signals:** checks 10 and 11, signals, groups, `io.json` and its model
   package (phase 4).

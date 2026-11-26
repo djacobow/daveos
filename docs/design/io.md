@@ -1729,6 +1729,12 @@ commands (`net status`, `help`) over each ST-LINK UART at 1 Mbaud, 8N1.
     wired.
   - PF14/PF15 are on CN10 at D4/D2 (confirmed by the user).
   - Build feature: `nca9555`.
+- **MCU line pair (H755, added 2026-11-26).**
+  - PA8 and PE11 are joined through a resistor.
+  - Verified before use with OpenOCD register pokes on the halted M7: each
+    pin, driven low, high and low, was read back on the other.
+  - Build feature: `gpio-loopback`; command: `wire loopback`.
+  - The header positions were in doubt: D6 is PA8, per the user.
 - **Host access.** The ST-LINK UARTs
   (`/dev/serial/by-id/usb-STMicroelectronics_STLINK-V3_<serial>-if02`, 1 Mbaud)
   are world-accessible. The DaveOS USB CDC consoles

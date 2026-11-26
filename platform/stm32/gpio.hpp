@@ -6,6 +6,7 @@
 #include <cstdint>
 
 #include "hal/status.h"
+#include "io/gpio.hpp"
 
 namespace daveos::platform::stm32 {
 
@@ -78,6 +79,66 @@ namespace daveos::platform::stm32 {
     }
 
     static bool High() { return (Registers()->IDR & kMask) != 0; }
+  };
+
+  // io::gpio::Line for one pin: BSRR/IDR accesses (ISR-safe), and a
+  // task-context configure() through the HAL.
+  template <char Port, unsigned Index>
+  struct PinLine {
+    using Pin = OpenDrainPin<Port, Index>;
+
+    static void Set(io::gpio::Level level) {
+      Pin::Registers()->BSRR =
+          level == io::gpio::Level::high ? Pin::kMask : Pin::kMask << 16;
+    }
+
+    static io::gpio::Level Get() {
+      return Pin::High() ? io::gpio::Level::high : io::gpio::Level::low;
+    }
+
+    static hal::Status Configure(io::gpio::Mode mode) {
+      Pin::EnableClock();
+      GPIO_InitTypeDef gpio{};
+      gpio.Pin = Pin::kMask;
+      gpio.Speed = GPIO_SPEED_FREQ_LOW;
+      switch (mode) {
+        case io::gpio::Mode::input:
+          gpio.Mode = GPIO_MODE_INPUT;
+          gpio.Pull = GPIO_NOPULL;
+          break;
+        case io::gpio::Mode::pull_up:
+          gpio.Mode = GPIO_MODE_INPUT;
+          gpio.Pull = GPIO_PULLUP;
+          break;
+        case io::gpio::Mode::pull_down:
+          gpio.Mode = GPIO_MODE_INPUT;
+          gpio.Pull = GPIO_PULLDOWN;
+          break;
+        case io::gpio::Mode::output:
+          gpio.Mode = GPIO_MODE_OUTPUT_PP;
+          gpio.Pull = GPIO_NOPULL;
+          break;
+        case io::gpio::Mode::open_drain:
+          gpio.Mode = GPIO_MODE_OUTPUT_OD;
+          gpio.Pull = GPIO_NOPULL;
+          break;
+      }
+      HAL_GPIO_Init(Pin::Registers(), &gpio);
+      return hal::Status::ok;
+    }
+
+    static constexpr io::gpio::Line::Operations kOperations{Set, Get,
+                                                            Configure};
+  };
+
+  // The MCU's named lines as a generated provider (bindings st/stm32h563zi
+  // and st/stm32h755zi): io::gpio::Line handles by pin, created at compile
+  // time. No state, no lifecycle hooks.
+  struct Gpio {
+    template <char Port, unsigned Index>
+    static io::gpio::Line line() {
+      return io::gpio::Line{&PinLine<Port, Index>::kOperations};
+    }
   };
 
   // The Lines contract of hal::i2c::BitBang over two open-drain pins.

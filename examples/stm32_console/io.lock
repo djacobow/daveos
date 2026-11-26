@@ -9,5 +9,6 @@ nodes:
   oled: 5
   i2c4: 6
   exp0: 7
+  wire0: 8
 retired:
   nodes: []

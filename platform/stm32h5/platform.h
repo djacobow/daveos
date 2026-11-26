@@ -8,6 +8,11 @@
 # Check it against the datasheet pinout before relying on it to reject a pin.
 compatible: st/stm32h563zi
 description: STM32H563ZI microcontroller pins and peripheral instances.
+# Named lines are io::gpio::Line handles from the generated Gpio member.
+driver:
+  type: daveos::platform::stm32::Gpio
+  header: platform/stm32/gpio.hpp
+  init: "{}"
 resources:
   pins: [PA0-PA15, PB0-PB15, PC0-PC15, PD0-PD15, PE0-PE15, PF0-PF15, PG0-PG15, PH0-PH1]
   instances: [I2C1, I2C2, I2C3, I2C4, SPI1, SPI2, SPI3, SPI4, SPI5, SPI6]

@@ -159,7 +159,8 @@ class CommandLine(unittest.TestCase):
         self.assertIn("node 'extra' (new) has no ID", stderr)
         code, _, stderr = run(*args, "--update-lock")
         self.assertEqual(code, 0, stderr)
-        self.assertIn("  extra: 8\n", lock.read_text())
+        ids = [int(n) for n in re.findall(r"^  \w+: (\d+)$", LOCK.read_text(), re.M)]
+        self.assertIn(f"  extra: {max(ids) + 1}\n", lock.read_text())  # next unused ID
 
     def test_list_bindings(self):
         code, stdout, _ = run("list-bindings", "--bindings", *bindings_for("h755"))

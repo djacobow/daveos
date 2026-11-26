@@ -38,6 +38,57 @@ namespace daveos::io::gpio {
     std::optional<Reading> last;
   };
 
+#define DAVEOS_IO_MODE_VALUES(X) \
+  X(input)                       \
+  X(pull_up)                     \
+  X(pull_down)                   \
+  X(output)                      \
+  X(open_drain)
+  DAVEOS_ENUM(Mode, std::uint8_t, DAVEOS_IO_MODE_VALUES)
+#undef DAVEOS_IO_MODE_VALUES
+
+  // An immediate line (design: gpio::Line), such as an MCU pin.
+  //
+  // set() and get() are single register accesses: callable from task or
+  //   interrupt context, never waiting, safe against other lines on the same
+  //   port. get() reads the pin, not the output latch, with no filtering.
+  // configure() is task context only, while no transfer uses the line. To
+  //   make a line an output without a glitch, set() its level first: the
+  //   level is latched while the line is still an input.
+  // A line belongs to exactly one consumer (IO checker check 7).
+  // Lifetime: a copyable, non-owning handle.
+  class Line {
+   public:
+    struct Operations {
+      void (*set)(Level);
+      Level (*get)();
+      hal::Status (*configure)(Mode);
+    };
+
+    constexpr Line() = default;
+
+    explicit constexpr Line(const Operations* operations)
+        : operations_(operations) {}
+
+    void set(Level level) const {
+      if (operations_) {
+        operations_->set(level);
+      }
+    }
+
+    Level get() const { return operations_ ? operations_->get() : Level::low; }
+
+    hal::Status configure(Mode mode) const {
+      return operations_ ? operations_->configure(mode)
+                         : hal::Status::not_initialized;
+    }
+
+    explicit constexpr operator bool() const { return operations_ != nullptr; }
+
+   private:
+    const Operations* operations_ = nullptr;
+  };
+
   // A deferred line (design: gpio::Pin), such as an I2C expander pin. Each
   // access may be a bus transaction, so writes and direction changes are
   // requests that the provider's tick flushes; pending() reports requests

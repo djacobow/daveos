@@ -33,7 +33,7 @@ endif
 # (needs -Dbootloader=true). Order here is the resolved order.
 is_stm32 = platform in ['stm32h5', 'stm32h7']
 feature_order = ['uart', 'usb', 'net', 'tcp', 'health', 'sd', 'sd-dma', 'fatfs', 'file-transfer',
-                 'i2c-adc', 'ssd1306', 'nca9555', 'i2c-bitbang', 'ota', 'otp-emulator', 'otp-h563']
+                 'i2c-adc', 'ssd1306', 'nca9555', 'gpio-loopback', 'i2c-bitbang', 'ota', 'otp-emulator', 'otp-h563']
 feature_rules = {
   'uart': {'stm32': true},
   'usb': {'stm32': true},
@@ -49,6 +49,8 @@ feature_rules = {
   'i2c-adc': {'stm32': true, 'boards': ['h563']},
   # NCA9555 expander on I2C4 (PF14/PF15) of the H755 fixture; docs/design/io.md.
   'nca9555': {'stm32': true, 'boards': ['h755']},
+  # PA8-PE11 resistor on the H755 fixture: io::gpio::Line loopback (`wire`).
+  'gpio-loopback': {'stm32': true, 'boards': ['h755']},
   # I2C1 as software I2C on PB8/PB9 (examples/stm32_console/bitbang.io.yaml).
   'i2c-bitbang': {'stm32': true},
   'ota': {'stm32': true, 'bootloader': true},

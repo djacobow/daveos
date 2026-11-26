@@ -26,7 +26,8 @@ Driver templates substitute:
     $pin.port     for a pin property, its port letter (PB8 -> B)
     $pin.index    for a pin property, its index (PB8 -> 8)
     $port.device  for a consumed port, the handle from the provider member:
-                  I2c4::device<kExp0Bus>(i2c4)
+                  I2c4::device<kExp0Bus>(i2c4), Mcu::line<'E', 11>() for a
+                  named MCU line, exp0.pin(8) for an indexed line
     $path         the node path as a string literal
 """
 from __future__ import annotations
@@ -126,11 +127,16 @@ def _device_handle(model: Model, path: str, port: str, location) -> str:
     if connection is None or connection.provider is None:
         raise error(device.node.location, f"'{path}.{port}' is not connected, but its driver "
                     "needs it")
-    provider = connection.provider.node
+    target = connection.provider
+    provider = target.node
     driver = model.devices[provider].binding.driver
     if driver is None or driver.init is None:
         raise error(device.node.location, f"'{path}.{port}' is connected to '{provider}', "
                     "which has no generated C++ object to take a handle from")
+    if target.line is not None:  # a named MCU line, e.g. PE11
+        return f"{camel(provider)}::line<'{target.line[1]}', {int(target.line[2:])}>()"
+    if target.index is not None:  # an indexed line, e.g. an expander pin
+        return f"{identifier(provider)}.pin({target.index})"
     return (f"{camel(provider)}::device<k{camel(path)}{camel(port)}>"
             f"({identifier(provider)})")
 

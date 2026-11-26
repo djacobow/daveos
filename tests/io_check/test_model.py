@@ -214,6 +214,10 @@ class Rejected(unittest.TestCase):
         "unshared read": ("devices:\n  s1: {compatible: test/sensor, bus: i2c1 @ 0x40, irq: mcu.PA1}\n"
                           "  s2: {compatible: test/sensor, bus: i2c1 @ 0x41, alert: mcu.PA1}\n",
                           "every reader of a shared input"),
+        "deferred line where immediate is required": (
+            "devices:\n  b: {compatible: test/bridge, bus: {from: spi1, cs: mcu.PD14, mode: 0, rate: 1 MHz}}\n"
+            "  w: {compatible: daveos/line-loopback, a: b.gpio.0, b: mcu.PA0}\n",
+            "requires line >= immediate; 'b.gpio' has deferred"),
         "cycle": ("devices:\n  l1: {compatible: test/loop, up: l2.down @ 0x10}\n"
                   "  l2: {compatible: test/loop, up: l1.down @ 0x10}\n", "dependency cycle: l1 → l2 → l1"),
         "floating": ("devices:\n  f: {compatible: test/floating}\n", "not connected to the platform"),

@@ -8,3 +8,6 @@ devices:
   oled: {compatible: solomon/ssd1306, bus: i2c1 @ 0x3c, when: features has ssd1306}
   # H755 fixture: A2..A0 low; P1.0 and P1.3 joined through 500 ohm; INT unwired.
   exp0: {compatible: nxp/nca9555, bus: i2c4 @ 0x20, when: features has nca9555}
+  # H755 fixture: PA8 and PE11 joined through a resistor (verified by register
+  # pokes: each drives the other low, high, low).
+  wire0: {compatible: daveos/line-loopback, a: mcu.PA8, b: mcu.PE11, when: features has gpio-loopback}
