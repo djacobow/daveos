@@ -126,6 +126,29 @@ class Accepted(unittest.TestCase):
             """)
         self.assertIn("b", used.devices)  # a present consumer keeps it
 
+    def test_auto_reset_policy(self):
+        result = model("""
+            overlays:
+              - set: {node: i2c1, auto_reset: {backoff: 50 ms, max: 2 s}}
+              - set: {node: spi1, auto_reset: off}
+            devices:
+              a: {compatible: microchip/mcp3425, bus: i2c1 @ 0x68}
+            """)
+        from daveos_io.gen_cpp import generate
+        text = generate(result, {}, "app", None)
+        self.assertIn('{"i2c1", "st/stm32-i2c", 0, 1, 50, 2000}', text)
+        self.assertIn('{"spi1", "st/stm32-spi", 0, daveos::io::NodeInfo::kNoMember, 0, 0}', text)
+        self.assertIn('{"mcu", "st/stm32h563zi", 0, 0, 100, 5000}', text)  # defaults
+
+    def test_auto_reset_errors(self):
+        for policy, message in (("sometimes", "is 'off' or"),
+                                ("{backoff: 5 s, max: 1 s}", "backoff exceeds max"),
+                                ("{backoff: 0.5 ms}", "whole milliseconds"),
+                                ("{every: 1 s}", "unknown auto_reset key")):
+            with self.subTest(policy):
+                problem = failure(f"overlays:\n  - set: {{node: i2c1, auto_reset: {policy}}}\n")
+                self.assertIn(message, str(problem))
+
     def test_graph_views(self):
         result = model("""
             devices:

@@ -18,8 +18,8 @@ def adc_board(hil_config, request):
 def test_mcp3425_scan_and_conversion(adc_board):
     board = adc_board
     for cycle in range(3):
-        board.query(board.uart, 'i2c reset', 'I2C1 reset: ok')
-        board.query(board.uart, 'i2c scan', 'I2C scan complete', timeout=10)
+        board.query(board.uart, 'io reset i2c1', 'I2C1 reset: ok')
+        board.query(board.uart, 'io scan i2c1', 'I2C scan complete', timeout=10)
         for sample in range(10):
             result = board.query(board.uart, 'adc sample',
                                  r'MCP3425: raw=(-?\d+) voltage=(-?\d+) uV')
@@ -28,9 +28,9 @@ def test_mcp3425_scan_and_conversion(adc_board):
             assert uv == int(code * 125 / 2)
         board.query(board.uart, 'health status', 'Watchdog running')
         board.query(board.uart, 'health fault', 'No retained failure')
-    board.query(board.uart, 'i2c stats', r'I2C1: reads=\d+ writes=30 completed=\d+ failed=\d+ timeouts=0')
+    board.query(board.uart, 'io stats', r'i2c1: reads=\d+ writes=30 completed=\d+ failed=\d+ timeouts=0')
     transcript = '\n'.join(path.read_text() for path in board.output.glob('uart-*.log'))
-    rows = re.findall(r'i2c\.Tick\s+: 60 ([ *]{31})', transcript)
+    rows = re.findall(r'io\.Tick\s+: 60 ([ *]{31})', transcript)
     assert len(rows) == 3
     assert all(row[16] == '*' for row in rows), rows
     assert 'scan aborted' not in transcript
@@ -102,8 +102,23 @@ def test_mcp3425_interrupted_read_recovery(adc_board):
             board.control('reset run')
             board.uart.watch_for('I2C1 reset: ok', timeout=10)
         else:
-            board.query(board.uart, 'i2c reset', 'I2C1 reset: ok')
+            board.query(board.uart, 'io reset i2c1', 'I2C1 reset: ok')
         board.query(board.uart, 'adc sample', r'MCP3425: raw=')
-        board.query(board.uart, 'i2c scan', 'I2C scan complete', timeout=10)
+        board.query(board.uart, 'io scan i2c1', 'I2C scan complete', timeout=10)
         board.query(board.uart, 'health status', 'Watchdog running')
         board.query(board.uart, 'health fault', 'No retained failure')
+
+
+def test_mcp3425_automatic_recovery(adc_board):
+    """The io runtime's recovery policy alone restores an interrupted bus."""
+    board = adc_board
+    board.query(board.uart, 'adc sample', r'MCP3425: raw=')
+    _interrupt_read(board)
+    # The next transfer finds the bus held, which faults the controller; the
+    # runtime then resets it without any command.
+    board.query(board.uart, 'adc sample', r'MCP3425: \w+')
+    board.uart.watch_for('I2C1 faulted: automatic reset', timeout=5)
+    board.uart.watch_for('I2C1 reset: ok', timeout=5)
+    board.query(board.uart, 'io tree', r'#\d+ id 2 i2c1 \S+ ready gen 2')
+    board.query(board.uart, 'adc sample', r'MCP3425: raw=')
+    board.query(board.uart, 'health fault', 'No retained failure')

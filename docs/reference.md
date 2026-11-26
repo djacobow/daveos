@@ -1276,5 +1276,6 @@ includes both totals and the `invalid_yields`/`yield_depth_errors` counters.
 
 The optional `daveos-drivers` dependency adds peripheral drivers over the HAL.
 `lib/drivers/mcp3425.h` provides `daveos::drivers::Mcp3425`. H563's optional
-`i2c-adc` feature supplies `i2c scan`, `i2c stats`, `i2c reset` and
-`adc sample`; see [SPI/I2C](spi-i2c.md) for wiring and recovery semantics.
+`i2c-adc` feature supplies `adc sample`; the `io` runtime supplies `io scan`,
+`io stats` and `io reset`. See [SPI/I2C](spi-i2c.md) for wiring and recovery
+semantics.

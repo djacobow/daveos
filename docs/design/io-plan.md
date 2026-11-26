@@ -368,6 +368,23 @@ expander is wired up. It needs phase 3's `gpio::Pin` and readiness work.
    - Once phase 5 exists, the same pins through `RemoteGpio` from the other
      board.
 
+**Phase 3 outcome (2026-11-26).** Done, in this order:
+1. expander pins (3a);
+2. bit-banged I2C;
+3. MCU lines;
+4. readiness generations and recovery;
+5. `I2cModule` removal.
+
+Deviations from the steps above:
+- **Domain leases (step 5)** are not separate: providers keep their own
+  task-time lease, and single-transaction clients (the expander) take none.
+  Bus tools retry `busy` instead.
+- **Bit-bang hardware test** reused the existing PB8/PB9 MCP3425 fixture,
+  through an overlay feature.
+- **Recovery policy** is the `auto_reset` node entry. Failures are not
+  attributed per consumer; a provider is recovered when it reports
+  `faulted()`.
+
 ## Phase 4: signal layer
 
 **Goal.** Typed signals on the real boards: button, LEDs and MCP3425.

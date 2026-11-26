@@ -292,31 +292,33 @@ claimed). Do not assign PB8/PB9 or I2C1 to another component simultaneously.
 
 Commands:
 
-- `i2c scan`: address-only probes of `0x08`–`0x77`; a 16-column, 8-row ACK map
-  uses spaced hexadecimal column labels, `*` for ACK and a blank otherwise.
-  Reserved positions remain blank.
-  Each configured bus has its own named map. Bus errors abort that bus’s scan
-  explicitly; scanning continues with the remaining buses. Only one scan or
-  sample runs at a time.
-- `i2c reset`: asynchronously recover every configured bus and report a named
-  outcome for each; active client leases cause `busy`.
+Bus commands come from the `io` runtime ([IO specification](spec/io.md)).
+- `io scan [bus]`: address-only probes of `0x08`–`0x77` on every I2C bus, or
+  the named node (`io scan i2c1`).
+  - A 16-column, 8-row ACK map uses spaced hexadecimal column labels, `*` for
+    ACK and a blank otherwise. Reserved positions remain blank.
+  - Each bus has its own named map.
+  - A bus error aborts that bus's scan explicitly, and scanning continues
+    with the remaining buses.
+  - A probe rejected as `busy` by another client's transfer is retried.
+  - Only one scan or reset runs at a time.
+- `io reset [bus]`: asynchronously recover every I2C bus, or the named one,
+  and report a named outcome for each. Active client leases cause `busy`.
+  The runtime also resets a faulted bus automatically, with a doubling
+  backoff (`auto_reset`).
 - `adc sample`: start one 16-bit, gain-1 conversion and log signed raw code and
   integer microvolts. No scheduler task blocks while waiting.
-- `i2c stats`: named read/write/transaction/error counters for every configured
-  bus. Values above `UINT32_MAX` display as `4294967295+`; counters retain
-  their full 64-bit values.
+- `io stats`: read/write/transaction/error counters for every IO node that
+  keeps them, labelled by node path. Values above `UINT32_MAX` display as
+  `4294967295+`; counters retain their full 64-bit values.
   Scan NACKs count as failed transactions, so they are expected in this output.
 
-`lib/hal/adapters/i2c_module.hpp` provides `hal::I2cModule<Event, Buses...>` over
-borrowed named bus adapters. The H563 composition passes only `I2C1`; adding
-another adapter includes it in both scan and stats without changing the command
-handlers. The buses' owner initializes them first. In the console that is the
-generated `io` runtime, registered before this module. The module reserves the
-buses for a scan, rolling back partial reservations on `busy`. It is scheduled
-for removal at the end of IO phase 3, when `io scan/reset/stats` replace it. ADC sampling holds a task-time
-lease through the conversion and all HAL completions, so scanning cannot change
-the client sequence between transactions. `adc` is a separate module with only `sample`;
-it does not own interrupt routing or bus initialization.
+The `io` runtime initializes the buses, recovers faulted ones, and reserves
+them for a scan, rolling back partial reservations on `busy`. ADC sampling
+holds a task-time lease through the conversion and all HAL completions, so
+scanning cannot change the client sequence between transactions. `adc` is a
+separate module with only `sample`; it does not own interrupt routing or bus
+initialization.
 
 `lib/drivers/mcp3425.h` provides the board-independent `drivers::Mcp3425` reader
 through the `daveos-drivers` Meson dependency (which depends on `daveos-hal`),

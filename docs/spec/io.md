@@ -175,7 +175,8 @@ A description starts with `schema: daveos-io/1` and may contain:
 - **`variables`:** `{name: {kind: build|runtime, values: [...]}}`. Two build
   variables are built in: `board` (a symbol) and `features` (a list).
 - **`devices`:** `{label: {compatible: vendor/part, when: <predicate>,
-  renamed_from: <path>, optional: true, <property>: <value>,
+  renamed_from: <path>, optional: true, auto_reset: <policy>,
+  <property>: <value>,
   <port>: <connection>}}`. An `optional` device is present only while
   another present node connects to it (or claims one of its lines). Unused
   optional devices are removed, transitively, before pins are claimed. Board
@@ -358,11 +359,21 @@ namespace app::gen {
   on `busy`, so a client's transaction sequence is never interleaved. Clients
   whose operations are single transactions (the expander) take no lease. A
   probe or reset rejected as `busy` by such a transfer is retried on later
-  ticks, up to about one second. Output matches the `i2c` commands
-  (`I2C1 ACK map …`, `I2C scan complete`).
-- **Startup recovery.** After a successful init, every I2C provider that
-  reports `needs_reset()` gets one reset, run from the module's first task
-  tick rather than during initialization.
+  ticks, up to about one second. Output lines are `I2C1 ACK map …`,
+  `I2C scan complete` and `I2C1 reset: ok`.
+- **Readiness generations.** Every tick, a member that becomes ready
+  (initialized and not `faulted()`) gets the next generation, and `io tree`
+  shows it. From the second generation on, which means a recovery, every
+  member that consumes it (the generated `kEdges` table) gets `invalidate()`.
+  The NCA9555 then rewrites its commanded state.
+- **Automatic recovery.** A faulted I2C provider is reset through the same
+  leased path as `io reset`, logging `I2C1 faulted: automatic reset`.
+  - The first attempt is immediate, then the backoff doubles from 100 ms to
+    5 s, starting afresh after each recovery.
+  - A node sets its own policy with `auto_reset: {backoff: <time>, max:
+    <time>}`, or turns it off with `auto_reset: off`.
+  - A bus held low at startup is the first case of this policy; nothing runs
+    during module initialization.
 
 **STM32 I2C** (`st/stm32-i2c`) generates
 `platform/stm32/bus/i2c_controller.hpp`'s `I2cController`:
@@ -375,8 +386,8 @@ namespace app::gen {
 - The console routes I2C1's IRQs to `components.io.i2c1`, and on the H755
   with `nca9555`, I2C4's IRQs to `components.io.i2c4`. I2C4's traits are
   `I2C4Traits` in `platform/stm32/nucleo/h755/i2c4.hpp` (PF14/PF15, AF4, its
-  own kernel-clock selection). The `i2c` command module stays until the end
-  of IO phase 3 for I2C1, but neither initializes nor recovers buses.
+  own kernel-clock selection). Bus commands are the runtime's `io scan`,
+  `io reset` and `io stats`; the earlier `i2c` command module is removed.
 
 ## GPIO pins and the NCA9555
 
@@ -503,8 +514,6 @@ and no current check enforces them:
 - **Generated consumers (partly):** the expander is generated, but the
   MCP3425 and SSD1306 are still constructed by application modules from
   generated device handles.
-- **Removing the `i2c` commands:** `I2cModule` stays until the end of
-  phase 3.
 - **Runtime presence (check 9):** enumerating runtime variants.
 - **Signals:** checks 10 and 11, signals, groups, `io.json` and its model
   package (phase 4).

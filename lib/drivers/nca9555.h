@@ -82,6 +82,10 @@ namespace daveos::drivers {
 
     void tick(core::Time now) { machine_.tick(*this, now); }
 
+    // Called by the io runtime after its bus recovers: forget what the
+    // hardware holds, so the next ticks rewrite the commanded state.
+    void invalidate() { confirmed_ = configuration_known_ = false; }
+
     bool faulted() const { return faulted_; }
 
     // True once the hardware state is known and both ports have a sample.

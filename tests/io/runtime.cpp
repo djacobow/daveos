@@ -70,7 +70,7 @@ TEST_CASE("io runtime validates every node before initializing in order") {
   Node a{"a"}, b{"b"};
   Bare bare;
   io::Runtime<test::Event, test::Fake, Node, Bare, Node> runtime{
-      "io", kTable, platform, a, bare, b};
+      "io", kTable, {}, platform, a, bare, b};
   REQUIRE(Init(runtime) == core::Status::ok);
   CHECK(calls == std::vector<std::string>{"validate a", "validate b", "init a",
                                           "init b"});
@@ -88,7 +88,7 @@ TEST_CASE("io runtime validation failure touches no node") {
   b.validate_status = hal::Status::invalid_argument;
   Bare bare;
   io::Runtime<test::Event, test::Fake, Node, Bare, Node> runtime{
-      "io", kTable, platform, a, bare, b};
+      "io", kTable, {}, platform, a, bare, b};
   REQUIRE(Init(runtime) != core::Status::ok);
   CHECK(calls == std::vector<std::string>{"validate a", "validate b"});
   REQUIRE(runtime.initialization_failure());
@@ -107,7 +107,7 @@ TEST_CASE("io runtime rolls back initialized nodes in reverse on failure") {
   constexpr std::array<io::NodeInfo, 3> table{
       {{"a", "test/a", 1, 0}, {"b", "test/b", 2, 1}, {"c", "test/c", 3, 2}}};
   io::Runtime<test::Event, test::Fake, Node, Node, Node> runtime{
-      "io", table, platform, a, b, c};
+      "io", table, {}, platform, a, b, c};
   REQUIRE(Init(runtime) != core::Status::ok);
   CHECK(calls == std::vector<std::string>{"validate a", "validate b",
                                           "validate c", "init a", "init b",
@@ -132,8 +132,8 @@ TEST_CASE("io runtime rolls back real HAL controllers (was hal::BusRegistry)") {
   b.initialization_result = hal::Status::initialization_failed;
   constexpr std::array<io::NodeInfo, 2> table{
       {{"spi_a", "test/spi", 1, 0}, {"spi_b", "test/spi", 2, 1}}};
-  io::Runtime<test::Event, test::Fake, Bus, Bus> runtime{"io", table, platform,
-                                                         first, second};
+  io::Runtime<test::Event, test::Fake, Bus, Bus> runtime{
+      "io", table, {}, platform, first, second};
   REQUIRE(Init(runtime) != core::Status::ok);
   CHECK(runtime.initialization_failure()->member == 1);
   CHECK(runtime.initialization_failure()->status ==
@@ -165,7 +165,7 @@ TEST_CASE("io scan maps every I2C bus, or one by path") {
   test::NamedBus first{"I2C1"}, second{"I2C4"};
   second.responding = 0x20;
   io::Runtime<test::Event, test::Fake, test::NamedBus, test::NamedBus> runtime{
-      "io", kBuses, platform, first, second};
+      "io", kBuses, {}, platform, first, second};
   test::Sink sink;
   auto logger =
       core::make_logger(platform, core::SubscriberList{sink.subscriber()});
@@ -214,11 +214,34 @@ TEST_CASE("io scan maps every I2C bus, or one by path") {
 #endif
 }
 
+TEST_CASE("io stats marks counters beyond 32 bits") {
+  test::Fake platform;
+  test::NamedBus first{"I2C1"}, second{"I2C4"};
+  first.counters.read_attempts = std::uint64_t{UINT32_MAX} + 1;
+  io::Runtime<test::Event, test::Fake, test::NamedBus, test::NamedBus> runtime{
+      "io", kBuses, {}, platform, first, second};
+  test::Sink sink;
+  auto logger =
+      core::make_logger(platform, core::SubscriberList{sink.subscriber()});
+  auto scheduler = core::make_scheduler<test::Event>(
+      platform, core::ModuleList{&runtime}, logger);
+  REQUIRE(scheduler.init() == core::Status::ok);
+  REQUIRE(runtime.Stats() == core::Status::ok);
+  while (logger.dispatch()) {
+  }
+#if DAVEOS_LOGGING
+  CHECK(
+      std::any_of(sink.records.begin(), sink.records.end(), [](const auto& r) {
+        return r.message.find("i2c1: reads=4294967295+") != std::string::npos;
+      }));
+#endif
+}
+
 TEST_CASE("io scan rolls back leases when a later bus is busy") {
   test::Fake platform;
   test::NamedBus first{"I2C1"}, second{"I2C4"};
   io::Runtime<test::Event, test::Fake, test::NamedBus, test::NamedBus> runtime{
-      "io", kBuses, platform, first, second};
+      "io", kBuses, {}, platform, first, second};
   // The scheduler outlives every Tick: the runtime logs through it.
   auto scheduler =
       core::make_scheduler<test::Event>(platform, core::ModuleList{&runtime});
@@ -241,7 +264,7 @@ TEST_CASE("io scan retries a probe while another client's transfer is busy") {
   test::NamedBus first{"I2C1"}, second{"I2C4"};
   second.busy = 3;  // an expander transfer occupies the controller briefly
   io::Runtime<test::Event, test::Fake, test::NamedBus, test::NamedBus> runtime{
-      "io", kBuses, platform, first, second};
+      "io", kBuses, {}, platform, first, second};
   auto scheduler =
       core::make_scheduler<test::Event>(platform, core::ModuleList{&runtime});
   REQUIRE(scheduler.init() == core::Status::ok);
@@ -257,22 +280,97 @@ TEST_CASE("io runtime defers startup recovery of a faulted bus to its task") {
   test::NamedBus first{"I2C1"}, second{"I2C4"};
   second.stuck = true;
   io::Runtime<test::Event, test::Fake, test::NamedBus, test::NamedBus> runtime{
-      "io", kBuses, platform, first, second};
+      "io", kBuses, {}, platform, first, second};
   // The scheduler outlives every Tick: the runtime logs through it.
   auto scheduler =
       core::make_scheduler<test::Event>(platform, core::ModuleList{&runtime});
   REQUIRE(scheduler.init() == core::Status::ok);
   CHECK(second.resets == 0);  // nothing runs during module init
+  CHECK_FALSE(second.leased);
+  Ticks(runtime, 1);  // the policy reserves only the faulted bus
   CHECK(second.leased);
-  CHECK_FALSE(first.leased);  // only the faulted bus is reserved
+  CHECK_FALSE(first.leased);
   CHECK(runtime.Scan(std::nullopt) == core::Status::busy);
-  Ticks(runtime, 2);
+  Ticks(runtime, 3);
   CHECK(second.resets == 1);
   CHECK(first.resets == 0);
   CHECK_FALSE(second.leased);
+  CHECK(runtime.generation(1) == 1);  // ready for the first time
   REQUIRE(runtime.Reset(std::string_view{"i2c1"}) == core::Status::ok);
   Ticks(runtime, 2);
   CHECK(first.resets == 1);
+}
+
+namespace {
+  // A consumer that counts invalidations from its provider's recovery.
+  struct Consumer {
+    std::size_t invalidations = 0;
+
+    void invalidate() { ++invalidations; }
+  };
+
+  constexpr std::array<io::NodeInfo, 3> kRecovering{{
+      {"i2c1", "test/i2c", 1, 0},
+      {"exp0", "test/expander", 2, 1},
+      {"i2c4", "test/i2c", 3, 2, 0, 0},  // auto_reset: off
+  }};
+  constexpr std::array<io::Edge, 1> kConsumes{{{1, 0}}};
+}  // namespace
+
+TEST_CASE(
+    "io runtime recovers a faulted bus with backoff and invalidates "
+    "consumers") {
+  test::Fake platform;
+  test::NamedBus bus{"I2C1"}, manual{"I2C4"};
+  Consumer consumer;
+  io::Runtime<test::Event, test::Fake, test::NamedBus, Consumer, test::NamedBus>
+      runtime{"io", kRecovering, kConsumes, platform, bus, consumer, manual};
+  auto scheduler =
+      core::make_scheduler<test::Event>(platform, core::ModuleList{&runtime});
+  REQUIRE(scheduler.init() == core::Status::ok);
+  auto run = [&](std::size_t ms) {
+    for (std::size_t i = 0; i < ms; ++i) {
+      platform.advance(1000);
+      runtime.Tick();
+    }
+  };
+  run(2);
+  CHECK(runtime.generation(0) == 1);
+  CHECK(runtime.generation(1) == 1);
+  CHECK(consumer.invalidations == 0);  // first readiness is not a recovery
+
+  // The bus faults; resets fail twice before one succeeds. Attempts are 100
+  // and then 200 ms apart.
+  bus.stuck = true;
+  bus.failing_resets = 2;
+  run(5);
+  CHECK(bus.resets == 1);
+  run(90);
+  CHECK(bus.resets == 1);  // backing off
+  run(20);
+  CHECK(bus.resets == 2);
+  run(180);
+  CHECK(bus.resets == 2);
+  run(40);
+  CHECK(bus.resets == 3);
+  CHECK_FALSE(bus.stuck);
+  run(2);
+  CHECK(runtime.generation(0) == 2);
+  CHECK(consumer.invalidations == 1);
+
+  // A recovered bus starts its backoff again from 100 ms.
+  bus.stuck = true;
+  run(5);
+  CHECK(bus.resets == 4);
+  run(2);
+  CHECK(runtime.generation(0) == 3);
+  CHECK(consumer.invalidations == 2);
+
+  // auto_reset: off leaves a faulted bus to the operator.
+  manual.stuck = true;
+  run(500);
+  CHECK(manual.resets == 0);
+  CHECK(runtime.health(2) == io::Health::faulted);
 }
 
 TEST_CASE("generated gen::Io wires providers and device indexes") {

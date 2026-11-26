@@ -12,8 +12,8 @@ def test_display(hil_config, request):
     build_config.require(hil_config['build'], 'ssd1306')
     board = request.getfixturevalue('board')
     def counters():
-        match = board.query(board.uart, 'i2c stats',
-                            r'I2C1: reads=0 writes=(\d+) completed=(\d+) failed=(\d+) timeouts=(\d+)')
+        match = board.query(board.uart, 'io stats',
+                            r'i2c1: reads=0 writes=(\d+) completed=(\d+) failed=(\d+) timeouts=(\d+)')
         return tuple(int(match[i]) for i in range(1, 5))
 
     # Factory boot starts the status view automatically; one initialization
@@ -22,7 +22,7 @@ def test_display(hil_config, request):
     board.query(board.uart, 'display live off', 'Live display off')
     time.sleep(.25)  # Let any accepted page sequence finish; no cancellation.
     # Scans and manual commands now run without competing automatic frames.
-    board.query(board.uart, 'i2c scan', r'I2C1.*scan|I2C1.*ACK', timeout=10)
+    board.query(board.uart, 'io scan i2c1', r'I2C1.*scan|I2C1.*ACK', timeout=10)
     board.uart.watch_for(r'30 .*\*', timeout=5)
     board.uart.watch_for(r'I2C scan complete', timeout=5)
     before = counters()

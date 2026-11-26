@@ -10,7 +10,7 @@ only (no function bodies):
         using I2c1 = <driver type>;
         Platform& platform;
         I2c1 i2c1{<driver init>};                          // provider-first
-        daveos::io::Runtime<Event, I2c1> runtime{"io", kNodes, i2c1};
+        daveos::io::Runtime<Event, Platform, I2c1> runtime{"io", kNodes, kEdges, platform, i2c1};
       };
     }
 
@@ -36,7 +36,7 @@ from fractions import Fraction
 import re
 
 from .diagnostics import error
-from .model import Model
+from .model import DEFAULT_RECOVERY, Model, recovery_policy
 from .provenance import header, inputs
 from .units import Quantity
 
@@ -172,8 +172,18 @@ def generate(model: Model, ids: dict[str, int], namespace: str, lock_path: str |
         device = model.devices[path]
         member = str(members.index(path)) if path in members else \
             "daveos::io::NodeInfo::kNoMember"
-        out.append(f'      {{"{path}", "{device.compatible}", {ids.get(path, 0)}, {member}}},\n')
+        entry = device.node.entries.get("auto_reset")
+        backoff, cap = recovery_policy(entry.value) if entry else DEFAULT_RECOVERY
+        out.append(f'      {{"{path}", "{device.compatible}", {ids.get(path, 0)}, {member}, '
+                   f'{backoff}, {cap}}},\n')
     out.append("  }};\n\n")
+    edges = sorted({(members.index(path), members.index(connection.provider.node))
+                    for path in members
+                    for connection in model.devices[path].connections.values()
+                    if connection.provider and connection.provider.node in members})
+    out.append("  // Member dependencies (consumer, provider), for readiness propagation.\n")
+    out.append(f"  inline constexpr std::array<daveos::io::Edge, {len(edges)}> kEdges{{{{")
+    out.append("".join(f"{{{c}, {p}}}, " for c, p in edges).rstrip(", ") + "}};\n\n")
     out.append("  // Hold one in the application (`gen::Io io{platform};`) and register\n"
                "  // `io.runtime`. Members are declared provider-first.\n")
     out.append("  struct Io {\n")
@@ -186,7 +196,7 @@ def generate(model: Model, ids: dict[str, int], namespace: str, lock_path: str |
         out.append(f"    {camel(path)} {identifier(path)}{init};\n")
     types = "".join(f", {camel(path)}" for path in members)
     names = "".join(f", {identifier(path)}" for path in members)
-    out.append(f"    daveos::io::Runtime<Event, Platform{types}> runtime{{\"io\", kNodes, "
+    out.append(f"    daveos::io::Runtime<Event, Platform{types}> runtime{{\"io\", kNodes, kEdges, "
                f"platform{names}}};\n")
     out.append("  };\n\n")
     out.append(f"}}  // namespace {namespace}::gen\n")

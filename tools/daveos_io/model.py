@@ -190,6 +190,35 @@ def build(description: Description, bindings: dict[str, Binding],
     return model
 
 
+# ----- recovery policy -------------------------------------------------------
+DEFAULT_RECOVERY = (100, 5000)  # first backoff and cap, milliseconds
+
+
+def recovery_policy(node: Node) -> tuple[int, int]:
+    """`auto_reset: off` or `auto_reset: {backoff: 100 ms, max: 5 s}` -> (ms, ms)."""
+    if isinstance(node, Scalar):
+        if node.value != "off":
+            raise error(node.location, "auto_reset is 'off' or {backoff: <time>, max: <time>}")
+        return (0, 0)
+    body = mapping(node, "recovery policy")
+    values = list(DEFAULT_RECOVERY)
+    for index, key in enumerate(("backoff", "max")):
+        if key in body:
+            spec = PropertySpec(key, "time", body.key(key).location)
+            quantity = check(spec, body.get(key), None)
+            ms = quantity.value * 1000
+            if ms.denominator != 1 or ms < 1 or ms > 600000:
+                raise error(body.get(key).location, f"auto_reset {key} must be whole "
+                            "milliseconds from 1 ms to 10 min")
+            values[index] = int(ms)
+    for key, _ in body.entries:
+        if key.value not in ("backoff", "max"):
+            raise error(key.location, f"unknown auto_reset key '{key.value}' (backoff, max)")
+    if values[0] > values[1]:
+        raise error(body.location, "auto_reset backoff exceeds max")
+    return (values[0], values[1])
+
+
 # ----- check 2: schema -------------------------------------------------------
 def _schema(node: DeviceNode, bindings: dict[str, Binding], path: str) -> Device:
     binding = bindings.get(node.compatible)
@@ -200,6 +229,12 @@ def _schema(node: DeviceNode, bindings: dict[str, Binding], path: str) -> Device
     properties: dict[str, object] = {}
     for name, entry in node.entries.items():
         if name == "renamed_from":  # identity metadata for io.lock (check 12)
+            continue
+        if name == "auto_reset":  # runtime recovery policy, checked below
+            try:
+                recovery_policy(entry.value)
+            except IoError as problem:
+                problems += problem.diagnostics
             continue
         if name in binding.properties:
             try:

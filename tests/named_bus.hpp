@@ -55,10 +55,19 @@ namespace testing {
 
     bool needs_reset() const { return stuck; }
 
+    bool faulted() const { return stuck; }
+
+    std::size_t failing_resets = 0;  // resets that leave the bus stuck
+
     hal::Status reset(hal::Callback<hal::ResetResult> callback,
                       std::optional<hal::Duration>) {
       REQUIRE(leased);
       ++resets;
+      if (failing_resets) {
+        --failing_resets;
+        callback({hal::Status::faulted});
+        return hal::Status::ok;
+      }
       stuck = false;
       callback({hal::Status::ok});
       return hal::Status::ok;

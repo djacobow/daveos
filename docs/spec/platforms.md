@@ -899,9 +899,9 @@ The optional `i2c-adc` example feature uses I2C1 on PB8/PB9 and an
 MCP3425 at seven-bit address 0x68. Its portable reader borrows a HAL device,
 performs nonblocking 16-bit gain-1 one-shot conversions, checks configuration
 readback, and preserves transfer-buffer ownership on timeout. The fixture also
-provides separate `i2c` and `adc` modules: `i2c scan` prints a serialized
-16-column by 8-row address map for each configured bus, `i2c stats` reports
-named counters for all configured buses, and `adc sample` requests a conversion. The ADC holds an I2C lease across the
+uses the `io` runtime's `io scan` (a serialized 16-column by 8-row address map
+per I2C bus) and `io stats` (named counters), and a separate `adc` module whose
+`adc sample` requests a conversion. The ADC holds an I2C lease across the
 conversion so diagnostics cannot interrupt its transaction sequence.
 `Controller::probe(address, callback, timeout)` copies the target address
 without mutating any registered device, and records only controller counters.
@@ -910,7 +910,7 @@ NACK classify presence. Reserved addresses are excluded. Probe transactions
 contribute to transaction/error statistics, not read/write action counters.
 See [SPI/I2C](../spi-i2c.md) for commands, wiring, timing and validation limits.
 
-The I2C module also provides `i2c reset` with per-bus outcomes. Statistics remain
+The `io` runtime also provides `io reset` with per-bus outcomes. Statistics remain
 64-bit; text output saturates each overflowing field to `4294967295+` instead
 of silently truncating. Peripheral drivers live in the separate `lib/drivers/`
 component and `daveos-drivers` dependency; MCP3425 is the first driver.

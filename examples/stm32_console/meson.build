@@ -24,12 +24,11 @@ components = {
     'members': ['gen::Io io{platform};'],
     'modules': ['io.runtime'],
   },
-  # I2C1 users: IRQ routing and the `i2c` commands (until IO phase 3).
+  # I2C1 users: IRQ routing and the I2cBus alias. Bus commands are `io
+  # scan/reset/stats` from the io runtime.
   'i2c-bus': {
     'sources': ['irqs/i2c.cpp'],
     'include': ['i2c_probe.hpp'],
-    'members': ['I2cProbe i2c{io.i2c1};'],
-    'modules': ['i2c'],
   },
   'i2c-adc': {
     'include': ['adc_probe.hpp'],

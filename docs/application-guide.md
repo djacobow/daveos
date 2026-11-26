@@ -123,8 +123,8 @@ Reusable module adapters accept an optional trailing `const char* name`,
 defaulting to their existing name. The string is borrowed and must outlive the
 module. For example, `Ssd1306Module(bus, device, "left")` and
 `Ssd1306Module(bus, other_device, "right")` get independent command prefixes.
-Adapters with other optional arguments put the name last. `I2cModule` instead
-accepts the name before its variadic bus list: `I2cModule<Event, Bus>("sensors", bus)`.
+Adapters with other optional arguments put the name last; `io::Runtime` takes
+its name first, as generated code passes it.
 Naming an adapter does not remove hardware restrictions: the current lwIP stack,
 USB controller, and board watchdog still have their documented ownership limits.
 

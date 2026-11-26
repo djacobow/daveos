@@ -1,12 +1,8 @@
 #include "drivers/mcp3425.h"
 
-#include "hal/adapters/i2c_module.hpp"
 #include "hal/controller.hpp"
-#include "named_bus.hpp"
 #include "platform/fake/bus.hpp"
 #include "support.hpp"
-
-using testing::NamedBus;
 
 namespace {
   namespace hal = daveos::hal;
@@ -127,100 +123,4 @@ TEST_CASE("MCP3425 times out a converter that never becomes ready") {
   f.run();
   REQUIRE(f.adc.result()->status == hal::Status::timeout);
   REQUIRE(f.clock.now() >= 250000);
-}
-
-TEST_CASE("I2C diagnostics enumerate and label every configured bus") {
-  namespace core = testing::core;
-  testing::Fake platform;
-  testing::Sink sink;
-  NamedBus first{"I2C1"}, second{"I2C2"};
-  second.responding = 0x48;
-  hal::I2cModule<testing::Event, NamedBus, NamedBus> module{first, second};
-  auto logger =
-      core::make_logger(platform, core::SubscriberList{sink.subscriber()});
-  auto scheduler = core::make_scheduler<testing::Event>(
-      platform, core::ModuleList{&module}, logger);
-  REQUIRE(scheduler.init() == core::Status::ok);
-  // An occupied later bus releases earlier reservations without probing.
-  second.leased = true;
-  REQUIRE(module.Scan() == core::Status::busy);
-  REQUIRE_FALSE(first.leased);
-  REQUIRE(first.probes == 0);
-  second.leased = false;
-  REQUIRE(module.Scan() == core::Status::ok);
-  REQUIRE(module.Scan() == core::Status::busy);
-  REQUIRE_FALSE(first.acquire());
-  for (std::size_t i = 0; i < 230; ++i) {
-    module.Tick();
-    while (logger.dispatch()) {
-    }
-  }
-  REQUIRE_FALSE(first.leased);
-  REQUIRE_FALSE(second.leased);
-  for (const auto* bus : {&first, &second}) {
-    REQUIRE(bus->addresses.size() == 112);
-    REQUIRE(bus->addresses.front() == 8);
-    REQUIRE(bus->addresses.back() == 0x77);
-  }
-  REQUIRE(module.Stats() == core::Status::ok);
-  while (logger.dispatch()) {
-  }
-  REQUIRE(first.snapshots == 1);
-  REQUIRE(second.snapshots == 1);
-#if DAVEOS_LOGGING
-  std::string text;
-  for (const auto& record : sink.records) {
-    text += record.message + "\n";
-  }
-  REQUIRE(text.find("I2C1 ACK map") != std::string::npos);
-  REQUIRE(text.find("I2C2 ACK map") != std::string::npos);
-  REQUIRE(text.find("I2C1: reads=") != std::string::npos);
-  REQUIRE(text.find("I2C2: reads=") != std::string::npos);
-#endif
-}
-
-TEST_CASE("I2C diagnostic errors do not hide later configured buses") {
-  namespace core = testing::core;
-  testing::Fake platform;
-  NamedBus first{"I2C1"}, second{"I2C2"};
-  first.fail_at = 9;
-  hal::I2cModule<testing::Event, NamedBus, NamedBus> module{first, second};
-  auto scheduler =
-      core::make_scheduler<testing::Event>(platform, core::ModuleList{&module});
-  REQUIRE(scheduler.init() == core::Status::ok);
-  REQUIRE(module.Scan() == core::Status::ok);
-  for (std::size_t i = 0; i < 120; ++i) {
-    module.Tick();
-  }
-  REQUIRE(first.probes == 2);
-  REQUIRE(second.probes == 112);
-  REQUIRE_FALSE(first.leased);
-  REQUIRE_FALSE(second.leased);
-  REQUIRE(module.Scan() == core::Status::ok);
-}
-
-TEST_CASE("I2C module marks counter overflow") {
-  namespace core = testing::core;
-  testing::Fake platform;
-  testing::Sink sink;
-  NamedBus bus{"I2C1"};
-  bus.counters.read_attempts = std::uint64_t{UINT32_MAX} + 1;
-  hal::I2cModule<testing::Event, NamedBus> module{bus};
-  auto logger =
-      core::make_logger(platform, core::SubscriberList{sink.subscriber()});
-  auto scheduler = core::make_scheduler<testing::Event>(
-      platform, core::ModuleList{&module}, logger);
-  REQUIRE(scheduler.init() == core::Status::ok);
-  // Startup recovery belongs to the bus owner (io::Runtime; tests/io).
-  REQUIRE(bus.resets == 0);
-  REQUIRE_FALSE(bus.leased);
-  REQUIRE(module.Stats() == core::Status::ok);
-  while (logger.dispatch()) {
-  }
-#if DAVEOS_LOGGING
-  REQUIRE(std::any_of(
-      sink.records.begin(), sink.records.end(), [](const auto& record) {
-        return record.message.find("reads=4294967295+") != std::string::npos;
-      }));
-#endif
 }

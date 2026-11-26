@@ -110,10 +110,11 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
   builds (about +2.2 KB flash per board). HIL: H563 test_i2c.py 2/2 (scans, 30 conversions, interrupted-read
   recovery) and H755 test_display.py 1/1 on the hil profile; `io tree`/`io stats` checked on both boards.
   Deferred to phase 3: `io scan`/`io reset` (with I2cModule removal) and generated consumer drivers.
-- [ ] Phase 3: GPIO lines/pins, readiness and recovery, bit-banged I2C on H563 PB8/PB9; remove `I2cModule`.
-  Done: io::gpio::Pin (expander), io::gpio::Line (MCU pins, PA8-PE11 loopback on the H755) with the line-class
-  check, bit-banged I2C swapped in by the graph (H563 MCP3425 suite passes unchanged). Remaining: readiness
-  generations and recovery policy, removing I2cModule.
+- [x] Phase 3: GPIO lines/pins, readiness and recovery, bit-banged I2C on H563 PB8/PB9; remove `I2cModule`.
+  io::gpio::Pin (expander) and io::gpio::Line (MCU pins, PA8-PE11 loopback on the H755) with the line-class check;
+  bit-banged I2C swapped in by the graph (H563 MCP3425 suite passes unchanged; too slow for H755 display pages);
+  readiness generations with consumer invalidation and automatic bus recovery (`auto_reset`); `i2c` commands
+  replaced by `io scan/reset/stats`. Not done: generated MCP3425/SSD1306 consumers (still app modules).
 - [ ] Phase 3a: NCA9555 driver and HIL. Expander connected on the H755: I2C4 PF14/PF15, address 0x20 (A2..A0 low),
   P1.0-P1.3 joined through 500 ohm (measured), INT unwired; `io scan i2c4` ACKs 0x20.
 - [ ] Phase 4: signal layer on the button, LEDs and MCP3425; remove `AdcProbe`.
