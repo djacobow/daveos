@@ -1,5 +1,32 @@
 #pragma once
 
+// clang-format off
+/* daveos-io-binding/1
+# drivers::Mcp3425 below: one-shot reader, 16 bits, gain 1 today.
+compatible: microchip/mcp3425
+description: Microchip MCP3425 16-bit delta-sigma ADC with internal 2.048 V reference.
+driver: {type: daveos::drivers::Mcp3425, dependency: daveos-drivers}
+properties:
+  gain: {type: int, enum: [1], default: 1, description: The driver fixes gain 1 (configuration 0x88).}
+  resolution: {type: int, enum: [16], default: 16, description: The driver fixes 16-bit conversions.}
+consumes:
+  bus:
+    interface: i2c
+    # The MCP3425A0..A7 order codes select 0x68..0x6f.
+    attachment: {address: {min: 0x68, max: 0x6f}}
+    requires: {max_rate: 400 kHz, max_write: 1 byte, max_read: 3 bytes}
+provides:
+  ch:
+    interface: analog-in
+    count: 1
+    capabilities:
+      bits: $resolution
+      signed: true
+      full_scale: 2.048 V / $gain
+      conversion_time: 1 / 15 Hz
+*/
+// clang-format on
+
 #include <array>
 #include <cstdint>
 #include <optional>

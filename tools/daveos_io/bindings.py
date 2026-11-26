@@ -1,10 +1,23 @@
-"""Interfaces (lib/io/interfaces.yaml) and part bindings (*.binding.yaml).
+"""Interfaces (lib/io/interfaces.yaml) and part bindings.
 
 A binding is the single source of truth for one node type: its properties,
 the interfaces it consumes and provides, the capabilities it declares, and
-the C++ driver the generator instantiates. Bindings live beside the code
-they describe (decision D6) and are discovered from directories supplied by
-the build, never from a global search path.
+the C++ driver the generator instantiates. It is YAML embedded in a block
+comment in the C++ header it describes (decision D6), so the two cannot be
+separated:
+
+    // clang-format off
+    /* daveos-io-binding/1
+    compatible: microchip/mcp3425
+    ...
+    */
+    // clang-format on
+
+The opening line is the magic marker and format version; YAML lines start
+at column 1; `*/` closes the block on a line of its own. The clang-format
+guards are required, because clang-format reflows long comment lines. A
+header may hold several bindings. Bindings are discovered by scanning the
+headers in directories supplied by the build, never a global search path.
 """
 from __future__ import annotations
 
@@ -16,11 +29,13 @@ from .diagnostics import IoError, Location, Note, error
 from .types import (PropertySpec, boolean, check, identifier, known_keys, mapping,
                     parse_spec, scalar, sequence)
 from .units import ROOT
-from .yaml_strict import Mapping, Node, Scalar, load_file
+from .yaml_strict import Mapping, Node, Scalar, load_file, loads
 
 INTERFACES_FILE = ROOT / "lib/io/interfaces.yaml"
 BINDING_FORMAT = "daveos-io-binding/1"
-BINDING_SUFFIX = ".binding.yaml"
+BINDING_MARKER = "/* " + BINDING_FORMAT
+HEADER_SUFFIXES = (".h", ".hpp")
+GUARD_OFF, GUARD_ON = "// clang-format off", "// clang-format on"
 MULTIPLICITIES = ("multi_drop", "exclusive", "shared_read")
 RELATIONS = ("<=", ">=", "==")
 _COMPATIBLE = re.compile(r"[a-z0-9][a-z0-9-]*/[a-z0-9][a-z0-9._-]*$")
@@ -179,14 +194,72 @@ class Binding:
     instances: list[str] | None = None
 
 
-def load_binding(path: Path, interfaces: dict[str, Interface]) -> Binding:
+def extract_blocks(path: Path) -> list[tuple[int, str]]:
+    """(first YAML line number, YAML text) for each binding block in a header."""
     shown = display(path)
-    root = mapping(load_file(path, shown), "binding")
-    known_keys(root, ("binding", "compatible", "description", "driver", "properties",
+    try:
+        lines = Path(path).read_text(encoding="utf-8").split("\n")
+    except (OSError, UnicodeDecodeError) as problem:
+        raise error(None, f"cannot read {shown}: {problem}") from None
+    blocks = []
+    index = 0
+    while index < len(lines):
+        line = lines[index]
+        if "daveos-io-binding" not in line:
+            index += 1
+            continue
+        here = Location(shown, index + 1, 1)
+        if line.rstrip() != BINDING_MARKER:
+            raise error(here, f"malformed binding marker; the block must open with a line "
+                        f"that is exactly '{BINDING_MARKER}'")
+        previous = index - 1
+        while previous >= 0 and not lines[previous].strip():
+            previous -= 1
+        if previous < 0 or lines[previous].strip() != GUARD_OFF:
+            raise error(here, f"a binding block must follow '{GUARD_OFF}' (clang-format would "
+                        "reflow the YAML)")
+        end = index + 1
+        while end < len(lines) and lines[end].rstrip() != "*/":
+            if "*/" in lines[end]:
+                raise error(Location(shown, end + 1, lines[end].index("*/") + 1),
+                            "'*/' must be alone on the line that closes a binding block")
+            end += 1
+        if end >= len(lines):
+            raise error(here, "unterminated binding block (expected '*/' on its own line)")
+        following = end + 1
+        while following < len(lines) and not lines[following].strip():
+            following += 1
+        if following >= len(lines) or lines[following].strip() != GUARD_ON:
+            raise error(Location(shown, end + 1, 1), f"a binding block must be followed by "
+                        f"'{GUARD_ON}'")
+        blocks.append((index + 2, "\n".join(lines[index + 1:end]) + "\n"))
+        index = end + 1
+    return blocks
+
+
+def header_include(path: Path) -> str:
+    """The #include spelling: relative to lib/ for libraries, else the repository."""
+    resolved = Path(path).resolve()
+    for base in (ROOT / "lib", ROOT):
+        try:
+            return str(resolved.relative_to(base))
+        except ValueError:
+            continue
+    return str(path)
+
+
+def load_header(path: Path, interfaces: dict[str, Interface]) -> list[Binding]:
+    """Every binding embedded in one header."""
+    return [load_binding_text(text, display(path), first_line, interfaces, header_include(path))
+            for first_line, text in extract_blocks(path)]
+
+
+def load_binding_text(text: str, shown: str, first_line: int,
+                      interfaces: dict[str, Interface], header: str) -> Binding:
+    # Leading newlines make parser line numbers equal the header's.
+    root = mapping(loads("\n" * (first_line - 1) + text, shown), "binding")
+    known_keys(root, ("compatible", "description", "driver", "properties",
                       "consumes", "provides", "resources"), "binding")
-    fmt = root.get("binding")
-    if fmt is None or scalar(fmt).value != BINDING_FORMAT:
-        raise error(root.location, f"a binding starts with 'binding: {BINDING_FORMAT}'")
     compatible_node = _need(root, "compatible")
     compatible = scalar(compatible_node).value
     if not _COMPATIBLE.match(compatible):
@@ -197,7 +270,8 @@ def load_binding(path: Path, interfaces: dict[str, Interface]) -> Binding:
     if "driver" in root:
         body = mapping(root.get("driver"), "driver")
         known_keys(body, ("type", "header", "dependency"), "driver")
-        driver = Driver(scalar(_need(body, "type")).value, scalar(_need(body, "header")).value,
+        header_name = scalar(body.get("header")).value if "header" in body else header
+        driver = Driver(scalar(_need(body, "type")).value, header_name,
                         scalar(body.get("dependency")).value if "dependency" in body else None,
                         body.location)
     properties = _specs(root.get("properties"))
@@ -350,26 +424,30 @@ def _unique(values: list[str], node: Node, what: str) -> None:
 
 
 def discover(directories: list[Path], interfaces: dict[str, Interface]) -> dict[str, Binding]:
-    """Load every *.binding.yaml directly inside the given directories."""
+    """Load every binding embedded in headers directly inside the given directories."""
     found: dict[str, Binding] = {}
     problems = []
     for directory in directories:
         directory = Path(directory)
         if not directory.is_dir():
             raise error(None, f"binding directory not found: {display(directory)}")
-        for path in sorted(directory.glob("*" + BINDING_SUFFIX)):
+        headers = sorted(path for path in directory.iterdir()
+                         if path.suffix in HEADER_SUFFIXES and path.is_file())
+        for path in headers:
             try:
-                binding = load_binding(path, interfaces)
+                bindings = load_header(path, interfaces)
             except IoError as problem:
                 problems += problem.diagnostics
                 continue
-            if binding.compatible in found:
-                first = found[binding.compatible]
-                problems.append(error(binding.location, f"duplicate compatible "
-                                      f"'{binding.compatible}'",
-                                      Note(first.location, "first defined here")).diagnostics[0])
-                continue
-            found[binding.compatible] = binding
+            for binding in bindings:
+                if binding.compatible in found:
+                    first = found[binding.compatible]
+                    problems.append(error(binding.location, f"duplicate compatible "
+                                          f"'{binding.compatible}'",
+                                          Note(first.location,
+                                               "first defined here")).diagnostics[0])
+                    continue
+                found[binding.compatible] = binding
     if problems:
         raise IoError(problems)
     return found

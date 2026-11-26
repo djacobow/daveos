@@ -1,5 +1,20 @@
 #pragma once
 
+// clang-format off
+/* daveos-io-binding/1
+# drivers::Ssd1306 below: 128x64 panel, internal charge pump, no reset line.
+compatible: solomon/ssd1306
+description: Solomon Systech SSD1306 128x64 OLED controller over I2C.
+driver: {type: daveos::drivers::Ssd1306, dependency: daveos-drivers}
+consumes:
+  bus:
+    interface: i2c
+    attachment: {address: {min: 0x3c, max: 0x3d}}
+    # One page write is a control byte plus 128 data bytes.
+    requires: {max_rate: 400 kHz, max_write: 129 bytes}
+*/
+// clang-format on
+
 #include <algorithm>
 #include <string_view>
 

@@ -8,7 +8,8 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 
-from daveos_io.bindings import discover, load_binding, load_interfaces  # noqa: E402
+from daveos_io.bindings import (discover, extract_blocks, load_header,  # noqa: E402
+                                load_interfaces)
 from daveos_io.diagnostics import IoError  # noqa: E402
 from daveos_io.units import format_quantity  # noqa: E402
 
@@ -16,10 +17,9 @@ WORK = ROOT / "build" / "io_check_bindings"
 INTERFACES = load_interfaces()
 
 GOOD = """
-    binding: daveos-io-binding/1
     compatible: microchip/mcp3425
     description: 16-bit delta-sigma ADC
-    driver: {type: daveos::drivers::Mcp3425, header: drivers/mcp3425.h, dependency: daveos-drivers}
+    driver: {type: daveos::drivers::Mcp3425, dependency: daveos-drivers}
     properties:
       gain: {type: int, enum: [1, 2, 4, 8], default: 1}
       resolution: {type: int, enum: [12, 14, 16], default: 16}
@@ -47,6 +47,20 @@ def write(case, name, text):
     path = directory / name
     path.write_text(textwrap.dedent(text).lstrip("\n"), encoding="utf-8")
     return path
+
+
+def header(case, name, *bindings):
+    """A C++ header with each YAML binding embedded after #pragma once."""
+    body = "".join("// clang-format off\n/* daveos-io-binding/1\n"
+                   + textwrap.dedent(text).strip("\n") + "\n*/\n// clang-format on\n\n"
+                   for text in bindings)
+    return write(case, name, "#pragma once\n\n" + body + "namespace x {}\n")
+
+
+def load(case, name, text):
+    bindings = load_header(header(case, name, text), INTERFACES)
+    assert len(bindings) == 1
+    return bindings[0]
 
 
 def mutate(old, new):
@@ -96,7 +110,7 @@ class Bindings(unittest.TestCase):
         shutil.rmtree(WORK, ignore_errors=True)
 
     def test_good_binding(self):
-        binding = load_binding(write("good", "mcp3425.binding.yaml", GOOD), INTERFACES)
+        binding = load("good", "mcp3425.h", GOOD)
         self.assertEqual(binding.compatible, "microchip/mcp3425")
         self.assertEqual(binding.driver.type, "daveos::drivers::Mcp3425")
         self.assertEqual(binding.properties["gain"].default, 1)
@@ -106,11 +120,14 @@ class Bindings(unittest.TestCase):
         self.assertTrue(binding.consumes["ready"].optional)
         self.assertEqual(binding.consumes["ready"].without, ["ready_interrupt"])
         self.assertIn("bits", binding.provides["ch"].capabilities)
-        self.assertTrue(binding.path.endswith("good/mcp3425.binding.yaml"))
+        self.assertTrue(binding.path.endswith("good/mcp3425.h"))
+        # The header is derived from the containing file when not given.
+        self.assertTrue(binding.driver.header.endswith("good/mcp3425.h"))
+        # Locations are the header's own line numbers (YAML starts on line 5).
+        self.assertEqual(binding.location.line, 5)
 
     def test_mcu_resources(self):
         text = """
-            binding: daveos-io-binding/1
             compatible: st/stm32h563zi
             resources:
               pins: [PA0-PA3, PB8, PB9]
@@ -121,15 +138,13 @@ class Bindings(unittest.TestCase):
                 names: [PA0-PA3, PB8, PB9]
                 capabilities: {line: immediate, switchable: true}
             """
-        binding = load_binding(write("mcu", "mcu.binding.yaml", text), INTERFACES)
+        binding = load("mcu", "mcu.h", text)
         self.assertEqual(binding.pins, ["PA0", "PA1", "PA2", "PA3", "PB8", "PB9"])
         self.assertEqual(binding.instances, ["I2C1", "SPI1"])
         self.assertEqual(binding.provides["gpio"].names[-1], "PB9")
 
     def test_errors(self):
         cases = {
-            "missing format": (mutate("binding: daveos-io-binding/1\n", ""),
-                               "a binding starts with"),
             "bad compatible": (mutate("microchip/mcp3425", "Microchip,MCP3425"),
                                "must look like vendor/part"),
             "unknown key": (mutate("description:", "summary:"), "unknown key 'summary'"),
@@ -172,7 +187,7 @@ class Bindings(unittest.TestCase):
         for name, (text, message) in cases.items():
             with self.subTest(name):
                 with self.assertRaises(IoError) as raised:
-                    load_binding(write("bad", "x.binding.yaml", text), INTERFACES)
+                    load("bad", "x.h", text)
                 diagnostic = raised.exception.diagnostics[0]
                 self.assertIn(message, diagnostic.message)
                 self.assertIsNotNone(diagnostic.location)
@@ -193,7 +208,7 @@ class Bindings(unittest.TestCase):
                 text = mutate("      gain: {type: int, enum: [1, 2, 4, 8], default: 1}",
                               f"      gain: {spec}")
                 with self.assertRaises(IoError) as raised:
-                    load_binding(write("spec", "x.binding.yaml", text), INTERFACES)
+                    load("spec", "x.h", text)
                 self.assertIn(message, raised.exception.diagnostics[0].message)
 
     def test_pin_lists(self):
@@ -202,18 +217,18 @@ class Bindings(unittest.TestCase):
                               ("[PA1, PA0-PA2]", "duplicate pin 'PA1'"),
                               ("[pa1]", "invalid pin")):
             with self.subTest(pins):
-                text = (f"binding: daveos-io-binding/1\ncompatible: st/x\n"
-                        f"resources: {{pins: {pins}}}\n")
+                text = f"compatible: st/x\nresources: {{pins: {pins}}}\n"
                 with self.assertRaises(IoError) as raised:
-                    load_binding(write("pins", "x.binding.yaml", text), INTERFACES)
+                    load("pins", "x.h", text)
                 self.assertIn(message, raised.exception.diagnostics[0].message)
 
     def test_discovery(self):
-        first = write("one", "mcp3425.binding.yaml", GOOD)
-        write("one", "notes.yaml", "not: a binding\n")  # ignored: wrong suffix
+        first = header("one", "mcp3425.h", GOOD)
+        write("one", "notes.yaml", "compatible: x/y\n")  # ignored: not a header
+        write("one", "plain.hpp", "#pragma once\n")      # no binding: fine
         found = discover([first.parent], INTERFACES)
         self.assertEqual(list(found), ["microchip/mcp3425"])
-        second = write("two", "copy.binding.yaml", GOOD)
+        second = header("two", "copy.hpp", GOOD)
         with self.assertRaises(IoError) as raised:
             discover([first.parent, second.parent], INTERFACES)
         text = str(raised.exception)
@@ -224,8 +239,8 @@ class Bindings(unittest.TestCase):
         self.assertIn("binding directory not found", str(raised.exception))
 
     def test_discovery_reports_every_bad_binding(self):
-        write("many", "a.binding.yaml", mutate("interface: i2c", "interface: i3c"))
-        write("many", "b.binding.yaml", mutate("microchip/mcp3425", "BAD"))
+        header("many", "a.h", mutate("interface: i2c", "interface: i3c"))
+        header("many", "b.h", mutate("microchip/mcp3425", "BAD"))
         with self.assertRaises(IoError) as raised:
             discover([WORK / "many"], INTERFACES)
         self.assertEqual(len(raised.exception.diagnostics), 2)
@@ -233,15 +248,103 @@ class Bindings(unittest.TestCase):
 
 class DesignExamples(unittest.TestCase):
     def test_binding_examples_load(self):
-        """Binding examples in the design document are valid bindings."""
+        """Binding examples in the design document are valid embedded bindings."""
         import re
         text = (ROOT / "docs/design/io.md").read_text(encoding="utf-8")
-        examples = [match.group(1) for match in re.finditer(r"```yaml\n(.*?)```", text, re.S)
-                    if "\nbinding: daveos-io-binding/1" in "\n" + match.group(1)]
+        examples = [match.group(1) for match in re.finditer(r"```cpp\n(.*?)```", text, re.S)
+                    if "/* daveos-io-binding/1" in match.group(1)]
         self.assertGreaterEqual(len(examples), 2)
         for index, example in enumerate(examples):
             with self.subTest(index):
-                load_binding(write("design", f"example{index}.binding.yaml", example), INTERFACES)
+                path = write("design", f"example{index}.h", example)
+                self.assertEqual(len(load_header(path, INTERFACES)), 1)
+
+
+class Embedding(unittest.TestCase):
+    def setUp(self):
+        shutil.rmtree(WORK, ignore_errors=True)
+
+    def test_several_blocks_and_locations(self):
+        path = header("multi", "bus.h", GOOD, mutate("microchip/mcp3425", "microchip/other"))
+        bindings = load_header(path, INTERFACES)
+        self.assertEqual([b.compatible for b in bindings],
+                         ["microchip/mcp3425", "microchip/other"])
+        self.assertGreater(bindings[1].location.line, bindings[0].location.line)
+        blocks = extract_blocks(path)
+        self.assertEqual(blocks[0][0], 5)
+
+    def test_error_line_is_header_line(self):
+        path = header("line", "x.h", mutate("interface: i2c", "interface: i3c"))
+        with self.assertRaises(IoError) as raised:
+            load_header(path, INTERFACES)
+        location = raised.exception.diagnostics[0].location
+        line = path.read_text().split("\n")[location.line - 1]
+        self.assertIn("interface: i3c", line)
+
+    def test_marker_errors(self):
+        block = "/* daveos-io-binding/1\ncompatible: a/b\n*/\n"
+        cases = {
+            "no guard before": ("#pragma once\n" + block + "// clang-format on\n",
+                                "must follow '// clang-format off'"),
+            "no guard after": ("// clang-format off\n" + block + "int x;\n",
+                               "must be followed by '// clang-format on'"),
+            "unterminated": ("// clang-format off\n/* daveos-io-binding/1\ncompatible: a/b\n",
+                             "unterminated binding block"),
+            "inline close": ("// clang-format off\n/* daveos-io-binding/1\ncompatible: a/b */\n"
+                             "// clang-format on\n", "'*/' must be alone"),
+            "malformed marker": ("// clang-format off\n/*daveos-io-binding/1\n*/\n"
+                                 "// clang-format on\n", "malformed binding marker"),
+            "future version": ("// clang-format off\n/* daveos-io-binding/2\n*/\n"
+                               "// clang-format on\n", "malformed binding marker"),
+        }
+        for name, (text, message) in cases.items():
+            with self.subTest(name):
+                with self.assertRaises(IoError) as raised:
+                    extract_blocks(write("marker", "x.h", text))
+                self.assertIn(message, raised.exception.diagnostics[0].message)
+
+    def test_clang_format_leaves_blocks_alone(self):
+        """The required guards really stop clang-format from reflowing the YAML."""
+        executable = shutil.which("clang-format-15") or shutil.which("clang-format")
+        if not executable:
+            self.skipTest("clang-format not installed")
+        import subprocess
+        long_line = "  " + "description: " + "x" * 150
+        path = header("format", "x.h", mutate("description: 16-bit delta-sigma ADC",
+                                              long_line.strip()))
+        before = path.read_text()
+        result = subprocess.run([executable, f"--style=file:{ROOT / '.clang-format'}", str(path)],
+                                capture_output=True, text=True, check=True)
+        self.assertEqual(extract_blocks(path), extract_blocks(write("format", "y.h",
+                                                                    result.stdout)))
+        self.assertIn("x" * 150, result.stdout, before)
+
+
+REPOSITORY_BINDINGS = ["platform/stm32/bus", "platform/stm32h5", "platform/stm32h7", "lib/drivers"]
+
+
+class RepositoryBindings(unittest.TestCase):
+    def test_all_load(self):
+        found = discover([ROOT / path for path in REPOSITORY_BINDINGS], INTERFACES)
+        self.assertEqual(sorted(found), ["microchip/mcp3425", "solomon/ssd1306",
+                                         "st/stm32-i2c", "st/stm32-spi", "st/stm32h563zi",
+                                         "st/stm32h755zi"])
+        self.assertEqual(len(found["st/stm32h563zi"].pins), 114)
+        self.assertIn("PB8", found["st/stm32h755zi"].provides["gpio"].names)
+        self.assertEqual(found["solomon/ssd1306"].consumes["bus"].requires["max_write"].value, 129)
+
+    def test_every_binding_is_discovered(self):
+        """No embedded binding outside the directories the build passes in."""
+        listed = {(ROOT / path).resolve() for path in REPOSITORY_BINDINGS}
+        for directory in ("lib", "platform", "apps", "examples", "starters"):
+            for path in (ROOT / directory).rglob("*"):
+                if path.suffix not in (".h", ".hpp") or "third_party" in path.parts:
+                    continue
+                if "/* daveos-io-binding" not in path.read_text(encoding="utf-8",
+                                                                 errors="replace"):
+                    continue
+                with self.subTest(str(path.relative_to(ROOT))):
+                    self.assertIn(path.parent.resolve(), listed)
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,5 +1,54 @@
 #pragma once
 
+// clang-format off
+/* daveos-io-binding/1
+# STM32 I2C controller (H5 and H7 backends in platform/stm32/bus/driver.h).
+# The C++ provider is the board's hand-written wrapper, which also holds the
+# board-validated TIMINGR value; this binding only describes it.
+compatible: st/stm32-i2c
+description: STM32 I2C controller, interrupt driven, 7-bit addressing.
+properties:
+  instance: {type: instance, required: true}
+  scl: {type: pin, required: true}
+  sda: {type: pin, required: true}
+  rate: {type: frequency, required: true, max: 1 MHz, description: Effective SCL rate set by TIMINGR.}
+  recovery: {type: bool, default: false, description: Board supplies bus-clear recovery pins.}
+provides:
+  i2c:
+    interface: i2c
+    capabilities:
+      rate: $rate
+      # The backend splits actions into 255-byte hardware chunks; the API has
+      # no smaller limit. 64 KiB is a declared ceiling, not a hardware one.
+      max_write: 65535 bytes
+      max_read: 65535 bytes
+      repeated_start: full
+      probe: true
+      completion: interrupt
+*/
+// clang-format on
+
+// clang-format off
+/* daveos-io-binding/1
+# STM32 SPI controller (platform/stm32/bus/driver.h); chip selects are GPIO
+# lines owned by the backend, one per attached device.
+compatible: st/stm32-spi
+description: STM32 SPI controller with GPIO chip selects and optional DMA.
+properties:
+  instance: {type: instance, required: true}
+  sck: {type: pin, required: true}
+  miso: {type: pin, required: true}
+  mosi: {type: pin, required: true}
+  dma: {type: bool, default: false}
+provides:
+  spi:
+    interface: spi
+    capabilities:
+      max_transfer: 65535 bytes
+      completion: interrupt
+*/
+// clang-format on
+
 // Include the selected device CMSIS header before this internal header.
 #include <algorithm>
 #include <array>

@@ -178,7 +178,7 @@ could be added later without touching the checker or the generator.
 
 | File | Contents |
 | --- | --- |
-| `<driver>.binding.yaml` beside each driver or platform backend (e.g. `lib/drivers/mcp3425.binding.yaml`, `platform/stm32/bus/i2c.binding.yaml`) | One binding per compatible: schema, consumed/provided ports, capabilities, driver type. Shared by all boards. |
+| A YAML block comment at the top of each driver or platform header (e.g. `lib/drivers/mcp3425.h`, `platform/stm32/bus/driver.h`); see [Bindings](#bindings) | One binding per compatible: schema, consumed/provided ports, capabilities, driver type. Shared by all boards. |
 | `lib/io/interfaces.yaml` | Interface kinds and their attachment schemas (`i2c`, `spi`, `gpio`, `analog-in`, ...). |
 | `lib/io/units.yaml`, `lib/io/conversions.yaml` | Unit dimensions and the conversion/filter library signatures. |
 | `platform/<board>/board.io.yaml` | MCU resources and on-board devices. |
@@ -340,14 +340,40 @@ decision.
 A binding is the single source of truth for a node type. Every tool reads it,
 so nothing has to hard-code per-driver knowledge again.
 
-```yaml
-# lib/drivers/sc18is604.binding.yaml
-binding: daveos-io-binding/1
+A binding is YAML embedded in a block comment in the C++ header it
+describes, so a driver and its binding cannot drift apart or be found in
+different places:
+
+- **Marker.** The block opens with a line that is exactly
+  `/* daveos-io-binding/1`, which is both the marker and the format version.
+  The YAML follows at column 1, and `*/` closes the block on its own line.
+- **Formatting guards.** The block must sit between `// clang-format off` and
+  `// clang-format on`. The repository's Google-based style reflows long
+  comment lines, which would corrupt the YAML. The checker rejects a block
+  without the guards, and a test confirms that clang-format leaves guarded
+  blocks unchanged.
+- **Several per header.** A header may hold several bindings;
+  `platform/stm32/bus/driver.h` holds both `st/stm32-i2c` and `st/stm32-spi`.
+- **Derived header.** `driver.header` defaults to the containing header's
+  include path: relative to `lib/` for libraries, otherwise to the
+  repository root.
+- **Errors use header line numbers.** Diagnostics point at the header's own
+  lines.
+
+A `constexpr` string was considered instead of a comment. It adds escaping
+and gives the generator nothing: the checker is Python and cannot evaluate
+C++.
+
+```cpp
+// lib/drivers/sc18is604.h
+#pragma once
+
+// clang-format off
+/* daveos-io-binding/1
 compatible: nxp/sc18is604
 description: SPI to I2C bridge with 6 GPIO
 driver:
   type: daveos::drivers::Sc18is604        # C++ type the generator instantiates
-  header: drivers/sc18is604.h
   dependency: daveos-drivers              # Meson dependency name
 
 properties:
@@ -383,13 +409,18 @@ provides:
     interface: gpio
     count: 6
     capabilities: {line: deferred, switchable: true, open_drain: true}  # each access is a bus transaction
+*/
+// clang-format on
 ```
 
-```yaml
-# lib/drivers/mcp3425.binding.yaml
-binding: daveos-io-binding/1
+```cpp
+// lib/drivers/mcp3425.h
+#pragma once
+
+// clang-format off
+/* daveos-io-binding/1
 compatible: microchip/mcp3425
-driver: {type: daveos::drivers::Mcp3425, header: drivers/mcp3425.h}
+driver: {type: daveos::drivers::Mcp3425}
 properties:
   gain:       {type: int, enum: [1, 2, 4, 8], default: 1}
   resolution: {type: int, enum: [12, 14, 16], default: 16}
@@ -407,6 +438,8 @@ provides:
       signed: true
       full_scale: 2.048 V / $gain
       conversion_time: 1 / (240 Hz * 2^(16 - $resolution) / 4)   # informational, feeds the planner
+*/
+// clang-format on
 ```
 
 Interface definitions live in `lib/io/interfaces.yaml`. Each one states
@@ -1652,7 +1685,7 @@ Recorded from review on 2026-11-26.
 | D3 | Remote protocol security | **Out of scope.** Only placeholders: reserved frame flag and trailer, and a `net::Datagram` consumed port that a future secure transport node could provide. |
 | D4 | g2 compatibility | **None.** No porting of g2 targets and no ioconfig converter. The FERN lab setup is not used. Bridging is validated on the local H563 + H755 Ethernet fixture. |
 | D5 | Output safety | **Application state machines.** The signal layer has no `safe:` values. The device layer only re-applies the last commanded state after recovery. |
-| D6 | Binding location | **Next to each driver.** `lib/drivers/mcp3425.h` has `lib/drivers/mcp3425.binding.yaml` (bindings use `.binding.yaml`, descriptions `.io.yaml`); MCU provider bindings sit beside their platform backend. Only cross-cutting definitions (interface kinds, units, conversion signatures, schemas) live in `lib/io/`. The checker finds bindings through the selected Meson dependencies' directories, not a global search path; duplicate compatibles are an error. `io-check --list-bindings` prints the full set. |
+| D6 | Binding location | **Next to each driver.** Each binding is a YAML block comment inside the header it describes (`lib/drivers/mcp3425.h` embeds `microchip/mcp3425`); MCU pin tables sit in each chip's `platform.h`. Only cross-cutting definitions (interface kinds, units, conversion signatures, schemas) live in `lib/io/`. The checker finds bindings through the selected Meson dependencies' directories, not a global search path; duplicate compatibles are an error. `io-check --list-bindings` prints the full set. |
 | D7 | Freshness | **Expose age, not staleness.** No `stale_after:` or `stale` status. `Sample` carries the last attempt's status and an `std::optional` last good reading with its age. A never-read signal has no reading and no age, fixing ioconfig's time-since-boot age. See [C++ API](#c-api). |
 | D8 | Signal direction | **One namespace, fixed direction.** Inputs and outputs share one declaration map, ID space and descriptor table. Direction (`in`, `out`, `inout`) is fixed and encoded in the handle type, so writing an input is a compile error. Only `inout` signals have a mutable mode, as a deferred, task-context request that cannot change the native kind. Configurable channels use exclusive groups of fixed-direction signals. Outputs may expose a `readback` view. See [Direction and mode](#direction-and-mode). |
 
