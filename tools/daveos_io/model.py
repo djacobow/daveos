@@ -198,6 +198,8 @@ def _schema(node: DeviceNode, bindings: dict[str, Binding], path: str) -> Device
     problems: list[Diagnostic] = []
     properties: dict[str, object] = {}
     for name, entry in node.entries.items():
+        if name == "renamed_from":  # identity metadata for io.lock (check 12)
+            continue
         if name in binding.properties:
             try:
                 properties[name] = check(binding.properties[name], entry.value, None)
