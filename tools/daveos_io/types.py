@@ -11,7 +11,7 @@ checked against it and converted to Python values:
     enum       -> str          (one of `values`, which are ordered)
     pin        -> str          (MCU pin name such as PB8; checked against the MCU later)
     instance   -> str          (peripheral instance name such as I2C1)
-    line       -> str          (a line reference such as mcu.PD14 or exp.gpio[3])
+    line       -> str          (a line reference such as mcu.PD14 or exp.gpio.3)
     <quantity> -> Quantity     (any name in lib/io/units.yaml `quantities`)
 """
 from __future__ import annotations
@@ -31,7 +31,7 @@ SPEC_KEYS = {"type", "description", "default", "enum", "values", "min", "max", "
              "difference"}
 _PIN = re.compile(r"P[A-Z]\d{1,2}$")
 _IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*$")
-_LINE = re.compile(r"[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*(\[\d+\])?(\.[A-Za-z][A-Za-z0-9_]*)?$")
+_LINE = re.compile(r"\$?[a-z][a-z0-9_]*(\.[A-Za-z0-9_]+)*$")
 
 
 @dataclass
@@ -176,7 +176,7 @@ def check(spec: PropertySpec, node: Node, resolve: Resolver | None,
             raise error(node.location, f"invalid peripheral instance '{text}'")
         elif kind == "line" and not _LINE.match(text):
             raise error(node.location, f"invalid line reference '{text}' "
-                        "(expected e.g. mcu.PD14 or exp.gpio[3])")
+                        "(expected e.g. mcu.PD14 or exp.gpio.3)")
         else:
             value = text
     else:

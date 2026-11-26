@@ -1,0 +1,260 @@
+"""Checks 2-7 on resolved descriptions, plus the dot/Mermaid graph views."""
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import textwrap
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools"))
+
+from daveos_io.bindings import discover, load_interfaces  # noqa: E402
+from daveos_io.diagnostics import IoError  # noqa: E402
+from daveos_io.graph import dot, mermaid  # noqa: E402
+from daveos_io.model import build  # noqa: E402
+from daveos_io.resolve import resolve  # noqa: E402
+from daveos_io.units import format_quantity  # noqa: E402
+
+WORK = ROOT / "build" / "io_check_model"
+INTERFACES = load_interfaces()
+BINDINGS = discover([ROOT / path for path in ("platform/stm32/bus", "platform/stm32h5",
+                                               "platform/stm32h7", "lib/drivers",
+                                               "tests/io_check/fixtures")], INTERFACES)
+
+BOARD = """
+    schema: daveos-io/1
+    devices:
+      mcu: {compatible: st/stm32h563zi}
+      i2c1: {compatible: st/stm32-i2c, instance: I2C1, scl: PB8, sda: PB9, rate: 80 kHz}
+      spi1: {compatible: st/stm32-spi, instance: SPI1, sck: PA5, miso: PG9, mosi: PB5}
+    """
+
+
+def model(app, assignment=None, **extra):
+    directory = WORK / "case"
+    shutil.rmtree(directory, ignore_errors=True)
+    directory.mkdir(parents=True)
+    contents = {"board.io.yaml": BOARD, "app.io.yaml": "schema: daveos-io/1\n"
+                "include: [board.io.yaml]\n" + textwrap.dedent(app).lstrip("\n")}
+    contents.update({name.replace("_dot_", "."): text for name, text in extra.items()})
+    for name, text in contents.items():
+        (directory / name).write_text(textwrap.dedent(text).lstrip("\n"), encoding="utf-8")
+    return build(resolve(directory / "app.io.yaml", assignment or {}), BINDINGS, INTERFACES)
+
+
+def failure(app, assignment=None, **extra):
+    try:
+        model(app, assignment, **extra)
+    except IoError as problem:
+        return problem
+    raise AssertionError("expected the check to fail")
+
+
+class Accepted(unittest.TestCase):
+    def test_console_wiring(self):
+        result = model("""
+            devices:
+              adc0: {compatible: microchip/mcp3425, bus: i2c1 @ 0x68}
+              oled: {compatible: solomon/ssd1306, bus: i2c1 @ 0x3c}
+              bridge: {compatible: test/bridge, bus: {from: spi1, cs: mcu.PD14, mode: 3, rate: 1 MHz}}
+            """)
+        self.assertEqual(result.order, ["mcu", "i2c1", "spi1", "adc0", "oled", "bridge"])
+        self.assertEqual(result.roots, ["mcu"])
+        i2c1 = result.devices["i2c1"]
+        self.assertEqual(format_quantity(i2c1.properties["rate"]), "80 kHz")
+        self.assertIs(i2c1.properties["recovery"], False)  # default filled in
+        adc = result.devices["adc0"].connections["bus"]
+        self.assertEqual((str(adc.provider), adc.attachment), ("i2c1.i2c", {"address": 0x68}))
+        spi = result.devices["bridge"].connections["bus"]
+        self.assertEqual(spi.attachment["cs"], "mcu.gpio.PD14")
+        self.assertEqual(spi.attachment["order"], "msb")  # interface default
+        self.assertEqual(format_quantity(result.devices["bridge"].capabilities["i2c"]["rate"]),
+                         "100 kHz")
+        edges = {(c, p) for c, p, _ in result.edges()}
+        self.assertIn(("bridge", "mcu"), edges)  # the chip select is a dependency too
+
+    def test_components_and_bridges(self):
+        result = model("""
+            devices:
+              bridge: {compatible: test/bridge, bus: {from: spi1, cs: mcu.PD14, mode: 0, rate: 1 MHz}}
+            instances:
+              front: {component: sensors.io.yaml, bus: bridge.i2c, irq: bridge.gpio.2}
+              back: {component: sensors.io.yaml, bus: i2c1}
+            """, sensors_dot_io_dot_yaml="""
+            component: sensors
+            params:
+              bus: {interface: i2c}
+              irq: {interface: gpio-in, optional: true}
+            devices:
+              rh: {compatible: test/sensor, bus: $bus @ 0x40, irq: $irq}
+            """)
+        front = result.devices["front.rh"]
+        self.assertEqual(str(front.connections["bus"].provider), "bridge.i2c")
+        self.assertEqual(str(front.connections["irq"].provider), "bridge.gpio.2")
+        back = result.devices["back.rh"]
+        self.assertIsNone(back.connections["irq"].provider)  # optional parameter not given
+        self.assertLess(result.order.index("bridge"), result.order.index("front.rh"))
+
+    def test_optional_port_to_absent_provider(self):
+        result = model("""
+            devices:
+              bridge: {compatible: test/bridge, bus: {from: spi1, cs: mcu.PD14, mode: 0, rate: 1 MHz}, when: board == h755}
+              rh: {compatible: test/sensor, bus: i2c1 @ 0x41, irq: bridge.gpio.0}
+            """, {"board": "h563"})
+        connection = result.devices["rh"].connections["irq"]
+        self.assertIsNone(connection.provider)
+        self.assertIn("absent", connection.note)
+
+    def test_graph_views(self):
+        result = model("""
+            devices:
+              adc0: {compatible: microchip/mcp3425, bus: i2c1 @ 0x68}
+              oled: {compatible: solomon/ssd1306, bus: i2c1 @ 0x3c, when: board == h755}
+            """, {"board": "h563"})
+        text = dot(result)
+        self.assertTrue(text.startswith("// Generated by tools/daveos_io (graph). Do not edit.\n"))
+        self.assertIn("//   lib/drivers/mcp3425.h\n", text)
+        self.assertNotIn("ssd1306.h", text)  # only bindings in use are listed
+        self.assertIn('n_adc0 -> n_i2c1 [label="bus → i2c @ 0x68"]', text)
+        self.assertIn("absent: when: board == h755 is false", text)
+        self.assertEqual(text, dot(result))  # deterministic
+        flow = mermaid(result)
+        self.assertTrue(flow.startswith("%% Generated by tools/daveos_io (graph)."))
+        self.assertIn("flowchart BT", flow)
+        self.assertIn('n_adc0 -->|"bus → i2c @ 0x68"| n_i2c1', flow)
+        if shutil.which("dot"):
+            subprocess.run(["dot", "-Tsvg"], input=text, text=True, check=True,
+                           capture_output=True)
+
+
+class Rejected(unittest.TestCase):
+    CASES = {
+        "unknown compatible": ("devices:\n  x: {compatible: acme/widget}\n",
+                               "no binding for compatible 'acme/widget'"),
+        "unknown entry": ("devices:\n  a: {compatible: microchip/mcp3425, bus: i2c1 @ 0x68, speed: 1}\n",
+                          "has no property or port 'speed'"),
+        "property type": ("overlays:\n  - set: {node: i2c1, rate: 80 ms}\n",
+                          "expected frequency, got time"),
+        "property range": ("overlays:\n  - set: {node: i2c1, rate: 2 MHz}\n",
+                           "exceeds the maximum 1 MHz"),
+        "missing required port": ("devices:\n  a: {compatible: microchip/mcp3425}\n",
+                                  "must connect 'bus' (i2c)"),
+        "unknown pin": ("overlays:\n  - set: {node: i2c1, scl: PZ1}\n",
+                        "st/stm32h563zi has no pin 'PZ1'"),
+        "unknown instance": ("overlays:\n  - set: {node: i2c1, instance: I2C9}\n",
+                             "has no instance 'I2C9'"),
+        "two MCUs": ("devices:\n  mcu2: {compatible: test/mcu}\n", "expected exactly one"),
+        "unknown node": ("devices:\n  a: {compatible: microchip/mcp3425, bus: i2c9 @ 0x68}\n",
+                         "unknown node 'i2c9'"),
+        "absent provider": ("devices:\n  a: {compatible: microchip/mcp3425, bus: i2c1 @ 0x68}\n"
+                            "overlays:\n  - delete: {node: i2c1}\n",
+                            "'i2c1' is not present in this build"),
+        "interface mismatch": ("devices:\n  a: {compatible: microchip/mcp3425, bus: spi1 @ 0x68}\n",
+                               "provides no i2c ports"),
+        "address outside part": ("devices:\n  a: {compatible: microchip/mcp3425, bus: i2c1 @ 0x50}\n",
+                                 "below the minimum 104"),
+        "address outside bus": ("devices:\n  a: {compatible: test/eeprom, bus: i2c1 @ 0x7f}\n",
+                                "exceeds the maximum"),
+        "unknown attachment field": ("devices:\n  a: {compatible: microchip/mcp3425, bus: {from: i2c1, address: 0x68, speed: 1}}\n",
+                                     "attachment has no field 'speed'"),
+        "missing attachment field": ("devices:\n  b: {compatible: test/bridge, bus: {from: spi1, mode: 0, rate: 1 MHz}}\n",
+                                     "needs attachment field 'cs'"),
+        "narrowed enum": ("devices:\n  b: {compatible: test/bridge, bus: {from: spi1, cs: mcu.PD14, mode: 1, rate: 1 MHz}}\n",
+                          "1 is not one of: 0, 3"),
+        "no key on gpio": ("devices:\n  l: {compatible: test/led, line: mcu.PA0 @ 1}\n",
+                           "has no attachment key"),
+        "line not chosen": ("devices:\n  l: {compatible: test/led, line: mcu}\n",
+                            "choose a line of 'mcu.gpio'"),
+        "line index range": ("devices:\n  b: {compatible: test/bridge, bus: {from: spi1, cs: mcu.PD14, mode: 0, rate: 1 MHz}}\n"
+                             "  l: {compatible: test/led, line: b.gpio.6}\n", "index 6 is out of range"),
+        "bad line name": ("devices:\n  l: {compatible: test/led, line: mcu.PZ9}\n",
+                          "has no port or line 'PZ9'"),
+        "rate too fast": ("overlays:\n  - set: {node: i2c1, rate: 1 MHz}\n"
+                          "devices:\n  a: {compatible: microchip/mcp3425, bus: i2c1 @ 0x68}\n",
+                          "requires rate <= 400 kHz; 'i2c1.i2c' has 1 MHz"),
+        "write too large": ("devices:\n  b: {compatible: test/bridge, bus: {from: spi1, cs: mcu.PD14, mode: 0, rate: 1 MHz}}\n"
+                            "  o: {compatible: solomon/ssd1306, bus: b.i2c @ 0x3c}\n",
+                            "requires max_write >= 129 bytes; 'b.i2c' has 32 bytes"),
+        "undeclared capability": ("devices:\n  n: {compatible: test/norate, bus: {from: spi1, cs: mcu.PD14, mode: 0, rate: 1 MHz}}\n"
+                                  "  a: {compatible: microchip/mcp3425, bus: n.i2c @ 0x68}\n",
+                                  "does not declare 'rate'"),
+        "duplicate address": ("devices:\n  a: {compatible: microchip/mcp3425, bus: i2c1 @ 0x68}\n"
+                              "  b: {compatible: microchip/mcp3425, bus: i2c1 @ 0x68}\n",
+                              "I2C address 0x68 on 'i2c1.i2c' overlaps 'a'"),
+        "pin used twice": ("devices:\n  i2c2: {compatible: st/stm32-i2c, instance: I2C2, scl: PB8, sda: PB11, rate: 100 kHz}\n",
+                           "'mcu.PB8' is already used by 'i2c1.scl'"),
+        "instance used twice": ("devices:\n  i2c2: {compatible: st/stm32-i2c, instance: I2C1, scl: PB10, sda: PB11, rate: 100 kHz}\n",
+                                "already used by 'i2c1.instance'"),
+        "chip select on a bus pin": ("devices:\n  b: {compatible: test/bridge, bus: {from: spi1, cs: mcu.PB9, mode: 0, rate: 1 MHz}}\n",
+                                     "'mcu.PB9' is already used by 'i2c1.sda'"),
+        "exclusive line": ("devices:\n  l1: {compatible: test/led, line: mcu.PA0}\n"
+                           "  l2: {compatible: test/led, line: mcu.PA0}\n",
+                           "'mcu.PA0' is already used by 'l1.line'"),
+        "unshared read": ("devices:\n  s1: {compatible: test/sensor, bus: i2c1 @ 0x40, irq: mcu.PA1}\n"
+                          "  s2: {compatible: test/sensor, bus: i2c1 @ 0x41, alert: mcu.PA1}\n",
+                          "every reader of a shared input"),
+        "cycle": ("devices:\n  l1: {compatible: test/loop, up: l2.down @ 0x10}\n"
+                  "  l2: {compatible: test/loop, up: l1.down @ 0x10}\n", "dependency cycle: l1 → l2 → l1"),
+        "floating": ("devices:\n  f: {compatible: test/floating}\n", "not connected to the platform"),
+    }
+
+    def test_cases(self):
+        for name, (app, message) in self.CASES.items():
+            with self.subTest(name):
+                problem = failure(app, {"board": "h563"})
+                diagnostic = problem.diagnostics[0]
+                self.assertIsNotNone(diagnostic.location, str(problem))
+                if message is not None:
+                    self.assertIn(message, str(problem))
+
+    def test_span_overlap(self):
+        problem = failure("""
+            devices:
+              e: {compatible: test/eeprom, bus: i2c1 @ 0x50}
+              s: {compatible: test/sensor, bus: i2c1 @ 0x40}
+              t: {compatible: test/sensor, bus: {from: i2c1, address: 0x47}}
+              u: {compatible: test/sensor, bus: i2c1 @ 0x47}
+            """)
+        self.assertIn("I2C address 0x47 on 'i2c1.i2c' overlaps 't'", str(problem))
+        model("""
+            devices:
+              e: {compatible: test/eeprom, bus: i2c1 @ 0x50}
+              s: {compatible: test/sensor, bus: i2c1 @ 0x47}
+            """)  # 0x47 sits just below the EEPROM's 0x50-0x57: no overlap
+
+    def test_component_scope(self):
+        problem = failure("""
+            instances:
+              s: {component: c.io.yaml}
+            """, c_dot_io_dot_yaml="""
+            component: c
+            devices:
+              a: {compatible: microchip/mcp3425, bus: i2c1 @ 0x68}
+            """)
+        self.assertIn("components see only their own labels and parameters", str(problem))
+
+    def test_parameter_interface(self):
+        problem = failure("""
+            instances:
+              s: {component: c.io.yaml, bus: i2c1}
+            """, c_dot_io_dot_yaml="""
+            component: c
+            params:
+              bus: {interface: spi}
+            devices:
+              a: {compatible: microchip/mcp3425, bus: $bus @ 0x68}
+            """)
+        self.assertIn("parameter '$bus' is spi, but 'bus' needs i2c", str(problem))
+
+    def test_errors_collected_across_nodes(self):
+        problem = failure("""
+            devices:
+              a: {compatible: microchip/mcp3425, bus: i2c1 @ 0x68, x: 1}
+              b: {compatible: solomon/ssd1306, bus: i2c1 @ 0x3c, y: 2}
+            """)
+        self.assertEqual(len(problem.diagnostics), 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

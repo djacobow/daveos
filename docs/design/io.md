@@ -224,8 +224,11 @@ would end the value inside a flow mapping (`{compatible: microchip,mcp3425,
 
 The attachment schema (`address` for I2C; `cs`, `mode` and `rate` for SPI)
 comes from the interface definition. A provider that offers several ports of
-the same kind uses a dotted name: `bridge0.i2c`, `exp0.gpio[3]`,
-`adc_mux.ch[2]`.
+the same kind uses a dotted name: `bridge0.i2c`, `exp0.gpio.3`,
+`adc_mux.ch.2`. A numeric last segment selects one line or channel of an
+indexed port, and a pin name selects a named line (`mcu.PD14`). Brackets
+(`gpio[3]`) are not used: inside a `{...}` flow mapping YAML would need them
+quoted.
 
 ### Units and expressions
 
@@ -264,7 +267,7 @@ devices:
 
 signals:
   h2a_diff_press_Pa:
-    from: adc_a.ch[0]
+    from: adc_a.ch.0
     unit: Pa
     convert:
       - sdp816_pa: {vdd: 3.1448 V, scale: 133 Pa, range: [-125 Pa, 125 Pa]}
@@ -903,7 +906,7 @@ provides:
 In `sampled` mode, the downstream chip drivers do not run on the MCU. Their
 bindings declare an `offload` recipe: the transaction list and the decoding of
 the result bytes. The bridge programs the node with that recipe, and the
-signals bind to `e2b_sam.sampled[...]`. Choosing a mode is a build-time
+signals bind to `e2b_sam.sampled.N`. Choosing a mode is a build-time
 choice. This is an extension point only; nothing in phases 1 to 4 depends on
 it.
 
@@ -1056,7 +1059,7 @@ name a signal.
 ```yaml
 signals:
   board_temp_C:
-    from: adc0.ch[0]                      # analog::In
+    from: adc0.ch.0                      # analog::In
     unit: degC
     convert:
       - divider: {r_top: 10 kohm, r_bottom: ntc}   # volts -> ohms
@@ -1066,7 +1069,7 @@ signals:
     range: [-40 degC, 125 degC]           # out of range sets status, not clamped
 
   heater_on:
-    to: exp0.gpio[3]                      # gpio::Pin (deferred)
+    to: exp0.gpio.3                      # gpio::Pin (deferred)
     kind: bool                            # native type bool, via polarity
     active: low                           # true drives the line low
 
@@ -1075,11 +1078,11 @@ signals:
     kind: level                           # native type gpio::Level, no polarity
 
   adc_raw_ch2:
-    from: adc_a.ch[2]
+    from: adc_a.ch.2
     kind: uint                            # native: raw code, exactly as sampled
 
   valve_pct:
-    to: dac0.ch[1]
+    to: dac0.ch.1
     unit: percent
     convert:
       - linear: {gain: (1.7288 V - 0.4 V) / 100 percent, offset: 0.4 V}
@@ -1094,11 +1097,11 @@ signals:
 
 # One configurable channel, two functions: separate signals, one exclusive group.
   ch0_volts:
-    from: aio0.ch[0]                      # aio0 provides a `configurable` channel
+    from: aio0.ch.0                      # aio0 provides a `configurable` channel
     function: analog-in
     unit: V
   ch0_current:
-    to: aio0.ch[0]
+    to: aio0.ch.0
     function: analog-out
     unit: mA
 
@@ -1558,11 +1561,11 @@ instances:
   sam:
     component: components/sam2.io.yaml
     bus: bridge0.i2c
-    irq: bridge0.gpio[0]           # brackets need block form or quotes in YAML
+    irq: bridge0.gpio.0
 
 signals:
   probe_V:
-    from: adc0.ch[0]
+    from: adc0.ch.0
     unit: V
     sample: {period: 100 ms}
 ```
