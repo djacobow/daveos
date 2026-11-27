@@ -791,10 +791,10 @@ uses theirs as ordinary providers (design: "DaveOS remote-bus protocol").
 
 ```yaml
 devices:
-  udp: {compatible: daveos/lwip-udp, instance: ETH, optional: true, when: features has net}
-  serve563: {compatible: daveos/remote-bus-server, name: h563, net: udp @ 5701, i2c: i2c1, line0: mcu.PG4}
+  net: {compatible: daveos/lwip, instance: ETH, optional: true, when: features has net}
+  serve563: {compatible: daveos/remote-bus-server, name: h563, net: net @ 5701, i2c: i2c1, line0: mcu.PG4}
   # on the other board:
-  h563: {compatible: daveos/remote-bus, server: h563, rate: 80 kHz, net: udp @ 5702, auto_reset: off}
+  h563: {compatible: daveos/remote-bus, server: h563, rate: 80 kHz, net: net @ 5702, auto_reset: off}
   radc: {compatible: microchip/mcp3425, bus: h563 @ 0x68}
 signals:
   remote_V: {from: radc.ch.0, unit: V, sample: {period: 200 ms}}
@@ -803,7 +803,7 @@ signals:
 
 **Datagrams.** `net::Datagram` (`lib/net/datagram.h`) is a socket handle
 with no lwIP dependency, used in the network service's task context.
-`daveos/lwip-udp` (`net::UdpSockets`) gives each consumer a socket bound to
+The lwIP node, `daveos/lwip` (`net::UdpSockets`), gives each consumer a socket bound to
 its port (the `datagram` interface, keyed by port), bound once the default
 interface is up with an address, closed when it goes away, with a bounded
 receive queue (two datagrams of up to 1280 bytes). IP fragmentation is off,

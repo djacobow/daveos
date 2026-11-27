@@ -563,7 +563,7 @@ and serial devices and bridges attach to any stream port.
 
 **Done ahead of the phase (claims only).** Both board descriptions list
 `usart3` and `usb` as claim-only nodes gated by the `uart` and `usb`
-features ([spec](../spec/io.md#serial-ports)).
+features ([spec](../spec/io.md#byte-streams)).
 
 **Steps.**
 

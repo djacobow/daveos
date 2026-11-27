@@ -207,6 +207,18 @@ the H563, LD3 driven remotely with readback (and the H563's IDR), and recovery
 after a debugger reset of the server board. They print round-trip latency.
 Without `--hil-pair` the pair cases skip.
 
+### Byte-stream bridge
+
+`tests/hil/h563/test_streams.py` needs an H563 HIL build with the
+`stream-bridge` feature (TCP 2000 bridged to the USB port; the console keeps
+USART3 and TCP 1000) and `socat` on the host. Configure it like the other HIL
+builds with `stream-bridge` added to `-Dfeatures=`, point a single-board HIL
+TOML at it, and run that file. The fixture runs
+`socat <usb device>,raw,echo=0 PIPE` to echo the USB serial device; the test
+sends 16 KiB to TCP 2000 and expects it back intact, and checks a console on
+USART3 and TCP 1000 at once. Other suites assume USB is a console port, so run
+them on a build without `stream-bridge`.
+
 ### H755 reliability and A/B HIL
 
 The H755 suite covers the M7 console and sleeping M4, with networking, UART and

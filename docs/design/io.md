@@ -1494,8 +1494,8 @@ io.console_ports}`. Which ports a build has is decided in one place, the
 description (`when:` on the `uart`, `usb` and `tcp` features); the meson
 components shrink to that one console member.
 
-Consoles carry the logs that report IO faults, which collides with the
-runtime's all-or-nothing initialization: a failing sensor bus must not take
+Consoles carry the logs that report IO faults, which collided with the
+runtime's original all-or-nothing initialization: a failing sensor bus must not take
 the console down with it. The proposal is **failure isolation**: a node
 whose init fails is reported and left down, together with the nodes that
 depend on it (transitively, from `kEdges`); every other node initializes,

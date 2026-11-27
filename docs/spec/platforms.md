@@ -286,8 +286,11 @@ runtime and safely quiesce any partially configured controller. Leave
 configured SPI chip selects inactive and keep every controller unavailable; no
 device handle may submit a transfer through a partially initialized set of
 controllers. Report
-the failing configuration entry and error. Initialization is all-or-nothing,
-not partial availability of the controllers that happened to succeed.
+the failing configuration entry and error. Within one controller,
+initialization is all-or-nothing, never partial availability of some of its
+devices. Across controllers the IO runtime isolates failures: a failed
+controller and the nodes that need it stay down, and the others start
+([IO runtime](io.md#generated-code-and-runtime)).
 
 Reject the same physical controller under multiple names, two SPI devices
 using the same physical CS pin, or two I2C devices using the same address on

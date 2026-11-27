@@ -194,20 +194,28 @@ in [STM32 memory](../memory.md).
 
 ## Console library and device starter
 
-Reusable USART3/USB transports, Board commands, Nucleo network wiring, and the
-Console group live in `platform/stm32/console`, namespace
-`daveos::platform::stm32`. The transport-agnostic serial module wrapper and TCP
-console live in `lib/console/`, namespace `daveos::console`. Library code depends on
-core/console/net and a consumer-supplied board contract, never on example headers.
-`TransportModule<Event, Transport>` owns a passive transport, initializes it in
-stage1, and supplies the common command/log/statistics interface. UART and USB
-expose the same shape; UART retains its FIFO and 16-line queue. A second active
-USART3/USB instance is rejected; C callback routing pointers own no state.
+The USART3 and USB CDC byte-stream providers (`stm32::UartStream`,
+`stm32::UsbStream`), Board commands, Nucleo network wiring, and the Console
+group live in `platform/stm32/console`, namespace `daveos::platform::stm32`.
+The console over byte-stream ports (`console::Console`, `console::PortSet`),
+the generic `TransportModule<Event, Transport>` wrapper and the input/output
+helpers live in `lib/console/`, namespace `daveos::console`; the TCP listener
+stream is `net::TcpStream` (`lib/net/tcp_stream.h`). Library code depends on
+core/console/net and a consumer-supplied board contract, never on example
+headers. A second active USART3/USB instance is rejected; C callback routing
+pointers own no state. See [byte streams](io.md#byte-streams).
 
-`stm32::Console{uart, usb, tcp}` borrows any number of transports. It provides
+The full STM32 example has one console over the ports its IO description
+gives it (USART3, USB, TCP 1000, by feature): the providers are generated
+`io` members, and the composition builds `console::Console` from the
+generated `console_ports`. `stm32::UartConsole<Event>` is a standalone UART
+console (it owns a `UartStream` and starts it at stage 1) for programs
+without a description, such as the starters.
+
+`stm32::Console{...}` borrows any number of console modules. It provides
 modules(other_modules...), subscribers(), sources(), log_statistics(), and
 reverse-order stop(). It creates no scheduler/module of its own and reserves no
-names. Network services remain separately owned and outlive their TCP consoles.
+names. Network services remain separately owned and outlive their TCP ports.
 The STM32 example's generated header selects objects; registration and console
 shutdown use this library group.
 

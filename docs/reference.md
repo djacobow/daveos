@@ -154,10 +154,10 @@ net`. The table lives at the top of the root `meson.build`.
 
 | Feature | Provides | Needs |
 | --- | --- | --- |
-| `uart` | USART3 console | STM32 |
-| `usb` | USB CDC console and USB middleware | STM32 |
+| `uart` | USART3 as a console port (`usart3` stream) | STM32 |
+| `usb` | USB CDC as a console port (`usb` stream) and USB middleware | STM32 |
 | `net` | lwIP service and library; Ethernet on STM32 | |
-| `tcp` | TCP console on port 1000 | `net` |
+| `tcp` | TCP 1000 as a console port (`tcp1000` stream) | `net` |
 | `health` | Watchdog, health checks and retained faults | STM32 |
 | `sd` | SPI1 SD card session and `sd` diagnostic commands | STM32 |
 | `sd-dma` | DMA for SD payloads | `sd` |
@@ -169,6 +169,7 @@ net`. The table lives at the top of the root `meson.build`.
 | `gpio-loopback` | PA8-PE11 resistor pair for `wire loopback` | H755 |
 | `i2c-bitbang` | I2C1 as software I2C on the same pins (IO overlay) | STM32 |
 | `remote-bus` | Serve I2C1 and LD3 over UDP and use the other board's ([remote bus](spec/io.md#remote-bus)) | STM32, `net` |
+| `stream-bridge` | TCP 2000 bridged to the USB port, which leaves the console ([byte streams](spec/io.md#byte-streams)) | STM32, `net,usb` |
 | `ota` | Firmware updates; over TCP with `net`, from an SD file with `fatfs` | `-Dbootloader=true`, and `net` or `fatfs` |
 | `otp-emulator` | OTP commands on the bank-B flash emulator | H563, `-Dbootloader=true` |
 | `otp-h563` | OTP commands on real H563 OTP (read-only unless `otp_programming`) | H563, `-Dbootloader=true` |

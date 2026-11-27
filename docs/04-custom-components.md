@@ -29,13 +29,16 @@ transport type is used twice. Its transport contract is:
 - `bool poll_line(Line&)`, `uint32_t take_dropped()`, and `void output(const LogRecord&)`.
 - `TxCounters counters()` for the standard statistics report.
 
-See [UART](../platform/stm32/console/uart.hpp) and
-[USB](../platform/stm32/console/usb/usb.hpp). Their middleware/HAL callback routes
-are pointers to application-owned transports because those C APIs lack a context
-argument. They do not own application state. A second active instance of the same
-physical peripheral is rejected; stop quiesces callbacks before detaching it.
-The Nucleo UART adapter currently targets USART3 and one board-provided DMA buffer;
-use your own transport adapter for another UART.
+A simpler route for a new byte source is a byte-stream provider
+(`io::stream::Port`, [byte streams](spec/io.md#byte-streams)): the shared
+`console::Console` then handles lines, echo and logs over it, alongside any
+other ports. [UART](../platform/stm32/console/uart.hpp) and
+[USB](../platform/stm32/console/usb/usb.hpp) are such providers. Their
+middleware/HAL callback routes are pointers to application-owned providers
+because those C APIs lack a context argument. They do not own application
+state. A second active instance of the same physical peripheral is rejected;
+deinit quiesces callbacks before detaching it. The Nucleo UART provider
+currently targets USART3 and one board-provided DMA buffer.
 
 Any module exposing `subscriber()`, `command_source()`, and `stop()` can join
 `stm32::Console`. An optional `log_statistics(scheduler)` is detected at compile
