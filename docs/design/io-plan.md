@@ -15,6 +15,7 @@ document breaks each phase into commits, tests and exit criteria.
 - [Phase 3a: NCA9555 (when connected)](#phase-3a-nca9555-when-connected)
 - [Phase 4: signal layer](#phase-4-signal-layer)
 - [Phase 5: remote bus](#phase-5-remote-bus)
+- [Phase 6: serial ports](#phase-6-serial-ports)
 - [Cross-cutting work](#cross-cutting-work)
 - [Hardware available](#hardware-available)
 - [Risks](#risks)
@@ -496,6 +497,41 @@ the same drivers.
 - All four HIL cases pass on the H563 + H755 fixture, with latency per
   transaction recorded in the commit and fed back into the remote binding's
   `latency` capability.
+
+## Phase 6: serial ports
+
+**Goal.** Serial ports (U(S)ARTs and USB CDC) are described like other IO:
+the description chooses the consoles, and serial devices attach to a port
+the way I2C devices attach to a bus.
+
+**Done ahead of the phase (claims only).** Both board descriptions list
+`usart3` and `usb` as claim-only nodes gated by the `uart` and `usb`
+features ([spec](../spec/io.md#serial-ports)). The checker reserves their
+instances and pins and the graph shows them; nothing changed at runtime.
+
+**Steps.**
+
+1. **Console selection from the description.**
+   - Console nodes consume a `serial` port; the generator emits the console
+     transport members that the meson `uart`/`usb` components supply today,
+     and those components go away.
+   - Consoles stay outside `io::Runtime`: they start early, before IO, and
+     are not reset by `auto_reset`, because they carry the logs that report
+     IO faults. The description says what exists and where; the runtime
+     manages only what can fail and recover.
+2. **A `uart` stream interface for devices.**
+   - Designed as a byte stream, not as a `hal::Controller` transaction bus:
+     RX buffering and overrun, framing and break errors, baud changes, and
+     optional half-duplex direction control (RS-485 DE).
+   - Capabilities include baud range, flow control and DMA.
+   - Driven by a real consumer (a GPS, RS-485/Modbus device, or the phase 5
+     bridge), not designed in the abstract.
+
+**Exit criteria.**
+- The console build options come from the description; both boards build
+  and pass the existing UART and USB HIL tests unchanged.
+- One serial device or bridge works through the `uart` interface on
+  hardware.
 
 ## Cross-cutting work
 

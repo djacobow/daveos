@@ -130,7 +130,10 @@ class UnitTable:
 
 
 def format_quantity(quantity: Quantity, units: "UnitTable | None" = None) -> str:
-    """Human-readable form using the largest non-affine unit that keeps |value| >= 1."""
+    """Human-readable form using the largest non-affine unit that keeps |value| >= 1.
+
+    Among units of equal scale (Hz and Bd), the first one units.yaml defines wins.
+    """
     units = units or table()
     if quantity.affine is not None:
         value = (quantity.value - quantity.affine.offset) / quantity.affine.scale
@@ -138,6 +141,8 @@ def format_quantity(quantity: Quantity, units: "UnitTable | None" = None) -> str
     candidates = sorted({unit.name: unit for unit in units.units.values()
                          if unit.dimension == quantity.dimension and not unit.affine
                          and unit.name.isascii()}.values(), key=lambda unit: unit.scale)
+    # Units of equal scale (Hz and Bd) display as the one defined first.
+    candidates = list({unit.scale: unit for unit in reversed(candidates)}.values())[::-1]
     if not any(quantity.dimension) and not any(u.scale == 1 for u in candidates):
         return _number(quantity.value)
     if not candidates:

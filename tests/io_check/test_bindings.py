@@ -320,7 +320,8 @@ class Embedding(unittest.TestCase):
         self.assertIn("x" * 150, result.stdout, before)
 
 
-REPOSITORY_BINDINGS = ["platform/stm32/bus", "platform/stm32h5", "platform/stm32h7", "lib/drivers"]
+REPOSITORY_BINDINGS = ["platform/stm32/bus", "platform/stm32h5", "platform/stm32h7", "lib/drivers",
+                       "platform/stm32/console", "platform/stm32/console/usb"]
 
 
 class RepositoryBindings(unittest.TestCase):
@@ -328,7 +329,8 @@ class RepositoryBindings(unittest.TestCase):
         found = discover([ROOT / path for path in REPOSITORY_BINDINGS], INTERFACES)
         self.assertEqual(sorted(found), ["daveos/i2c-bitbang", "daveos/line-loopback",
                                          "microchip/mcp3425", "nxp/nca9555", "solomon/ssd1306",
-                                         "st/stm32-i2c", "st/stm32-spi", "st/stm32h563zi",
+                                         "st/stm32-i2c", "st/stm32-spi", "st/stm32-usart",
+                                         "st/stm32-usb", "st/stm32h563zi",
                                          "st/stm32h755zi"])
         self.assertEqual(len(found["st/stm32h563zi"].pins), 114)
         self.assertIn("PB8", found["st/stm32h755zi"].provides["gpio"].names)

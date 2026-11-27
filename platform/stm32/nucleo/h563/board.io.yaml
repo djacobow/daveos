@@ -11,3 +11,9 @@ devices:
   i2c1: {compatible: st/stm32-i2c, instance: I2C1, scl: PB8, sda: PB9, rate: 80 kHz, recovery: true, optional: true}
   # SD fixture: PA5 SCK, PG9 MISO, PB5 MOSI; the card's chip select is PD14.
   spi1: {compatible: st/stm32-spi, instance: SPI1, sck: PA5, miso: PG9, mosi: PB5, optional: true}
+  # Console transports: claims only (docs/spec/io.md, "Serial ports"). The
+  # console itself is built by the application composition, not gen::Io.
+  # USART3 PD8 TX / PD9 RX (AF7) is wired to the ST-LINK virtual COM port.
+  usart3: {compatible: st/stm32-usart, instance: USART3, tx: PD8, rx: PD9, baud: 1 MBd, when: features has uart}
+  # USB-C user port; PA11/PA12 are the dedicated USB_DRD_FS pins.
+  usb: {compatible: st/stm32-usb, instance: USB_DRD_FS, dm: PA11, dp: PA12, when: features has usb}

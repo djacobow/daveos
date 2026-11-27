@@ -39,6 +39,10 @@ units:
   Hz: {dimension: {time: -1}}
   kHz: {of: Hz, scale: 1000}
   MHz: {of: Hz, scale: 1000000}
+  # symbol rate (baud): symbols per second, so the frequency dimension
+  Bd: {of: Hz, scale: 1}
+  kBd: {of: Hz, scale: 1000}
+  MBd: {of: Hz, scale: 1000000}
   # electrical
   V: {dimension: {mass: 1, length: 2, time: -3, current: -1}}
   mV: {of: V, scale: 1/1000}

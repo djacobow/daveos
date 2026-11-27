@@ -1,5 +1,22 @@
 #pragma once
 
+// clang-format off
+/* daveos-io-binding/1
+# STM32 full-speed USB device peripheral carrying the CDC-ACM console
+# (UsbTransport below). Claims only, for now: the node claims the instance
+# and pins so the IO checker rejects other users, while the console itself is
+# built by the application composition, not gen::Io (docs/spec/io.md,
+# "Serial ports").
+compatible: st/stm32-usb
+description: STM32 USB full-speed device (DRD or OTG core) running CDC-ACM.
+properties:
+  instance: {type: instance, required: true}
+  dm: {type: pin, required: true}
+  dp: {type: pin, required: true}
+  vbus: {type: pin, description: VBUS sense input; absent when the core needs none.}
+*/
+// clang-format on
+
 #include "board_config.h"
 #include "console/output.hpp"
 #include "console/transport.hpp"

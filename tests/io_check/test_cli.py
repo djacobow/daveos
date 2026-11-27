@@ -12,8 +12,10 @@ sys.path.insert(0, str(ROOT / "tools"))
 
 from daveos_io.bindings import discover, load_interfaces  # noqa: E402
 from daveos_io.cli import main  # noqa: E402
+from daveos_io.diagnostics import IoError  # noqa: E402
 from daveos_io.model import build  # noqa: E402
 from daveos_io.resolve import resolve  # noqa: E402
+from daveos_io.units import format_quantity  # noqa: E402
 
 WORK = ROOT / "build" / "io_check_cli"
 APP = ROOT / "examples/stm32_console/app.io.yaml"
@@ -22,7 +24,8 @@ CHIPS = {"h563": "stm32h5", "h755": "stm32h7"}
 
 
 def bindings_for(board):
-    return [ROOT / "platform/stm32/bus", ROOT / "platform" / CHIPS[board], ROOT / "lib/drivers"]
+    return [ROOT / "platform/stm32/bus", ROOT / "platform" / CHIPS[board], ROOT / "lib/drivers",
+            ROOT / "platform/stm32/console", ROOT / "platform/stm32/console/usb"]
 
 
 def with_device(text, line):
@@ -84,6 +87,39 @@ class ConsoleDescriptions(unittest.TestCase):
         self.assertEqual(model.devices["exp0"].connections["bus"].attachment, {"address": 0x20})
         for unused in ("i2c1", "spi1"):  # pruned, so their pins stay free
             self.assertEqual(model.description.removed[unused].reason, "optional and unused")
+
+    def test_console_transports_claim_their_pins(self):
+        """usart3 and usb are claim-only nodes present with their console features."""
+        interfaces = load_interfaces()
+        claims = {"h563": {"PD8", "PD9", "PA11", "PA12"},
+                  "h755": {"PD8", "PD9", "PA11", "PA12", "PA9"}}
+        for board in CHIPS:
+            found = discover(bindings_for(board), interfaces)
+            with self.subTest(board):
+                model = build(resolve(APP, {"board": board, "features": ["uart", "usb"]}),
+                              found, interfaces)
+                self.assertEqual(model.order, ["mcu", "usart3", "usb"])
+                pins = {claim.key[-1] for path in ("usart3", "usb")
+                        for claim in model.devices[path].claims if claim.kind == "pin"}
+                self.assertEqual(pins, claims[board])
+                self.assertEqual(format_quantity(model.devices["usart3"].properties["baud"]),
+                                 "1 MHz")
+                model = build(resolve(APP, {"board": board, "features": []}), found, interfaces)
+                self.assertNotIn("usart3", model.devices)
+                self.assertNotIn("usb", model.devices)
+
+    def test_console_pins_are_not_free(self):
+        WORK.mkdir(parents=True, exist_ok=True)
+        description = WORK / "console_pins.io.yaml"  # two levels below the root, like APP
+        description.write_text(with_device(
+            APP.read_text(), "probe: {compatible: daveos/line-loopback, a: mcu.PD8, b: mcu.PA12}"))
+        interfaces = load_interfaces()
+        with self.assertRaises(IoError) as raised:
+            build(resolve(description, {"board": "h563", "features": ["uart", "usb"]}),
+                  discover(bindings_for("h563"), interfaces), interfaces)
+        problem = str(raised.exception)
+        self.assertIn("usart3", problem)
+        self.assertIn("usb", problem)
 
     def test_lock_covers_both_boards(self):
         for board in CHIPS:

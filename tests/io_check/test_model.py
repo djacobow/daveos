@@ -19,7 +19,8 @@ from daveos_io.units import format_quantity  # noqa: E402
 WORK = ROOT / "build" / "io_check_model"
 INTERFACES = load_interfaces()
 BINDINGS = discover([ROOT / path for path in ("platform/stm32/bus", "platform/stm32h5",
-                                               "platform/stm32h7", "lib/drivers",
+                                               "platform/stm32h7", "lib/drivers", "platform/stm32/console",
+                                               "platform/stm32/console/usb",
                                                "tests/io_check/fixtures")], INTERFACES)
 
 BOARD = """

@@ -1,5 +1,21 @@
 #pragma once
 
+// clang-format off
+/* daveos-io-binding/1
+# STM32 U(S)ART used as a console transport (UartTransport below). Claims
+# only, for now: the node claims the instance and pins so the IO checker
+# rejects other users, while the console itself is built by the application
+# composition, not gen::Io (docs/spec/io.md, "Serial ports").
+compatible: st/stm32-usart
+description: STM32 U(S)ART carrying the console, asynchronous 8N1.
+properties:
+  instance: {type: instance, required: true}
+  tx: {type: pin, required: true}
+  rx: {type: pin, required: true}
+  baud: {type: frequency, required: true, description: Line rate in baud (symbols per second).}
+*/
+// clang-format on
+
 #include "board_config.h"
 #include "console/module.hpp"
 #include "console/output.hpp"

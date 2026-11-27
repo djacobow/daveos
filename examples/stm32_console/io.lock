@@ -10,5 +10,7 @@ nodes:
   i2c4: 6
   exp0: 7
   wire0: 8
+  usart3: 9
+  usb: 10
 retired:
   nodes: []

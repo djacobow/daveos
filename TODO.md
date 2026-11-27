@@ -119,6 +119,8 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
   P1.0-P1.3 joined through 500 ohm (measured), INT unwired; `io scan i2c4` ACKs 0x20.
 - [ ] Phase 4: signal layer on the button, LEDs and MCP3425; remove `AdcProbe`.
 - [ ] Phase 5: remote bus over UDP; HIL on the H563 + H755 fixture.
+- [ ] Phase 6: serial ports. Done ahead: `usart3` and `usb` as claim-only nodes in both board descriptions.
+  Remaining: consoles chosen by the description, and a `uart` stream interface for serial devices and bridges.
 
 ## Test organization
 

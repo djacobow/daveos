@@ -34,6 +34,9 @@ generated from the description.
 - [Stable identities](#stable-identities)
 - [Checker and outputs](#checker-and-outputs)
 - [Generated code and runtime](#generated-code-and-runtime)
+- [GPIO pins and the NCA9555](#gpio-pins-and-the-nca9555)
+- [Bit-banged I2C](#bit-banged-i2c)
+- [Serial ports](#serial-ports)
 - [Not yet implemented](#not-yet-implemented)
 
 ## Files
@@ -91,7 +94,10 @@ this against PyYAML when it is installed.
 A **quantity** is an exact rational value in SI units with a dimension.
 Literals are a number followed by an optional unit: `100 kHz`, `0x68`,
 `0b1010`, `64_000_000`, `1e3`, `.5`, `3.3 V`. Units are exactly those listed
-in `lib/io/units.yaml`; there is no automatic prefix machinery.
+in `lib/io/units.yaml`; there is no automatic prefix machinery. Baud
+(`Bd`, `kBd`, `MBd`) is a symbol rate, so it has the frequency dimension;
+outputs show such values in the unit defined first for that scale (`1 MBd`
+prints as `1 MHz`).
 
 Expressions use `+ - * / ^`, parentheses, `min`, `max`, `clamp`, `abs`, and
 `$name` references where the context allows them. Rules:
@@ -259,7 +265,8 @@ Checks 8 to 11 are [not yet implemented](#not-yet-implemented).
 ```sh
 python3 tools/io_check.py check examples/stm32_console/app.io.yaml \
   --bindings platform/stm32/bus platform/stm32h5 lib/drivers \
-  --set board=h563 --set features=i2c-adc,ssd1306 \
+    platform/stm32/console platform/stm32/console/usb \
+  --set board=h563 --set features=uart,usb,i2c-adc,ssd1306 \
   --lock examples/stm32_console/io.lock \
   --report io_report.txt --dot io.dot --mermaid io.mmd --depfile io.d
 python3 tools/io_check.py list-bindings --bindings platform/stm32/bus lib/drivers
@@ -507,6 +514,28 @@ and commands are unchanged.
   work. This is the case for deadlines that include transport overhead
   ([design](../design/io.md#small-additions-to-the-transport-contract)).
 
+## Serial ports
+
+The board descriptions list the console transports as **claim-only nodes**:
+bindings with no `driver`, so they have no `gen::Io` member and `io tree`
+shows them with `-` in place of health. They exist so the checker reserves
+their instance and pins (check 7) and the graph outputs show them. The
+consoles themselves are still built by the application composition (the
+meson `uart` and `usb` components), start before `io::Runtime`, and take no
+part in its readiness or `auto_reset`: the console carries the logs that
+report IO faults.
+
+| Node | Binding (header) | H563 | H755 |
+|---|---|---|---|
+| `usart3` (`when: features has uart`) | `st/stm32-usart` (`platform/stm32/console/uart.hpp`) | USART3, TX PD8, RX PD9, 1 MBd | same |
+| `usb` (`when: features has usb`) | `st/stm32-usb` (`platform/stm32/console/usb/usb.hpp`) | USB_DRD_FS, PA11/PA12 (dedicated) | USB2_OTG_FS, PA11/PA12 (AF10), VBUS sense PA9 |
+
+USART3 on PD8/PD9 is the ST-LINK virtual COM port on both boards. The
+`baud` property records the rate the board code configures (`main.c`); the
+checker does not yet compare them. Choosing consoles from the description, and a
+stream interface for serial devices and bridges, are planned for phase 6
+([plan](../design/io-plan.md#phase-6-serial-ports)).
+
 ## Not yet implemented
 
 The following are designed in [io.md](../design/io.md) but not implemented,
@@ -517,5 +546,7 @@ and no current check enforces them:
 - **Runtime presence (check 9):** enumerating runtime variants.
 - **Signals:** checks 10 and 11, signals, groups, `io.json` and its model
   package (phase 4).
+- **Serial ports as providers (phase 6):** console selection from the
+  description and a `uart` stream interface for devices.
 - **Transfer splitting:** the binding `chunk` field. Drivers state fixed
   `max_write`/`max_read` requirements today.
