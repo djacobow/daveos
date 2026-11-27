@@ -8,7 +8,9 @@ cores:
   m4: {cpu: cortex-m4, fpu: fpv4-sp-d16, max_clock: 240 MHz}
 cmsis: {define: STM32H755xx}
 memory:
-  flash: {base: 0x08000000, size: 2 MiB, banks: 2, sector: 128 KiB, program_unit: 32 bytes}
+  # 128 KiB sector erases are slow: allow 5 s per flash operation.
+  flash: {base: 0x08000000, size: 2 MiB, banks: 2, sector: 128 KiB, program_unit: 32 bytes,
+          operation_timeout: 5 s}
   ram:
     - {name: dtcm, base: 0x20000000, size: 128 KiB}
     - {name: axi, base: 0x24000000, size: 512 KiB}

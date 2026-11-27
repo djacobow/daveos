@@ -1,35 +1,34 @@
 #!/usr/bin/env python3
-"""Emit fixed NUCLEO-H563ZI/NUCLEO-H755ZI-Q layouts and check the bootloader code-size limit."""
+"""Emit a board's A/B layout and check the final bootloader code-size limit.
+
+The layout follows from the board's chip flash geometry and its bootloader
+policy (targets/, docs/design/targets.md "Flash layouts")."""
 import argparse
 import json
 from pathlib import Path
 import re
 import struct
+import sys
 
-BASE = 0x08000000
-BANK_SIZE = 1024 * 1024
-SECTOR = 8192
-BOOT_RESERVATION = 32 * 1024
-OTP_EMULATOR_BASE = BASE + BANK_SIZE
-OTP_EMULATOR_SIZE = SECTOR
-assert OTP_EMULATOR_BASE % SECTOR == 0
-assert OTP_EMULATOR_SIZE <= BOOT_RESERVATION
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from daveos_io import targets  # noqa: E402
 
 
-def flash_size(path):
+def flash_size(path, base, bank_size):
     data = Path(path).read_bytes()
     if data[:6] != b"\x7fELF\x01\x01":
         raise ValueError("expected little-endian ELF32")
     phoff = struct.unpack_from("<I", data, 28)[0]
     entsize, count = struct.unpack_from("<HH", data, 42)
-    end = BASE
+    end = base
     for i in range(count):
         kind, _, _, physical, size, _, _, _ = struct.unpack_from("<8I", data, phoff + i * entsize)
-        if kind == 1 and size and BASE <= physical < BASE + BANK_SIZE:
+        if kind == 1 and size and base <= physical < base + bank_size:
             end = max(end, physical + size)
-    if end == BASE:
+    if end == base:
         raise ValueError("no flash load segments")
-    return end - BASE
+    return end - base
 
 
 def linker(source, origin, length):
@@ -43,52 +42,60 @@ def linker(source, origin, length):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--probe", type=Path)
-    parser.add_argument("--board", choices=["nucleo-h563zi", "nucleo-h755zi-q"], default="nucleo-h563zi")
+    parser.add_argument("--board", required=True, help="a targets/boards/ name")
     parser.add_argument("--source-linker", type=Path, required=True)
     parser.add_argument("--directory", type=Path, required=True)
     parser.add_argument("--check", type=Path)
     args = parser.parse_args()
-    size = flash_size(args.probe) if args.probe else None
-    reserve = BOOT_RESERVATION
+    loaded = targets.load()
+    if args.board not in loaded.boards:
+        parser.error(f"unknown board '{args.board}'")
+    board = loaded.boards[args.board]
+    if board.bootloader is None:
+        parser.error(f"{board.name} has no bootloader policy")
+    chip = loaded.chips[board.chip]
+    plan = targets.boot_layout(chip, board.bootloader)
+    base, bank = chip.flash.base, plan["bank_size"]
+    size = flash_size(args.probe, base, bank) if args.probe else None
+    reserve = plan["boot_reservation"]
     if size is not None and size > reserve:
         parser.error(f"bootloader probe ({size}) exceeds fixed reservation ({reserve})")
     if args.check:
-        actual = flash_size(args.check)
+        actual = flash_size(args.check, base, bank)
         if actual > reserve:
             parser.error(f"final bootloader ({actual}) exceeds fixed reservation ({reserve})")
         print(f"Bootloader {actual} bytes; reservation {reserve} bytes (code-size limit)")
         return
     directory = args.directory
     directory.mkdir(parents=True, exist_ok=True)
-    sector = 128 * 1024 if args.board == 'nucleo-h755zi-q' else SECTOR
-    prefix = sector if args.board == 'nucleo-h755zi-q' else reserve
-    write_size = 32 if args.board == 'nucleo-h755zi-q' else 16
-    product = 0x755 if args.board == 'nucleo-h755zi-q' else 0x563
-    slots = [BASE + prefix + sector, BASE + BANK_SIZE + prefix + sector]
-    metadata = [BASE + prefix, BASE + BANK_SIZE + prefix]
-    layout = {"boot_size": size, "boot_reservation": reserve, "boot_erase_reservation": prefix, "slot_size": BANK_SIZE - prefix - sector,
-              "slots": slots, "metadata": metadata, "sector_size": sector, "write_size": write_size,
-              "product": product, "revision": 1,
-              "otp_emulator_base": OTP_EMULATOR_BASE, "otp_emulator_size": OTP_EMULATOR_SIZE if args.board == "nucleo-h563zi" else 0}
-    if args.board == "nucleo-h755zi-q":
-        layout["m4_address"] = BASE + BANK_SIZE
-        layout["m4_reservation"] = sector
+    sector, prefix = plan["sector_size"], plan["boot_erase_reservation"]
+    slots, metadata = plan["slots"], plan["metadata"]
+    layout = {"boot_size": size, "boot_reservation": reserve, "boot_erase_reservation": prefix,
+              "slot_size": plan["slot_size"], "slots": slots, "metadata": metadata,
+              "sector_size": sector, "write_size": plan["write_size"],
+              "product": plan["product"], "revision": plan["revision"],
+              "otp_emulator_base": plan["otp_emulator_base"],
+              "otp_emulator_size": plan["otp_emulator_size"]}
+    if plan["second_core_address"] is not None:
+        layout["m4_address"] = plan["second_core_address"]
+        layout["m4_reservation"] = plan["second_core_reservation"]
     (directory / "layout.json").write_text(json.dumps(layout, indent=2) + "\n")
     header = ("#pragma once\n#include \"boot/flash.h\"\nnamespace daveos::boot {\n"
               "inline constexpr Layout kLayout{{"
               + ",".join(hex(x) for x in slots) + "},{"
               + ",".join(hex(x) for x in metadata)
-              + f"}}, {layout['slot_size']}, {sector}, {write_size}, {product}, 1, {5000000 if args.board == 'nucleo-h755zi-q' else 1000000}}};\n"
-              )
-    if args.board == 'nucleo-h563zi':
-        header += (f"inline constexpr std::uint32_t kOtpEmulatorBase = {OTP_EMULATOR_BASE:#x};\n"
-                   f"inline constexpr std::uint32_t kOtpEmulatorSize = {OTP_EMULATOR_SIZE};\n"
-                   "static_assert(kOtpEmulatorBase % 8192 == 0);\n"
+              + f"}}, {layout['slot_size']}, {sector}, {layout['write_size']}, "
+              + f"{layout['product']}, {layout['revision']}, {plan['operation_timeout_us']}}};\n")
+    if plan["otp_emulator_size"]:
+        otp_base, otp_size = plan["otp_emulator_base"], plan["otp_emulator_size"]
+        header += (f"inline constexpr std::uint32_t kOtpEmulatorBase = {otp_base:#x};\n"
+                   f"inline constexpr std::uint32_t kOtpEmulatorSize = {otp_size};\n"
+                   f"static_assert(kOtpEmulatorBase % {sector} == 0);\n"
                    "static_assert(kOtpEmulatorBase + kOtpEmulatorSize <= kLayout.metadata[1]);\n")
     header += "}\n"
     (directory / "layout.h").write_text(header)
     source = args.source_linker.read_text()
-    (directory / "boot.ld").write_text(linker(source, BASE, reserve))
+    (directory / "boot.ld").write_text(linker(source, base, reserve))
     for name, origin in zip(("slot_a.ld", "slot_b.ld"), slots):
         (directory / name).write_text(linker(source, origin, layout["slot_size"]))
     print(f"Bootloader limit {reserve}; erase reservation {prefix}; each app {layout['slot_size']}")

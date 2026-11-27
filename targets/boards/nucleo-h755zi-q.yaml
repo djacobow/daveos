@@ -14,4 +14,8 @@ console:
   usb: {instance: USB2_OTG_FS}
 features:
   default: [uart, usb, health]
-bootloader: true
+# A/B layout policy; slots and metadata sectors follow from the chip's flash.
+bootloader:
+  reservation: 32 KiB          # bootloader code-size limit
+  product: 0x755
+  second_core: m4              # the M4 image takes bank B's first sector

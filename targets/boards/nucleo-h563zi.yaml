@@ -14,4 +14,9 @@ console:
   usb: {instance: USB_DRD_FS}
 features:
   default: [uart, usb, health]
-bootloader: true
+# A/B layout policy; slots and metadata sectors follow from the chip's flash
+# (tools/boot_layout.py, docs/design/targets.md "Flash layouts").
+bootloader:
+  reservation: 32 KiB          # bootloader code-size limit
+  product: 0x563               # package product ID (a product property)
+  otp_emulator: 8 KiB          # bank-B OTP emulator sector, at bank B's start

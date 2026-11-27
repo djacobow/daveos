@@ -1,12 +1,13 @@
 # Target configuration: CPUs, families, chips and boards
 
-**Status: phase 1 in progress.** Steps 1 to 4 are implemented: `targets/`
+**Status: phase 1 done; phase 2 (the H533) next.** All five steps are implemented: `targets/`
 holds family, chip and board descriptions and the feature requirements;
 `tools/target.py` (module `tools/daveos_io/targets.py`, in the IO checker's
 package) checks them and resolves each build for Meson; the chip files are
 the MCU bindings the IO checker reads; the generated `target.hpp` gives
-board code its LEDs, button and names; and test fixtures add bench hardware
-(`-Dfixture=`). The rest is still a proposal. It follows the
+board code its LEDs, button and names; test fixtures add bench hardware
+(`-Dfixture=`); and boot layouts follow from the chip's flash geometry. Phases
+2 to 5 are still a proposal. It follows the
 NUCLEO-H503RB bring-up (commit `b3afc64`), which showed how much
 board knowledge is scattered, and plans for the NUCLEO-H533RE and the
 NUCLEO-G0B1RE. An H533 board is available, so phase 2 is tested on hardware.
@@ -222,28 +223,30 @@ until a board is attached.
 
 ## Flash layouts
 
-Today the board name also stands for the chip (`nucleo-h563zi` implies the
-STM32H563ZI, and the short `h563` did before), and `tools/boot_layout.py` keys every layout value on it. Those
-values come from three places:
+Before phase 1, the board name also stood for the chip, and
+`tools/boot_layout.py` keyed every layout value on it. Those values come from
+three places, and now each lives there:
 
-| Input | Belongs to |
-| --- | --- |
-| Flash base, bank size, sector size, programming unit (16 bytes H5, 32 bytes H7, 8 bytes G0), dual-bank or not | Chip (programming unit: family) |
-| Scheme: one A/B slot per bank, or one bank split in two for single-bank parts | A rule applied to the chip's geometry |
-| Bootloader reservation (32 KiB), product ID, OTP-emulator sector, extra image reservations (the H755's M4) | Application or board policy |
+| Input | Belongs to | Where |
+| --- | --- | --- |
+| Flash base, bank size, sector size, programming unit (16 bytes H5, 32 bytes H7, 8 bytes G0), banks, operation timeout (5 s for the H7's 128 KiB sectors) | Chip | `memory.flash` in `targets/chips/` |
+| Scheme: the bootloader area rounds up to whole sectors; each bank holds a metadata sector, then one slot; bank B's leading area holds the OTP emulator or a second core's image | A rule on the geometry | `boot_layout()` in `tools/daveos_io/targets.py` |
+| Bootloader reservation (32 KiB), product ID, OTP-emulator size, second-core image | Board policy (the product ID is a product property; it stays with the board until applications describe products) | `bootloader:` in `targets/boards/` |
+
+`tools/boot_layout.py --board <name>` applies the rule and writes the same
+`layout.json`, `layout.h` and linker scripts as before (byte-identical for the
+H563 and H755). `tools/target.py check` applies it to every board with a
+policy and reports a layout that cannot work.
 
 All five worked chips are dual-bank: the H563 and H755 (1 MiB banks), the
 G0B1 (two 256 KiB banks, always dual at 512 KiB), the H533 (512 KiB in two
-banks) and the H503 (two 64 KiB banks). On the H503 a slot per bank is about 56 KiB after the bootloader and
-metadata, less than today's 94 KiB console image, so A/B there needs a
-smaller application or a different split. The rule must report that instead
-of producing an unusable layout.
+banks) and the H503 (two 64 KiB banks). On the H503 a 32 KiB bootloader area
+and a metadata sector leave a 24 KiB slot, far below today's 94 KiB console
+image, so A/B there needs a much smaller application, a smaller bootloader or
+a different split; it has no policy yet. A single-bank split is not built: the
+rule rejects chips without two banks.
 
-So the chip description carries the geometry, the layout tool derives slots and
-metadata sectors from it by rule, and the board or application supplies the
-policy values. A custom board on the same chip gets the same layout. The
-product ID moves to the application: it identifies a product, and two
-products on one chip must not accept each other's packages.
+A custom board on the same chip gets the same layout by reusing the policy.
 
 ## Test fixtures
 
@@ -317,7 +320,7 @@ feature, on the I2C1 pins the board file gives.
       for the bench hardware: the MCP3425, NCA9555 and loopback wire; the
       SD card, display and Ethernet are listed as facts but their tests still
       key on build features).
-   5. Boot layouts from the chip's flash geometry.
+   5. Boot layouts from the chip's flash geometry (done).
 2. **H533 by files alone.** Add the chip and board descriptions and the
    board directory; no shared Meson, C++ or test-table edits. Anything that
    still needs one is a phase 1 gap. Bring it up on the attached board (USB

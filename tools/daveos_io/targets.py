@@ -22,7 +22,7 @@ import re
 from .diagnostics import IoError, Location, error
 from .types import PropertySpec, boolean, check, known_keys, mapping, scalar, sequence
 from .units import Quantity
-from .yaml_strict import Mapping, Node, load_file
+from .yaml_strict import Mapping, Node, Scalar, load_file
 
 ROOT = Path(__file__).resolve().parents[2]
 TARGETS = ROOT / "targets"
@@ -74,6 +74,7 @@ class Flash:
     banks: int
     sector: int
     program_unit: int
+    operation_timeout_us: int       # bound on one erase or program operation
 
 
 @dataclass
@@ -86,6 +87,15 @@ class Chip:
     ram: list[Region]
     peripherals: list[str]
     location: Location
+
+
+@dataclass
+class BootPolicy:
+    """A board's A/B layout policy; the geometry comes from its chip."""
+    reservation: int                 # bootloader code-size limit
+    product: int
+    otp_emulator: int = 0            # bank-B OTP emulator size, 0 for none
+    second_core: str | None = None   # a second core's image at bank B's start
 
 
 @dataclass
@@ -106,7 +116,7 @@ class Board:
     console: dict[str, dict[str, str]]
     default_features: list[str]
     unsupported: dict[str, str]
-    bootloader: bool
+    bootloader: BootPolicy | None
     location: Location
 
 
@@ -259,12 +269,15 @@ def _chip(path: Path) -> Chip:
     memory = mapping(_need(root, "memory", "chip"), "memory")
     known_keys(memory, ("flash", "ram"), "memory")
     flash_node = mapping(_need(memory, "flash", "memory"), "flash")
-    known_keys(flash_node, ("base", "size", "banks", "sector", "program_unit"), "flash")
+    known_keys(flash_node, ("base", "size", "banks", "sector", "program_unit",
+                            "operation_timeout"), "flash")
+    timeout = _typed(_need(flash_node, "operation_timeout", "flash"), "time")
     flash = Flash(_integer(_need(flash_node, "base", "flash")),
                   _bytes(_need(flash_node, "size", "flash")),
                   _integer(_need(flash_node, "banks", "flash")),
                   _bytes(_need(flash_node, "sector", "flash")),
-                  _bytes(_need(flash_node, "program_unit", "flash")))
+                  _bytes(_need(flash_node, "program_unit", "flash")),
+                  int(timeout.value * 1_000_000))
     if flash.banks not in (1, 2) or flash.size % (flash.banks * flash.sector):
         raise error(flash_node.location, "flash size must be whole sectors in 1 or 2 banks")
     ram = []
@@ -292,6 +305,24 @@ def _led(node: Node, what: str) -> Led:
     return Led(_text(_need(body, "name", what)), pin, active == "high")
 
 
+def _boot_policy(node: Node) -> BootPolicy | None:
+    if isinstance(node, Scalar):
+        if boolean(node):
+            raise error(node.location, "bootloader: true needs a policy mapping "
+                        "(reservation, product, ...); use false for none")
+        return None
+    body = mapping(node, "bootloader policy")
+    known_keys(body, ("reservation", "product", "otp_emulator", "second_core"),
+               "bootloader policy")
+    policy = BootPolicy(_bytes(_need(body, "reservation", "bootloader policy")),
+                        _integer(_need(body, "product", "bootloader policy")))
+    if "otp_emulator" in body:
+        policy.otp_emulator = _bytes(body.get("otp_emulator"))
+    if "second_core" in body:
+        policy.second_core = _text(body.get("second_core"))
+    return policy
+
+
 def _board(path: Path) -> Board:
     root = _document(path, "daveos-board/1", "board")
     known_keys(root, ("schema", "board", "chip", "directory", "io", "leds", "button", "console",
@@ -316,7 +347,7 @@ def _board(path: Path) -> Board:
                  _text(root.get("directory")), _text(root.get("io")),
                  [_led(item, "LED") for item in sequence(_need(root, "leds", "board")).items],
                  _led(_need(root, "button", "board"), "button"), console, default, unsupported,
-                 boolean(_need(root, "bootloader", "board")), root.location)
+                 _boot_policy(_need(root, "bootloader", "board")), root.location)
 
 
 def _fixture(path: Path) -> Fixture:
@@ -407,6 +438,17 @@ def load(root: Path = TARGETS) -> Targets:
     except IoError as problem:
         problems.extend(problem.diagnostics)
         features, default_host = {}, []
+    for board in boards.values():
+        if board.chip in chips and board.bootloader is not None:
+            try:
+                boot_layout(chips[board.chip], board.bootloader)
+            except ValueError as problem:
+                problems.append(error(board.location, f"board '{board.name}': "
+                                      f"{problem}").diagnostics[0])
+            if (board.bootloader.second_core is not None
+                    and board.bootloader.second_core not in chips[board.chip].cores):
+                problems.append(error(board.location, f"board '{board.name}': chip has no "
+                                      f"core '{board.bootloader.second_core}'").diagnostics[0])
     for chip in chips.values():
         if chip.family not in families:
             problems.append(error(chip.location, f"chip '{chip.name}' names unknown family "
@@ -449,7 +491,7 @@ def resolve(targets: Targets, platform: str, board_name: str | None, requested: 
         board = targets.boards[board_name]
         chip = targets.chips[board.chip]
         family = targets.families[chip.family]
-        if bootloader and not board.bootloader:
+        if bootloader and board.bootloader is None:
             problems.append(f"{board.name} has no bootloader or A/B layout yet; "
                             "use -Dbootloader=false")
     elif platform not in ("host", "fake"):
@@ -567,6 +609,39 @@ def header(targets: Targets, board_name: str) -> str:
         "",
     ]
     return "\n".join(lines)
+
+
+def boot_layout(chip: Chip, policy: BootPolicy) -> dict:
+    """The A/B layout a chip's flash gives under a board's policy.
+
+    Rule: the bootloader's area rounds its reservation up to whole sectors;
+    each bank then holds a metadata sector followed by one image slot, and
+    bank B's leading area (the same size) holds the OTP emulator or a second
+    core's image. Needs two banks: single-bank parts would split one bank,
+    which is not built yet."""
+    flash = chip.flash
+    if flash.banks != 2:
+        raise ValueError(f"{chip.name} has {flash.banks} flash bank(s); the A/B rule needs two")
+    bank = flash.size // flash.banks
+    prefix = -(-policy.reservation // flash.sector) * flash.sector
+    slot_size = bank - prefix - flash.sector
+    if slot_size <= 0:
+        raise ValueError(f"{chip.name}'s {bank // 1024} KiB banks leave no room for a slot "
+                         f"after a {prefix // 1024} KiB bootloader area and a metadata sector")
+    if policy.otp_emulator > prefix or (policy.second_core and flash.sector > prefix):
+        raise ValueError("bank B's leading area is smaller than what it must hold")
+    metadata = [flash.base + prefix, flash.base + bank + prefix]
+    return {
+        "bank_size": bank, "boot_reservation": policy.reservation,
+        "boot_erase_reservation": prefix, "slot_size": slot_size,
+        "slots": [address + flash.sector for address in metadata], "metadata": metadata,
+        "sector_size": flash.sector, "write_size": flash.program_unit,
+        "product": policy.product, "revision": 1,
+        "operation_timeout_us": flash.operation_timeout_us,
+        "otp_emulator_base": flash.base + bank, "otp_emulator_size": policy.otp_emulator,
+        "second_core_address": flash.base + bank if policy.second_core else None,
+        "second_core_reservation": flash.sector if policy.second_core else 0,
+    }
 
 
 def flash_summary(chip: Chip) -> str:

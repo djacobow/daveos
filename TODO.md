@@ -274,8 +274,8 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
   SSD1306 on I2C1 PB6/PB7, checked by hand on hardware.
 - [ ] H503 follow-ups: an automated HIL suite; the USART3 ST-LINK console
   (PA4 TX / PA3 RX, the board's default per UM3121); health/IWDG; a bootloader and
-  A/B layout (two 64 KiB banks: a slot per bank is smaller than today's
-  94 KiB image). The `st/stm32h503rb` pin list now follows DS14053 (no PB9
+  A/B layout (two 64 KiB banks: with a 32 KiB bootloader area the slot is
+  24 KiB, against today's 94 KiB image). The `st/stm32h503rb` pin list now follows DS14053 (no PB9
   or PB11).
 - [ ] Design first-class target configuration (chip and board descriptions,
   features as requirements on them, RAM/flash budgets) before adding more

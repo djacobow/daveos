@@ -160,6 +160,43 @@ class Header(unittest.TestCase):
         self.assertIn("#define TARGET_LED_PINS GPIO_PIN_5", text)
 
 
+class BootLayouts(unittest.TestCase):
+    """A/B layouts follow from the chip's flash and the board's policy."""
+
+    def layout(self, board):
+        board = LOADED.boards[board]
+        return targets.boot_layout(LOADED.chips[board.chip], board.bootloader)
+
+    def test_h563(self):
+        layout = self.layout("nucleo-h563zi")
+        self.assertEqual(layout["metadata"], [0x08008000, 0x08108000])
+        self.assertEqual(layout["slots"], [0x0800A000, 0x0810A000])
+        self.assertEqual(layout["slot_size"], 1007616)
+        self.assertEqual((layout["write_size"], layout["operation_timeout_us"]), (16, 1000000))
+        self.assertEqual((layout["otp_emulator_base"], layout["otp_emulator_size"]),
+                         (0x08100000, 8192))
+
+    def test_h755_rounds_the_bootloader_area_to_a_sector(self):
+        layout = self.layout("nucleo-h755zi-q")
+        self.assertEqual(layout["boot_erase_reservation"], 128 * 1024)
+        self.assertEqual(layout["slots"], [0x08040000, 0x08140000])
+        self.assertEqual(layout["second_core_address"], 0x08100000)
+        self.assertEqual((layout["write_size"], layout["operation_timeout_us"]), (32, 5000000))
+
+    def test_rule_limits(self):
+        h503 = LOADED.chips["stm32h503rb"]
+        # Two 64 KiB banks: a 32 KiB bootloader area leaves a 24 KiB slot.
+        self.assertEqual(targets.boot_layout(h503, targets.BootPolicy(32 * 1024, 0x503))
+                         ["slot_size"], 24 * 1024)
+        with self.assertRaisesRegex(ValueError, "leave no room for a slot"):
+            targets.boot_layout(h503, targets.BootPolicy(56 * 1024, 0x503))
+        with self.assertRaisesRegex(ValueError, "leading area is smaller"):
+            targets.boot_layout(h503, targets.BootPolicy(8 * 1024, 0x503, otp_emulator=16384))
+
+    def test_board_without_policy(self):
+        self.assertIsNone(LOADED.boards["nucleo-h503rb"].bootloader)
+
+
 class ChipBindings(unittest.TestCase):
     """Chip descriptions carry the MCU bindings the IO checker uses."""
 
@@ -239,6 +276,11 @@ class InvalidDescriptions(unittest.TestCase):
             "board: nucleo-h503rb", "board: nucleo-h504rb")
         self.assertIn("unknown board 'nucleo-h504rb'",
                       self.failure("fixtures/bench-h503.yaml", text))
+
+    def test_bootloader_true_needs_a_policy(self):
+        text = (ROOT / "targets/boards/nucleo-h503rb.yaml").read_text().replace(
+            "bootloader: false", "bootloader: true")
+        self.assertIn("needs a policy mapping", self.failure("boards/nucleo-h503rb.yaml", text))
 
     def test_flash_geometry(self):
         text = (ROOT / "targets/chips/stm32h503rb.yaml").read_text().replace(

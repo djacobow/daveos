@@ -8,7 +8,7 @@ subdir('probe')
 boot_layout_tool = files('../../../tools/boot_layout.py')
 boot_layout = custom_target('boot-layout', input: boot_probe,
   output: ['layout.h', 'boot.ld', 'slot_a.ld', 'slot_b.ld', 'layout.json'],
-  command: [python, boot_layout_tool, '--probe', '@INPUT@',
+  command: [python, boot_layout_tool, '--probe', '@INPUT@', '--board', board,
     '--source-linker', board_linker_path, '--directory', meson.current_build_dir()],
   depend_files: board_linker_script)
 boot_firmware = executable('bootloader', boot_sources, boot_layout[0],
@@ -23,7 +23,8 @@ boot_layout_directory = meson.current_build_dir()
 boot_size_check = custom_target('boot-size-check', input: [boot_probe, boot_firmware],
   output: 'boot-size.txt', capture: true, build_by_default: true,
   command: [python, boot_layout_tool, '--probe', '@INPUT0@', '--check', '@INPUT1@',
-    '--source-linker', board_linker_path, '--directory', meson.current_build_dir()])
+    '--board', board, '--source-linker', board_linker_path,
+    '--directory', meson.current_build_dir()])
 boot_binary = custom_target('bootloader-bin', input: boot_firmware,
   output: 'bootloader.bin', command: [objcopy, '-O', 'binary', '@INPUT@', '@OUTPUT@'],
   build_by_default: true)

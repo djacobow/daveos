@@ -70,8 +70,9 @@ def test_boot_layout_reserves_flash_otp_inside_bank_b_placeholder(tmp_path, monk
 
     source = tmp_path / 'source.ld'
     source.write_text('MEMORY { FLASH (rx) : ORIGIN = 0x08000000, LENGTH = 2048K }\n')
-    monkeypatch.setattr(boot_layout, 'flash_size', lambda _: 18328)
+    monkeypatch.setattr(boot_layout, 'flash_size', lambda _path, _base, _bank: 18328)
     monkeypatch.setattr(sys, 'argv', ['boot_layout', '--probe', str(tmp_path / 'probe.elf'),
+                                     '--board', 'nucleo-h563zi',
                                      '--source-linker', str(source), '--directory', str(tmp_path)])
     boot_layout.main()
     layout = json.loads((tmp_path / 'layout.json').read_text())
