@@ -7,7 +7,7 @@ package) checks them and resolves each build for Meson; the chip files are
 the MCU bindings the IO checker reads; the generated `target.hpp` gives
 board code its LEDs, button and names; test fixtures add bench hardware
 (`-Dfixture=`); and boot layouts follow from the chip's flash geometry. Phases
-2 to 5 are still a proposal. It follows the
+2 to 6 are still a proposal. It follows the
 NUCLEO-H503RB bring-up (commit `b3afc64`), which showed how much
 board knowledge is scattered, and plans for the NUCLEO-H533RE and the
 NUCLEO-G0B1RE. An H533 board is available, so phase 2 is tested on hardware.
@@ -28,6 +28,7 @@ Rev 6 (NUCLEO-H503RB and NUCLEO-H533RE, board MB1814). Facts still marked
 - [How the build and code consume a target](#how-the-build-and-code-consume-a-target)
 - [The Cortex-M0+ family layer](#the-cortex-m0-family-layer)
 - [Flash layouts](#flash-layouts)
+- [Boot options for small parts](#boot-options-for-small-parts)
 - [Test fixtures](#test-fixtures)
 - [Worked targets](#worked-targets)
 - [Phasing](#phasing)
@@ -161,7 +162,7 @@ the H563's MCP3425 is not a feature at all: it comes from the selected
 with a reason instead.
 
 **Budgets.** The linker already rejects too little stack. Adding RAM and flash
-estimates before linking is phase 4: components and bindings declare their
+estimates before linking is phase 5: components and bindings declare their
 large buffers (the USB stream's `tx_buffer` already does), and the tool sums
 them against the chip's RAM with a margin. Until then, a per-board memory
 report from the existing `memory-report` target stays the check.
@@ -248,6 +249,56 @@ rule rejects chips without two banks.
 
 A custom board on the same chip gets the same layout by reusing the policy.
 
+## Boot options for small parts
+
+The A/B scheme keeps a fallback image and lets the running application
+download its successor into the other slot, but it needs two slots plus the
+bootloader and metadata. Parts like the H503 (128 KiB) cannot hold two copies
+of today's console, and the G0 range goes smaller still. This phase decides
+what such parts get instead. Measured on the current builds:
+
+- **The bootloader is 14.2 KiB** on the H563 (14,032 bytes of text) and
+  15.7 KiB on the H755, of which about 2.5 KiB is printf-style logging
+  (`_svfprintf_r`, `_printf_i`, a 64-bit divide). The journal, fault capture
+  and image checks make up most of the rest.
+- **The 32 KiB reservation is headroom, not rounding.** H5 sectors are 8 KiB,
+  so the code needs a 16 KiB area there; only the H755's 128 KiB sectors force
+  a large area. On the H503 a 16 KiB area would leave 40 KiB slots (64 − 16 −
+  8) instead of 24 KiB, still well under the 94 KiB console. Changing the
+  H563's reservation would move its slots, which existing factory images and
+  packages assume, so it stays at 32 KiB; new boards choose their own.
+- **The G0B1 does not need this phase for flash.** Its two 256 KiB banks and
+  2 KiB pages give A/B slots of about 238 KiB with a 16 KiB area. Its limits
+  are RAM and the core (see [the Cortex-M0+ family layer](#the-cortex-m0-family-layer));
+  the smaller G0 parts (16-128 KiB) are the ones this phase is for.
+
+Options, from least to most capable:
+
+| Option | Bootloader | In-application update | Fallback |
+| --- | --- | --- | --- |
+| **No bootloader** (the H503 today) | None; the image starts at the flash base | None: SWD, or ST's ROM system bootloader (USART, and USB DFU where the part supports it, *verify* per part) | None |
+| **Single slot with a resident updater** | Small: check the image CRC and jump; if the image is invalid or the application asked (a RAM or backup-register flag), receive a new image over the UART (or USB) and write it | The application reboots into the updater, which receives the image; the application never writes its own flash | No old image, but the updater stays, so a failed update can always be retried |
+| **Single slot with staging** | Copies a verified staged image into the slot | The application downloads to a staging area: the other bank on chip (which costs the same flash as A/B), or external SPI flash or an SD card | Only with a backup copy |
+| **Hardware bank swap** | None, or a tiny one: images are linked for one address, and the option bytes choose which bank appears there (H5 `SWAP_BANK`, G0 `nSWAP_BANK`; *verify* semantics per part) | The application writes the inactive bank, then requests a swap | The previous bank, after another swap |
+| **A/B with a smaller bootloader area** | Today's bootloader, with the reservation sized to the code and sectors | As today | As today |
+
+Notes for the decision:
+
+- A bootloader with no choice to make (single slot, or no fallback) can drop
+  the journal and its rollover, and most of the trial-boot logic. Without the
+  printf path it might fit in 4-8 KiB; with a UART receiver, in one or two
+  8 KiB H5 sectors. That needs measuring, not assuming.
+- Without A/B, the `ota` feature's TCP and SD-file upload paths cannot write
+  the running image. A board's policy would then declare which update path it
+  has, and features that need in-application updates would require it.
+- Bank swap needs each image to fit one bank: 64 KiB on the H503, so not the
+  current console, but plausible for a small application.
+
+Leaning, to be settled in the phase: no bootloader stays the H503's default;
+the resident updater is the first option to build for parts that need field
+updates but cannot hold two images; and A/B areas are sized from the measured
+bootloader for new boards.
+
 ## Test fixtures
 
 A HIL configuration builds on a board and adds what is actually connected to
@@ -325,12 +376,18 @@ feature, on the I2C1 pins the board file gives.
    board directory; no shared Meson, C++ or test-table edits. Anything that
    still needs one is a phase 1 gap. Bring it up on the attached board (USB
    console and the UART console at least) and give it a HIL configuration.
-3. **G0 family, build only.** Vendor submodule (STM32CubeG0), `platform/stm32g0`,
+3. **Boot options for small parts.** Measure a stripped bootloader (no
+   logging, no journal); prototype the resident updater on the H503 over its
+   UART; decide per board between no bootloader, resident updater, bank swap
+   and A/B; express the choice in the board's bootloader policy and make
+   `ota` and related features require the update path they need. See
+   [boot options for small parts](#boot-options-for-small-parts).
+4. **G0 family, build only.** Vendor submodule (STM32CubeG0), `platform/stm32g0`,
    the ARMv6-M items above, the G0B1RE board directory and descriptions with
    the USART2 console first, then USB. CI builds it.
-4. **Budgets.** Declared buffer sizes checked against RAM; per-board memory
+5. **Budgets.** Declared buffer sizes checked against RAM; per-board memory
    reports in CI.
-5. **G0 hardware bring-up** when a board is available.
+6. **G0 hardware bring-up** when a board is available.
 
 ## Decisions
 
