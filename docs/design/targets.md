@@ -1,0 +1,334 @@
+# Target configuration: CPUs, families, chips and boards
+
+**Status: proposal.** Nothing here is implemented. It follows the
+NUCLEO-H503RB bring-up (commit `b3afc64`), which showed how much
+board knowledge is scattered, and plans for the NUCLEO-H533RE and the
+NUCLEO-G0B1RE. An H533 board is available, so phase 2 is tested on hardware.
+No G0 hardware is available yet: the G0 path is designed and build-validated
+only. G0B1 and H503 facts here were checked against DS13560 Rev 6 (G0B1
+datasheet), RM0444 Rev 6 (G0 reference manual), UM2324 Rev 5 (NUCLEO-G0B1RE)
+DS14053 Rev 4 (H503 datasheet), DS14539 Rev 3 (H533 datasheet) and UM3121
+Rev 6 (NUCLEO-H503RB and NUCLEO-H533RE, board MB1814). Facts still marked
+*(verify)* are not in those documents.
+
+## Contents
+
+- [Goals](#goals)
+- [What a board touches today](#what-a-board-touches-today)
+- [Layers](#layers)
+- [Description files](#description-files)
+- [Features as requirements](#features-as-requirements)
+- [How the build and code consume a target](#how-the-build-and-code-consume-a-target)
+- [The Cortex-M0+ family layer](#the-cortex-m0-family-layer)
+- [Flash layouts](#flash-layouts)
+- [Test fixtures](#test-fixtures)
+- [Worked targets](#worked-targets)
+- [Phasing](#phasing)
+- [Open questions](#open-questions)
+
+## Goals
+
+1. **One place per fact.** A chip's memory, core, peripherals and pins are
+   written once; a board's LEDs, button, console ports, clocks and probe are
+   written once. The build, the C++ code, the IO checker, tools and tests
+   read them from there.
+2. **Adding a board is adding files**, not editing shared Meson, C++ or test
+   tables. Adding a chip of a known family is the same. Only a new family
+   (the G0) needs new platform code.
+3. **Features say what they need** (a peripheral, an amount of RAM, a
+   bootloader layout, a family capability), and the build rejects a feature a
+   target cannot meet, with a reason. No hand-kept board lists.
+4. **Checked at configure time**, with the same strict YAML and diagnostics
+   as IO descriptions.
+5. **No behavior change for the existing boards.** The first phase is a
+   refactor that produces the same images.
+
+Not goals: a vendor-neutral HAL, runtime board detection, generating clock
+trees (CubeMX stays the tool for clock and pin-mux code), or non-STM32 chips.
+
+## What a board touches today
+
+Adding the H503 edited or added all of these:
+
+| Area | Where | What varies |
+| --- | --- | --- |
+| Board list | `meson.options` `board` choices | the name |
+| Family and CPU | `meson.build` | `board -> platform`, `-mcpu`, `-mfpu` |
+| Feature support | `meson.build` `feature_rules` | per-feature board lists, default features, bootloader allowed |
+| Device define | `platform/stm32h5/cmsis/meson.build`, `platform/stm32h5/device.h` | `STM32H503xx` and its header |
+| Missing peripherals | `platform/stm32/bus/driver.h`, `gpio.hpp`, `stm32h5/reliability.cpp` | `#if defined(GPIOE / I2C3 / SPI4 / FLASH_SR_OBKERR)` |
+| Board files | `platform/stm32/nucleo/<board>/` | startup, linker script (memory, minimum stack), clocks, MPU region, HAL modules, IRQ handlers, USB glue |
+| Board constants | `board_config.h` | name, LED count, USB output size, I2C1 pins |
+| IO | `platform/stm32h5/stm32h503.h`, `board.io.yaml`, `app.io.yaml` overlay | MCU pins and instances, buses, console ports |
+| Example build | `examples/stm32_console/meson.build` | `io_chip` map, IWDG handler boards, M4 image |
+| Tools | `tools/programming`, `tools/boot_layout.py`, starters, `tests/io_check/test_cli.py` `CHIPS` | flash family, layout, chip maps |
+| Hygiene | `tools/check.py`, `.st_config.py` | vendor-file exclusions |
+| Budgets | nowhere | RAM was found by building and reading `size` |
+
+## Layers
+
+Each layer refines the one above it, and each names only what it adds:
+
+| Layer | Examples | Owns |
+| --- | --- | --- |
+| **Architecture** | `armv8m.main`, `armv7e-m`, `armv6-m` | Instruction-set capabilities the code depends on: lock-free atomics, `BASEPRI`, `MSPLIM`, CFSR fault status, DWT, unaligned access |
+| **Family** | `stm32h5`, `stm32h7`, `stm32g0` | Vendor package (STM32CubeH5/H7/G0), HAL component names, platform adapter (`platform/stm32h5`...), peripheral IP versions (I2C v2, SPI v1/v2, GPDMA or DMA+DMAMUX), flash programming unit and page size, reliability adapter |
+| **Chip** | `stm32h503rb`, `stm32h533re`, `stm32h563zi`, `stm32h755zi`, `stm32g0b1re` | Core and FPU, maximum clock, flash and RAM regions, CMSIS define and startup file, peripheral instances, pins (today's MCU binding) |
+| **Board** | `nucleo-h503rb`, `nucleo-g0b1re` | Chip, board directory (CubeMX code), LEDs and button, console ports, clock source, debug probe and programmer, default features, the board's IO description, bootloader layout if any |
+| **Fixture** | `bench-h563`, `bench-h755` | A board plus what is wired to it: attached devices and their buses, loopback wires, network and host connections. The HIL suites run against fixtures |
+| **Application** | `examples/stm32_console` | Features selected, IO description, component table |
+
+The H755 shows why the board, not the chip, owns cores: one board image set
+has an M7 application and an M4 that only sleeps. A board lists its images;
+each image names a core of the chip.
+
+## Description files
+
+Descriptions live in `targets/` and use the IO layer's strict YAML subset and
+units. A chip description absorbs today's MCU binding, so the IO checker and
+the build read the same pins and instances.
+
+```yaml
+# targets/chips/stm32g0b1re.yaml  (DS13560 Rev 6, RM0444 Rev 6)
+schema: daveos-chip/1
+chip: stm32g0b1re
+family: stm32g0
+cores:
+  main: {arch: armv6-m, cpu: cortex-m0plus, fpu: none, max_clock: 64 MHz}
+cmsis: {define: STM32G0B1xx, startup: startup_stm32g0b1xx.s}
+memory:
+  # Always dual-bank at 512 KiB: banks at 0x08000000 and 0x08040000.
+  flash: {base: 0x08000000, size: 512 KiB, banks: 2, page: 2 KiB, program_unit: 8 bytes}
+  # 144 KiB without parity, or 128 KiB with the RAM_PARITY_CHECK option bit.
+  ram:   {base: 0x20000000, size: 144 KiB}
+peripherals: [I2C1, I2C2, I2C3, SPI1, SPI2, SPI3, USART1, USART2, USART3, USART4,
+              USART5, USART6, LPUART1, LPUART2, USB_DRD_FS, UCPD1, UCPD2, FDCAN1,
+              FDCAN2, IWDG, TIM2]       # TIM2 is 32-bit; DMA1 (7) + DMA2 (5) via DMAMUX
+pins: [PA0-PA15, PB0-PB15, PC0-PC15, PD0-PD6, PD8-PD9, PF0-PF2]   # 60 I/Os, LQFP64 "GP"
+```
+
+```yaml
+# targets/boards/nucleo-g0b1re.yaml
+schema: daveos-board/1
+board: nucleo-g0b1re
+chip: stm32g0b1re
+directory: platform/stm32/nucleo/nucleo-g0b1re  # CubeMX startup, clocks, MSP code
+io: platform/stm32/nucleo/nucleo-g0b1re/board.io.yaml  # buses and signals, as today
+leds: [{name: LD4, pin: PA5, active: high}]  # UM2324 6.10
+button: {pin: PC13, active: low}             # pin per UM2324 6.11; polarity: verify
+console:
+  vcp: {instance: USART2, tx: PA2, rx: PA3}  # UM2324 Table 8 (SB16/SB18 on)
+clock: {hse: none, lse: 32.768 kHz}          # no HSE crystal; USB would use HSI48+CRS
+usb: none                                    # no user USB connector on MB1360
+probe: {interface: stlink-dap, target: stm32g0x}
+features:
+  default: [uart]
+  unsupported: {net: no Ethernet MAC}
+bootloader: none                             # a layout can be added later
+```
+
+The board's `io` description keeps buses, devices and signals; the board file
+keeps what is not IO (images, probe, defaults). Per-board constants that C++
+needs today in `board_config.h` (LED count, I2C1 pins, USB output size) come
+from these files instead.
+
+## Features as requirements
+
+Each feature states requirements on the target rather than listing boards:
+
+```yaml
+# meson/features.yaml (replacing feature_rules in meson.build)
+net:      {requires: {peripherals: [ETH]}}
+sd-dma:   {requires: {features: [sd], family_capabilities: [spi_dma]}}
+health:   {requires: {peripherals: [IWDG], family_capabilities: [fault_capture]}}
+ota:      {requires: {bootloader: true}}
+i2c-adc:  {requires: {board_fixture: mcp3425}}
+nca9555:  {requires: {board_fixture: nca9555}}
+```
+
+The tool evaluates them and reports, for example, `feature net needs ETH;
+stm32h533re has none` (DS14539 has no Ethernet MAC). Board fixtures such as the
+H563's MCP3425 stay explicit, as `fixtures:` in the board file.
+
+**Budgets.** The linker already rejects too little stack. Adding RAM and flash
+estimates before linking is phase 4: components and bindings declare their
+large buffers (the USB stream's `tx_buffer` already does), and the tool sums
+them against the chip's RAM with a margin. Until then, a per-board memory
+report from the existing `memory-report` target stays the check.
+
+## How the build and code consume a target
+
+**Meson.** At configure time, `meson.build` runs `tools/target.py meson
+--board <name> --features <list>`, which checks the descriptions and prints
+`key=value` lines that Meson turns into variables: `family`, `cpu_flags`,
+`cmsis_define`, `startup`, `board_dir`, `linker`, resolved `features`,
+`hal_components`, `probe_family`, `io_chip`. Configure fails with the tool's
+diagnostic. `meson.options` `board` becomes a free string checked by the tool
+(Meson combos would otherwise need editing per board).
+
+Alternative considered: generate a machine file before `meson setup` and read
+it with `meson.get_external_property()`. It keeps Meson declarative but adds a
+setup step and breaks `meson configure -Dboard=...`. The `run_command` route
+keeps today's workflow.
+
+**C++.** The tool also writes `target.hpp` at build time (beside `io.hpp`):
+`target::kName`, `kLedCount`, LED and button pins, the I2C1 pins and the
+USB output size, replacing those `board_config.h` constants. Peripheral
+presence stays on CMSIS (`#if defined(I2C3)`), which is already correct and
+needs no generated flags. Architecture capabilities become
+`DAVEOS_ARCH_HAS_*` macros from the family layer (see below).
+
+**Tools and tests.** Programming, boot layout, starters and the checker tests
+read the chip and board files instead of their own `h563`/`h755` maps.
+
+## The Cortex-M0+ family layer
+
+The G0B1 is the first ARMv6-M target. These are the assumptions in today's
+code that it breaks, found by searching the tree:
+
+| Assumption | Where | ARMv6-M | Plan |
+| --- | --- | --- | --- |
+| Lock-free read-modify-write atomics | `fetch_add`, `exchange`, `compare_exchange` in `lib/hal/detail/counters.hpp`, `lib/hal/transaction.hpp`, `lib/io/stream.hpp`, `lib/io/remote/client.hpp`, `platform/stm32/console/{uart,usb}.cpp` | No LDREX/STREX; GCC emits `__atomic_*` calls | A small `core::atomic` helper that uses the platform's PRIMASK critical section on ARMv6-M and `std::atomic` elsewhere; a `static_assert` that every `std::atomic` used in interrupt paths is lock-free on the target |
+| Stack limit register | `msr MSPLIM` in the startup files; `SCB_CFSR_STKOF` in `stm32h5/reliability.cpp` | No MSPLIM, no STKOF | A no-access MPU region below the stack as the guard (the G0B1 has an MPU; its region count is in the Cortex-M0+ programming manual, *verify*); stack painting stays |
+| Configurable fault status | `CFSR/HFSR/BFAR` in `stm32h5/reliability.cpp`, printed by `lib/watchdog/health.hpp` | HardFault only, no status registers | Family-specific fault record fields; the health report prints what the family captured |
+| Critical sections | `platform/detail/stm32_tim2*.hpp` (PRIMASK) | Supported | No change |
+| FPU | `-mfpu=fpv5-*`, hard-float ABI | None | `-mfloat-abi=soft`; check that log formatting stays integer-only on hot paths |
+| Unaligned access | wire encoders and packed records | Faults | Audit `lib/util/wire.h` and protocol code for `memcpy`-only access |
+| Flash programming unit | `boot::Flash` `write_size = 16` default, journal records | 8-byte double-words, 2 KiB pages (RM0444 3.3) | Already a parameter; a G0 layout sets 8 |
+| RAM parity | none | Optional (option bit): a parity error raises NMI or a HardFault | Leave parity off (144 KiB) at first; the NMI hook exists already |
+
+Peripheral IP that should be shareable after a register-name check: I2C (the
+TIMINGR-based IP, RM0444 32.9.5), the USB full-speed device (crystal-less with
+HSI48 and CRS, as on H5), IWDG. Different on the G0: SPI (CR1/CR2/SR/DR with
+the data size in CR2, no transfer-size register), DMA (DMA1 and DMA2 through
+DMAMUX rather than GPDMA), RCC and PWR (STM32CubeG0 HAL). TIM2 is 32-bit, so
+the scheduler's TIM2 adapter should carry over. The NUCLEO-G0B1RE has no user
+USB connector (its only USB is the ST-LINK's), so a USB console there needs
+wiring to PA11/PA12 on the morpho header; the UART console comes first.
+
+Without hardware the G0 is validated by: a G0B1 build in CI; the host and fake
+suites; ARM compile checks of shared drivers for `armv6-m`; and link maps
+against the memory regions. Hardware qualification is listed as outstanding
+until a board is attached.
+
+## Flash layouts
+
+Today the board name is also the chip name (`h563` means the STM32H563ZI on a
+NUCLEO-H563ZI), and `tools/boot_layout.py` keys every layout value on it. Those
+values come from three places:
+
+| Input | Belongs to |
+| --- | --- |
+| Flash base, bank size, sector size, programming unit (16 bytes H5, 32 bytes H7, 8 bytes G0), dual-bank or not | Chip (programming unit: family) |
+| Scheme: one A/B slot per bank, or one bank split in two for single-bank parts | A rule applied to the chip's geometry |
+| Bootloader reservation (32 KiB), product ID, OTP-emulator sector, extra image reservations (the H755's M4) | Application or board policy |
+
+All five worked chips are dual-bank: the H563 and H755 (1 MiB banks), the
+G0B1 (two 256 KiB banks, always dual at 512 KiB), the H533 (512 KiB in two
+banks) and the H503 (two 64 KiB banks). On the H503 a slot per bank is about 56 KiB after the bootloader and
+metadata, less than today's 94 KiB console image, so A/B there needs a
+smaller application or a different split. The rule must report that instead
+of producing an unusable layout.
+
+So the chip description carries the geometry, the layout tool derives slots and
+metadata sectors from it by rule, and the board or application supplies the
+policy values. A custom board on the same chip gets the same layout. The
+product ID moves to the application: it identifies a product, and two
+products on one chip must not accept each other's packages.
+
+## Test fixtures
+
+A HIL configuration builds on a board and adds what is actually connected to
+it. Today that knowledge is split three ways: Meson features that really mean
+"this bench has it" (`i2c-adc`, `nca9555`, `gpio-loopback`, with `boards:`
+lists), devices in the example's `app.io.yaml` (`adc0` at 0x68, `exp0` on
+I2C4, `wire0`), and local HIL TOML files (board, build directory, probe serial,
+serial device paths).
+
+A fixture description, committed under `targets/fixtures/`, names its board
+and adds an IO overlay for the attached hardware, plus facts the tests need:
+
+```yaml
+# targets/fixtures/bench-h755.yaml
+schema: daveos-fixture/1
+fixture: bench-h755
+board: nucleo-h755zi-q
+io:                                    # merged over the board's board.io.yaml
+  devices:
+    oled: {compatible: solomon/ssd1306, bus: i2c1 @ 0x3c}
+    i2c4: {compatible: st/stm32-i2c, instance: I2C4, scl: PF14, sda: PF15, rate: 80 kHz}
+    exp0: {compatible: nxp/nca9555, bus: i2c4 @ 0x20}
+    wire0: {compatible: daveos/line-loopback, a: mcu.PA8, b: mcu.PE11}
+wiring:
+  exp0: {loopback: [P1.0, P1.3], series: 500 ohm}
+connections: [ethernet, usb-device, sd-card]
+peers: {remote-bus: bench-h563}        # the two-board pair
+```
+
+- **Builds** select a fixture (`-Dfixture=bench-h755`) or only a board. With a
+  fixture, its devices join the description and the components that use them
+  are selected; the `i2c-adc`, `nca9555` and `gpio-loopback` features and their
+  `boards:` lists disappear.
+- **HIL tests** require fixture facts (`requires: [exp0]`,
+  `connections: [sd-card]`) instead of build features, and skip with the
+  missing fact named.
+- **What stays local**: which physical unit and which host paths. A small
+  untracked file per bench maps the fixture to its probe serial, serial
+  devices, debugger ports and build directory, which is what today's HIL TOML
+  holds beyond the board.
+
+The H503 bench (SSD1306 on I2C1 PB6/PB7) becomes the first fixture written
+this way. Today its board file places I2C1 on those pins for the display, and
+the display itself is the example's generic `oled` node.
+
+## Worked targets
+
+| Target | Exercises |
+| --- | --- |
+| NUCLEO-H563ZI | The reference: every feature, bootloader, OTP |
+| NUCLEO-H755ZI-Q | Second family, two cores and images, different flash geometry |
+| NUCLEO-H503RB | Small chip of a known family: missing peripherals, 32 KiB RAM, feature limits |
+| NUCLEO-H533RE | A new chip of a known family added by files alone, then tested on the attached board: the acceptance test for phases 1 and 2. STM32H533RE: 250 MHz Cortex-M33 with FPU, 512 KiB flash in two banks, 272 KiB contiguous SRAM (128 + 80 + 64 KiB from 0x20000000), USB FS and UCPD, no Ethernet; its LQFP64 pinout is the H503RB's (49 I/Os, no PB9 or PB11). The NUCLEO-H533RE is the same MB1814 board as the NUCLEO-H503RB (UM3121): LD2 on PA5 (high lights it), B1 on PC13 (high when pressed), Arduino D15/D14 on I2C1 PB6/PB7, 24 MHz HSE crystal, user USB-C; its default ST-LINK virtual COM port is USART2 on PA2/PA3, where the H503's is USART3 on PA4 TX / PA3 RX |
+| NUCLEO-G0B1RE | A new family and architecture: the family layer and ARMv6-M capabilities; build-validated only |
+
+## Phasing
+
+1. **Descriptions for the existing boards.** Chip, board and fixture files for
+   the H563, H755 and H503 benches; `tools/target.py` with checks and tests; Meson reads
+   it; feature rules become requirements; `target.hpp` replaces the board
+   constants. Acceptance: identical `io.hpp` and the same image sizes for
+   every current configuration, and all host, ARM and H563 HIL checks pass.
+2. **H533 by files alone.** Add the chip and board descriptions and the
+   board directory; no shared Meson, C++ or test-table edits. Anything that
+   still needs one is a phase 1 gap. Bring it up on the attached board (USB
+   console and the UART console at least) and give it a HIL configuration.
+3. **G0 family, build only.** Vendor submodule (STM32CubeG0), `platform/stm32g0`,
+   the ARMv6-M items above, the G0B1RE board directory and descriptions with
+   the USART2 console first, then USB. CI builds it.
+4. **Budgets.** Declared buffer sizes checked against RAM; per-board memory
+   reports in CI.
+5. **G0 hardware bring-up** when a board is available.
+
+## Decisions
+
+1. **Names follow ST's Nucleo convention**: boards are `nucleo-h563zi`,
+   `nucleo-h755zi-q`, `nucleo-h503rb`, `nucleo-h533re`, `nucleo-g0b1re`; chips
+   are `stm32h563zi` and so on. The short `h563`-style names go.
+2. **The G0 console starts on its UART** (the ST-LINK virtual COM port); USB
+   follows.
+3. **Chip and board are separate layers**, and boot layouts derive from the
+   chip's flash geometry with policy from the board or application (see
+   [flash layouts](#flash-layouts)).
+4. **HIL configurations build on boards** and add what is actually connected
+   to them, as committed fixture descriptions plus a local file for serials
+   and paths (see [test fixtures](#test-fixtures)).
+
+## Open questions
+
+1. **One tool or two.** Extend `tools/daveos_io` (one model, the chip file
+   doubling as the MCU binding) or a separate `tools/daveos_target` that the
+   IO checker imports? This proposal leans to one package with two entry
+   points.
+2. **Where CubeMX output lives.** Keep a board directory of generated code
+   per board (today's model), or generate more of it (clock and GPIO init)
+   from the board file? The proposal keeps CubeMX.
