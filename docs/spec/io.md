@@ -761,7 +761,7 @@ records a request, `pending()` is true until hardware holds it, and
 `readback()` is the code last read back. `io write <signal> <value>` takes a
 code for `uint` signals and a decimal in the display unit for quantities.
 
-**`drivers::Mcp4728<Platform>`** (`microchip/mcp4728`, ported from g2):
+**`drivers::Mcp4728<Platform>`** (`microchip/mcp4728`):
 properties `vref` (`internal` or `vdd`), `gain` (1 or 2) and `full_scale`
 (2.048 V × gain with the internal reference, VDD otherwise; the checker
 does not cross-check it against `vref` and `gain`). Its tick reads the

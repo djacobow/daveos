@@ -471,8 +471,6 @@ verification; do not simply treat any ECC error as a free slot.
 
 References reviewed:
 
-- /home/david/form/g2/fw/src/common/form/hal/otp/
-- /home/david/form/g2/fw/src/middleware/cube/Src/stm32h5xx_it_user.c
 - ST guidance: https://community.st.com/stm32-mcus-60/handling-ecc-errors-in-stm32h5-series-reading-unwritten-otp-and-flash-data-area-143933
 - Pinned STM32CubeH5 HAL: stm32h5xx_hal_flash.c (HAL_FLASH_OB_Launch),
   stm32h5xx_hal_flash_ex.c (OTP lock programming/current-state readback), and

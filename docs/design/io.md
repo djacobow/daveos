@@ -839,9 +839,8 @@ design must cover four bridge kinds, each validated against a real case:
 
 **Plan versus validation case.** Only bit-banged I2C and the DaveOS remote bus
 are planned for implementation. The SC18IS604 and AD330x rows are
-**design-validation cases**: the abstractions must be able to express them,
-using the g2 and FERN experience. They are not scheduled, and the FERN lab
-setup is not used. Hardware validation of bridging uses the local two-board
+**design-validation cases**: the abstractions must be able to express them.
+They are not scheduled. Hardware validation of bridging uses the local two-board
 setup described under [the remote-bus protocol](#daveos-remote-bus-protocol).
 
 ### Translation model
@@ -876,8 +875,8 @@ remote bridge serializes into its own datagram buffer.
 
 ### Serialization domains
 
-FERN found that a lock is needed per bridge, not per bus peripheral: with
-several tasks sampling, a transaction slipped in between steps makes the
+A lock is needed per bridge, not per bus peripheral: with several tasks
+sampling, a transaction slipped in between steps makes the
 node's status belong to someone else. The model makes this explicit.
 
 - Every provider belongs to a **serialization domain**. An MCU controller is

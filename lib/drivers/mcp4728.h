@@ -1,9 +1,8 @@
 #pragma once
 
 // Microchip MCP4728 quad 12-bit I2C DAC as four io::analog::Out channels.
-// Ported from g2 (src/common/form/drivers/mcp4728.h and its analog wrapper):
-// readback validation, the multi-write format, and re-applying the last
-// commanded codes after a failure come from there.
+// Uses the multi-write format, validates the device by a full 24-byte
+// readback, and re-applies the last commanded codes after a failure.
 
 // clang-format off
 /* daveos-io-binding/1
