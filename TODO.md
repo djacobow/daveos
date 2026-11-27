@@ -273,9 +273,10 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
 - [x] Bring up the NUCLEO-H503RB (`-Dboard=h503`): USB CDC console and the
   SSD1306 on I2C1 PB6/PB7, checked by hand on hardware.
 - [ ] H503 follow-ups: an automated HIL suite; the USART3 ST-LINK console
-  (PA4/PA3 per the Cube examples, unverified); health/IWDG; a bootloader and
-  A/B layout for 128 KiB; verifying the `st/stm32h503rb` pin list against the
-  datasheet.
+  (PA4 TX / PA3 RX, the board's default per UM3121); health/IWDG; a bootloader and
+  A/B layout (two 64 KiB banks: a slot per bank is smaller than today's
+  94 KiB image). The `st/stm32h503rb` pin list now follows DS14053 (no PB9
+  or PB11).
 - [ ] Design first-class target configuration (chip and board descriptions,
   features as requirements on them, RAM/flash budgets) before adding more
   boards such as the H533 or G0 parts; the H503 bring-up lists the places a
