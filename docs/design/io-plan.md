@@ -532,6 +532,29 @@ the same drivers.
   transaction recorded in the commit and fed back into the remote binding's
   `latency` capability.
 
+**Phase 5 outcome (2026-11-27).** Done; see
+[the specification](../spec/io.md#remote-bus). All five two-board cases pass
+on the LAN fixture, with discovery by broadcast and addresses read from `net
+status`. Round trips: H755→H563 3.4 ms average (6 ms max); H563→H755 with
+129-byte SSD1306 pages 5.1 ms average (18 ms max). The binding's
+`latency_per_transaction` capability is 2 ms, used by check 11.
+
+Deviations from the steps above:
+- **`io::CompletionRelay`** is not a dedicated NVIC vector: each client arms
+  a 1 µs scheduler timer, whose callback runs in the same serialized HAL
+  interrupt domain on every platform, so no vector is reserved.
+- **`net::Datagram`** is a pull interface (`receive()` from a bounded queue)
+  rather than a receive callback, so nothing runs inside lwIP's callbacks
+  but a copy.
+- **The server** owns a lease only for the length of each I2C operation, and
+  serves MCU lines only (not expander pins). Each board both serves and
+  uses the other's bus; `led3` gives way to the served LD3.
+- **The host test** runs both boards' generated aggregates on one fake
+  platform: the client's runtime under the scheduler, the server's ticked by
+  a driver module (a scheduler cannot hold two `io` modules, and a fake
+  platform allows one scheduler run).
+- **`hal::Controller::transfer(address, ...)`** was added for forwarding.
+
 ## Phase 6: serial ports
 
 **Goal.** Serial ports (U(S)ARTs and USB CDC) are described like other IO:

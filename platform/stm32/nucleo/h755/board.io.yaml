@@ -20,6 +20,8 @@ devices:
   usart3: {compatible: st/stm32-usart, instance: USART3, tx: PD8, rx: PD9, baud: 1 MBd, when: features has uart}
   # User USB connector on OTG2 FS: PA11/PA12 (AF10), PA9 VBUS sense.
   usb: {compatible: st/stm32-usb, instance: USB2_OTG_FS, dm: PA11, dp: PA12, vbus: PA9, when: features has usb}
+  # UDP sockets over the Ethernet service (lwIP), for the remote bus.
+  udp: {compatible: daveos/lwip-udp, instance: ETH, optional: true, when: features has net}
 signals:
   # B1 USER (PC13): high while pressed (external pull-down). `board button`
   # reads the same pin directly.
@@ -28,4 +30,5 @@ signals:
   # pin (IDR); `board led` drives the same pins directly.
   led1: {to: mcu.PB0, active: high, readback: true, sample: {period: 100 ms}}
   led2: {to: mcu.PE1, active: high, readback: true, sample: {period: 100 ms}}
-  led3: {to: mcu.PB14, active: high, readback: true, sample: {period: 100 ms}}
+  # With remote-bus, LD3 is served to the other board instead (app.io.yaml).
+  led3: {to: mcu.PB14, active: high, readback: true, sample: {period: 100 ms}, when: not features has remote-bus}

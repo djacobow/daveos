@@ -90,3 +90,58 @@ def board(hil_config, request):
             device.control('reset run')
         finally:
             device.close()
+
+
+@pytest.fixture(scope='session')
+def pair_config(request):
+    """Both boards of the two-board fixture (tests/hil/pair.toml.example)."""
+    if not request.config.getoption('--hil'):
+        pytest.fail('HIL requires --hil')
+    path = request.config.getoption('--hil-pair')
+    if not path:
+        pytest.skip('two-board HIL requires --hil-pair')
+    pair = tomllib.loads(Path(path).read_text())
+    configs = {}
+    for name in ('h563', 'h755'):
+        if name not in pair.get('boards', {}):
+            pytest.fail(f'--hil-pair must name boards.{name}')
+        config = tomllib.loads(Path(pair['boards'][name]).read_text())
+        if config.get('board') != name:
+            pytest.fail(f'{pair["boards"][name]} is not the {name} configuration')
+        build = Path(config['build']).resolve()
+        missing = {'net', 'remote-bus'} - build_config.features(build)
+        if missing:
+            pytest.fail(f'{name} build requires features {",".join(sorted(missing))}')
+        configs[name] = config
+    output = ROOT / 'build/hil'
+    output.mkdir(parents=True, exist_ok=True)
+    with (output / 'pair.lock').open('w') as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            pytest.fail('Another HIL session owns the boards')
+        for name, config in configs.items():
+            with (output / f'build-{name}.log').open('w') as log:
+                subprocess.run(['meson', 'compile', '-C', str(Path(config['build']).resolve())],
+                               check=True, stdout=log, stderr=subprocess.STDOUT)
+        yield configs
+
+
+@pytest.fixture
+def pair(pair_config, request):
+    """Both boards, factory-programmed, keyed by name; addresses come from net status."""
+    base = ROOT / 'build/hil' / re.sub(r'[^a-zA-Z0-9_.-]', '_', request.node.nodeid)
+    boards = {}
+    try:
+        for name, config in pair_config.items():
+            output = base / name
+            output.mkdir(parents=True, exist_ok=True)
+            boards[name] = Board(config, output)
+            boards[name].factory()
+        yield boards
+    finally:
+        for device in boards.values():
+            try:
+                device.control('reset run')
+            finally:
+                device.close()

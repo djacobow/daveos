@@ -38,6 +38,7 @@ namespace daveos::platform::stm32 {
 
    public:
     static constexpr std::size_t kDevices = N;
+    static constexpr std::uint32_t kRateHz = RateHz;
 
     I2cController(Platform& platform, std::array<hal::i2c::Address, N> devices)
         : clock_(platform),

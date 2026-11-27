@@ -14,6 +14,7 @@ def pytest_addoption(parser):
     parser.addoption('--test-logging', default='enabled', choices=['enabled', 'disabled'])
     parser.addoption('--hil', action='store_true', help='Enable board-specific HIL; always mass-erase and program factory firmware')
     parser.addoption('--hil-config', help='Local HIL configuration TOML file')
+    parser.addoption('--hil-pair', help='Two-board HIL TOML naming each board\'s HIL configuration')
 
 
 def pytest_ignore_collect(collection_path, config):

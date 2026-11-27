@@ -51,6 +51,14 @@ components = {
     'members': ['Wire wire{io.wire0};'],
     'modules': ['wire'],
   },
+  # Remote bus: the generated nodes need no component; the H563 adds a
+  # display module for the H755's panel (named `display`, so not combined
+  # with a local ssd1306 on the same board).
+  'remote-bus': board == 'h563' ? {
+    'include': ['remote_display.hpp'],
+    'members': ['RemoteDisplay remote_display{io.h755, gen::Io::H755::device<gen::kRoledBus>(io.h755)};'],
+    'modules': ['remote_display'],
+  } : {},
   'sd': {
     'deps': ['hal_dep'],
     'sources': ['irqs/sd.cpp'] + (sd_dma ? ['irqs/sd_dma_' + board + '.cpp'] : []),
@@ -123,7 +131,7 @@ components = {
     'members': ['stm32::UsbConsole<Event> usb{platform};'], 'consoles': ['usb'],
   },
 }
-component_order = ['io', 'i2c-bus', 'i2c-adc', 'ssd1306', 'nca9555', 'gpio-loopback', 'sd', 'fatfs', 'health', 'boot', 'otp-emulator',
+component_order = ['io', 'i2c-bus', 'i2c-adc', 'ssd1306', 'nca9555', 'gpio-loopback', 'remote-bus', 'sd', 'fatfs', 'health', 'boot', 'otp-emulator',
                    'otp-h563', 'ota', 'net', 'ota-net', 'file-transfer', 'tcp', 'uart', 'usb']
 selected = features + (get_option('bootloader') ? ['boot'] : [])
 selected += ('i2c-adc' in features or 'ssd1306' in features) ? ['i2c-bus'] : []

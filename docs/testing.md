@@ -185,6 +185,28 @@ of virgin contents and never sends serial setters or lock requests. HIL rejects
 is separate, deliberate work; after that validation succeeds, all subsequent
 automated real-OTP checks remain read-only. Use emulators for mutation tests.
 
+### Two-board remote bus
+
+`tests/hil/pair/test_remote.py` uses both boards at once: each serves its I2C1
+and LD3 over UDP and uses the other's ([remote bus](spec/io.md#remote-bus)).
+Configure a HIL build per board with the `remote-bus` feature (it needs `net`;
+the `hil` profile has it), and a single-board HIL TOML for each, then copy
+[`pair.toml.example`](../tests/hil/pair.toml.example) to `build/pair.toml`
+naming those two TOML files. Start both OpenOCD servers (above), then:
+
+```sh
+build/hil-venv/bin/python -B -m pytest --hil --hil-pair build/pair.toml \
+  tests/hil/pair -q
+```
+
+The fixture builds and factory-programs both boards for every case. Board
+addresses are read from `net status`; the client finds its server by UDP
+broadcast on the shared LAN. The cases check discovery, the H563's MCP3425
+read from the H755 against the direct read (2 LSB), SSD1306 page writes from
+the H563, LD3 driven remotely with readback (and the H563's IDR), and recovery
+after a debugger reset of the server board. They print round-trip latency.
+Without `--hil-pair` the pair cases skip.
+
 ### H755 reliability and A/B HIL
 
 The H755 suite covers the M7 console and sleeping M4, with networking, UART and

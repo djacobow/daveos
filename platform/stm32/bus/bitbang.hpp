@@ -58,6 +58,7 @@ namespace daveos::platform::stm32 {
     static_assert(RateHz > 0 && RateHz <= Backend::kMaxRateHz);
 
    public:
+    static constexpr std::uint32_t kRateHz = RateHz;
     static constexpr std::size_t kDevices = N;
 
     BitBangI2c(Platform& platform, std::array<hal::i2c::Address, N> devices,

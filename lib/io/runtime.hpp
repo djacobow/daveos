@@ -259,6 +259,14 @@ namespace daveos::io {
                Display(s.completed), Over(s.completed), Display(s.failed),
                Over(s.failed), Display(s.timed_out), Over(s.timed_out));
           }
+          if constexpr (requires { node.round_trips(); }) {
+            any = true;
+            [[maybe_unused]] const auto& r = node.round_trips();
+            I_("%s: round trips=%" PRIu32 " average=%" PRIu32 " us max=%" PRIu32
+               " us",
+               Path(index), r.count,
+               Display(r.count ? r.total_us / r.count : 0), r.max_us);
+          }
         });
       }
       if (!any) {

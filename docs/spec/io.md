@@ -16,7 +16,7 @@ changes, and link to it rather than duplicating requirements.
 
 This specification states what is implemented. The rationale and the full
 target design are in [the IO design](../design/io.md), and the remaining work
-is in [the implementation plan](../design/io-plan.md). Phases 1 to 4 are
+is in [the implementation plan](../design/io-plan.md). Phases 1 to 5 are
 implemented. Descriptions are checked on every build. The STM32 console's
 providers (I2C controllers, the MCU's lines, the MCP3425 and NCA9555), their
 device tables and indexes, and its [signals](#signals) are generated from the
@@ -39,6 +39,7 @@ description.
 - [Bit-banged I2C](#bit-banged-i2c)
 - [Serial ports](#serial-ports)
 - [Signals](#signals)
+- [Remote bus](#remote-bus)
 - [Not yet implemented](#not-yet-implemented)
 
 ## Files
@@ -54,6 +55,9 @@ description.
 | `io.lock` | Stable node and signal IDs, committed beside the top-level description |
 | `tools/io_check.py`, `tools/daveos_io/` | The checker (Python standard library only) |
 | `lib/io/units.hpp`, `convert.hpp`, `analog.hpp`, `signal.hpp` | C++ units, conversions, the analog channel handle and the signal store |
+| `lib/net/datagram.h`, `lib/net/udp.h` | The datagram socket handle and its lwIP UDP provider |
+| `lib/io/remote/` | Remote-bus wire format, server and client providers |
+| `tools/daveos_io/remote.py` | Python reference codec and host client for the remote bus |
 
 Current bindings:
 - `st/stm32-i2c` and `st/stm32-spi` in `platform/stm32/bus/driver.h`;
@@ -348,10 +352,17 @@ namespace app::gen {
 - **Templates.** `driver.type` and `driver.init` substitute `$property` (a C++
   literal: quantities become integers in SI units, so `80 kHz` becomes
   `80000`), `$port.count` (the number of attached consumers, at least one),
-  `$port.table` (their attachment keys in index order), `$port.device` (for a
-  consumed port, the handle from its provider member, for example
-  `I2c4::device<kExp0Bus>(i2c4)`) and `$path`. `Event` and `Platform` resolve
-  in the application namespace.
+  `$port.size` (the same, but 0 is allowed), `$port.table` (their attachment
+  keys in index order; I2C addresses wrapped as `{0x68}`, plain keys such as
+  UDP ports bare), `$port.device` (for a consumed port, the handle from its
+  provider member, for example `I2c4::device<kExp0Bus>(i2c4)`, or `{}` for an
+  unconnected optional port), `$port.bus` (for a `whole: true` port,
+  `io::BusPort::of(provider)` or `{}`) and `$path`. `Event` and `Platform`
+  resolve in the application namespace.
+- **Whole buses.** A consumed port with `whole: true` takes a multi_drop bus
+  as a whole (the remote-bus server forwards any address). It has no
+  attachment, is left out of the provider's device table and indexes, and
+  only one such consumer may take a port.
 - **Consumers.** A consumer whose binding has `driver.init` is generated too.
   `exp0` (`drivers::Nca9555`) is built from its I2C4 handle, after its
   provider.
@@ -680,6 +691,93 @@ same pins directly. `app.io.yaml` adds `probe_V` (the MCP3425 in volts, every
 sample`. On the 80 kHz I2C1, one MCP3425 sample costs 6.525 ms of bus time
 (3.3% at 200 ms). The `io` runtime is now part of every console build.
 
+## Remote bus
+
+A board serves its I2C bus and some MCU lines to other boards over UDP, and
+uses theirs as ordinary providers (design: "DaveOS remote-bus protocol").
+
+```yaml
+devices:
+  udp: {compatible: daveos/lwip-udp, instance: ETH, optional: true, when: features has net}
+  serve563: {compatible: daveos/remote-bus-server, name: h563, net: udp @ 5701, i2c: i2c1, line0: mcu.PG4}
+  # on the other board:
+  h563: {compatible: daveos/remote-bus, server: h563, rate: 80 kHz, net: udp @ 5702, auto_reset: off}
+  radc: {compatible: microchip/mcp3425, bus: h563 @ 0x68}
+signals:
+  remote_V: {from: radc.ch.0, unit: V, sample: {period: 200 ms}}
+  remote_led: {to: h563.gpio.0, active: high, readback: true, sample: {period: 100 ms}}
+```
+
+**Datagrams.** `net::Datagram` (`lib/net/datagram.h`) is a socket handle
+with no lwIP dependency, used in the network service's task context.
+`daveos/lwip-udp` (`net::UdpSockets`) gives each consumer a socket bound to
+its port (the `datagram` interface, keyed by port), bound once the default
+interface is up with an address, closed when it goes away, with a bounded
+receive queue (two datagrams of up to 1280 bytes). IP fragmentation is off,
+so a datagram must fit one frame.
+
+**Wire format, version 1** (`lib/io/remote/protocol.hpp`, little-endian):
+`version u8 | kind u8 | flags u8 | session u16 | seq u16 | port u16 | op u8 |
+len u16 | payload | trailer_len u8 | trailer | crc32 u32`. Kinds are request,
+reply, discover and announce; operations are describe, xfer (an action list
+of writes with their bytes and reads with their lengths, on one address),
+probe, reset, gpio_write, gpio_read and gpio_direction. A reply's first
+payload byte is a `hal::Status` value, or a protocol error (`unsupported`,
+`unknown_port`, `bad_request`). Version 1 sends `flags = 0` and no trailer;
+a request with either is answered `unsupported` (D3: the reserved
+authentication placeholder). `tools/daveos_io/remote.py` is the reference;
+`tests/io_remote/vectors.txt` holds frames both codecs must agree on.
+
+**`io::RemoteBusServer`** (`daveos/remote-bus-server`), a generated member:
+- Port 1 is the served I2C bus, taken `whole` (any address, through
+  `transfer(address, ...)`, under the bus lease); port 2 the served lines,
+  `line0` to `line3` (MCU lines; a direction request latches the level
+  before enabling the driver).
+- It answers a broadcast discover carrying its `name` with an announce, and
+  describe with its ports, the bus rate and 1024-byte limits.
+- One outstanding request per port: a new sequence number while one is in
+  flight is answered `busy`, a repeat of the last answered one gets the
+  cached reply, so a retransmission never replays a write. A bus busy with
+  another local client is retried for 20 ms.
+- Its session is chosen from the clock at the first tick, so it changes
+  across resets.
+
+**`io::RemoteBus`** (`daveos/remote-bus`), a generated provider of the
+server's I2C bus (`device<Index>`, probe, reset, so `io scan/reset` work)
+and four deferred lines (`pin(i)`):
+- **Link.** A state machine discovers the server by broadcast (or uses
+  `address`), checks the describe reply's I2C rate against `rate`, and is up
+  until three requests in a row expire or a reply carries a new session.
+  `faulted()` is true while down; the runtime's readiness generation then
+  invalidates consumers. Recovery is its own, so nodes set `auto_reset: off`.
+- **Transfers.** `start()` (task or interrupt context) checks 16 actions and
+  1024 bytes each way, then returns ok, `busy` or `unavailable`. The tick
+  sends it and retransmits with the same sequence number every 30 ms. The
+  deadline is the driver's timeout (or the HAL estimate) plus 50 ms from
+  acceptance; at expiry the status is `timeout`, or `uncertain` when the
+  request carried a write and was sent. A server restart ends the request
+  in flight the same way.
+- **Completion** is delivered in interrupt context: the tick copies reply
+  bytes into the caller's buffers and arms a 1 µs scheduler timer, whose
+  callback (the HAL interrupt domain) calls the consumer.
+- **Lines** are requests flushed one per round trip; read() returns the last
+  sample, refreshed every 20 ms for lines in use. After a restart the last
+  commanded direction and level are re-applied.
+- `io stats` adds its round trips (count, average, maximum).
+
+`hal::Status` gains `unavailable` (not ready, link down) and `uncertain` (a
+write may or may not have arrived); drivers must not blindly replay an
+`uncertain` transaction.
+
+**The STM32 console** (feature `remote-bus`, which needs `net`): each board
+serves its I2C1 and LD3 (so its `led3` signal is absent) on UDP 5701, and
+uses the other's from 5702. The H755 reads the H563's MCP3425 as `remote_V`
+and drives the H563's LD3 as `remote_led`; the H563 drives the H755's SSD1306
+with a second `display` module and the H755's LD3 as `remote_led755`.
+Measured on the LAN fixture (2026-11-27): remote and direct MCP3425 medians
+equal (1.630500 V); round trips H755→H563 average 3.4 ms (max 6 ms), H563→H755
+with 129-byte panel pages average 5.1 ms (max 18 ms).
+
 ## Not yet implemented
 
 The following are designed in [io.md](../design/io.md) but not implemented,
@@ -687,6 +785,9 @@ and no current check enforces them:
 - **Generated consumers (partly):** the expander and the MCP3425 are
   generated; the SSD1306 is still constructed by an application module from
   a generated device handle.
+- **Remote bus:** SPI serving (`RemoteSpi`), signed or authenticated frames
+  (the reserved trailer), serving expander pins, and serving more than one
+  bus per server.
 - **Runtime variables at runtime:** check 9 enumerates them, but nothing yet
   latches a runtime variable's value at init or makes nodes absent from it.
 - **Signals:** exclusive groups and configurable channels, the `enum` kind,

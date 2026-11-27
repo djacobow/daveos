@@ -40,6 +40,7 @@ provides:
 */
 // clang-format on
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <chrono>
@@ -211,6 +212,16 @@ namespace daveos::io {
 
     const hal::Statistics& statistics() const { return statistics_; }
 
+    // Request round trips (first send to reply), for `io stats` and the
+    // binding's latency capability.
+    struct RoundTrips {
+      std::uint32_t count = 0;
+      std::uint64_t total_us = 0;
+      std::uint32_t max_us = 0;
+    };
+
+    const RoundTrips& round_trips() const { return round_trips_; }
+
    private:
     enum class State : std::uint8_t { discovering, describing, up };
 
@@ -256,7 +267,7 @@ namespace daveos::io {
       bool active = false;
       remote::Op op = remote::Op::describe;
       std::uint16_t seq = 0, port = 0;
-      core::Time sent_at = 0, deadline = 0;
+      core::Time sent_at = 0, first_sent = 0, deadline = 0;
       bool sent = false, writes = false;
       std::size_t size = 0;  // encoded frame in tx_
       int line = -1;         // GPIO line, or -1
@@ -568,6 +579,7 @@ namespace daveos::io {
       request_.size = remote::Encode({remote::kVersion, remote::Kind::request,
                                       0, session_, request_.seq, port, op},
                                      payload, tx_);
+      request_.first_sent = now;
       Transmit(now);
     }
 
@@ -611,6 +623,10 @@ namespace daveos::io {
     }
 
     void Complete(const remote::Frame& reply, core::Time now) {
+      const auto trip = static_cast<std::uint32_t>(now - request_.first_sent);
+      ++round_trips_.count;
+      round_trips_.total_us += trip;
+      round_trips_.max_us = std::max(round_trips_.max_us, trip);
       remote::Reader r{reply.payload};
       const auto code = r.u8();
       const auto status = code <= static_cast<std::uint8_t>(Status::uncertain)
@@ -840,6 +856,7 @@ namespace daveos::io {
     bool (*relay_)(void*, const core::TimerCallback&) = nullptr;
     bool leased_ = false;
     hal::Statistics statistics_{};
+    RoundTrips round_trips_{};
   };
 
 

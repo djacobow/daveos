@@ -125,7 +125,12 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
   access; `io signals/read/write/mode` and achieved rates in `io stats`. Board signals: button and LD1-LD3 on both
   boards, `probe_V` (MCP3425, generated member) on H563; `adc sample` removed after matching `probe_V`.
   Open: groups, enum kind, synthetic signals, quantity outputs, `scale:` view, runtime-variable latching.
-- [ ] Phase 5: remote bus over UDP; HIL on the H563 + H755 fixture.
+- [x] Phase 5: remote bus over UDP; HIL on the H563 + H755 fixture.
+  `net::Datagram` and lwIP UDP sockets; wire format v1 with a Python reference and shared vectors;
+  `RemoteBusServer` and the `RemoteBus` provider (discovery, describe, retransmission without replay, `uncertain`,
+  restart detection, interrupt-context completion via a scheduler timer); feature `remote-bus`. Two-board HIL
+  (`--hil-pair`): discovery, remote MCP3425 equal to direct, remote SSD1306 pages, remote LD3 with readback, server
+  reset recovered. Open: RemoteSpi, authenticated frames, serving expander pins.
 - [ ] Phase 6: serial ports. Done ahead: `usart3` and `usb` as claim-only nodes in both board descriptions.
   Remaining: consoles chosen by the description, and a `uart` stream interface for serial devices and bridges.
 

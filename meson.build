@@ -33,7 +33,8 @@ endif
 # (needs -Dbootloader=true). Order here is the resolved order.
 is_stm32 = platform in ['stm32h5', 'stm32h7']
 feature_order = ['uart', 'usb', 'net', 'tcp', 'health', 'sd', 'sd-dma', 'fatfs', 'file-transfer',
-                 'i2c-adc', 'ssd1306', 'nca9555', 'gpio-loopback', 'i2c-bitbang', 'ota', 'otp-emulator', 'otp-h563']
+                 'i2c-adc', 'ssd1306', 'nca9555', 'gpio-loopback', 'i2c-bitbang', 'remote-bus', 'ota',
+                 'otp-emulator', 'otp-h563']
 feature_rules = {
   'uart': {'stm32': true},
   'usb': {'stm32': true},
@@ -53,6 +54,10 @@ feature_rules = {
   'gpio-loopback': {'stm32': true, 'boards': ['h755']},
   # I2C1 as software I2C on PB8/PB9 (examples/stm32_console/bitbang.io.yaml).
   'i2c-bitbang': {'stm32': true},
+  # Two-board remote bus (docs/spec/io.md "Remote bus"): each board serves its
+  # I2C1 and LD3 over UDP and uses the other's; the H755 reads the H563's
+  # MCP3425 and the H563 drives the H755's SSD1306.
+  'remote-bus': {'stm32': true, 'requires': ['net']},
   'ota': {'stm32': true, 'bootloader': true},
   'otp-emulator': {'stm32': true, 'boards': ['h563'], 'bootloader': true},
   'otp-h563': {'stm32': true, 'boards': ['h563'], 'bootloader': true},

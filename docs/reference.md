@@ -164,8 +164,11 @@ net`. The table lives at the top of the root `meson.build`.
 | `fatfs` | FatFs library; on STM32 the `fs` module on the SD card | `sd` on STM32 |
 | `file-transfer` | Files and directories on TCP port 1002 | STM32, `net,fatfs` |
 | `ssd1306` | 128×64 I2C display and shared bus diagnostics | STM32 |
-| `i2c-adc` | I2C1 PB8/PB9 bus diagnostics and MCP3425 | H563 |
+| `i2c-adc` | I2C1 PB8/PB9 and the MCP3425 as the `probe_V` signal | H563 |
 | `nca9555` | I2C4 PF14/PF15 for the NCA9555 expander fixture (`io scan i2c4`) | H755 |
+| `gpio-loopback` | PA8-PE11 resistor pair for `wire loopback` | H755 |
+| `i2c-bitbang` | I2C1 as software I2C on the same pins (IO overlay) | STM32 |
+| `remote-bus` | Serve I2C1 and LD3 over UDP and use the other board's ([remote bus](spec/io.md#remote-bus)) | STM32, `net` |
 | `ota` | Firmware updates; over TCP with `net`, from an SD file with `fatfs` | `-Dbootloader=true`, and `net` or `fatfs` |
 | `otp-emulator` | OTP commands on the bank-B flash emulator | H563, `-Dbootloader=true` |
 | `otp-h563` | OTP commands on real H563 OTP (read-only unless `otp_programming`) | H563, `-Dbootloader=true` |

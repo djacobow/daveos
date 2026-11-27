@@ -1,0 +1,7 @@
+# Two-board HIL (docs/testing.md, "Two-board remote bus"): each entry names a
+# single-board HIL configuration whose build has the net and remote-bus
+# features. Both boards stay attached, each with its own OpenOCD server.
+# Addresses come from each board's `net status`; none is hard-coded.
+[boards]
+h563 = "build/p5-hil-h563.toml"
+h755 = "build/p5-hil-h755.toml"
