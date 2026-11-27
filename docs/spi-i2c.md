@@ -315,11 +315,12 @@ Bus commands come from the `io` runtime ([IO specification](spec/io.md)).
   Scan NACKs count as failed transactions, so they are expected in this output.
 
 The `io` runtime initializes the buses, recovers faulted ones, and reserves
-them for a scan, rolling back partial reservations on `busy`. ADC sampling
-holds a task-time lease through the conversion and all HAL completions, so
-scanning cannot change the client sequence between transactions. `adc` is a
-separate module with only `sample`; it does not own interrupt routing or bus
-initialization.
+them for a scan, rolling back partial reservations on `busy`. The MCP3425 is
+a generated `io` member, and the `probe_V` signal samples it: each transfer
+is a single transaction and holds no lease across the conversion (a one-shot
+conversion is unaffected by other traffic in between). A transfer rejected
+as `busy`, during a scan for example, is retried by the signal layer on a
+later tick. There is no separate ADC module or `adc sample` command.
 
 `lib/drivers/mcp3425.h` provides the board-independent `drivers::Mcp3425` reader
 through the `daveos-drivers` Meson dependency (which depends on `daveos-hal`),

@@ -389,3 +389,50 @@ TEST_CASE("io scan and reset reach the served bus") {
   CHECK(b.logged("60                 *"));
 #endif
 }
+
+TEST_CASE(
+    "the server answers reserved flags or a trailer unsupported, for any "
+    "kind") {
+  Boards b;
+  // A raw socket on the client's board, not the client provider.
+  testing_remote::LoopbackUdp<1> raw{"10.0.0.9", {{6000}}};
+  const auto socket = testing_remote::LoopbackUdp<1>::device<0>(raw);
+  std::vector<std::vector<std::uint8_t>> replies;
+  auto exchange = [&](remote::Kind kind, std::uint8_t flags,
+                      std::span<const std::uint8_t> payload) {
+    std::array<std::uint8_t, 64> frame{};
+    remote::Header header{remote::kVersion,    kind, flags, 0, 1, 0,
+                          remote::Op::describe};
+    const auto size = remote::Encode(header, payload, frame);
+    REQUIRE(size != 0);
+    REQUIRE(socket.send({{10, 0, 0, 1}, remote::kServerPort},
+                        std::span{frame}.first(size)));
+  };
+  std::array<std::uint8_t, 5> name{4, 'h', '5', '6', '3'};
+  std::array<std::uint8_t, 2048> rx{};
+  const auto failed = b.run({
+      {"unsupported discover and request",
+       [&] {
+         exchange(remote::Kind::discover, 1, name);  // matching name, flag set
+         exchange(remote::Kind::request, 1, {});
+       },
+       [&] {
+         daveos::net::Endpoint from;
+         while (const auto size = socket.receive(rx, from)) {
+           replies.emplace_back(rx.begin(), rx.begin() + size);
+         }
+         return replies.size() >= 2;
+       },
+       500},
+  });
+  REQUIRE(failed.empty());
+  for (const auto& bytes : replies) {
+    remote::DecodeError error;
+    const auto frame = remote::Decode(bytes, error);
+    REQUIRE(frame);
+    CHECK(frame->header.kind == remote::Kind::reply);  // never an announce
+    REQUIRE_FALSE(frame->payload.empty());
+    CHECK(frame->payload[0] ==
+          static_cast<std::uint8_t>(remote::Reply::unsupported));
+  }
+}

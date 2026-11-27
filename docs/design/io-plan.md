@@ -1,6 +1,8 @@
 # DaveOS IO layer: implementation plan
 
-Status: **draft**, 2026-11-26. This plan implements [the IO design](io.md).
+Status: phases 0 to 6 **done** (2026-11-27); each phase records its outcome
+and its deviations from the steps as written. This plan implements
+[the IO design](io.md).
 Phase numbers match the design's [Phasing](io.md#phasing) section; this
 document breaks each phase into commits, tests and exit criteria.
 
@@ -200,6 +202,13 @@ behavior and the HIL results are unchanged.
      validate everything before touching hardware, run all-or-nothing init
      with rollback of providers already initialized, and report the failing
      entry. Move its tests from `tests/hal/hal.cpp` to `tests/io/`.
+     *Superseded in phase 6:* init isolates failures instead. A node whose
+     validate or init fails is left down with health `faulted`, every node
+     that depends on it (through the generated edges) is left down with
+     health `down` and is never initialized, and every other node
+     initializes; nothing already initialized is rolled back. The failed
+     node's own controller is responsible for quiescing its partial setup.
+     `tests/io/runtime.cpp` covers this, including `shutdown()`.
 2. **Board provider wrappers.**
    - Move `app::I2cBus` from `examples/stm32_console/i2c_probe.hpp` into a
      reusable `board::I2c1` per Nucleo under `platform/stm32/nucleo/<board>/`.

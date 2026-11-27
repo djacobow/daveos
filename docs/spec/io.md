@@ -16,7 +16,7 @@ changes, and link to it rather than duplicating requirements.
 
 This specification states what is implemented. The rationale and the full
 target design are in [the IO design](../design/io.md), and the remaining work
-is in [the implementation plan](../design/io-plan.md). Phases 1 to 5 are
+is in [the implementation plan](../design/io-plan.md). Phases 1 to 6 are
 implemented. Descriptions are checked on every build. The STM32 console's
 providers (I2C controllers, the MCU's lines, the MCP3425 and NCA9555), their
 device tables and indexes, and its [signals](#signals) are generated from the
@@ -817,8 +817,8 @@ of writes with their bytes and reads with their lengths, on one address),
 probe, reset, gpio_write, gpio_read and gpio_direction. A reply's first
 payload byte is a `hal::Status` value, or a protocol error (`unsupported`,
 `unknown_port`, `bad_request`). Version 1 sends `flags = 0` and no trailer;
-a request with either is answered `unsupported` (D3: the reserved
-authentication placeholder). `tools/daveos_io/remote.py` is the reference;
+a request or discover with either is answered `unsupported`, before anything
+else in it is acted on (D3: the reserved authentication placeholder). `tools/daveos_io/remote.py` is the reference;
 `tests/io_remote/vectors.txt` holds frames both codecs must agree on.
 
 **`io::RemoteBusServer`** (`daveos/remote-bus-server`), a generated member:

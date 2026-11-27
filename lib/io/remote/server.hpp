@@ -161,6 +161,17 @@ namespace daveos::io {
         return;  // corrupt or foreign: not answerable
       }
       const auto& header = frame->header;
+      // Reserved fields first, for every kind: version 1 answers a frame
+      // with flags or a trailer `unsupported` and acts on nothing in it, so
+      // a later version can give them meaning (an authentication tag).
+      if (error == remote::DecodeError::unsupported) {
+        if (header.kind == remote::Kind::request ||
+            header.kind == remote::Kind::discover) {
+          ++requests_;
+          Error(header, from, remote::Reply::unsupported);
+        }
+        return;
+      }
       if (header.kind == remote::Kind::discover) {
         remote::Reader r{frame->payload};
         if (r.text() == name_) {
@@ -177,10 +188,6 @@ namespace daveos::io {
         return;
       }
       ++requests_;
-      if (error == remote::DecodeError::unsupported) {
-        Error(header, from, remote::Reply::unsupported);
-        return;
-      }
       if (header.op == Op::describe) {
         Describe(header, from);
         return;
