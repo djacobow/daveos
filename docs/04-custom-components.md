@@ -9,30 +9,28 @@ to `core::Module`; preserve a useful default. Test two instances of the real
 adapter, including command routes and statistics, rather than only a synthetic
 module. Names identify instances; they do not grant shared hardware ownership.
 
-## A new console transport
+## A new console port
 
-Use `daveos::console::Module<Derived, Event>` from `lib/console/module.hpp` for a
-transport with its own polling/output behavior. Supply `name()`, `poll_line(Line&)`,
-`take_dropped()`, and `output(const LogRecord&)`. The base supplies an independent
-subscriber/source and dispatches at most one complete command per invocation.
-Incoming bytes still belong to your transport; `console::Input` and
+The usual way to give the console a new source of bytes is a byte-stream
+provider: an object that hands out `io::stream::Port` handles
+([byte streams](spec/io.md#byte-streams)). The shared
+`console::Console<Event, Platform, N>` (`lib/console/console.hpp`) then does
+line collection, echo, sessions and log output over it, alongside any other
+ports. A provider supplies `peek()`/`consume()` over its input buffer
+(`io::stream::Ring` for an interrupt producer), all-or-nothing `write()`,
+`writable()`, `session()`, `counters()` and whether the far end expects device
+echo. With an IO description it is a generated member; without one, call its
+start and stop yourself, as `platform/host/stdio_stream.hpp` shows in the host
+console example.
+
+For a console with unusual polling or output, derive from
+`daveos::console::Module<Derived, Event>` (`lib/console/module.hpp`) and supply
+`name()`, `poll_line(Line&)`, `take_dropped()` and `output(const LogRecord&)`;
+the base supplies an independent subscriber/source and dispatches at most one
+complete command per invocation. `console::Input`, `console::LineDisplay` and
 `console::BufferedOutput` are reusable fixed-storage helpers.
 
-For a serial transport object, `console::TransportModule<Event, Transport>` owns
-that object and adds the module interface. `Transport::name()` is the default
-module name; pass a second constructor argument to name an instance when one
-transport type is used twice. Its transport contract is:
-
-- Passive construction from a borrowed platform/context reference.
-- `static name()` and `static statistics_label()` returning stable strings.
-- `bool init()` and `void stop()` for hardware lifetime.
-- `bool poll_line(Line&)`, `uint32_t take_dropped()`, and `void output(const LogRecord&)`.
-- `TxCounters counters()` for the standard statistics report.
-
-A simpler route for a new byte source is a byte-stream provider
-(`io::stream::Port`, [byte streams](spec/io.md#byte-streams)): the shared
-`console::Console` then handles lines, echo and logs over it, alongside any
-other ports. [UART](../platform/stm32/console/uart.hpp) and
+[UART](../platform/stm32/console/uart.hpp) and
 [USB](../platform/stm32/console/usb/usb.hpp) are such providers. Their
 middleware/HAL callback routes are pointers to application-owned providers
 because those C APIs lack a context argument. They do not own application

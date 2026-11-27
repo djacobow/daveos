@@ -89,7 +89,7 @@ class ConsoleDescriptions(unittest.TestCase):
             self.assertEqual(model.description.removed[unused].reason, "optional and unused")
 
     def test_console_transports_claim_their_pins(self):
-        """usart3 and usb are claim-only nodes present with their console features."""
+        """usart3 and usb are stream providers present with their console features."""
         interfaces = load_interfaces()
         claims = {"h563": {"PD8", "PD9", "PA11", "PA12"},
                   "h755": {"PD8", "PD9", "PA11", "PA12", "PA9"}}

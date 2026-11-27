@@ -59,7 +59,7 @@ namespace daveos::io {
   // Admission: init() runs at stage1 only, before any transfer. It calls
   //   validate() on every node first, then init(scheduler) (or init()) in
   //   pack order, which the generator makes provider-first. Each hook is
-  //   optional per node; this replaces hal::BusRegistry.
+  //   optional per node.
   // Failure: isolated per node. A node whose validate() or init() fails is
   //   logged and left down (health faulted), and so is every node that
   //   depends on it, directly or through others (from the generated edges;

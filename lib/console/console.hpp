@@ -27,17 +27,6 @@ consumes:
 
 namespace daveos::console {
 
-  namespace detail {
-    // Input is shared with interrupts in the older transports; here only the
-    // task touches it (providers buffer in their own rings), so its guard is
-    // a no-op instead of masking interrupts while a chunk is parsed.
-    struct TaskOnly {
-      void enter() {}
-
-      void leave() {}
-    };
-  }  // namespace detail
-
   // The console behavior over any subset of byte-stream ports (UART, USB
   // CDC, TCP, ...; docs/spec/io.md "Byte streams"), without the module:
   // Console below, and standalone consoles that own their port, wrap it.
@@ -118,7 +107,6 @@ namespace daveos::console {
     struct PortState {
       PortState(Platform&, io::stream::Port handle)
           : port(handle),
-            input(task_only),
             display(this, [](void* context, std::string_view text) {
               (void)static_cast<PortState*>(context)->port.write(text);
             }) {}
@@ -127,10 +115,9 @@ namespace daveos::console {
       PortState& operator=(const PortState&) = delete;
 
       io::stream::Port port;
-      detail::TaskOnly task_only;
-      Input<detail::TaskOnly> input;
+      Input input;
       LineDisplay display;
-      std::uint32_t session = 0;
+      std::uint32_t session = 0, line_errors = 0;
     };
 
     template <std::size_t... I>
@@ -147,6 +134,7 @@ namespace daveos::console {
         state.session = session;
         state.input.reset();
         state.display.reset();
+        state.line_errors = state.port.counters().line_errors;
       }
       return session != 0;
     }
@@ -154,6 +142,12 @@ namespace daveos::console {
     static bool Poll(PortState& state, Line& line) {
       if (!Connected(state)) {
         return false;
+      }
+      // A receive error on the port discards the line being typed.
+      const auto errors = state.port.counters().line_errors;
+      if (errors != state.line_errors) {
+        state.line_errors = errors;
+        state.input.error();
       }
       std::size_t budget = 256;
       while (budget) {
@@ -197,7 +191,8 @@ namespace daveos::console {
             const char* name = nullptr)
         : Base(name), ports_(platform, ports) {}
 
-    static constexpr const char* name() { return "console"; }
+    // "terminal": an application's own command module may be "console".
+    static constexpr const char* name() { return "terminal"; }
 
     bool poll_line(Line& line) { return ports_.poll_line(line); }
 

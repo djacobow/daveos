@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-#include "console/transport.hpp"
+#include "console/module.hpp"
 #include "core/schedule/application.hpp"
 #include "hal/controller.hpp"
 #include "platform/fake/bus.hpp"
@@ -70,22 +70,23 @@ namespace {
     int id;
   };
 
-  struct Transport {
-    TransportState& state;
-
-    explicit Transport(TransportState& value) : state(value) {}
+  // A console module that records its lifecycle.
+  class Console : public daveos::console::Module<Console, test::Event> {
+   public:
+    Console(TransportState& state, const char* name)
+        : daveos::console::Module<Console, test::Event>(name), state_(state) {}
 
     static constexpr const char* name() { return "serial"; }
 
-    static constexpr const char* statistics_label() { return "serial"; }
-
-    bool init() {
-      state.initialized = true;
-      return true;
+    core::Status init(core::InitStage stage) {
+      if (stage == core::InitStage::stage1) {
+        state_.initialized = true;
+      }
+      return core::Status::ok;
     }
 
     // Must be safe whether or not init() ran.
-    void stop() { state.stops.push_back(state.id); }
+    void stop() { state_.stops.push_back(state_.id); }
 
     bool poll_line(daveos::console::Line&) { return false; }
 
@@ -93,10 +94,9 @@ namespace {
 
     void output(const core::LogRecord&) {}
 
-    daveos::console::TxCounters counters() { return {}; }
+   private:
+    TransportState& state_;
   };
-
-  using Console = daveos::console::TransportModule<test::Event, Transport>;
 
   struct Bus {
     test::Fake platform;

@@ -123,7 +123,9 @@ Try the [interactive host console](../examples/console/console.cpp):
 ```
 
 Enter `help`, `console echo "hello world"`, then `console exit`.
-The example uses `host::stdout_subscriber()` and `host::run(application)`.
+The example runs the same console a board does (`console::Console`) over one
+byte-stream port, stdin and stdout (`host::StdioStream`), and uses
+`host::run(application)`. Simpler examples log with `host::stdout_subscriber()`.
 
 Next: [a hardware console](03-hardware-console.md).
 

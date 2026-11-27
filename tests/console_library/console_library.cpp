@@ -1,4 +1,4 @@
-#include "console/transport.hpp"
+#include "console/module.hpp"
 #include "core/schedule/application.hpp"
 #include "platform/stm32/console/console.hpp"
 #include "support.hpp"
@@ -16,30 +16,31 @@ namespace {
     int id;
   };
 
-  // One transport type; the two console instances are told apart by name.
-  struct Transport {
-    State& state;
-
-    explicit Transport(State& value) : state(value) {}
+  // One console module type; the two instances are told apart by name.
+  class Recording : public console::Module<Recording, test::Event> {
+   public:
+    Recording(State& state, const char* name)
+        : console::Module<Recording, test::Event>(name), state_(state) {}
 
     static constexpr const char* name() { return "serial"; }
 
-    static constexpr const char* statistics_label() { return "serial"; }
-
-    bool init() {
-      state.initialized = true;
-      return true;
+    core::Status init(core::InitStage stage) {
+      if (stage == core::InitStage::stage1) {
+        state_.initialized = true;
+      }
+      return core::Status::ok;
     }
 
-    void stop() { state.stops.push_back(state.id); }
+    void stop() { state_.stops.push_back(state_.id); }
 
     bool poll_line(console::Line&) { return false; }
 
     std::uint32_t take_dropped() { return 0; }
 
-    void output(const core::LogRecord&) { ++state.output; }
+    void output(const core::LogRecord&) { ++state_.output; }
 
-    console::TxCounters counters() { return {}; }
+   private:
+    State& state_;
   };
 }  // namespace
 
@@ -49,8 +50,8 @@ TEST_CASE(
   test::Fake platform;
   std::vector<int> stops;
   State first{false, 0, stops, 1}, second{false, 0, stops, 2};
-  console::TransportModule<test::Event, Transport> one(first, "first");
-  console::TransportModule<test::Event, Transport> two(second, "second");
+  Recording one(first, "first");
+  Recording two(second, "second");
   stm32::Console group{one, two};
   CHECK_FALSE(first.initialized);
   CHECK_FALSE(second.initialized);

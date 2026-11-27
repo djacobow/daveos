@@ -136,6 +136,12 @@ namespace daveos::io::stream {
                   std::memory_order_release);
     }
 
+    // Bytes push() can take now (the producer's view).
+    std::size_t space() const {
+      return N - (head_.load(std::memory_order_relaxed) -
+                  tail_.load(std::memory_order_acquire));
+    }
+
     std::uint32_t dropped() const {
       return dropped_.load(std::memory_order_relaxed);
     }

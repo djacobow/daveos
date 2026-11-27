@@ -198,8 +198,7 @@ The USART3 and USB CDC byte-stream providers (`stm32::UartStream`,
 `stm32::UsbStream`), Board commands, Nucleo network wiring, and the Console
 group live in `platform/stm32/console`, namespace `daveos::platform::stm32`.
 The console over byte-stream ports (`console::Console`, `console::PortSet`),
-the generic `TransportModule<Event, Transport>` wrapper and the input/output
-helpers live in `lib/console/`, namespace `daveos::console`; the TCP listener
+the `console::Module` base and the input/output helpers live in `lib/console/`, namespace `daveos::console`; the TCP listener
 stream is `net::TcpStream` (`lib/net/tcp_stream.h`). Library code depends on
 core/console/net and a consumer-supplied board contract, never on example
 headers. A second active USART3/USB instance is rejected; C callback routing

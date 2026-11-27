@@ -280,7 +280,8 @@ Both boards run the same console commands: `help`,
 LEDs are PB0/PF4/PG4 and the button is PC13. USART3 uses PD8 TX / PD9 RX at
 1,000,000 baud, 8N1, no flow control; disable terminal local echo.
 
-RX uses the hardware FIFO, one-byte interrupts, and a 16-line queue. TX uses GPDMA1 Channel 0
+RX uses the hardware FIFO and one-byte interrupts into a 1 KiB ring that the
+console parses in task context. TX uses GPDMA1 Channel 0
 with the USART3 TX request, normal memory-to-peripheral byte transfers, and
 completion/error interrupts. Two 4 KiB ping-pong buffers live in normal SRAM;
 GPDMA and SRAM clocks remain enabled during shallow sleep. Echo, line-oriented

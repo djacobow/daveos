@@ -163,3 +163,18 @@ TEST_CASE("a bridge copies both ways and waits while a side is full or gone") {
   bridge.tick(0);
   CHECK(tcp.output == "worldlater");
 }
+
+TEST_CASE("a receive error on a port discards the line being typed") {
+  test::Fake platform;
+  FakeStream uart;
+  daveos::console::Console<test::Event, test::Fake, 1> console{platform,
+                                                               {uart.port()}};
+  daveos::console::Line line;
+  uart.type("board led ");
+  CHECK_FALSE(console.poll_line(line));
+  ++uart.counters.line_errors;  // a framing error in the next bytes
+  uart.type("1 on\nhelp\n");
+  REQUIRE(console.poll_line(line));
+  CHECK(line.view() == "help");  // "board led 1 on" never ran
+  CHECK(console.take_dropped() == 1);
+}

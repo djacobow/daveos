@@ -103,8 +103,7 @@ namespace daveos::platform::stm32 {
         counters.rx_bytes = self.rx_bytes_.load(std::memory_order_relaxed);
         counters.tx_bytes = tx.sent_bytes;
         counters.rx_dropped = self.rx_.dropped();
-        counters.tx_dropped = tx.dropped_frames;
-        counters.line_errors = tx.errors;
+        counters.tx_dropped = tx.dropped_frames + tx.errors;
         return counters;
       },
       true};
