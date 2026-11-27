@@ -2156,7 +2156,9 @@ commands (`net status`, `help`) over each ST-LINK UART at 1 Mbaud, 8N1.
   - PA8 and PE11 are joined through a resistor.
   - Verified before use with OpenOCD register pokes on the halted M7: each
     pin, driven low, high and low, was read back on the other.
-  - Build feature: `gpio-loopback`; command: `wire loopback`.
+  - Build feature: `gpio-loopback` (since replaced by the `bench-h755` test
+    fixture's `line-loopback` fact, docs/design/targets.md); command:
+    `wire loopback`.
   - The header positions were in doubt: D6 is PA8, per the user.
 - **Host access.** The ST-LINK UARTs
   (`/dev/serial/by-id/usb-STMicroelectronics_STLINK-V3_<serial>-if02`, 1 Mbaud)

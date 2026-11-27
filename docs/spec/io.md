@@ -299,9 +299,10 @@ are compiler-style (`file:line:column: error:`), with notes.
 
 ```sh
 python3 tools/io_check.py check examples/stm32_console/app.io.yaml \
-  --bindings platform/stm32/bus platform/stm32h5 lib/drivers \
+  --bindings platform/stm32/bus targets/chips lib/drivers \
     platform/stm32/console platform/stm32/console/usb lib/console \
-  --set board=nucleo-h563zi --set features=uart,usb,i2c-adc,ssd1306 \
+  --set board=nucleo-h563zi --set features=uart,usb,ssd1306 \
+  --include targets/fixtures/bench-h563.io.yaml \
   --lock examples/stm32_console/io.lock \
   --report io_report.txt --dot io.dot --mermaid io.mmd --json io.json \
   --depfile io.d
@@ -494,8 +495,8 @@ immediate lines joined by a resistor:
 - **Afterwards** it returns both lines to pulled-up inputs.
 - **Wire fault.** A missing wire reads high at the first low step.
 
-The `wire` module (`wire loopback`, `wire read`) drives it, enabled on the
-H755 by the `gpio-loopback` feature.
+The `wire` module (`wire loopback`, `wire read`) drives it, present when the
+fixture has `line-loopback` (`-Dfixture=bench-h755`).
 
 **`drivers::Nca9555<Platform>`** (`lib/drivers/nca9555.h`, binding
 `nxp/nca9555`) provides lines 0–15 (P0.0–P1.7):
@@ -518,7 +519,8 @@ H755 by the `gpio-loopback` feature.
   confirmed, in both directions, then return both lines to inputs; 200 ms
   per step.
 
-The H755 console selects it with the `nca9555` feature.
+The H755 bench fixture (`-Dfixture=bench-h755`, fact `nca9555`) adds it and
+the `exp` module.
 
 ## Bit-banged I2C
 
@@ -653,7 +655,7 @@ signals:
   led1: {to: mcu.PB0, active: high, readback: true, sample: {period: 100 ms}}
   relay: {to: exp0.gpio.3, active: low}                              # out, bool
   sense: {at: exp0.gpio.4, modes: [in, out], initial: in, sample: {period: 50 ms}}
-  probe_V: {from: adc0.ch.0, unit: V, sample: {period: 200 ms}, when: features has i2c-adc}
+  probe_V: {from: adc0.ch.0, unit: V, sample: {period: 200 ms}}
   temp:
     from: adc0.ch.0
     unit: degC
@@ -807,9 +809,9 @@ tests only.
 **The STM32 console's signals:** both board descriptions declare `button`
 (B1 on PC13, `level`, every 20 ms) and `led1`–`led3` (LD1–LD3, `bool`, active
 high, readback every 100 ms); `board button` and `board led` still drive the
-same pins directly. `app.io.yaml` adds `probe_V` (the MCP3425 in volts, every
-200 ms) with the `i2c-adc` feature, which replaced the `adc` module's `adc
-sample`. On the 80 kHz I2C1, one MCP3425 sample costs 6.525 ms of bus time
+same pins directly. The H563 bench fixture (`bench-h563.io.yaml`) adds
+`probe_V` (the MCP3425 in volts, every 200 ms), which replaced the `adc`
+module's `adc sample`. On the 80 kHz I2C1, one MCP3425 sample costs 6.525 ms of bus time
 (3.3% at 200 ms). The `io` runtime is now part of every console build.
 
 ## Remote bus

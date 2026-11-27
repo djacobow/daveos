@@ -897,7 +897,7 @@ See [task yielding](../yield.md).
 
 ### H563 I2C ADC diagnostic fixture
 
-The optional `i2c-adc` example feature uses I2C1 on PB8/PB9 and an
+The H563 bench fixture (`-Dfixture=bench-h563`) uses I2C1 on PB8/PB9 and an
 MCP3425 at seven-bit address 0x68. Its portable reader borrows a HAL device,
 performs nonblocking 16-bit gain-1 one-shot conversions, checks configuration
 readback, and preserves transfer-buffer ownership on timeout. The fixture also

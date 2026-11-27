@@ -12,14 +12,17 @@ option('openocd', type: 'string', value: '', description: 'OpenOCD executable; e
 option('cubeprogrammer', type: 'string', value: '', description: 'STM32_Programmer_CLI executable; empty discovers the local install or PATH')
 option('probe_serial', type: 'string', value: '', description: 'ST-LINK serial number for programming targets')
 
-# One list selects libraries, board fixtures and console components. The table
-# in meson.build states what each needs; see docs/reference.md#build-features.
-# 'default' is uart,usb,health on STM32 and nothing on host/fake. Named sets
-# live in meson/profiles/*.ini.
+# One list selects libraries and console components. targets/features.yaml
+# states what each needs; see docs/reference.md#build-features. 'default' is
+# the board's default set on STM32 and nothing on host/fake. Named sets live
+# in meson/profiles/*.ini.
 option('features', type: 'array', value: ['default'],
   choices: ['default', 'uart', 'usb', 'net', 'tcp', 'health', 'sd', 'sd-dma',
-            'fatfs', 'file-transfer', 'i2c-adc', 'ssd1306', 'nca9555', 'gpio-loopback', 'i2c-bitbang', 'remote-bus', 'stream-bridge', 'ota', 'otp-emulator', 'otp-h563'],
+            'fatfs', 'file-transfer', 'ssd1306', 'i2c-bitbang', 'remote-bus', 'stream-bridge', 'ota', 'otp-emulator', 'otp-h563'],
   description: 'Selected features (see meson/profiles/ for named sets)')
+# A test bench: a board plus what is wired to it (targets/fixtures/). Its
+# devices join the IO description; empty builds the bare board.
+option('fixture', type: 'string', value: '', description: 'Test fixture (targets/fixtures/ file name), or empty')
 
 # Kept separate from features on purpose: permanent, board-altering writes.
 option('otp_programming', type: 'boolean', value: false, description: 'Explicit real H563 OTP provisioning; never enable for automated HIL')

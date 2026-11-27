@@ -22,6 +22,11 @@ WORK = ROOT / "build" / "io_check_cli"
 APP = ROOT / "examples/stm32_console/app.io.yaml"
 LOCK = ROOT / "examples/stm32_console/io.lock"
 CHIPS = {"nucleo-h563zi": "stm32h5", "nucleo-h755zi-q": "stm32h7"}
+# Each board's test bench IO (targets/fixtures): the H563's MCP3425 and the
+# H755's NCA9555 and loopback wire.
+BENCH = {"nucleo-h563zi": ROOT / "targets/fixtures/bench-h563.io.yaml",
+         "nucleo-h755zi-q": ROOT / "targets/fixtures/bench-h755.io.yaml"}
+BENCH_NODES = {"nucleo-h563zi": {"adc0"}, "nucleo-h755zi-q": {"exp0", "wire0"}}
 
 
 def bindings_for(board):
@@ -42,35 +47,37 @@ def run(*args):
 
 
 class ConsoleDescriptions(unittest.TestCase):
-    def test_both_boards_check_with_every_feature_combination(self):
+    def test_both_boards_with_and_without_bench_and_display(self):
         interfaces = load_interfaces()
         for board in CHIPS:
             found = discover(bindings_for(board), interfaces)
-            for features in ([], ["i2c-adc"], ["ssd1306"], ["i2c-adc", "ssd1306"]):
-                with self.subTest(board=board, features=features):
-                    model = build(resolve(APP, {"board": board, "features": features}),
-                                  found, interfaces)
-                    expected = {"i2c-adc": "adc0", "ssd1306": "oled"}
-                    for feature, node in expected.items():
-                        self.assertEqual(node in model.devices, feature in features)
+            for bench in (False, True):
+                for features in ([], ["ssd1306"]):
+                    with self.subTest(board=board, bench=bench, features=features):
+                        model = build(resolve(APP, {"board": board, "features": features},
+                                              [BENCH[board]] if bench else []),
+                                      found, interfaces)
+                        self.assertEqual("oled" in model.devices, "ssd1306" in features)
+                        for node in BENCH_NODES[board]:
+                            self.assertEqual(node in model.devices, bench)
 
     def test_generated_header(self):
-        """io.hpp gives I2C1 the described table and each module its index."""
-        for board in CHIPS:
-            with self.subTest(board):
-                output = WORK / f"io_{board}.hpp"
-                WORK.mkdir(parents=True, exist_ok=True)
-                code, _, stderr = run("check", APP, "--bindings", *bindings_for(board),
-                                      "--set", f"board={board}",
-                                      "--set", "features=i2c-adc,ssd1306", "--lock", LOCK,
-                                      "--cpp", output)
-                self.assertEqual(code, 0, stderr)
-                text = output.read_text()
-                self.assertIn("board::io::I2C1Traits, 80000, 2>;", text)
-                self.assertIn("I2c1 i2c1{platform, {{{0x68}, {0x3c}}}};", text)
-                self.assertIn("inline constexpr std::size_t kAdc0Bus = 0;", text)
-                self.assertIn("inline constexpr std::size_t kOledBus = 1;", text)
-                self.assertIn('#include "platform/stm32/nucleo/i2c1.hpp"', text)
+        """io.hpp gives I2C1 the described table and each module its index:
+        the bench's MCP3425 first, then the application's display."""
+        output = WORK / "io_nucleo-h563zi.hpp"
+        WORK.mkdir(parents=True, exist_ok=True)
+        code, _, stderr = run("check", APP, "--bindings", *bindings_for("nucleo-h563zi"),
+                              "--set", "board=nucleo-h563zi", "--set", "features=ssd1306",
+                              "--include", BENCH["nucleo-h563zi"], "--lock", LOCK,
+                              "--cpp", output)
+        self.assertEqual(code, 0, stderr)
+        text = output.read_text()
+        self.assertIn("board::io::I2C1Traits, 80000, 2>;", text)
+        self.assertIn("I2c1 i2c1{platform, {{{0x68}, {0x3c}}}};", text)
+        self.assertIn("inline constexpr std::size_t kAdc0Bus = 0;", text)
+        self.assertIn("inline constexpr std::size_t kOledBus = 1;", text)
+        self.assertIn('#include "platform/stm32/nucleo/i2c1.hpp"', text)
+        self.assertIn("//   targets/fixtures/bench-h563.io.yaml", text)
 
     def test_i2c1_only_with_an_i2c_feature(self):
         interfaces = load_interfaces()
@@ -81,9 +88,10 @@ class ConsoleDescriptions(unittest.TestCase):
 
     def test_h755_expander_on_i2c4(self):
         interfaces = load_interfaces()
-        model = build(resolve(APP, {"board": "nucleo-h755zi-q", "features": ["nca9555"]}),
+        model = build(resolve(APP, {"board": "nucleo-h755zi-q", "features": []},
+                              [BENCH["nucleo-h755zi-q"]]),
                       discover(bindings_for("nucleo-h755zi-q"), interfaces), interfaces)
-        self.assertEqual(model.order, ["mcu", "i2c4", "exp0", "console"])
+        self.assertEqual(model.order, ["mcu", "i2c4", "exp0", "wire0", "console"])
         self.assertEqual(model.devices["exp0"].connections["bus"].attachment, {"address": 0x20})
         for unused in ("i2c1", "spi1"):  # pruned, so their pins stay free
             self.assertEqual(model.description.removed[unused].reason, "optional and unused")
@@ -147,8 +155,8 @@ class ConsoleDescriptions(unittest.TestCase):
         for board in CHIPS:
             with self.subTest(board):
                 code, _, stderr = run("check", APP, "--bindings", *bindings_for(board),
-                                      "--set", f"board={board}",
-                                      "--set", "features=i2c-adc,ssd1306", "--lock", LOCK)
+                                      "--set", f"board={board}", "--set", "features=ssd1306",
+                                      "--include", BENCH[board], "--lock", LOCK)
                 self.assertEqual(code, 0, stderr)
 
 
@@ -159,7 +167,8 @@ class CommandLine(unittest.TestCase):
 
     def outputs(self, description=APP, extra=()):
         return run("check", description, "--bindings", *bindings_for("nucleo-h563zi"),
-                   "--set", "board=nucleo-h563zi", "--set", "features=i2c-adc", "--lock", LOCK,
+                   "--set", "board=nucleo-h563zi", "--set", "features=",
+                   "--include", BENCH["nucleo-h563zi"], "--lock", LOCK,
                    "--report", WORK / "io_report.txt", "--dot", WORK / "io.dot",
                    "--mermaid", WORK / "io.mmd", "--json", WORK / "io.json",
                    "--depfile", WORK / "io.d", *extra)
@@ -175,7 +184,7 @@ class CommandLine(unittest.TestCase):
             "lib/console/console.hpp", "lib/drivers/mcp3425.h", "lib/io/conversions.yaml", "lib/io/interfaces.yaml",
             "lib/io/units.yaml",
             "platform/stm32/bus/driver.h", "platform/stm32/nucleo/nucleo-h563zi/board.io.yaml",
-            "targets/chips/stm32h563zi.yaml"])
+            "targets/chips/stm32h563zi.yaml", "targets/fixtures/bench-h563.io.yaml"])
         self.assertIn("adc0.bus -> i2c1.i2c  [address=0x68]", report)
         self.assertIn("probe_V  id 5     adc0.ch.0  in, quantity, V, every 200 ms", report)
         self.assertIn("i2c1: 3.3% of bus time", report)
@@ -207,8 +216,10 @@ class CommandLine(unittest.TestCase):
         bad.write_text(text)  # build/io_check_cli is two levels below the root, like APP
         code, _, stderr = self.outputs(bad)
         self.assertEqual(code, 1)
+        # The fixture's adc0 is attached first, so the application's dup collides.
         self.assertRegex(stderr, r"app\.io\.yaml:\d+:\d+: error: I2C address 0x68 on "
-                         r"'i2c1\.i2c' overlaps 'dup'")
+                         r"'i2c1\.i2c' overlaps 'adc0'")
+        self.assertIn("bench-h563.io.yaml", stderr)
         self.assertIn("1 error", stderr)
         self.assertFalse((WORK / "io_report.txt").exists())
 
@@ -219,7 +230,7 @@ class CommandLine(unittest.TestCase):
         description = WORK / "app.io.yaml"
         description.write_text(text)
         args = ("check", description, "--bindings", *bindings_for("nucleo-h563zi"), "--set", "board=nucleo-h563zi",
-                "--set", "features=i2c-adc", "--lock", lock)
+                "--set", "features=", "--include", BENCH["nucleo-h563zi"], "--lock", lock)
         code, _, stderr = run(*args)
         self.assertEqual(code, 1)
         self.assertIn("node 'extra' (new) has no ID", stderr)

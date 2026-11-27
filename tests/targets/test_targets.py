@@ -41,7 +41,9 @@ class Descriptions(unittest.TestCase):
 
     def test_feature_order_matches_the_build(self):
         self.assertEqual(list(LOADED.features)[:5], ["uart", "usb", "net", "tcp", "health"])
-        self.assertEqual(list(LOADED.features)[9:11], ["i2c-adc", "ssd1306"])
+        self.assertEqual(list(LOADED.features)[8:10], ["file-transfer", "ssd1306"])
+        for bench in ("i2c-adc", "nca9555", "gpio-loopback"):
+            self.assertNotIn(bench, LOADED.features)  # fixture facts now
 
 
 class Resolution(unittest.TestCase):
@@ -65,7 +67,7 @@ class Resolution(unittest.TestCase):
         cases = [
             (("stm32", "nucleo-h563zi", ["tcp"]), "Feature tcp requires net"),
             (("stm32", "nucleo-h563zi", ["fatfs"]), "Feature fatfs requires sd"),
-            (("stm32", "nucleo-h755zi-q", ["i2c-adc"]), "not supported on nucleo-h755zi-q"),
+            (("stm32", "nucleo-h755zi-q", ["otp-h563"], True), "not supported on nucleo-h755zi-q"),
             (("stm32", "nucleo-h563zi", ["ota", "net"], True), None),
             (("stm32", "nucleo-h563zi", ["ota"], True), "Feature ota needs one of: net or fatfs"),
             (("stm32", "nucleo-h563zi", ["ota", "net"]), "requires -Dbootloader=true"),
@@ -89,6 +91,35 @@ class Resolution(unittest.TestCase):
             self.assertIn(part, text)
 
 
+class Fixtures(unittest.TestCase):
+    def test_repository_fixtures(self):
+        self.assertEqual(sorted(LOADED.fixtures), ["bench-h503", "bench-h563", "bench-h755"])
+        h755 = LOADED.fixtures["bench-h755"]
+        self.assertEqual(h755.board, "nucleo-h755zi-q")
+        self.assertIn("nca9555", h755.has)
+        self.assertEqual(h755.io, ROOT / "targets/fixtures/bench-h755.io.yaml")
+        self.assertIsNone(LOADED.fixtures["bench-h503"].io)
+
+    def test_resolution(self):
+        result = targets.resolve(LOADED, "stm32", "nucleo-h563zi", ["default"], False,
+                                 "bench-h563")
+        lines = targets.meson_lines(LOADED, result)
+        self.assertIn("fixture bench-h563", lines)
+        self.assertIn(f"fixture_io {ROOT / 'targets/fixtures/bench-h563.io.yaml'}", lines)
+        self.assertIn("fixture_has mcp3425", lines)
+
+    def test_rejected(self):
+        for args, expected in (
+                (("stm32", "nucleo-h563zi", [], False, "bench-h755"),
+                 "fixture bench-h755 is on nucleo-h755zi-q, not nucleo-h563zi"),
+                (("stm32", "nucleo-h563zi", [], False, "bench-x"), "unknown fixture 'bench-x'"),
+                (("host", None, [], False, "bench-h563"), "needs an STM32 build")):
+            with self.subTest(args=args):
+                with self.assertRaises(IoError) as raised:
+                    targets.resolve(LOADED, *args)
+                self.assertIn(expected, str(raised.exception))
+
+
 class MesonOutput(unittest.TestCase):
     def lines(self, board, features=("default",)):
         resolved = resolve("stm32", board, list(features))
@@ -110,7 +141,7 @@ class MesonOutput(unittest.TestCase):
         resolved = resolve("host", None, [])
         inputs = [line for line in targets.meson_lines(LOADED, resolved)
                   if line.startswith("input ")]
-        self.assertEqual(len(inputs), 2 + 3 + 3 + 1)
+        self.assertEqual(len(inputs), 2 + 3 + 3 + 5 + 1)  # fixtures: 3 files + 2 IO files
 
 
 class Header(unittest.TestCase):
@@ -202,6 +233,12 @@ class InvalidDescriptions(unittest.TestCase):
             "compatible: st/stm32h503rb", "compatible: st/stm32h503cb")
         self.assertIn("io.compatible must be 'st/stm32h503rb'",
                       self.failure("chips/stm32h503rb.yaml", text))
+
+    def test_fixture_on_unknown_board(self):
+        text = (ROOT / "targets/fixtures/bench-h503.yaml").read_text().replace(
+            "board: nucleo-h503rb", "board: nucleo-h504rb")
+        self.assertIn("unknown board 'nucleo-h504rb'",
+                      self.failure("fixtures/bench-h503.yaml", text))
 
     def test_flash_geometry(self):
         text = (ROOT / "targets/chips/stm32h503rb.yaml").read_text().replace(

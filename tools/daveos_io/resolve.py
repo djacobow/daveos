@@ -141,8 +141,9 @@ class _Pending:
 
 
 class _Resolver:
-    def __init__(self, assignment: dict[str, object]):
+    def __init__(self, assignment: dict[str, object], extra: list[Path] | None = None):
         self.assignment = assignment
+        self.extra = list(extra or [])     # included after the top file's own includes
         self.files: list[str] = []
         self.loaded: set[Path] = set()
         self.variables: dict[str, pred.Variable] = dict(pred.BUILTIN_VARIABLES)
@@ -186,6 +187,13 @@ class _Resolver:
             if not target.is_file():
                 raise error(item.location, f"included file not found: {name}")
             self.description(target, chain + [(path, item.location)])
+        if not chain:
+            # Extra includes (a test fixture's IO, docs/design/targets.md) join
+            # after the top file's includes and before its own devices.
+            for target in self.extra:
+                if not Path(target).is_file():
+                    raise error(None, f"included file not found: {display(Path(target))}")
+                self.description(Path(target), [(path, None)])
         for item in sequence(root.get("headers")).items if "headers" in root else []:
             name = scalar(item).value
             if not re.match(r"[A-Za-z0-9_./-]+\.(h|hpp)$", name):
@@ -415,10 +423,13 @@ class _Resolver:
         return pred.partial(expression, self.assignment, self.variables)
 
 
-def resolve(root: Path | str, assignment: dict[str, object] | None = None) -> Description:
-    """Resolve a description file. `assignment` gives build variable values."""
+def resolve(root: Path | str, assignment: dict[str, object] | None = None,
+            includes: list[Path | str] | None = None) -> Description:
+    """Resolve a description file. `assignment` gives build variable values;
+    `includes` are further descriptions loaded after the file's own includes
+    (a test fixture's IO additions)."""
     assignment = dict(assignment or {})
-    resolver = _Resolver(assignment)
+    resolver = _Resolver(assignment, [Path(item) for item in includes or []])
     root_path = Path(root)
     if not root_path.is_file():
         raise error(None, f"description not found: {root}")

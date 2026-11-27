@@ -16,7 +16,7 @@ pytestmark = pytest.mark.hil
 
 
 def test_expander_loopback(hil_config, request):
-    build_config.require(hil_config['build'], 'nca9555', reason='NCA9555 on I2C4 PF14/PF15')
+    build_config.require_fixture(hil_config['build'], 'nca9555', reason='NCA9555 on I2C4 PF14/PF15')
     board = request.getfixturevalue('board')
 
     board.query(board.uart, 'io scan i2c4', r'I2C4 ACK map', timeout=10)

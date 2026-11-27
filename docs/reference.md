@@ -173,9 +173,6 @@ stm32h503rb has none`. `python3 tools/target.py list` shows the boards, and
 | `fatfs` | FatFs library; on STM32 the `fs` module on the SD card | `sd` on STM32 |
 | `file-transfer` | Files and directories on TCP port 1002 | STM32, `net,fatfs` |
 | `ssd1306` | 128×64 I2C display and shared bus diagnostics | STM32 |
-| `i2c-adc` | I2C1 PB8/PB9 and the MCP3425 as the `probe_V` signal | H563 |
-| `nca9555` | I2C4 PF14/PF15 for the NCA9555 expander fixture (`io scan i2c4`) | H755 |
-| `gpio-loopback` | PA8-PE11 resistor pair for `wire loopback` | H755 |
 | `i2c-bitbang` | I2C1 as software I2C on the same pins (IO overlay) | STM32 |
 | `remote-bus` | Serve I2C1 and LD3 over UDP and use the other board's ([remote bus](spec/io.md#remote-bus)) | STM32, `net` |
 | `stream-bridge` | TCP 2000 bridged to the USB port, which leaves the console ([byte streams](spec/io.md#byte-streams)) | STM32, `net,usb` |
@@ -183,8 +180,16 @@ stm32h503rb has none`. `python3 tools/target.py list` shows the boards, and
 | `otp-emulator` | OTP commands on the bank-B flash emulator | H563, `-Dbootloader=true` |
 | `otp-h563` | OTP commands on real H563 OTP (read-only unless `otp_programming`) | H563, `-Dbootloader=true` |
 
-`board` and `bootloader` remain separate options: they change layout and
-linking, not just which components are built. `otp_programming` also stays
+Hardware wired to a test bench is not a feature: `-Dfixture=` names a fixture
+in `targets/fixtures/` (`bench-h563`: the MCP3425 at 0x68 on I2C1 and its
+`probe_V` signal; `bench-h755`: the NCA9555 on I2C4 and the PA8–PE11
+`wire loopback` resistor; `bench-h503`: the SSD1306). Its devices join the IO
+description, the example selects the modules that drive them, and
+`build-config.json` records the fixture and its facts for the HIL tests. A
+fixture must be on the selected board.
+
+`board`, `fixture` and `bootloader` remain separate options: they change
+layout, linking or attached hardware, not just which components are built. `otp_programming` also stays
 separate, as an explicit switch for permanent writes.
 
 Named profiles in `meson/profiles/` are machine files layered after the board
@@ -1318,8 +1323,8 @@ time. Self time still includes ISR time and waiting. The statistics table
 includes both totals and the `invalid_yields`/`yield_depth_errors` counters.
 
 The optional `daveos-drivers` dependency adds peripheral drivers over the HAL.
-`lib/drivers/mcp3425.h` provides `daveos::drivers::Mcp3425`. H563's optional
-`i2c-adc` feature adds it to the description with the `probe_V` signal
+`lib/drivers/mcp3425.h` provides `daveos::drivers::Mcp3425`. The H563 bench
+fixture (`-Dfixture=bench-h563`) adds it to the description with the `probe_V` signal
 (`io read probe_V`); the `io` runtime supplies `io scan`, `io stats`,
 `io reset` and the signal commands. See [SPI/I2C](spi-i2c.md) for wiring and recovery
 semantics.

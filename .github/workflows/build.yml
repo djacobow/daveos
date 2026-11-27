@@ -68,9 +68,9 @@ jobs:
       - run: meson compile -C build/arm
       - name: Build optional H563 SD filesystem and file updater
         run: |
-          meson configure build/arm -Dbootloader=true -Dfeatures=default,sd,sd-dma,fatfs,ota,i2c-adc
+          meson configure build/arm -Dbootloader=true -Dfixture=bench-h563 -Dfeatures=default,sd,sd-dma,fatfs,ota
           meson compile -C build/arm
-          meson configure build/arm -Dfeatures=default,sd,fatfs,ota
+          meson configure build/arm -Dfixture= -Dfeatures=default,sd,fatfs,ota
           meson compile -C build/arm
           meson configure build/arm -Dbootloader=false -Dfeatures=default
       - run: |
@@ -119,10 +119,13 @@ jobs:
         run: |
           for target in arm h755; do
             features=default,net,tcp,sd,sd-dma,fatfs,file-transfer,ota,ssd1306
-            if [ "$target" = arm ]; then features="$features,i2c-adc"; fi
-            meson configure build/$target -Dbootloader=true -Dlogging=true -Dfeatures="$features"
+            # Each board's bench: the H563's MCP3425, the H755's expander and wire.
+            fixture=bench-h755
+            if [ "$target" = arm ]; then fixture=bench-h563; fi
+            meson configure build/$target -Dbootloader=true -Dlogging=true -Dfixture=$fixture -Dfeatures="$features"
             meson compile -C build/$target -j 2
             meson compile -C build/$target flash-plan
+            meson configure build/$target -Dfixture=
           done
       - name: Build A/B bootloader and verify CI version propagation
         run: |

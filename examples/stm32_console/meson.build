@@ -38,9 +38,10 @@ components = {
     'sources': ['irqs/i2c.cpp'],
     'include': ['i2c_probe.hpp'],
   },
-  # The MCP3425 is a gen::Io member read through the probe_V signal (`io read
-  # probe_V`); the feature only selects it in the description.
-  'i2c-adc': {},
+  # Bench hardware from the fixture (targets/fixtures), keyed by its facts. The
+  # MCP3425 is a gen::Io member read through the probe_V signal (`io read
+  # probe_V`), so it needs no component of its own.
+  'mcp3425': {},
   'ssd1306': {
     'include': ['display.hpp', 'debug_display.hpp'],
     'deps': ['util_dep'],
@@ -54,7 +55,7 @@ components = {
     'members': ['Expander exp{platform, io.exp0};'],
     'modules': ['exp'],
   },
-  'gpio-loopback': {
+  'line-loopback': {
     'include': ['wire.hpp'],
     'members': ['Wire wire{io.wire0};'],
     'modules': ['wire'],
@@ -131,10 +132,16 @@ components = {
   'uart': {'deps': ['stm32_uart_console_dep']},
   'usb': {},
 }
-component_order = ['io', 'console', 'i2c-bus', 'i2c-adc', 'ssd1306', 'nca9555', 'gpio-loopback', 'remote-bus', 'sd', 'fatfs', 'health', 'boot', 'otp-emulator',
+component_order = ['io', 'console', 'i2c-bus', 'mcp3425', 'ssd1306', 'nca9555', 'line-loopback', 'remote-bus', 'sd', 'fatfs', 'health', 'boot', 'otp-emulator',
                    'otp-h563', 'ota', 'net', 'ota-net', 'file-transfer', 'tcp', 'uart', 'usb']
 selected = features + (get_option('bootloader') ? ['boot'] : [])
-selected += ('i2c-adc' in features or 'ssd1306' in features) ? ['i2c-bus'] : []
+# Fixture facts that have components (the bench's expander, loopback wire).
+foreach fact : fixture_has
+  if fact in ['mcp3425', 'nca9555', 'line-loopback']
+    selected += fact
+  endif
+endforeach
+selected += ('mcp3425' in selected or 'ssd1306' in features) ? ['i2c-bus'] : []
 selected += ['io', 'console']  # board signals and the console exist on every build
 selected += 'ota' in features and 'net' in features ? ['ota-net'] : []
 
@@ -193,6 +200,9 @@ build_config.set('BOOTLOADER', get_option('bootloader') ? 'true' : 'false')
 build_config.set('LOGGING', get_option('logging') ? 'true' : 'false')
 build_config.set('FEATURES',
   features.length() > 0 ? '"' + '", "'.join(features) + '"' : '')
+build_config.set('FIXTURE', fixture)
+build_config.set('FIXTURE_HAS',
+  fixture_has.length() > 0 ? '"' + '", "'.join(fixture_has) + '"' : '')
 configure_file(input: 'build-config.json.in', output: 'build-config.json',
   configuration: build_config)
 
@@ -217,6 +227,7 @@ io_outputs = custom_target('io-check',
   command: [python, files('../../tools/io_check.py'), 'check', '@INPUT0@',
     '--bindings', io_binding_dirs,
     '--set', 'board=' + board, '--set', 'features=' + ','.join(features),
+    fixture_io.length() > 0 ? ['--include', fixture_io[0]] : [],
     '--lock', '@INPUT1@', '--report', '@OUTPUT0@', '--dot', '@OUTPUT1@',
     '--mermaid', '@OUTPUT2@', '--cpp', '@OUTPUT3@', '--json', '@OUTPUT4@',
     '--namespace', 'app',

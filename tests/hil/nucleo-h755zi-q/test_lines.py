@@ -13,7 +13,7 @@ pytestmark = pytest.mark.hil
 
 
 def test_line_loopback(hil_config, request):
-    build_config.require(hil_config['build'], 'gpio-loopback', reason='PA8-PE11 resistor')
+    build_config.require_fixture(hil_config['build'], 'line-loopback', reason='PA8-PE11 resistor')
     board = request.getfixturevalue('board')
     board.query(board.uart, 'io tree', r'#\d+ id 8 wire0 daveos/line-loopback ready')
     board.query(board.uart, 'wire read', r'wire a=high b=high')  # pulled-up inputs

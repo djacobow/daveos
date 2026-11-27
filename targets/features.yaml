@@ -6,7 +6,9 @@
 #   requires_any: alternatives, each a list of features
 #   conflicts: features that cannot be selected together
 #   bootloader: needs -Dbootloader=true
-#   boards: limited to these boards (fixture hardware; moves to fixture files)
+#   boards: limited to these boards
+# Bench hardware (an attached ADC, expander, loopback wire) is not a feature:
+# it comes from the selected fixture (targets/fixtures/, -Dfixture=).
 schema: daveos-features/1
 default_host: []
 features:
@@ -20,12 +22,7 @@ features:
   # On STM32 the example mounts the SD card; host builds use file images.
   fatfs: {stm32_requires: {features: [sd]}}
   file-transfer: {stm32: true, requires: {features: [net, fatfs]}}
-  i2c-adc: {stm32: true, boards: [nucleo-h563zi]}
   ssd1306: {stm32: true}
-  # NCA9555 expander on I2C4 (PF14/PF15) of the H755 fixture; docs/design/io.md.
-  nca9555: {stm32: true, boards: [nucleo-h755zi-q]}
-  # PA8-PE11 resistor on the H755 fixture: io::gpio::Line loopback (`wire`).
-  gpio-loopback: {stm32: true, boards: [nucleo-h755zi-q]}
   # I2C1 as software I2C on PB8/PB9 (examples/stm32_console/bitbang.io.yaml).
   i2c-bitbang: {stm32: true}
   # Two-board remote bus (docs/spec/io.md "Remote bus").

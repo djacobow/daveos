@@ -44,6 +44,8 @@ def main(argv: list[str] | None = None) -> int:
                        help="directories whose headers hold bindings")
     check.add_argument("--set", dest="assignments", action="append", default=[],
                        metavar="NAME=VALUE", help="build variable, e.g. board=nucleo-h563zi")
+    check.add_argument("--include", dest="includes", type=Path, action="append", default=[],
+                       help="a further description to include (a fixture's IO)")
     check.add_argument("--lock", type=Path, help="io.lock with stable node IDs")
     check.add_argument("--update-lock", action="store_true",
                        help="assign IDs to new nodes and rewrite the lock")
@@ -87,7 +89,7 @@ def _list(args) -> int:
 def _check(args) -> int:
     interfaces = load_interfaces()
     bindings = discover(args.bindings, interfaces)
-    description = resolve(args.description, parse_assignments(args.assignments))
+    description = resolve(args.description, parse_assignments(args.assignments), args.includes)
     model = build(description, bindings, interfaces)
     for warning in model.warnings:
         print(warning, file=sys.stderr)

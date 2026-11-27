@@ -18,7 +18,7 @@ def test_button_and_leds(board):
 
 
 def test_probe_volts(hil_config, request):
-    build_config.require(hil_config['build'], 'i2c-adc', reason='MCP3425 on PB8/PB9')
+    build_config.require_fixture(hil_config['build'], 'mcp3425', reason='MCP3425 on PB8/PB9')
     board = request.getfixturevalue('board')
     board.query(board.uart, 'io signals', r'probe_V id 5 in quantity ')
     for _ in range(5):

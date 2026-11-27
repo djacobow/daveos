@@ -2,5 +2,7 @@
   "board": "@BOARD@",
   "bootloader": @BOOTLOADER@,
   "logging": @LOGGING@,
-  "features": [@FEATURES@]
+  "features": [@FEATURES@],
+  "fixture": "@FIXTURE@",
+  "fixture_has": [@FIXTURE_HAS@]
 }

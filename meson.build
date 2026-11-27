@@ -17,6 +17,9 @@ endif
 if get_option('bootloader')
   target_args += ['--bootloader']
 endif
+if get_option('fixture') != ''
+  target_args += ['--fixture', get_option('fixture')]
+endif
 target_run = run_command(python, meson.project_source_root() / 'tools/target.py', target_args,
   check: false)
 if target_run.returncode() != 0
@@ -32,6 +35,10 @@ foreach description : target['input']
 endforeach
 platform = target['platform'][0]
 features = target.get('feature', [])
+# The selected test fixture: its IO additions and the facts components key on.
+fixture = target.get('fixture', [''])[0]
+fixture_io = target.get('fixture_io', [])
+fixture_has = target.get('fixture_has', [])
 is_stm32 = platform in ['stm32h5', 'stm32h7']
 
 if is_stm32
@@ -55,7 +62,8 @@ endif
 if get_option('otp_programming') and 'otp-h563' not in features
   error('otp_programming requires the otp-h563 feature')
 endif
-message('Features: ' + (features.length() > 0 ? ', '.join(features) : 'none'))
+message('Features: ' + (features.length() > 0 ? ', '.join(features) : 'none')
+  + (fixture != '' ? '; fixture ' + fixture + ' (' + ', '.join(fixture_has) + ')' : ''))
 
 subdir('tools')
 subdir('lib')

@@ -17,7 +17,7 @@ pytestmark = pytest.mark.hil
 
 @pytest.fixture
 def adc_board(hil_config, request):
-    build_config.require(hil_config['build'], 'i2c-adc', reason='MCP3425 on PB8/PB9')
+    build_config.require_fixture(hil_config['build'], 'mcp3425', reason='MCP3425 on PB8/PB9')
     return request.getfixturevalue('board')
 
 

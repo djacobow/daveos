@@ -35,3 +35,17 @@ def require(build, *names, reason=''):
     missing = [name for name in names if name not in features(build)]
     if missing:
         pytest.skip(f'requires features {",".join(missing)}' + (f'; {reason}' if reason else ''))
+
+
+def fixture_has(build):
+    """Facts of the build's test fixture (-Dfixture, targets/fixtures/)."""
+    return set(load(build).get('fixture_has', []))
+
+
+def require_fixture(build, *facts, reason=''):
+    """Skip the calling test unless the build's fixture has every named fact."""
+    missing = [fact for fact in facts if fact not in fixture_has(build)]
+    if missing:
+        fixture = load(build).get('fixture') or 'none'
+        pytest.skip(f'requires a fixture with {",".join(missing)} (build fixture: {fixture})'
+                    + (f'; {reason}' if reason else ''))

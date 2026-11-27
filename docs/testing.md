@@ -222,16 +222,18 @@ them on a build without `stream-bridge`.
 ### IO devices and signals
 
 These tests run through the `io` runtime's commands
-([IO specification](spec/io.md)). Each needs its feature in the HIL build and
-its fixture wiring; a test whose feature the build lacks skips and names it.
+([IO specification](spec/io.md)). Each needs its bench: build with the board's
+fixture (`-Dfixture=bench-h563` or `bench-h755`, [targets](design/targets.md#test-fixtures)),
+whose facts `build-config.json` records. A test whose fact the build's
+fixture lacks skips and names it.
 Select them by file as for the bridge.
 
-| Test | Board, feature | Fixture | Checks |
+| Test | Board, fixture fact | Wiring | Checks |
 | --- | --- | --- | --- |
-| `nucleo-h563zi/test_signals.py`, `nucleo-h755zi-q/test_signals.py` | both, none extra (`i2c-adc` for the probe case) | User button B1 and LD1-LD3 | The button reads low; each LED written with `io write` reads back through its input register; `probe_V` (H563) gives fresh readings in range |
-| `nucleo-h563zi/test_i2c.py` | H563, `i2c-adc` | MCP3425 at 0x68 on PB8/PB9 | Three resets and scans of `i2c1` with 30 fresh `probe_V` readings; recovery of a deliberately interrupted read by `io reset` and by the runtime on its own |
-| `nucleo-h755zi-q/test_expander.py` | H755, `nca9555` | NCA9555 at 0x20 on I2C4 (PF14/PF15); P1.0 and P1.3 joined through 500 ohm | Scan and `io tree`; five `exp loopback 8 11` passes; single-step direction and level changes; lines released to inputs |
-| `nucleo-h755zi-q/test_lines.py` | H755, `gpio-loopback` | PA8 and PE11 joined through a resistor | Ten `wire loopback` passes on MCU `io::gpio::Line`s, then both lines read high as inputs |
+| `nucleo-h563zi/test_signals.py`, `nucleo-h755zi-q/test_signals.py` | both, none extra (fixture `bench-h563` for the probe case) | User button B1 and LD1-LD3 | The button reads low; each LED written with `io write` reads back through its input register; `probe_V` (H563) gives fresh readings in range |
+| `nucleo-h563zi/test_i2c.py` | H563, fixture with `mcp3425` | MCP3425 at 0x68 on PB8/PB9 | Three resets and scans of `i2c1` with 30 fresh `probe_V` readings; recovery of a deliberately interrupted read by `io reset` and by the runtime on its own |
+| `nucleo-h755zi-q/test_expander.py` | H755, fixture with `nca9555` | NCA9555 at 0x20 on I2C4 (PF14/PF15); P1.0 and P1.3 joined through 500 ohm | Scan and `io tree`; five `exp loopback 8 11` passes; single-step direction and level changes; lines released to inputs |
+| `nucleo-h755zi-q/test_lines.py` | H755, fixture with `line-loopback` | PA8 and PE11 joined through a resistor | Ten `wire loopback` passes on MCU `io::gpio::Line`s, then both lines read high as inputs |
 | `nucleo-h755zi-q/test_display.py` | H755, `ssd1306` | SSD1306 at 0x3c on I2C1 | Display commands and the bus counters in `io stats` (see [SSD1306](ssd1306.md)); the picture itself needs a person |
 
 `tests/hil/signal_cases.py` holds the button, LED and fresh-probe helpers both

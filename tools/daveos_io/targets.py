@@ -124,12 +124,22 @@ class Feature:
 
 
 @dataclass
+class Fixture:
+    name: str
+    board: str
+    io: Path | None          # IO description added to the build's, if any
+    has: list[str]           # facts HIL tests and components key on
+    location: Location
+
+
+@dataclass
 class Targets:
     families: dict[str, Family]
     chips: dict[str, Chip]
     boards: dict[str, Board]
     features: dict[str, Feature]      # in resolved order
     default_host: list[str]
+    fixtures: dict[str, Fixture] = field(default_factory=dict)
     inputs: list[Path] = field(default_factory=list)   # every description read
 
 
@@ -140,6 +150,7 @@ class Resolved:
     board: Board | None = None
     chip: Chip | None = None
     family: Family | None = None
+    fixture: Fixture | None = None
 
 
 # ----- small typed readers ---------------------------------------------------
@@ -308,6 +319,19 @@ def _board(path: Path) -> Board:
                  boolean(_need(root, "bootloader", "board")), root.location)
 
 
+def _fixture(path: Path) -> Fixture:
+    root = _document(path, "daveos-fixture/1", "fixture")
+    known_keys(root, ("schema", "fixture", "board", "io", "has"), "fixture")
+    io = None
+    if "io" in root:
+        io = path.parent / _text(root.get("io"))
+        if not io.is_file():
+            raise error(root.get("io").location, f"io '{_text(root.get('io'))}' does not exist")
+    has = [_name(item, "fixture fact") for item in sequence(_need(root, "has", "fixture")).items]
+    return Fixture(path.stem, _name(_need(root, "board", "fixture"), "board"), io, has,
+                   root.location)
+
+
 def _features(path: Path) -> tuple[dict[str, Feature], list[str]]:
     root = mapping(load_file(path, _display(path)), "features file")
     known_keys(root, ("schema", "default_host", "features"), "features file")
@@ -369,6 +393,14 @@ def load(root: Path = TARGETS) -> Targets:
     families = each("families", _family)
     chips = each("chips", _chip)
     boards = each("boards", _board)
+    fixtures = {}
+    for path in sorted((root / "fixtures").glob("*.yaml")):
+        if path.name.endswith(".io.yaml"):
+            continue  # a fixture's IO additions, read by the IO checker
+        try:
+            fixtures[path.stem] = _fixture(path)
+        except IoError as problem:
+            problems.extend(problem.diagnostics)
     failed = {path.stem for path in (root / "chips").glob("*.yaml")} - set(chips)
     try:
         features, default_host = _features(root / "features.yaml")
@@ -387,6 +419,10 @@ def load(root: Path = TARGETS) -> Targets:
             if features and name not in features:
                 problems.append(error(board.location, f"board '{board.name}' names unknown "
                                       f"feature '{name}'").diagnostics[0])
+    for fixture in fixtures.values():
+        if fixture.board not in boards:
+            problems.append(error(fixture.location, f"fixture '{fixture.name}' names unknown "
+                                  f"board '{fixture.board}'").diagnostics[0])
     for feature in features.values():
         for name in feature.boards or []:
             if name not in boards:
@@ -394,18 +430,18 @@ def load(root: Path = TARGETS) -> Targets:
                                       f"'{name}'").diagnostics[0])
     if problems:
         raise IoError(problems)
-    inputs = sorted(path for directory in ("families", "chips", "boards")
+    inputs = sorted(path for directory in ("families", "chips", "boards", "fixtures")
                     for path in (root / directory).glob("*.yaml")) + [root / "features.yaml"]
-    return Targets(families, chips, boards, features, default_host, inputs)
+    return Targets(families, chips, boards, features, default_host, fixtures, inputs)
 
 
 # ----- resolution ------------------------------------------------------------
 def resolve(targets: Targets, platform: str, board_name: str | None, requested: list[str],
-            bootloader: bool) -> Resolved:
+            bootloader: bool, fixture_name: str | None = None) -> Resolved:
     """Resolve a build request; raises IoError listing every problem."""
     problems: list[str] = []
     stm32 = platform == "stm32"
-    board = chip = family = None
+    board = chip = family = fixture = None
     if stm32:
         if board_name not in targets.boards:
             raise IoError([error(None, f"unknown board '{board_name}' (one of: "
@@ -418,6 +454,16 @@ def resolve(targets: Targets, platform: str, board_name: str | None, requested: 
                             "use -Dbootloader=false")
     elif platform not in ("host", "fake"):
         raise IoError([error(None, f"unknown platform '{platform}'").diagnostics[0]])
+    if fixture_name:
+        if fixture_name not in targets.fixtures:
+            problems.append(f"unknown fixture '{fixture_name}' (one of: "
+                            f"{', '.join(sorted(targets.fixtures))})")
+        else:
+            fixture = targets.fixtures[fixture_name]
+            if not stm32:
+                problems.append(f"fixture {fixture.name} needs an STM32 build")
+            elif fixture.board != board.name:
+                problems.append(f"fixture {fixture.name} is on {fixture.board}, not {board.name}")
     wanted: list[str] = []
     for name in requested:
         if name == "default":
@@ -455,7 +501,7 @@ def resolve(targets: Targets, platform: str, board_name: str | None, requested: 
             problems.append(f"Feature {name} requires -Dbootloader=true")
     if problems:
         raise IoError([error(None, problem).diagnostics[0] for problem in problems])
-    return Resolved(family.name if family else platform, features, board, chip, family)
+    return Resolved(family.name if family else platform, features, board, chip, family, fixture)
 
 
 def meson_lines(targets: Targets, resolved: Resolved) -> list[str]:
@@ -470,6 +516,11 @@ def meson_lines(targets: Targets, resolved: Resolved) -> list[str]:
         lines.append(f"float_abi {chip.cores['main'].float_abi()}")
         lines += [f"cmsis_define {chip.cmsis_define}", f"board_directory {board.directory}",
                   f"chip {chip.name}", f"programmer {resolved.family.programmer}"]
+    if resolved.fixture is not None:
+        lines.append(f"fixture {resolved.fixture.name}")
+        if resolved.fixture.io is not None:
+            lines.append(f"fixture_io {resolved.fixture.io}")
+        lines += [f"fixture_has {fact}" for fact in resolved.fixture.has]
     return lines
 
 

@@ -4,7 +4,8 @@
     target.py check                      check every description
     target.py list                       boards with their chip and family
     target.py meson --platform stm32 --board nucleo-h563zi --features default,ssd1306
-                    [--bootloader]       resolved values for meson.build
+                    [--bootloader] [--fixture bench-h563]
+                                         resolved values for meson.build
     target.py header --board nucleo-h563zi --output target.hpp
                                          the board's C++ facts
 """
@@ -28,6 +29,7 @@ def main(argv=None):
     meson.add_argument("--board")
     meson.add_argument("--features", default="")
     meson.add_argument("--bootloader", action="store_true")
+    meson.add_argument("--fixture", default="")
     generated = commands.add_parser("header")
     generated.add_argument("--board", required=True)
     generated.add_argument("--output", type=Path, required=True)
@@ -36,7 +38,8 @@ def main(argv=None):
         loaded = targets.load()
         if args.command == "check":
             print(f"{len(loaded.boards)} boards, {len(loaded.chips)} chips, "
-                  f"{len(loaded.families)} families, {len(loaded.features)} features: ok")
+                  f"{len(loaded.families)} families, {len(loaded.fixtures)} fixtures, "
+                  f"{len(loaded.features)} features: ok")
         elif args.command == "list":
             for board in loaded.boards.values():
                 chip = loaded.chips[board.chip]
@@ -51,7 +54,7 @@ def main(argv=None):
         else:
             requested = [name for name in args.features.split(",") if name]
             resolved = targets.resolve(loaded, args.platform, args.board, requested,
-                                       args.bootloader)
+                                       args.bootloader, args.fixture)
             print("\n".join(targets.meson_lines(loaded, resolved)))
     except IoError as problem:
         print(problem, file=sys.stderr)

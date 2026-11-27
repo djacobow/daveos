@@ -4,13 +4,9 @@ schema: daveos-io/1
 include: [../../platform/stm32/nucleo/$board/board.io.yaml]
 headers: [application.h]   # app::Event and app::Platform for generated code
 devices:
-  adc0: {compatible: microchip/mcp3425, bus: i2c1 @ 0x68, when: features has i2c-adc}
+  # Bench hardware (the MCP3425, NCA9555, loopback wire) comes from the
+  # selected test fixture (-Dfixture, targets/fixtures/*.io.yaml).
   oled: {compatible: solomon/ssd1306, bus: i2c1 @ 0x3c, when: features has ssd1306}
-  # H755 fixture: A2..A0 low; P1.0 and P1.3 joined through 500 ohm; INT unwired.
-  exp0: {compatible: nxp/nca9555, bus: i2c4 @ 0x20, when: features has nca9555}
-  # H755 fixture: PA8 and PE11 joined through a resistor (verified by register
-  # pokes: each drives the other low, high, low).
-  wire0: {compatible: daveos/line-loopback, a: mcu.PA8, b: mcu.PE11, when: features has gpio-loopback}
   # The console: commands and logs on every byte-stream port this build has
   # (each port is present with its feature: uart, usb, tcp).
   console: {compatible: daveos/console, port0: usart3, port1: usb, port2: tcp1000}
@@ -31,8 +27,6 @@ devices:
   radc: {compatible: microchip/mcp3425, bus: h563 @ 0x68, when: features has remote-bus and board == nucleo-h755zi-q}
   roled: {compatible: solomon/ssd1306, bus: h755 @ 0x3c, when: features has remote-bus and board == nucleo-h563zi}
 signals:
-  # MCP3425 input in volts (62.5 uV per code at gain 1); present with its ADC.
-  probe_V: {from: adc0.ch.0, unit: V, sample: {period: 200 ms}, when: features has i2c-adc}
   remote_V: {from: radc.ch.0, unit: V, sample: {period: 200 ms}, when: features has remote-bus and board == nucleo-h755zi-q}
   # The other board's LD3, with readback through its input register.
   remote_led: {to: h563.gpio.0, active: high, readback: true, sample: {period: 100 ms}, when: features has remote-bus and board == nucleo-h755zi-q}

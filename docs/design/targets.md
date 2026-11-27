@@ -1,11 +1,12 @@
 # Target configuration: CPUs, families, chips and boards
 
-**Status: phase 1 in progress.** Steps 1 to 3 are implemented: `targets/`
+**Status: phase 1 in progress.** Steps 1 to 4 are implemented: `targets/`
 holds family, chip and board descriptions and the feature requirements;
 `tools/target.py` (module `tools/daveos_io/targets.py`, in the IO checker's
 package) checks them and resolves each build for Meson; the chip files are
-the MCU bindings the IO checker reads; and the generated `target.hpp` gives
-board code its LEDs, button and names. The rest is still a proposal. It follows the
+the MCU bindings the IO checker reads; the generated `target.hpp` gives
+board code its LEDs, button and names; and test fixtures add bench hardware
+(`-Dfixture=`). The rest is still a proposal. It follows the
 NUCLEO-H503RB bring-up (commit `b3afc64`), which showed how much
 board knowledge is scattered, and plans for the NUCLEO-H533RE and the
 NUCLEO-G0B1RE. An H533 board is available, so phase 2 is tested on hardware.
@@ -142,18 +143,21 @@ from these files instead.
 Each feature states requirements on the target rather than listing boards:
 
 ```yaml
-# meson/features.yaml (replacing feature_rules in meson.build)
-net:      {requires: {peripherals: [ETH]}}
-sd-dma:   {requires: {features: [sd], family_capabilities: [spi_dma]}}
-health:   {requires: {peripherals: [IWDG], family_capabilities: [fault_capture]}}
-ota:      {requires: {bootloader: true}}
-i2c-adc:  {requires: {board_fixture: mcp3425}}
-nca9555:  {requires: {board_fixture: nca9555}}
+# targets/features.yaml (as built; it replaced feature_rules in meson.build)
+net:     {requires: {peripherals: [ETH]}}
+tcp:     {requires: {features: [net]}}
+health:  {stm32: true, requires: {peripherals: [IWDG]}}
+fatfs:   {stm32_requires: {features: [sd]}}
+ota:     {stm32: true, bootloader: true, requires_any: [[net], [fatfs]]}
+otp-emulator: {stm32: true, boards: [nucleo-h563zi], bootloader: true, conflicts: [otp-h563]}
 ```
 
-The tool evaluates them and reports, for example, `feature net needs ETH;
-stm32h533re has none` (DS14539 has no Ethernet MAC). Board fixtures such as the
-H563's MCP3425 stay explicit, as `fixtures:` in the board file.
+The tool evaluates them and reports, for example, `Feature net needs ETH;
+stm32h533re has none` (DS14539 has no Ethernet MAC). Bench hardware such as
+the H563's MCP3425 is not a feature at all: it comes from the selected
+[test fixture](#test-fixtures). Family capabilities (`spi_dma`,
+`fault_capture`) are not built yet; boards list what they cannot support yet
+with a reason instead.
 
 **Budgets.** The linker already rejects too little stack. Adding RAM and flash
 estimates before linking is phase 4: components and bindings declare their
@@ -244,47 +248,44 @@ products on one chip must not accept each other's packages.
 ## Test fixtures
 
 A HIL configuration builds on a board and adds what is actually connected to
-it. Today that knowledge is split three ways: Meson features that really mean
-"this bench has it" (`i2c-adc`, `nca9555`, `gpio-loopback`, with `boards:`
-lists), devices in the example's `app.io.yaml` (`adc0` at 0x68, `exp0` on
-I2C4, `wire0`), and local HIL TOML files (board, build directory, probe serial,
-serial device paths).
+it. Before fixtures, that knowledge was split three ways: Meson features that
+really meant "this bench has it" (`i2c-adc`, `nca9555`, `gpio-loopback`, with
+`boards:` lists), devices in the example's `app.io.yaml` (`adc0` at 0x68,
+`exp0` on I2C4, `wire0`), and local HIL TOML files (board, build directory,
+probe serial, serial device paths).
 
-A fixture description, committed under `targets/fixtures/`, names its board
-and adds an IO overlay for the attached hardware, plus facts the tests need:
+A fixture description, committed under `targets/fixtures/`, names its board,
+an optional IO file with the attached hardware, and the facts tests and
+components key on:
 
 ```yaml
 # targets/fixtures/bench-h755.yaml
 schema: daveos-fixture/1
 fixture: bench-h755
 board: nucleo-h755zi-q
-io:                                    # merged over the board's board.io.yaml
-  devices:
-    oled: {compatible: solomon/ssd1306, bus: i2c1 @ 0x3c}
-    i2c4: {compatible: st/stm32-i2c, instance: I2C4, scl: PF14, sda: PF15, rate: 80 kHz}
-    exp0: {compatible: nxp/nca9555, bus: i2c4 @ 0x20}
-    wire0: {compatible: daveos/line-loopback, a: mcu.PA8, b: mcu.PE11}
-wiring:
-  exp0: {loopback: [P1.0, P1.3], series: 500 ohm}
-connections: [ethernet, usb-device, sd-card]
-peers: {remote-bus: bench-h563}        # the two-board pair
+io: bench-h755.io.yaml        # an IO description: exp0 on I2C4, wire0 on PA8/PE11
+has: [ssd1306, nca9555, line-loopback, sd-card, ethernet]
 ```
 
-- **Builds** select a fixture (`-Dfixture=bench-h755`) or only a board. With a
-  fixture, its devices join the description and the components that use them
-  are selected; the `i2c-adc`, `nca9555` and `gpio-loopback` features and their
-  `boards:` lists disappear.
-- **HIL tests** require fixture facts (`requires: [exp0]`,
-  `connections: [sd-card]`) instead of build features, and skip with the
-  missing fact named.
+- **Builds** select a fixture (`-Dfixture=bench-h755`) or only a board. The
+  fixture must be on the selected board. Its IO file joins the description as
+  an extra include, after the board file and before the application's
+  devices; the example selects the modules for the facts that have one
+  (`nca9555`: the `exp` module, `line-loopback`: `wire`). The `i2c-adc`,
+  `nca9555` and `gpio-loopback` features are gone.
+- **HIL tests** require fixture facts (`build_config.require_fixture(build,
+  'nca9555')`, from `build-config.json`) and skip naming the missing fact.
+- **Not built yet**: wiring details (which expander lines are joined, through
+  what), peers for the two-board pair, and moving the SD card, display and
+  Ethernet tests from build features to fixture facts.
 - **What stays local**: which physical unit and which host paths. A small
   untracked file per bench maps the fixture to its probe serial, serial
-  devices, debugger ports and build directory, which is what today's HIL TOML
-  holds beyond the board.
+  devices, debugger ports and build directory; today the HIL TOML files hold
+  that, plus the board.
 
-The H503 bench (SSD1306 on I2C1 PB6/PB7) becomes the first fixture written
-this way. Today its board file places I2C1 on those pins for the display, and
-the display itself is the example's generic `oled` node.
+The H503 bench (`bench-h503`: an SSD1306 on I2C1 PB6/PB7) has no IO file: the
+display is the example's generic `oled` node, selected by the `ssd1306`
+feature, on the I2C1 pins the board file gives.
 
 ## Worked targets
 
@@ -312,7 +313,10 @@ the display itself is the example's generic `oled` node.
       board's own facts: names, LED count, LED and button pins; the I2C1 pins
       and USB output size are IO facts, already in each `board.io.yaml`, and
       move to generated IO code later).
-   4. Fixture files and `-Dfixture`; HIL tests require fixture facts.
+   4. Fixture files and `-Dfixture`; HIL tests require fixture facts (done
+      for the bench hardware: the MCP3425, NCA9555 and loopback wire; the
+      SD card, display and Ethernet are listed as facts but their tests still
+      key on build features).
    5. Boot layouts from the chip's flash geometry.
 2. **H533 by files alone.** Add the chip and board descriptions and the
    board directory; no shared Meson, C++ or test-table edits. Anything that

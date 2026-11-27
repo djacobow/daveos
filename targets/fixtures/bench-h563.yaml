@@ -1,0 +1,7 @@
+# The NUCLEO-H563ZI bench: an MCP3425 ADC on I2C1 and an SD card on SPI1.
+schema: daveos-fixture/1
+fixture: bench-h563
+board: nucleo-h563zi
+io: bench-h563.io.yaml        # devices and signals added to the build's description
+# Facts HIL tests and the example's components key on.
+has: [mcp3425, sd-card, ethernet]
