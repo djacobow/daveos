@@ -148,11 +148,18 @@ meson setup build/h563-storage --cross-file meson/stm32.ini \
   -Dexamples=true -Dfeatures=uart,usb,health,sd,sd-dma,fatfs
 ```
 
-`default` expands to `uart,usb,health` on STM32 and to nothing on host/fake, so
-`-Dfeatures=default,net,tcp` adds to it; `-Dfeatures=` selects nothing. Setup
-stops with a readable error for an unknown name, a missing requirement, an
-unsupported board, or a missing `-Dbootloader=true`, e.g. `Feature tcp requires
-net`. The table lives at the top of the root `meson.build`.
+`default` expands to the board's defaults (`uart,usb,health` on the H563 and
+H755, `usb` on the H503) and to nothing on host/fake, so
+`-Dfeatures=default,net,tcp` adds to it; `-Dfeatures=` selects nothing.
+
+Features are resolved by `tools/target.py` from the target descriptions in
+`targets/` ([target design](design/targets.md)): `targets/features.yaml` says
+what each feature needs (other features, a chip peripheral such as `ETH`, an
+STM32 build, a bootloader), and each board file gives its defaults and any
+feature it cannot support yet, with the reason. Setup stops listing every
+problem, e.g. `Feature tcp requires net` or `Feature net needs ETH;
+stm32h503rb has none`. `python3 tools/target.py list` shows the boards, and
+`tools/target.py check` checks every description.
 
 | Feature | Provides | Needs |
 | --- | --- | --- |

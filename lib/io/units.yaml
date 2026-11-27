@@ -69,3 +69,4 @@ units:
   # information
   bytes: {dimension: {information: 1}, aliases: [byte]}
   KiB: {of: bytes, scale: 1024}
+  MiB: {of: bytes, scale: 1048576}

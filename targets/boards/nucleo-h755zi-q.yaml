@@ -1,0 +1,17 @@
+# NUCLEO-H755ZI-Q (MB1363). The M7 runs the console; the M4 image sleeps.
+schema: daveos-board/1
+board: nucleo-h755zi-q
+chip: stm32h755zi
+directory: platform/stm32/nucleo/nucleo-h755zi-q
+io: platform/stm32/nucleo/nucleo-h755zi-q/board.io.yaml
+leds:
+  - {name: LD1, pin: PB0, active: high}
+  - {name: LD2, pin: PE1, active: high}
+  - {name: LD3, pin: PB14, active: high}
+button: {name: B1, pin: PC13, active: high}
+console:
+  vcp: {instance: USART3, tx: PD8, rx: PD9}
+  usb: {instance: USB2_OTG_FS}
+features:
+  default: [uart, usb, health]
+bootloader: true

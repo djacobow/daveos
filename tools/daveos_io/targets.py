@@ -1,0 +1,476 @@
+"""Target descriptions: chip families, chips, boards and build features.
+
+Descriptions live in targets/ (docs/design/targets.md) and use the IO layer's
+strict YAML subset and units:
+
+    targets/families/<family>.yaml   daveos-family/1
+    targets/chips/<chip>.yaml        daveos-chip/1
+    targets/boards/<board>.yaml      daveos-board/1
+    targets/features.yaml            daveos-features/1
+
+`load()` reads and cross-checks all of them; `resolve()` turns a build request
+(platform, board, requested features, bootloader) into the resolved feature
+list and the values Meson needs, or raises IoError with every problem.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from fractions import Fraction
+from pathlib import Path
+import re
+
+from .diagnostics import IoError, Location, error
+from .types import PropertySpec, boolean, check, known_keys, mapping, scalar, sequence
+from .units import Quantity
+from .yaml_strict import Mapping, Node, load_file
+
+ROOT = Path(__file__).resolve().parents[2]
+TARGETS = ROOT / "targets"
+_NAME = re.compile(r"[a-z][a-z0-9-]*$")
+_PIN = re.compile(r"P[A-Z]\d{1,2}$")
+_IDENT = re.compile(r"[A-Z][A-Z0-9_]*$")
+# GCC -mcpu and -mfpu spellings, by the names descriptions use.
+CPUS = ("cortex-m0plus", "cortex-m4", "cortex-m7", "cortex-m33")
+FPUS = ("none", "fpv4-sp-d16", "fpv5-sp-d16", "fpv5-d16")
+
+
+@dataclass
+class Family:
+    name: str
+    platform: str
+    vendor: str
+    programmer: str
+    location: Location
+
+
+@dataclass
+class Core:
+    cpu: str
+    fpu: str
+    max_clock: Quantity
+
+    def flags(self) -> list[str]:
+        """GCC flags selecting this core (-mcpu, and -mfpu when it has one)."""
+        flags = [f"-mcpu={self.cpu}"]
+        if self.fpu != "none":
+            flags.append(f"-mfpu={self.fpu}")
+        return flags
+
+    def float_abi(self) -> str:
+        return "soft" if self.fpu == "none" else "hard"
+
+
+@dataclass
+class Region:
+    name: str
+    base: int
+    size: int
+
+
+@dataclass
+class Flash:
+    base: int
+    size: int
+    banks: int
+    sector: int
+    program_unit: int
+
+
+@dataclass
+class Chip:
+    name: str
+    family: str
+    cores: dict[str, Core]
+    cmsis_define: str
+    flash: Flash
+    ram: list[Region]
+    peripherals: list[str]
+    location: Location
+
+
+@dataclass
+class Led:
+    name: str
+    pin: str
+    active_high: bool
+
+
+@dataclass
+class Board:
+    name: str
+    chip: str
+    directory: str
+    io: str
+    leds: list[Led]
+    button: Led
+    console: dict[str, dict[str, str]]
+    default_features: list[str]
+    unsupported: dict[str, str]
+    bootloader: bool
+    location: Location
+
+
+@dataclass
+class Feature:
+    name: str
+    stm32: bool = False
+    features: list[str] = field(default_factory=list)
+    peripherals: list[str] = field(default_factory=list)
+    stm32_features: list[str] = field(default_factory=list)
+    requires_any: list[list[str]] = field(default_factory=list)
+    conflicts: list[str] = field(default_factory=list)
+    bootloader: bool = False
+    boards: list[str] | None = None
+
+
+@dataclass
+class Targets:
+    families: dict[str, Family]
+    chips: dict[str, Chip]
+    boards: dict[str, Board]
+    features: dict[str, Feature]      # in resolved order
+    default_host: list[str]
+    inputs: list[Path] = field(default_factory=list)   # every description read
+
+
+@dataclass
+class Resolved:
+    platform: str                     # host, fake, or the chip family (stm32h5...)
+    features: list[str]
+    board: Board | None = None
+    chip: Chip | None = None
+    family: Family | None = None
+
+
+# ----- small typed readers ---------------------------------------------------
+def _need(node: Mapping, key: str, what: str) -> Node:
+    value = node.get(key)
+    if value is None:
+        raise error(node.location, f"{what} needs '{key}'")
+    return value
+
+
+def _text(node: Node) -> str:
+    return scalar(node).value
+
+
+def _name(node: Node, what: str) -> str:
+    text = _text(node)
+    if not _NAME.match(text):
+        raise error(node.location, f"invalid {what} '{text}' (lower case, digits and '-')")
+    return text
+
+
+def _typed(node: Node, kind: str):
+    return check(PropertySpec("value", kind, node.location), node, None)
+
+
+def _integer(node: Node) -> int:
+    text = _text(node)
+    try:
+        return int(text, 0)
+    except ValueError:
+        raise error(node.location, f"expected an integer, got '{text}'") from None
+
+
+def _bytes(node: Node) -> int:
+    value = _typed(node, "information")
+    if value.value.denominator != 1:
+        raise error(node.location, "expected a whole number of bytes")
+    return int(value.value)
+
+
+def _symbols(node: Node, pattern: re.Pattern, what: str) -> list[str]:
+    result = []
+    for item in sequence(node, f"list of {what}").items:
+        text = _text(item)
+        if not pattern.match(text):
+            raise error(item.location, f"invalid {what} '{text}'")
+        if text in result:
+            raise error(item.location, f"duplicate {what} '{text}'")
+        result.append(text)
+    return result
+
+
+def _display(path: Path) -> str:
+    try:
+        return str(path.relative_to(ROOT))
+    except ValueError:
+        return str(path)
+
+
+def _document(path: Path, schema: str, key: str) -> Mapping:
+    root = mapping(load_file(path, _display(path)), "description")
+    fmt = root.get("schema")
+    if fmt is None or _text(fmt) != schema:
+        raise error(root.location, f"needs 'schema: {schema}'")
+    name = _need(root, key, schema)
+    if _text(name) != path.stem:
+        raise error(name.location, f"{key} '{_text(name)}' must match the file name '{path.stem}'")
+    return root
+
+
+# ----- descriptions ----------------------------------------------------------
+def _family(path: Path) -> Family:
+    root = _document(path, "daveos-family/1", "family")
+    known_keys(root, ("schema", "family", "platform", "vendor", "programmer"), "family")
+    return Family(path.stem, _text(_need(root, "platform", "family")),
+                  _text(_need(root, "vendor", "family")),
+                  _text(_need(root, "programmer", "family")), root.location)
+
+
+def _core(node: Node) -> Core:
+    body = mapping(node, "core")
+    known_keys(body, ("cpu", "fpu", "max_clock"), "core")
+    cpu, fpu = _text(_need(body, "cpu", "core")), _text(_need(body, "fpu", "core"))
+    if cpu not in CPUS:
+        raise error(body.get("cpu").location, f"unknown cpu '{cpu}' (one of: {', '.join(CPUS)})")
+    if fpu not in FPUS:
+        raise error(body.get("fpu").location, f"unknown fpu '{fpu}' (one of: {', '.join(FPUS)})")
+    return Core(cpu, fpu, _typed(_need(body, "max_clock", "core"), "frequency"))
+
+
+def _chip(path: Path) -> Chip:
+    root = _document(path, "daveos-chip/1", "chip")
+    known_keys(root, ("schema", "chip", "family", "cores", "cmsis", "memory", "peripherals"),
+               "chip")
+    cores = {key.value: _core(value)
+             for key, value in mapping(_need(root, "cores", "chip"), "cores").entries}
+    if "main" not in cores:
+        raise error(root.get("cores").location, "cores needs 'main' (the application core)")
+    cmsis = mapping(_need(root, "cmsis", "chip"), "cmsis")
+    known_keys(cmsis, ("define",), "cmsis")
+    memory = mapping(_need(root, "memory", "chip"), "memory")
+    known_keys(memory, ("flash", "ram"), "memory")
+    flash_node = mapping(_need(memory, "flash", "memory"), "flash")
+    known_keys(flash_node, ("base", "size", "banks", "sector", "program_unit"), "flash")
+    flash = Flash(_integer(_need(flash_node, "base", "flash")),
+                  _bytes(_need(flash_node, "size", "flash")),
+                  _integer(_need(flash_node, "banks", "flash")),
+                  _bytes(_need(flash_node, "sector", "flash")),
+                  _bytes(_need(flash_node, "program_unit", "flash")))
+    if flash.banks not in (1, 2) or flash.size % (flash.banks * flash.sector):
+        raise error(flash_node.location, "flash size must be whole sectors in 1 or 2 banks")
+    ram = []
+    for item in sequence(_need(memory, "ram", "memory"), "list of RAM regions").items:
+        region = mapping(item, "RAM region")
+        known_keys(region, ("name", "base", "size"), "RAM region")
+        ram.append(Region(_text(_need(region, "name", "RAM region")),
+                          _integer(_need(region, "base", "RAM region")),
+                          _bytes(_need(region, "size", "RAM region"))))
+    return Chip(path.stem, _name(_need(root, "family", "chip"), "family"), cores,
+                _text(_need(cmsis, "define", "cmsis")), flash, ram,
+                _symbols(_need(root, "peripherals", "chip"), _IDENT, "peripheral"),
+                root.location)
+
+
+def _led(node: Node, what: str) -> Led:
+    body = mapping(node, what)
+    known_keys(body, ("name", "pin", "active"), what)
+    pin = _text(_need(body, "pin", what))
+    if not _PIN.match(pin):
+        raise error(body.get("pin").location, f"invalid pin '{pin}'")
+    active = _text(_need(body, "active", what))
+    if active not in ("high", "low"):
+        raise error(body.get("active").location, "active must be high or low")
+    return Led(_text(_need(body, "name", what)), pin, active == "high")
+
+
+def _board(path: Path) -> Board:
+    root = _document(path, "daveos-board/1", "board")
+    known_keys(root, ("schema", "board", "chip", "directory", "io", "leds", "button", "console",
+                      "features", "bootloader"), "board")
+    for key in ("directory", "io"):
+        relative = _text(_need(root, key, "board"))
+        if not (ROOT / relative).exists():
+            raise error(root.get(key).location, f"{key} '{relative}' does not exist")
+    console = {}
+    for key, value in mapping(root.get("console") or Mapping(root.location), "console").entries:
+        body = mapping(value, f"console port '{key.value}'")
+        known_keys(body, ("instance", "tx", "rx"), f"console port '{key.value}'")
+        console[key.value] = {name.value: _text(item) for name, item in body.entries}
+    features = mapping(_need(root, "features", "board"), "board features")
+    known_keys(features, ("default", "unsupported"), "board features")
+    default = [_name(item, "feature")
+               for item in sequence(_need(features, "default", "board features")).items]
+    unsupported = {key.value: _text(value) for key, value in
+                   mapping(features.get("unsupported") or Mapping(features.location),
+                           "unsupported features").entries}
+    return Board(path.stem, _name(_need(root, "chip", "board"), "chip"),
+                 _text(root.get("directory")), _text(root.get("io")),
+                 [_led(item, "LED") for item in sequence(_need(root, "leds", "board")).items],
+                 _led(_need(root, "button", "board"), "button"), console, default, unsupported,
+                 boolean(_need(root, "bootloader", "board")), root.location)
+
+
+def _features(path: Path) -> tuple[dict[str, Feature], list[str]]:
+    root = mapping(load_file(path, _display(path)), "features file")
+    known_keys(root, ("schema", "default_host", "features"), "features file")
+    if _text(_need(root, "schema", "features file")) != "daveos-features/1":
+        raise error(root.location, "needs 'schema: daveos-features/1'")
+
+    def names(node: Node | None) -> list[str]:
+        return [] if node is None else [_name(item, "feature") for item in sequence(node).items]
+
+    result: dict[str, Feature] = {}
+    for key, value in mapping(_need(root, "features", "features file"), "features").entries:
+        body = mapping(value, f"feature '{key.value}'")
+        known_keys(body, ("stm32", "requires", "stm32_requires", "requires_any", "conflicts",
+                          "bootloader", "boards"), f"feature '{key.value}'")
+        feature = Feature(_name(key, "feature"))
+        feature.stm32 = boolean(body.get("stm32")) if "stm32" in body else False
+        feature.bootloader = boolean(body.get("bootloader")) if "bootloader" in body else False
+        for field_name, target, allowed in (("requires", "features", ("features", "peripherals")),
+                                            ("stm32_requires", "stm32_features", ("features",))):
+            if field_name in body:
+                req = mapping(body.get(field_name), field_name)
+                known_keys(req, allowed, field_name)
+                if field_name == "requires":
+                    feature.features = names(req.get("features"))
+                    if "peripherals" in req:
+                        feature.peripherals = _symbols(req.get("peripherals"), _IDENT,
+                                                       "peripheral")
+                else:
+                    feature.stm32_features = names(req.get("features"))
+        if "requires_any" in body:
+            feature.requires_any = [names(item)
+                                    for item in sequence(body.get("requires_any")).items]
+        feature.conflicts = names(body.get("conflicts"))
+        if "boards" in body:
+            feature.boards = names(body.get("boards"))
+        result[feature.name] = feature
+    for feature in result.values():
+        for other in (feature.features + feature.stm32_features + feature.conflicts
+                      + [f for group in feature.requires_any for f in group]):
+            if other not in result:
+                raise error(root.location, f"feature '{feature.name}' names unknown feature "
+                            f"'{other}'")
+    return result, names(root.get("default_host"))
+
+
+def load(root: Path = TARGETS) -> Targets:
+    """Read and cross-check every description under `root`."""
+    problems: list = []
+
+    def each(directory: str, reader):
+        found = {}
+        for path in sorted((root / directory).glob("*.yaml")):
+            try:
+                found[path.stem] = reader(path)
+            except IoError as problem:
+                problems.extend(problem.diagnostics)
+        return found
+
+    families = each("families", _family)
+    chips = each("chips", _chip)
+    boards = each("boards", _board)
+    failed = {path.stem for path in (root / "chips").glob("*.yaml")} - set(chips)
+    try:
+        features, default_host = _features(root / "features.yaml")
+    except IoError as problem:
+        problems.extend(problem.diagnostics)
+        features, default_host = {}, []
+    for chip in chips.values():
+        if chip.family not in families:
+            problems.append(error(chip.location, f"chip '{chip.name}' names unknown family "
+                                  f"'{chip.family}'").diagnostics[0])
+    for board in boards.values():
+        if board.chip not in chips and board.chip not in failed:
+            problems.append(error(board.location, f"board '{board.name}' names unknown chip "
+                                  f"'{board.chip}'").diagnostics[0])
+        for name in board.default_features + list(board.unsupported):
+            if features and name not in features:
+                problems.append(error(board.location, f"board '{board.name}' names unknown "
+                                      f"feature '{name}'").diagnostics[0])
+    for feature in features.values():
+        for name in feature.boards or []:
+            if name not in boards:
+                problems.append(error(None, f"feature '{feature.name}' names unknown board "
+                                      f"'{name}'").diagnostics[0])
+    if problems:
+        raise IoError(problems)
+    inputs = sorted(path for directory in ("families", "chips", "boards")
+                    for path in (root / directory).glob("*.yaml")) + [root / "features.yaml"]
+    return Targets(families, chips, boards, features, default_host, inputs)
+
+
+# ----- resolution ------------------------------------------------------------
+def resolve(targets: Targets, platform: str, board_name: str | None, requested: list[str],
+            bootloader: bool) -> Resolved:
+    """Resolve a build request; raises IoError listing every problem."""
+    problems: list[str] = []
+    stm32 = platform == "stm32"
+    board = chip = family = None
+    if stm32:
+        if board_name not in targets.boards:
+            raise IoError([error(None, f"unknown board '{board_name}' (one of: "
+                                 f"{', '.join(sorted(targets.boards))})").diagnostics[0]])
+        board = targets.boards[board_name]
+        chip = targets.chips[board.chip]
+        family = targets.families[chip.family]
+        if bootloader and not board.bootloader:
+            problems.append(f"{board.name} has no bootloader or A/B layout yet; "
+                            "use -Dbootloader=false")
+    elif platform not in ("host", "fake"):
+        raise IoError([error(None, f"unknown platform '{platform}'").diagnostics[0]])
+    wanted: list[str] = []
+    for name in requested:
+        if name == "default":
+            wanted += board.default_features if board else targets.default_host
+        elif name not in targets.features:
+            problems.append(f"unknown feature '{name}'")
+        else:
+            wanted.append(name)
+    features = [name for name in targets.features if name in wanted]
+    for name in features:
+        rule = targets.features[name]
+        if rule.stm32 and not stm32:
+            problems.append(f"Feature {name} requires an STM32 build (-Dplatform=stm32)")
+        if board is not None:
+            if rule.boards is not None and board.name not in rule.boards:
+                problems.append(f"Feature {name} is not supported on {board.name} "
+                                f"(supported: {', '.join(rule.boards)})")
+            if name in board.unsupported:
+                problems.append(f"Feature {name} is not supported on {board.name}: "
+                                f"{board.unsupported[name]}")
+            for peripheral in rule.peripherals:
+                if peripheral not in chip.peripherals:
+                    problems.append(f"Feature {name} needs {peripheral}; {chip.name} has none")
+        for other in rule.features + (rule.stm32_features if stm32 else []):
+            if other not in features:
+                problems.append(f"Feature {name} requires {other}")
+        if rule.requires_any and not any(all(f in features for f in group)
+                                         for group in rule.requires_any):
+            options = " or ".join("+".join(group) for group in rule.requires_any)
+            problems.append(f"Feature {name} needs one of: {options}")
+        for other in rule.conflicts:
+            if other in features:
+                problems.append(f"Features {name} and {other} are mutually exclusive")
+        if rule.bootloader and not bootloader:
+            problems.append(f"Feature {name} requires -Dbootloader=true")
+    if problems:
+        raise IoError([error(None, problem).diagnostics[0] for problem in problems])
+    return Resolved(family.name if family else platform, features, board, chip, family)
+
+
+def meson_lines(targets: Targets, resolved: Resolved) -> list[str]:
+    """`key value` lines for meson.build; a key repeats for list values.
+    `input` lines name every description, so Meson reconfigures on edits."""
+    lines = [f"input {path}" for path in targets.inputs]
+    lines.append(f"platform {resolved.platform}")
+    lines += [f"feature {name}" for name in resolved.features]
+    if resolved.board is not None:
+        chip, board = resolved.chip, resolved.board
+        lines += [f"cpu_flag {flag}" for flag in chip.cores["main"].flags()]
+        lines.append(f"float_abi {chip.cores['main'].float_abi()}")
+        lines += [f"cmsis_define {chip.cmsis_define}", f"board_directory {board.directory}",
+                  f"chip {chip.name}", f"programmer {resolved.family.programmer}"]
+    return lines
+
+
+def flash_summary(chip: Chip) -> str:
+    """Human-readable flash geometry, for reports."""
+    kib = Fraction(chip.flash.size, 1024)
+    return (f"{kib} KiB in {chip.flash.banks} bank(s), {chip.flash.sector // 1024} KiB sectors, "
+            f"{chip.flash.program_unit}-byte program unit")
+

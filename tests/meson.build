@@ -40,6 +40,7 @@ if platform == 'host'
 endif
 subdir('programming')
 subdir('io_check')
+subdir('targets')
 subdir('collection')
 if 'net' in features
   subdir('network')

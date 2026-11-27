@@ -1,0 +1,164 @@
+"""Target descriptions: loading, cross-checks, feature resolution, Meson output."""
+from pathlib import Path
+import shutil
+import sys
+import textwrap
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools"))
+
+from daveos_io import targets  # noqa: E402
+from daveos_io.diagnostics import IoError  # noqa: E402
+
+WORK = ROOT / "build" / "targets_test"
+LOADED = targets.load()
+
+
+def resolve(platform, board, features, bootloader=False):
+    return targets.resolve(LOADED, platform, board, features, bootloader)
+
+
+def problems(platform, board, features, bootloader=False):
+    try:
+        resolve(platform, board, features, bootloader)
+    except IoError as problem:
+        return str(problem)
+    raise AssertionError("expected the request to be rejected")
+
+
+class Descriptions(unittest.TestCase):
+    def test_repository_descriptions(self):
+        self.assertEqual(sorted(LOADED.boards), ["nucleo-h503rb", "nucleo-h563zi",
+                                                 "nucleo-h755zi-q"])
+        self.assertEqual(sorted(LOADED.families), ["stm32h5", "stm32h7"])
+        h755 = LOADED.chips["stm32h755zi"]
+        self.assertEqual(h755.flash.sector, 128 * 1024)
+        self.assertEqual(h755.flash.program_unit, 32)
+        self.assertEqual([r.name for r in h755.ram], ["dtcm", "axi"])
+        self.assertEqual(LOADED.chips["stm32h503rb"].flash.size, 128 * 1024)
+
+    def test_feature_order_matches_the_build(self):
+        self.assertEqual(list(LOADED.features)[:5], ["uart", "usb", "net", "tcp", "health"])
+        self.assertEqual(list(LOADED.features)[9:11], ["i2c-adc", "ssd1306"])
+
+
+class Resolution(unittest.TestCase):
+    def test_board_defaults(self):
+        self.assertEqual(resolve("stm32", "nucleo-h563zi", ["default"]).features,
+                         ["uart", "usb", "health"])
+        self.assertEqual(resolve("stm32", "nucleo-h503rb", ["default"]).features, ["usb"])
+        self.assertEqual(resolve("host", None, ["default"]).features, [])
+
+    def test_resolved_order_ignores_request_order(self):
+        result = resolve("stm32", "nucleo-h563zi", ["ssd1306", "tcp", "net", "uart"])
+        self.assertEqual(result.features, ["uart", "net", "tcp", "ssd1306"])
+        self.assertEqual(result.platform, "stm32h5")
+
+    def test_host_builds(self):
+        self.assertEqual(resolve("host", None, ["net", "tcp", "fatfs"]).features,
+                         ["net", "tcp", "fatfs"])  # fatfs needs sd only on STM32
+        self.assertIn("requires an STM32 build", problems("host", None, ["uart"]))
+
+    def test_rules(self):
+        cases = [
+            (("stm32", "nucleo-h563zi", ["tcp"]), "Feature tcp requires net"),
+            (("stm32", "nucleo-h563zi", ["fatfs"]), "Feature fatfs requires sd"),
+            (("stm32", "nucleo-h755zi-q", ["i2c-adc"]), "not supported on nucleo-h755zi-q"),
+            (("stm32", "nucleo-h563zi", ["ota", "net"], True), None),
+            (("stm32", "nucleo-h563zi", ["ota"], True), "Feature ota needs one of: net or fatfs"),
+            (("stm32", "nucleo-h563zi", ["ota", "net"]), "requires -Dbootloader=true"),
+            (("stm32", "nucleo-h563zi", ["otp-emulator", "otp-h563"], True),
+             "otp-emulator and otp-h563 are mutually exclusive"),
+            (("stm32", "nucleo-h503rb", ["net"]), "Feature net needs ETH; stm32h503rb has none"),
+            (("stm32", "nucleo-h503rb", ["uart"]), "not supported on nucleo-h503rb: no UART"),
+            (("stm32", "nucleo-h503rb", ["usb"], True), "nucleo-h503rb has no bootloader"),
+            (("stm32", "nucleo-g0b1re", ["usb"]), "unknown board 'nucleo-g0b1re'"),
+        ]
+        for request, expected in cases:
+            with self.subTest(request=request):
+                if expected is None:
+                    resolve(*request)
+                else:
+                    self.assertIn(expected, problems(*request))
+
+    def test_every_problem_is_reported(self):
+        text = problems("stm32", "nucleo-h503rb", ["uart", "net"], True)
+        for part in ("no bootloader", "uart is not supported", "needs ETH"):
+            self.assertIn(part, text)
+
+
+class MesonOutput(unittest.TestCase):
+    def lines(self, board, features=("default",)):
+        resolved = resolve("stm32", board, list(features))
+        return [line for line in targets.meson_lines(LOADED, resolved)
+                if not line.startswith("input ")]
+
+    def test_h563(self):
+        self.assertEqual(self.lines("nucleo-h563zi"), [
+            "platform stm32h5", "feature uart", "feature usb", "feature health",
+            "cpu_flag -mcpu=cortex-m33", "cpu_flag -mfpu=fpv5-sp-d16", "float_abi hard",
+            "cmsis_define STM32H563xx", "board_directory platform/stm32/nucleo/nucleo-h563zi",
+            "chip stm32h563zi", "programmer stm32h5"])
+
+    def test_h755_and_h503(self):
+        self.assertIn("cpu_flag -mcpu=cortex-m7", self.lines("nucleo-h755zi-q"))
+        self.assertIn("cmsis_define STM32H503xx", self.lines("nucleo-h503rb"))
+
+    def test_inputs_name_every_description(self):
+        resolved = resolve("host", None, [])
+        inputs = [line for line in targets.meson_lines(LOADED, resolved)
+                  if line.startswith("input ")]
+        self.assertEqual(len(inputs), 2 + 3 + 3 + 1)
+
+
+class InvalidDescriptions(unittest.TestCase):
+    def tree(self, replace):
+        """A copy of targets/ with some files replaced ({'chips/x.yaml': text})."""
+        root = WORK / "tree"
+        shutil.rmtree(root, ignore_errors=True)
+        shutil.copytree(ROOT / "targets", root)
+        for name, text in replace.items():
+            path = root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            if text is None:
+                path.unlink()
+            else:
+                path.write_text(textwrap.dedent(text).lstrip("\n"))
+        return root
+
+    def failure(self, name, text):
+        with self.assertRaises(IoError) as raised:
+            targets.load(self.tree({name: text}))
+        return str(raised.exception)
+
+    def test_unknown_key(self):
+        text = (ROOT / "targets/families/stm32h5.yaml").read_text() + "colour: blue\n"
+        self.assertIn("unknown key 'colour'", self.failure("families/stm32h5.yaml", text))
+
+    def test_name_must_match_file(self):
+        text = (ROOT / "targets/families/stm32h5.yaml").read_text().replace(
+            "family: stm32h5", "family: stm32h6")
+        self.assertIn("must match the file name", self.failure("families/stm32h5.yaml", text))
+
+    def test_unknown_chip_and_missing_directory(self):
+        text = (ROOT / "targets/boards/nucleo-h503rb.yaml").read_text()
+        board = "boards/nucleo-h503rb.yaml"
+        self.assertIn("unknown chip 'stm32h504rb'", self.failure(
+            board, text.replace("chip: stm32h503rb", "chip: stm32h504rb")))
+        self.assertIn("does not exist", self.failure(
+            board, text.replace("nucleo/nucleo-h503rb\n", "nucleo/nowhere\n", 1)))
+
+    def test_unknown_cpu(self):
+        text = (ROOT / "targets/chips/stm32h503rb.yaml").read_text().replace(
+            "cortex-m33", "cortex-m55")
+        self.assertIn("unknown cpu 'cortex-m55'", self.failure("chips/stm32h503rb.yaml", text))
+
+    def test_flash_geometry(self):
+        text = (ROOT / "targets/chips/stm32h503rb.yaml").read_text().replace(
+            "sector: 8 KiB", "sector: 48 KiB")
+        self.assertIn("whole sectors", self.failure("chips/stm32h503rb.yaml", text))
+
+
+if __name__ == "__main__":
+    unittest.main()

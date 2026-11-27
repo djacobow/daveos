@@ -1,0 +1,40 @@
+# Build features (meson.options `features`), in resolved order, and what each
+# needs. tools/target.py resolves a request against these and the target.
+#   stm32: needs an STM32 build
+#   requires: {features: [...], peripherals: [...]} (peripherals: STM32 only)
+#   stm32_requires: {features: [...]} only on STM32 builds
+#   requires_any: alternatives, each a list of features
+#   conflicts: features that cannot be selected together
+#   bootloader: needs -Dbootloader=true
+#   boards: limited to these boards (fixture hardware; moves to fixture files)
+schema: daveos-features/1
+default_host: []
+features:
+  uart: {stm32: true}
+  usb: {stm32: true}
+  net: {requires: {peripherals: [ETH]}}
+  tcp: {requires: {features: [net]}}
+  health: {stm32: true, requires: {peripherals: [IWDG]}}
+  sd: {stm32: true}
+  sd-dma: {stm32: true, requires: {features: [sd]}}
+  # On STM32 the example mounts the SD card; host builds use file images.
+  fatfs: {stm32_requires: {features: [sd]}}
+  file-transfer: {stm32: true, requires: {features: [net, fatfs]}}
+  i2c-adc: {stm32: true, boards: [nucleo-h563zi]}
+  ssd1306: {stm32: true}
+  # NCA9555 expander on I2C4 (PF14/PF15) of the H755 fixture; docs/design/io.md.
+  nca9555: {stm32: true, boards: [nucleo-h755zi-q]}
+  # PA8-PE11 resistor on the H755 fixture: io::gpio::Line loopback (`wire`).
+  gpio-loopback: {stm32: true, boards: [nucleo-h755zi-q]}
+  # I2C1 as software I2C on PB8/PB9 (examples/stm32_console/bitbang.io.yaml).
+  i2c-bitbang: {stm32: true}
+  # Two-board remote bus (docs/spec/io.md "Remote bus").
+  remote-bus: {stm32: true, requires: {features: [net]}}
+  # TCP 2000 bridged to the USB CDC port (byte streams, docs/spec/io.md).
+  stream-bridge: {stm32: true, requires: {features: [net, usb]}}
+  ota:
+    stm32: true
+    bootloader: true
+    requires_any: [[net], [fatfs]]   # an upload source: TCP or an SD file
+  otp-emulator: {stm32: true, boards: [nucleo-h563zi], bootloader: true, conflicts: [otp-h563]}
+  otp-h563: {stm32: true, boards: [nucleo-h563zi], bootloader: true}

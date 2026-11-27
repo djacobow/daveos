@@ -1,0 +1,17 @@
+# NUCLEO-H563ZI (MB1404). Pins match the board's board.io.yaml and code.
+schema: daveos-board/1
+board: nucleo-h563zi
+chip: stm32h563zi
+directory: platform/stm32/nucleo/nucleo-h563zi   # CubeMX code, linker script, glue
+io: platform/stm32/nucleo/nucleo-h563zi/board.io.yaml
+leds:
+  - {name: LD1, pin: PB0, active: high}
+  - {name: LD2, pin: PF4, active: high}
+  - {name: LD3, pin: PG4, active: high}
+button: {name: B1, pin: PC13, active: high}
+console:
+  vcp: {instance: USART3, tx: PD8, rx: PD9}       # ST-LINK virtual COM port
+  usb: {instance: USB_DRD_FS}
+features:
+  default: [uart, usb, health]
+bootloader: true

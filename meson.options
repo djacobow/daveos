@@ -1,5 +1,5 @@
 option('platform', type: 'combo', choices: ['host', 'fake', 'stm32'], value: 'host')
-option('board', type: 'combo', choices: ['nucleo-h563zi', 'nucleo-h755zi-q', 'nucleo-h503rb'], value: 'nucleo-h563zi', description: 'Nucleo board for the STM32 console (ST board names)')
+option('board', type: 'string', value: 'nucleo-h563zi', description: 'Board for STM32 builds: a targets/boards/ file name (tools/target.py list)')
 option('tests', type: 'boolean', value: true)
 option('examples', type: 'boolean', value: true)
 option('stm32_support', type: 'boolean', value: false, description: 'Provide Nucleo board and console dependencies without building the example')

@@ -1,0 +1,14 @@
+# STM32H563ZI (LQFP144). Flash geometry as tools/boot_layout.py uses it.
+schema: daveos-chip/1
+chip: stm32h563zi
+family: stm32h5
+cores:
+  main: {cpu: cortex-m33, fpu: fpv5-sp-d16, max_clock: 250 MHz}
+cmsis: {define: STM32H563xx}
+memory:
+  flash: {base: 0x08000000, size: 2 MiB, banks: 2, sector: 8 KiB, program_unit: 16 bytes}
+  ram:
+    - {name: sram, base: 0x20000000, size: 640 KiB}
+peripherals: [I2C1, I2C2, I2C3, I2C4, SPI1, SPI2, SPI3, SPI4, SPI5, SPI6,
+              USART1, USART2, USART3, UART4, UART5, USART6, UART7, UART8, UART9, USART10,
+              USART11, UART12, LPUART1, USB_DRD_FS, ETH, IWDG, TIM2]

@@ -1,6 +1,9 @@
 # Target configuration: CPUs, families, chips and boards
 
-**Status: proposal.** Nothing here is implemented. It follows the
+**Status: phase 1 in progress.** Step 1 is implemented: `targets/` holds
+family, chip and board descriptions and the feature requirements, and
+`tools/target.py` (module `tools/daveos_io/targets.py`) checks them and
+resolves each build for Meson. The rest is still a proposal. It follows the
 NUCLEO-H503RB bring-up (commit `b3afc64`), which showed how much
 board knowledge is scattered, and plans for the NUCLEO-H533RE and the
 NUCLEO-G0B1RE. An H533 board is available, so phase 2 is tested on hardware.
@@ -298,6 +301,14 @@ the display itself is the example's generic `oled` node.
    it; feature rules become requirements; `target.hpp` replaces the board
    constants. Acceptance: identical `io.hpp` and the same image sizes for
    every current configuration, and all host, ARM and H563 HIL checks pass.
+   Done in steps, each with that check:
+   1. Family, chip and board files, `targets/features.yaml` and the tool;
+      Meson takes family, CPU flags, CMSIS define and resolved features from
+      it (done).
+   2. Chip files become the MCU bindings the IO checker reads.
+   3. `target.hpp` replaces the `board_config.h` constants.
+   4. Fixture files and `-Dfixture`; HIL tests require fixture facts.
+   5. Boot layouts from the chip's flash geometry.
 2. **H533 by files alone.** Add the chip and board descriptions and the
    board directory; no shared Meson, C++ or test-table edits. Anything that
    still needs one is a phase 1 gap. Bring it up on the attached board (USB
