@@ -2,14 +2,13 @@
 
 Status: **draft for review**, 2026-11-26. Nothing here is implemented yet.
 This document proposes `daveos::io`, a typed description language and a
-generated C++ composition layer. It replaces the job that `ioconfig` does in
-the Form g2 firmware (`~/form/g2/fw`) and builds on the existing
+generated C++ composition layer for board IO, built on the existing
 [SPI/I2C HAL](../spec/platforms.md#spi-and-i2c-hal).
 
 ## Contents
 
 - [Goals and non-goals](#goals-and-non-goals)
-- [Lessons from ioconfig](#lessons-from-ioconfig)
+- [Lessons from earlier IO configuration](#lessons-from-earlier-io-configuration)
 - [Architecture overview](#architecture-overview)
 - [The description language](#the-description-language)
 - [Bindings](#bindings)
@@ -55,8 +54,8 @@ the Form g2 firmware (`~/form/g2/fw`) and builds on the existing
    declarations, never behavior.
 5. **One machine-readable model for every tool.** Protobuf generation,
    schematic comparison, telemetry and signal tracing all read the same
-   versioned, elaborated JSON model. Today each ioconfig tool reverse-engineers
-   the generator's private dictionary instead.
+   versioned, elaborated JSON model, rather than each tool reverse-engineering
+   a generator's private data.
 
 ### Non-goals (initially)
 
@@ -76,17 +75,17 @@ the Form g2 firmware (`~/form/g2/fw`) and builds on the existing
 - Target/slave modes for SPI and I2C. They are out of scope, as in the HAL.
 - Preemptive or blocking access. Everything stays cooperative and async.
 
-## Lessons from ioconfig
+## Lessons from earlier IO configuration
 
-This section summarizes a survey of g2 `main` and the `dgj/FERN` branch.
-Paths are relative to `~/form/g2/fw`.
+This design draws on experience with an earlier YAML-driven IO configuration
+generator for embedded firmware.
 
 **What worked and must be kept:**
 
-- **Transport-blind chip drivers.** `zmu2/ioconfig/sam2.yaml` (NCA9555,
-  ADS7138s, HDC3020, LPS22, ND210s) is included *unchanged* by three targets.
-  In each, `i2c_bus_sam` is something different: an SC18IS604 SPI bridge, MCU
-  I2C1, or an AD3301 E2B node over 10BASE-T1S. Devices name only the bus.
+- **Transport-blind chip drivers.** One sensor-board description (an
+  expander, ADCs and environmental sensors) was reused unchanged on boards
+  where its bus was an SPI-to-I2C bridge, an MCU I2C controller, or a remote
+  node over single-pair Ethernet. Devices name only the bus.
 - **Two-stage scaling** (raw to pin volts, then pin volts to engineering
   units) with declarative conversion and filter names.
 - **Presence variants** that cascade through references.
@@ -96,21 +95,21 @@ Paths are relative to `~/form/g2/fw`.
 
 **What went wrong, and the design rule each problem implies:**
 
-| ioconfig problem | Design rule here |
+| Problem | Design rule here |
 | --- | --- |
-| Peripheral and signal namespaces are interleaved. Chip selects, mux lines and `nint` are `output_*`/`input_*` signals referenced by device configs, so init order has to be hand-phased (`generic_output.c:346-404`). | Devices consume *lines and channels*, never signals. Signals reference devices and nothing references signals. Init order is a topological sort of the device graph. |
-| The set of transports is closed. Each bridge kind is another field on `i2c_bus` (`handle`/`bridge`/`e2b_node`), with an "exactly one of" check, an `I2C_BUS_HAS_*` macro and an if-chain in `_dispatch`. | Interfaces are open: any binding may `provide: i2c`. Dispatch goes through the existing `hal::Device` operations table, with no transport enum. |
-| Only one bridge hop is in the graph. The E2B node implicitly uses whatever `eth.h` is linked, and the SC18IS604 names a raw `SPI_TypeDef`. | Every hop is a node. A bridge *consumes* an interface instance from the graph, so chains of any depth are explicit and checkable. |
-| "Bridged" means SC18IS604 specifically. Latency differences are handled with per-target defines (`ADS7138_DIRECT_TASK`, a 100 ms timeout floor in `e2b_node.c`). | Providers declare **capabilities and costs** (latency, maximum transfer, NACK fidelity, completion context). The checker and the sampling planner use them. |
-| Bridge quirks leak into the driver API (`i2c_link_write_idempotent`, `read_side_effect_free`). | Drivers state their *requirements* in the binding (for example "needs repeated START"). Bridges absorb their quirks internally or fail the build check. |
-| Bus readiness is implicit. E2B is handed out "untried" and the app re-runs `nca9555_gpio_init()` on the first tick. Bridge recovery uses a hard-coded step list (`spi2c_reinit.c`). | Every provider has an explicit readiness state with a generation counter. Consumers re-initialize when their parent's generation changes. Order comes from the graph. |
-| Field names inside `source_data`/`dest_data`/`args` and cross-references are unchecked. They are left to the C compiler or silently set to zero. Address and pin collisions are undetected. | Every property has a schema. Every reference is resolved and type-checked. Resource conflicts are build errors. |
-| `deep_merge` concatenates lists, has no delete, and drops source locations. `signal_graph` re-parses raw YAML text with regexes to get provenance. | Overlays use explicit operations. Every value carries its source location into the elaborated model. |
-| Raw C expressions sit in YAML strings (`m: (((1.7288f - 0.4f) / 2.048f))`). | A small, side-effect-free expression language with units is evaluated by the checker to constants. |
-| Signal enum order comes from a sort by type string, so adding a signal renumbers everything, including positional protobuf field numbers. | Stable identities: declaration order plus a committed ID lock file. The checker refuses silent renumbering. |
-| Generator and runtime hard-code per-driver knowledge (`missing_peripheral_field_value`, provenance field-name guesses, `analog_util.c` switches, Python sets of "digital" types). | All per-type knowledge lives in that type's binding, and tools read it from the model. |
-| Scalar reads return 0 on failure, and freshness is a separate call. A signal that has *never* been read successfully reports its age as time since boot, which looks like a real (old) reading. Staleness thresholds are baked into the description. | Reads return a `Sample`: the last attempt's status, plus an *optional* last good reading with its age. A never-read signal has no reading and so no age. Freshness policy (how old is too old) belongs to the caller. |
-| The E2B remote sampler (SMC) cannot coexist with request/response I2C. | Remote autonomous sampling is a separate *provided interface* (channels), mutually exclusive with `i2c` on the same node; see [bridges](#remote-autonomous-sampling). |
+| Peripheral and signal namespaces were interleaved. Chip selects, mux lines and interrupt lines were output/input signals referenced by device configs, so init order had to be phased by hand. | Devices consume *lines and channels*, never signals. Signals reference devices and nothing references signals. Init order is a topological sort of the device graph. |
+| The set of transports was closed. Each bridge kind was another field on the bus record, with an "exactly one of" check, a feature macro and an if-chain in dispatch. | Interfaces are open: any binding may `provide: i2c`. Dispatch goes through the existing `hal::Device` operations table, with no transport enum. |
+| Only one bridge hop was in the graph. A remote node implicitly used whatever network driver was linked, and a bridge named a raw peripheral register block. | Every hop is a node. A bridge *consumes* an interface instance from the graph, so chains of any depth are explicit and checkable. |
+| "Bridged" meant one bridge chip. Latency differences were handled with per-target defines and a fixed timeout floor for the slowest transport. | Providers declare **capabilities and costs** (latency, maximum transfer, NACK fidelity, completion context). The checker and the sampling planner use them. |
+| Bridge quirks leaked into the driver API (special idempotent-write and side-effect-free-read calls). | Drivers state their *requirements* in the binding (for example "needs repeated START"). Bridges absorb their quirks internally or fail the build check. |
+| Bus readiness was implicit. A remote bus was handed out untried and the application re-ran a device's init on the first tick; bridge recovery used a hard-coded step list. | Every provider has an explicit readiness state with a generation counter. Consumers re-initialize when their parent's generation changes. Order comes from the graph. |
+| Field names inside per-type data blocks and cross-references were unchecked, left to the C compiler or silently set to zero. Address and pin collisions went undetected. | Every property has a schema. Every reference is resolved and type-checked. Resource conflicts are build errors. |
+| Merging concatenated lists, had no delete, and dropped source locations; provenance tools re-parsed raw YAML text with regexes. | Overlays use explicit operations. Every value carries its source location into the elaborated model. |
+| Raw C expressions sat in YAML strings (`m: (((1.7288f - 0.4f) / 2.048f))`). | A small, side-effect-free expression language with units is evaluated by the checker to constants. |
+| Signal enum order came from a sort by type string, so adding a signal renumbered everything, including positional protobuf field numbers. | Stable identities: declaration order plus a committed ID lock file. The checker refuses silent renumbering. |
+| The generator and runtime hard-coded per-driver knowledge (special-cased fields, provenance field-name guesses, per-input-type switches, lists of "digital" types). | All per-type knowledge lives in that type's binding, and tools read it from the model. |
+| Scalar reads returned 0 on failure, and freshness was a separate call. A signal that had *never* been read successfully reported its age as time since boot, which looks like a real (old) reading. Staleness thresholds were baked into the description. | Reads return a `Sample`: the last attempt's status, plus an *optional* last good reading with its age. A never-read signal has no reading and so no age. Freshness policy (how old is too old) belongs to the caller. |
+| A remote autonomous sampler could not coexist with request/response I2C on the same node. | Remote autonomous sampling is a separate *provided interface* (channels), mutually exclusive with `i2c` on the same node; see [bridges](#remote-autonomous-sampling). |
 
 ## Architecture overview
 
@@ -154,8 +153,8 @@ and provides one `analog-in` channel. A signal consumes a channel and is a
 leaf.
 
 There is no special "bus" or "bridge" category. Both are ordinary
-consume/provide relationships. This one decision removes most of ioconfig's
-special cases.
+consume/provide relationships. This one decision removes most of the special
+cases listed above.
 
 ## The description language
 
@@ -250,8 +249,8 @@ check time is an error. Raw C is never pasted into output.
 
 ### Reusable subgraphs (components)
 
-Components replace ioconfig's include-and-redefine-the-bus trick with
-explicit parameters:
+Components replace an include-and-redefine-the-bus trick with explicit
+parameters:
 
 ```yaml
 # components/sam2.io.yaml
@@ -311,8 +310,8 @@ report "defined at X, modified at Y".
 
 ### Presence and variants
 
-ioconfig had three overlapping mechanisms: `disable`, board-version filters
-and runtime instance variants. They become one predicate, `when:`, over two
+Three overlapping mechanisms are common for this: a `disable` flag,
+board-version filters and runtime instance variants. They become one predicate, `when:`, over two
 kinds of variable:
 
 - **Build-time selectors** (`board_rev`, Meson `features`). A false predicate
@@ -524,8 +523,8 @@ previous one passed:
    - expander lines;
    - DMA streams and channels, and IRQ vectors.
 
-   Two signals on one output line is an error, which would have caught the
-   duplicate `PA9` LEDs in ioconfig.
+   Two signals on one output line is an error, which catches two LEDs
+   accidentally described on the same pin.
 
    **Optional consumed ports.** A binding may mark a consumed port
    `optional: true`.
@@ -541,7 +540,7 @@ previous one passed:
    SPI CS, the pins of a bit-banged I2C, a reset pulse with a timing
    requirement) cannot be connected to a provider whose lines are `deferred`
    (expander pins behind a bus). This is the formal version of "you can't put
-   a chip select on an I2C expander", which ioconfig could only discover at
+   a chip select on an I2C expander", which is otherwise discovered only at
    runtime.
 9. **Presence.** Effective predicates are computed. Every non-optional signal
    must be present under every variant combination. Overlays may not leave
@@ -776,8 +775,7 @@ transaction) without hiding that difference.
     `gpio::Line` implements the same request with its task-context
     `configure()`, writing the level before enabling the output driver.
   - After provider recovery, the provider re-applies the last **commanded**
-    state, not the default (fixing the ioconfig TODOs in `nca9555_gpio.c` and
-    `sc18is604_gpio.c`). It never chooses a "safe" value on its own; that is
+    state, not a default. It never chooses a "safe" value on its own; that is
     [application policy](#output-safety-is-application-policy).
 
   Every immediate line can also be used as a deferred pin through a trivial
@@ -788,9 +786,8 @@ transaction) without hiding that difference.
 - **`analog::In`** produces a raw code plus channel metadata: bits,
   signedness, full-scale voltage (from the binding and properties), and the
   sample timestamp and status. The provider's tick does the sampling; reads
-  return the latest sample. Conversion to volts uses the metadata, so the
-  three parallel `switch (input_type)` blocks in ioconfig's `analog_util.c`
-  have no equivalent here.
+  return the latest sample. Conversion to volts uses the metadata, so no
+  per-input-type switch statements are needed.
 - **`analog::Out`** accepts a code or a fraction of full scale, with deferred
   semantics like `gpio::Pin`.
 - **`quantity::In<Unit>`** is for sensors that report engineering units
@@ -1410,7 +1407,7 @@ never written since boot stays at the hardware reset state.
 
 ### Synthetic signals
 
-Firmware-produced values (ioconfig's synthetic store) are signals with
+Firmware-produced values (a synthetic store) are signals with
 `from: synthetic`. Application code writes them through an
 `io::SyntheticRef<T>`. Everything else treats them like hardware inputs:
 telemetry, age reporting and alerts.
@@ -1628,7 +1625,7 @@ location keys can be derived generically.
   cases.
 - **Signal injection for SIL** works at the signal layer by ID: inject raw,
   volts or converted values, with explicit source precedence. One documented
-  rule replaces ioconfig's two SIL semantics.
+  rule replaces two competing SIL semantics.
 - **Remote-bus loopback**: the host build can run `RemoteBusServer` against
   fake providers, and a second process uses `RemoteI2c`. This gives end-to-end
   tests of the remote protocol without hardware.
@@ -1783,10 +1780,10 @@ Recorded from review on 2026-11-26.
 | D1 | MCU resource modelling | **Pins and peripheral instances are claimed only, for conflict checking.** No pin-mux, AF or clock generation; that stays in board code. |
 | D2 | Signal representation | **Each signal has an exact native kind** (`level`, `bool`, `uint`, `int`, `enum`, `quantity`). Float is a *view*, present only for `quantity` signals and for integer signals with an explicit `scale:`. Untyped access uses a `std::variant` tagged union. |
 | D3 | Remote protocol security | **Out of scope.** Only placeholders: reserved frame flag and trailer, and a `net::Datagram` consumed port that a future secure transport node could provide. |
-| D4 | g2 compatibility | **None.** No porting of g2 targets and no ioconfig converter. The FERN lab setup is not used. Bridging is validated on the local H563 + H755 Ethernet fixture. |
+| D4 | Compatibility with earlier configuration | **None.** No converter from other description formats. Bridging is validated on the local H563 + H755 Ethernet fixture. |
 | D5 | Output safety | **Application state machines.** The signal layer has no `safe:` values. The device layer only re-applies the last commanded state after recovery. |
 | D6 | Binding location | **Next to each driver.** Each binding is a YAML block comment inside the header it describes (`lib/drivers/mcp3425.h` embeds `microchip/mcp3425`); MCU pin tables sit in each chip's `platform.h`. Only cross-cutting definitions (interface kinds, units, conversion signatures, schemas) live in `lib/io/`. The checker finds bindings through the selected Meson dependencies' directories, not a global search path; duplicate compatibles are an error. `io-check --list-bindings` prints the full set. |
-| D7 | Freshness | **Expose age, not staleness.** No `stale_after:` or `stale` status. `Sample` carries the last attempt's status and an `std::optional` last good reading with its age. A never-read signal has no reading and no age, fixing ioconfig's time-since-boot age. See [C++ API](#c-api). |
+| D7 | Freshness | **Expose age, not staleness.** No `stale_after:` or `stale` status. `Sample` carries the last attempt's status and an `std::optional` last good reading with its age. A never-read signal has no reading and no age. See [C++ API](#c-api). |
 | D8 | Signal direction | **One namespace, fixed direction.** Inputs and outputs share one declaration map, ID space and descriptor table. Direction (`in`, `out`, `inout`) is fixed and encoded in the handle type, so writing an input is a compile error. Only `inout` signals have a mutable mode, as a deferred, task-context request that cannot change the native kind. Configurable channels use exclusive groups of fixed-direction signals. Outputs may expose a `readback` view. See [Direction and mode](#direction-and-mode). |
 
 ## Open questions
