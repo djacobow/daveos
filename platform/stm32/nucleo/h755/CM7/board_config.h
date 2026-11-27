@@ -22,7 +22,14 @@ namespace board {
   // Start an asynchronous transfer from DMA-accessible, caller-owned storage.
   bool StartTransmit(const std::uint8_t* bytes, std::size_t size);
   std::uint32_t TimerClock();
-  // LED indices are zero-based and must be less than three.
+  // LEDs for `board led`; indices are zero-based and below kLedCount.
+  inline constexpr std::size_t kLedCount = 3;
+  // USB CDC output: two buffers of this size; matches the board.io.yaml
+  // `usb` node's tx_buffer (checked by the generated code).
+  inline constexpr std::size_t kUsbTxCapacity = 4096;
+  // I2C1 on PB8 SCL / PB9 SDA (Arduino header).
+  inline constexpr std::uint16_t kI2c1SclPin = GPIO_PIN_8;
+  inline constexpr std::uint16_t kI2c1SdaPin = GPIO_PIN_9;
   void SetLed(std::size_t index, bool on);
   void ToggleLed(std::size_t index);
   // Raw button level: true means high, without polarity interpretation.

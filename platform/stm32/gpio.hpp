@@ -27,16 +27,23 @@ namespace daveos::platform::stm32 {
         return GPIOC;
       } else if constexpr (Port == 'D') {
         return GPIOD;
+#if defined(GPIOE)
       } else if constexpr (Port == 'E') {
         return GPIOE;
+#endif
+#if defined(GPIOF)
       } else if constexpr (Port == 'F') {
         return GPIOF;
+#endif
+#if defined(GPIOG)
       } else if constexpr (Port == 'G') {
         return GPIOG;
+#endif
       } else if constexpr (Port == 'H') {
         return GPIOH;
       } else {
-        static_assert(Port >= 'A' && Port <= 'H', "unsupported GPIO port");
+        // Ports beyond A-H, and E-G on devices without them (the H503).
+        static_assert(Port == 'A', "unsupported GPIO port on this device");
         return nullptr;
       }
     }
@@ -50,12 +57,18 @@ namespace daveos::platform::stm32 {
         __HAL_RCC_GPIOC_CLK_ENABLE();
       } else if constexpr (Port == 'D') {
         __HAL_RCC_GPIOD_CLK_ENABLE();
+#if defined(GPIOE)
       } else if constexpr (Port == 'E') {
         __HAL_RCC_GPIOE_CLK_ENABLE();
+#endif
+#if defined(GPIOF)
       } else if constexpr (Port == 'F') {
         __HAL_RCC_GPIOF_CLK_ENABLE();
+#endif
+#if defined(GPIOG)
       } else if constexpr (Port == 'G') {
         __HAL_RCC_GPIOG_CLK_ENABLE();
+#endif
       } else if constexpr (Port == 'H') {
         __HAL_RCC_GPIOH_CLK_ENABLE();
       }

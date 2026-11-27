@@ -1,5 +1,5 @@
 option('platform', type: 'combo', choices: ['host', 'fake', 'stm32'], value: 'host')
-option('board', type: 'combo', choices: ['h563', 'h755'], value: 'h563', description: 'Nucleo board for the STM32 console')
+option('board', type: 'combo', choices: ['h563', 'h755', 'h503'], value: 'h563', description: 'Nucleo board for the STM32 console')
 option('tests', type: 'boolean', value: true)
 option('examples', type: 'boolean', value: true)
 option('stm32_support', type: 'boolean', value: false, description: 'Provide Nucleo board and console dependencies without building the example')

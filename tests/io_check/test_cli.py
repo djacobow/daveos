@@ -88,6 +88,28 @@ class ConsoleDescriptions(unittest.TestCase):
         for unused in ("i2c1", "spi1"):  # pruned, so their pins stay free
             self.assertEqual(model.description.removed[unused].reason, "optional and unused")
 
+    def test_h503_usb_console_and_display(self):
+        """NUCLEO-H503RB: SSD1306 on I2C1 PB6/PB7, USB as the only console port."""
+        interfaces = load_interfaces()
+        model = build(resolve(APP, {"board": "h503", "features": ["usb", "ssd1306"]}),
+                      discover(repository_dirs("stm32h5"), interfaces), interfaces)
+        self.assertEqual(model.order, ["mcu", "i2c1", "usb", "oled", "console"])
+        self.assertEqual(model.devices["mcu"].binding.compatible, "st/stm32h503rb")
+        pins = {claim.key[-1] for claim in model.devices["i2c1"].claims if claim.kind == "pin"}
+        self.assertEqual(pins, {"PB6", "PB7"})
+        connected = {port for port, c in model.devices["console"].connections.items()
+                     if c.provider is not None}
+        self.assertEqual(connected, {"port1"})
+        tx = model.devices["usb"].capabilities["stream"]["tx_buffer"]
+        self.assertEqual(format_quantity(tx), "1 KiB")
+        WORK.mkdir(parents=True, exist_ok=True)
+        output = WORK / "io_h503.hpp"
+        code, _, stderr = run("check", APP, "--bindings", *repository_dirs("stm32h5"),
+                              "--set", "board=h503", "--set", "features=usb,ssd1306",
+                              "--lock", LOCK, "--cpp", output)
+        self.assertEqual(code, 0, stderr)
+        self.assertIn("UsbStreamFor<1024>", output.read_text())
+
     def test_console_transports_claim_their_pins(self):
         """usart3 and usb are stream providers present with their console features."""
         interfaces = load_interfaces()

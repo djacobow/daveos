@@ -270,6 +270,17 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
 
 ## For STM32
 
+- [x] Bring up the NUCLEO-H503RB (`-Dboard=h503`): USB CDC console and the
+  SSD1306 on I2C1 PB6/PB7, checked by hand on hardware.
+- [ ] H503 follow-ups: an automated HIL suite; the USART3 ST-LINK console
+  (PA4/PA3 per the Cube examples, unverified); health/IWDG; a bootloader and
+  A/B layout for 128 KiB; verifying the `st/stm32h503rb` pin list against the
+  datasheet.
+- [ ] Design first-class target configuration (chip and board descriptions,
+  features as requirements on them, RAM/flash budgets) before adding more
+  boards such as the H533 or G0 parts; the H503 bring-up lists the places a
+  board currently touches.
+
 - [x] Add optional TCP file upload/download on port 1002, with a Python client,
   create-only rw uploads, ro/rw downloads, filesystem reservation, bounded
   chunks, size/CRC validation, timeout and partial-file cleanup. H563 HIL

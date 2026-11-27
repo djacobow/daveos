@@ -29,7 +29,9 @@ namespace daveos::platform::stm32 {
     static constexpr auto commands() {
       return std::array{
           DAVEOS_COMMAND(Board, Led, "led", "Set LED on/off or toggle",
-                         core::arg("led").range(1u, 3u), core::arg("action")),
+                         core::arg("led").range(
+                             1u, static_cast<unsigned>(board::kLedCount)),
+                         core::arg("action")),
           DAVEOS_COMMAND(Board, Button, "button", "Read button level"),
           DAVEOS_COMMAND(Board, Version, "version",
                          "Show application build identity"),

@@ -1,9 +1,11 @@
 #pragma once
 
-// NUCLEO-H563ZI and NUCLEO-H755ZI-Q I2C1 on the Arduino header: PB8 SCL /
-// PB9 SDA, AF4 open-drain, no internal pull-ups. Board-owned traits for
-// daveos::platform::stm32::I2cController (pin-mux and clocks stay in board
-// code, decision D1); named by IO descriptions through `headers:`.
+// Nucleo I2C1 on port B, AF4 open-drain, no internal pull-ups. The board's
+// board_config.h names the pins: PB8 SCL / PB9 SDA (Arduino header) on
+// NUCLEO-H563ZI and NUCLEO-H755ZI-Q, PB6 SCL / PB7 SDA on NUCLEO-H503RB.
+// Board-owned traits for daveos::platform::stm32::I2cController (pin-mux and
+// clocks stay in board code, decision D1); named by IO descriptions through
+// `headers:`.
 #include <cstdint>
 
 #include "i2c_board.h"
@@ -25,12 +27,14 @@ namespace board::io {
     // filter and rise time further reduce SCL below 91 kHz.
     static constexpr std::uint32_t kTiming = 0xf0421317;
     static constexpr std::uint32_t kRateHz = 80000;
-    static constexpr std::uint32_t kPins = GPIO_PIN_8 | GPIO_PIN_9;
+    static constexpr std::uint32_t kPins =
+        board::kI2c1SclPin | board::kI2c1SdaPin;
 
     static I2C_TypeDef* Peripheral() { return I2C1; }
 
     static RecoveryPins MakeRecoveryPins() {
-      return board::I2cRecoveryPins{{GPIOB, GPIO_PIN_8}, {GPIOB, GPIO_PIN_9}};
+      return board::I2cRecoveryPins{{GPIOB, board::kI2c1SclPin},
+                                    {GPIOB, board::kI2c1SdaPin}};
     }
 
     static daveos::hal::Status Prepare() {

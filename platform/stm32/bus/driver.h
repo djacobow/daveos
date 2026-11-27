@@ -100,9 +100,21 @@ namespace daveos::platform::stm32::detail {
     bool active_high = false;
 
     bool valid() const {
+      // Ports differ by device (the H503 has A-D and H only).
       const bool known = port == GPIOA || port == GPIOB || port == GPIOC ||
-                         port == GPIOD || port == GPIOE || port == GPIOF ||
-                         port == GPIOG || port == GPIOH || port == GPIOI
+                         port == GPIOD || port == GPIOH
+#if defined(GPIOE)
+                         || port == GPIOE
+#endif
+#if defined(GPIOF)
+                         || port == GPIOF
+#endif
+#if defined(GPIOG)
+                         || port == GPIOG
+#endif
+#if defined(GPIOI)
+                         || port == GPIOI
+#endif
 #if defined(GPIOJ)
                          || port == GPIOJ
 #endif
@@ -166,10 +178,13 @@ namespace daveos::platform::stm32::detail {
       invalid_device_.reset();
       const bool instance = (registers_ == SPI1 && irq_ == SPI1_IRQn) ||
                             (registers_ == SPI2 && irq_ == SPI2_IRQn) ||
-                            (registers_ == SPI3 && irq_ == SPI3_IRQn) ||
-                            (registers_ == SPI4 && irq_ == SPI4_IRQn) ||
+                            (registers_ == SPI3 && irq_ == SPI3_IRQn)
+#if defined(SPI4)
+                            || (registers_ == SPI4 && irq_ == SPI4_IRQn) ||
                             (registers_ == SPI5 && irq_ == SPI5_IRQn) ||
-                            (registers_ == SPI6 && irq_ == SPI6_IRQn);
+                            (registers_ == SPI6 && irq_ == SPI6_IRQn)
+#endif
+          ;
       if (!instance || !kernel_hz_ || !hardware_.prepare || !hardware_.reset ||
           devices.empty()) {
         return hal::Status::invalid_argument;
@@ -527,14 +542,20 @@ namespace daveos::platform::stm32::detail {
 
     hal::Status validate(std::span<const Config> devices) const {
       invalid_device_.reset();
-      const bool instance = (registers_ == I2C1 && event_irq_ == I2C1_EV_IRQn &&
-                             error_irq_ == I2C1_ER_IRQn) ||
-                            (registers_ == I2C2 && event_irq_ == I2C2_EV_IRQn &&
-                             error_irq_ == I2C2_ER_IRQn) ||
-                            (registers_ == I2C3 && event_irq_ == I2C3_EV_IRQn &&
-                             error_irq_ == I2C3_ER_IRQn) ||
-                            (registers_ == I2C4 && event_irq_ == I2C4_EV_IRQn &&
-                             error_irq_ == I2C4_ER_IRQn);
+      const bool instance =
+          (registers_ == I2C1 && event_irq_ == I2C1_EV_IRQn &&
+           error_irq_ == I2C1_ER_IRQn) ||
+          (registers_ == I2C2 && event_irq_ == I2C2_EV_IRQn &&
+           error_irq_ == I2C2_ER_IRQn)
+#if defined(I2C3)
+          || (registers_ == I2C3 && event_irq_ == I2C3_EV_IRQn &&
+              error_irq_ == I2C3_ER_IRQn)
+#endif
+#if defined(I2C4)
+          || (registers_ == I2C4 && event_irq_ == I2C4_EV_IRQn &&
+              error_irq_ == I2C4_ER_IRQn)
+#endif
+          ;
       if (!instance || !effective_hz_ || !hardware_.prepare ||
           !hardware_.reset || !hardware_.idle || devices.empty()) {
         return hal::Status::invalid_argument;

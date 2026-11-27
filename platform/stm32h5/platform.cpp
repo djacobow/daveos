@@ -1,6 +1,6 @@
 #include "platform/stm32h5/platform.h"
 
-#include "stm32h563xx.h"
+#include "platform/stm32h5/device.h"
 
 // Device definitions must precede the shared implementation.
 #include "../detail/stm32_tim2_impl.hpp"

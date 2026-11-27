@@ -1,6 +1,6 @@
 #include "crc32.h"
 
-#include "stm32h563xx.h"
+#include "platform/stm32h5/device.h"
 
 namespace daveos::platform::stm32h5 {
 

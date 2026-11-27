@@ -1,0 +1,19 @@
+# NUCLEO-H503RB resources used by DaveOS IO descriptions. Pins and timing
+# match platform/stm32/nucleo/h503 board code; board wrapper types keep the
+# TIMINGR and clock selection.
+schema: daveos-io/1
+# Buses are `optional`: present only while an application device uses them.
+# C++ traits for I2C1 (pins, clocks, TIMINGR) used by generated code.
+headers: [platform/stm32/nucleo/i2c1.hpp]
+devices:
+  mcu: {compatible: st/stm32h503rb}
+  # SSD1306 fixture: PB6 SCL / PB7 SDA (AF4), HSI 64 MHz, TIMINGR 0xf0421317.
+  i2c1: {compatible: st/stm32-i2c, instance: I2C1, scl: PB6, sda: PB7, rate: 80 kHz, recovery: true, optional: true}
+  # USB-C user port; PA11/PA12 are the dedicated USB_DRD_FS pins. 32 KiB of
+  # RAM: 1 KiB output buffers (board_config.h kUsbTxCapacity).
+  usb: {compatible: st/stm32-usb, instance: USB_DRD_FS, dm: PA11, dp: PA12, tx_buffer: 1 KiB, when: features has usb}
+signals:
+  # B1 USER (PC13): high while pressed. `board button` reads the same pin.
+  button: {from: mcu.PC13, sample: {period: 20 ms}}
+  # LD2 (PA5), lit when high, the only user LED; `board led 1` drives it.
+  led1: {to: mcu.PA5, active: high, readback: true, sample: {period: 100 ms}}

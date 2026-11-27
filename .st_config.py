@@ -13,6 +13,8 @@ EXCLUDE = (
     r"|/platform/stm32/nucleo/h755/CM[47]/Core/"
     r"|/platform/stm32/nucleo/h755/.*\.(?:cmake|ioc|ld)$"
     r"|/platform/stm32/nucleo/h563/(?:Core|Drivers|cmake)/"
+    r"|/platform/stm32/nucleo/h503/Core/"
+    r"|/platform/stm32/nucleo/h503/startup_stm32h503xx\.s$"
     r"|/platform/stm32/nucleo/h563/(?:CMakeLists\.txt|CMakePresets\.json|"
     r"startup_stm32h563xx\.s|STM32H563xx_(?:FLASH|RAM)\.ld|blinky_demo\.ioc)$"
 )
@@ -29,6 +31,7 @@ CONFIG = {
         "examples": ("examples", ["examples"]),
         "blink": ("STM32H563 console", ["platform", "stm32", "nucleo", "h563"]),
         "h755": ("STM32H755 console", ["platform", "stm32", "nucleo", "h755"]),
+        "h503": ("STM32H503 console", ["platform", "stm32", "nucleo", "h503"]),
         "stm32h7": ("STM32H7 adapter", ["platform", "stm32h7"]),
         "tests": ("tests", ["tests"]),
         "tools": ("tools", ["tools"]),

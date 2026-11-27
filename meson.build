@@ -11,7 +11,7 @@ if platform == 'stm32'
   add_languages('c', native: false)
   # Select one CPU/ABI consistently for all libraries and the application.
   # The H755's sleeping M4 overrides these flags on its own target.
-  if board == 'h563'
+  if board in ['h563', 'h503']
     platform = 'stm32h5'
     cpu_flags = ['-mcpu=cortex-m33', '-mfpu=fpv5-sp-d16']
   else
@@ -35,13 +35,15 @@ is_stm32 = platform in ['stm32h5', 'stm32h7']
 feature_order = ['uart', 'usb', 'net', 'tcp', 'health', 'sd', 'sd-dma', 'fatfs', 'file-transfer',
                  'i2c-adc', 'ssd1306', 'nca9555', 'gpio-loopback', 'i2c-bitbang', 'remote-bus', 'stream-bridge', 'ota',
                  'otp-emulator', 'otp-h563']
+# NUCLEO-H503RB (32 KiB RAM) supports usb and ssd1306 so far.
+full_boards = ['h563', 'h755']
 feature_rules = {
-  'uart': {'stm32': true},
+  'uart': {'stm32': true, 'boards': full_boards},
   'usb': {'stm32': true},
-  'net': {},
+  'net': {'boards': full_boards},
   'tcp': {'requires': ['net']},
-  'health': {'stm32': true},
-  'sd': {'stm32': true},
+  'health': {'stm32': true, 'boards': full_boards},
+  'sd': {'stm32': true, 'boards': full_boards},
   'sd-dma': {'stm32': true, 'requires': ['sd']},
   # On STM32 the example mounts the SD card; host builds use file images.
   'fatfs': {'requires': is_stm32 ? ['sd'] : []},
@@ -53,7 +55,7 @@ feature_rules = {
   # PA8-PE11 resistor on the H755 fixture: io::gpio::Line loopback (`wire`).
   'gpio-loopback': {'stm32': true, 'boards': ['h755']},
   # I2C1 as software I2C on PB8/PB9 (examples/stm32_console/bitbang.io.yaml).
-  'i2c-bitbang': {'stm32': true},
+  'i2c-bitbang': {'stm32': true, 'boards': full_boards},
   # Two-board remote bus (docs/spec/io.md "Remote bus"): each board serves its
   # I2C1 and LD3 over UDP and uses the other's; the H755 reads the H563's
   # MCP3425 and the H563 drives the H755's SSD1306.
@@ -68,7 +70,9 @@ feature_rules = {
 requested_features = []
 foreach name : get_option('features')
   if name == 'default'
-    requested_features += is_stm32 ? ['uart', 'usb', 'health'] : []
+    if is_stm32
+      requested_features += board == 'h503' ? ['usb'] : ['uart', 'usb', 'health']
+    endif
   else
     requested_features += name
   endif
@@ -117,6 +121,9 @@ subdir('platform')
 if get_option('bootloader')
   if platform not in ['stm32h5', 'stm32h7'] or not get_option('examples')
     error('Bootloader requires STM32 and examples=true')
+  endif
+  if board == 'h503'
+    error('The H503 has no bootloader or A/B layout yet; use -Dbootloader=false')
   endif
   subdir('apps/bootloader' / board)
 endif

@@ -104,6 +104,14 @@ The portable API contract is in the
 | SSD1306 and automatic status display | Adapter and ADC/display composition build; no attached-display hardware qualification | ACK scan and page writes tested; static text visually confirmed. Automatic startup, 1 Hz updates and manual pause/resume tested by HIL; full live-view appearance remains unconfirmed. See [display record](../ssd1306.md). |
 | Real OTP and bank-B emulator | Implemented; emulator HIL, one authorized real write/lock, then read-only hardware checks | Not implemented; do not assume H563 OTP geometry or register semantics. |
 
+**NUCLEO-H503RB** (Cortex-M33, 128 KiB flash, 32 KiB RAM) shares the H5
+platform. Its USB CDC console, board commands, I2C1 (PB6/PB7) scan and the
+SSD1306 status display and text were checked by hand on hardware (the panel
+visually confirmed). It has no UART console, networking, SD, health, OTP or
+bootloader support and no automated HIL suite yet. The read-only area at
+0x08FFF000 must be non-cacheable here too: the USB serial number reads the
+unique ID, which bus-faults through the instruction cache.
+
 The [2026-09-23 HIL record](../hil-review-2026-09-23.md) records the latest
 instance-naming/integration checks and their exact scope.
 

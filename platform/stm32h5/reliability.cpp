@@ -3,7 +3,7 @@
 #include <cstring>
 
 #include "flash_read.h"
-#include "stm32h563xx.h"
+#include "platform/stm32h5/device.h"
 #include "util/wire.h"
 
 namespace daveos::platform::stm32h5 {
@@ -19,9 +19,13 @@ namespace daveos::platform::stm32h5 {
     constexpr std::uint32_t kEarlyWarningTicks = 64;
     constexpr std::uint32_t kWatchdogUpdateFlags =
         IWDG_SR_PVU | IWDG_SR_RVU | IWDG_SR_WVU | IWDG_SR_EWU;
-    constexpr std::uint32_t kErrors =
-        FLASH_SR_WRPERR | FLASH_SR_PGSERR | FLASH_SR_STRBERR | FLASH_SR_INCERR |
-        FLASH_SR_OBKERR | FLASH_SR_OBKWERR | FLASH_SR_OPTCHANGEERR;
+    // The H503 has no option-byte keys, so no OBK error flags.
+    constexpr std::uint32_t kErrors = FLASH_SR_WRPERR | FLASH_SR_PGSERR |
+                                      FLASH_SR_STRBERR | FLASH_SR_INCERR |
+#if defined(FLASH_SR_OBKERR)
+                                      FLASH_SR_OBKERR | FLASH_SR_OBKWERR |
+#endif
+                                      FLASH_SR_OPTCHANGEERR;
     constexpr std::uint32_t kBusy =
         FLASH_SR_BSY | FLASH_SR_WBNE | FLASH_SR_DBNE;
     // Interrupt bridge for the one CPU's currently executing validation read.

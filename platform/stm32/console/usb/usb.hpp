@@ -8,7 +8,8 @@
 compatible: st/stm32-usb
 description: STM32 USB full-speed device (DRD or OTG core) running CDC-ACM.
 driver:
-  type: daveos::platform::stm32::UsbStream
+  # UsbStreamFor checks tx_buffer against the board's kUsbTxCapacity.
+  type: daveos::platform::stm32::UsbStreamFor<$tx_buffer>
   header: platform/stm32/console/usb/usb.hpp
   init: "{platform}"
 properties:
@@ -16,10 +17,11 @@ properties:
   dm: {type: pin, required: true}
   dp: {type: pin, required: true}
   vbus: {type: pin, description: VBUS sense input; absent when the core needs none.}
+  tx_buffer: {type: information, default: 4096 bytes, min: 1024 bytes, description: Output buffered while the host is slow; must equal the board's kUsbTxCapacity.}
 provides:
   stream:
     interface: stream
-    capabilities: {rx_buffer: 512 bytes, tx_buffer: 4096 bytes, max_write: 768 bytes, sessions: connections, echo: true}
+    capabilities: {rx_buffer: 512 bytes, tx_buffer: $tx_buffer, max_write: 768 bytes, sessions: connections, echo: true}
 */
 // clang-format on
 
@@ -79,12 +81,24 @@ namespace daveos::platform::stm32 {
     Platform& platform_;
     io::stream::Ring<512> rx_;
     Driver driver_;
-    std::array<std::uint8_t, 8192> storage_{};
-    console::BufferedOutput<Platform, Driver, 4096> output_;
+    std::array<std::uint8_t, 2 * board::kUsbTxCapacity> storage_{};
+    console::BufferedOutput<Platform, Driver, board::kUsbTxCapacity> output_;
     std::atomic<bool> reset_{false};
     std::atomic<std::uint32_t> rx_bytes_{0};
     std::uint32_t session_ = 0, counter_ = 0;
     bool active_ = false, attempted_ = false;
   };
+
+  // The generated type for a `st/stm32-usb` node: the description's
+  // tx_buffer must equal the board's buffer size.
+  template <std::size_t TxBuffer>
+  struct UsbStreamSized {
+    static_assert(TxBuffer == board::kUsbTxCapacity,
+                  "board.io.yaml usb tx_buffer must equal kUsbTxCapacity");
+    using type = UsbStream;
+  };
+
+  template <std::size_t TxBuffer>
+  using UsbStreamFor = typename UsbStreamSized<TxBuffer>::type;
 
 }  // namespace daveos::platform::stm32

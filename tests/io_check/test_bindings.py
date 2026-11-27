@@ -335,7 +335,7 @@ class RepositoryBindings(unittest.TestCase):
                                          "daveos/remote-bus-server", "daveos/stream-bridge",
                                          "microchip/mcp3425", "microchip/mcp4728", "nxp/nca9555", "solomon/ssd1306",
                                          "st/stm32-i2c", "st/stm32-spi", "st/stm32-usart",
-                                         "st/stm32-usb", "st/stm32h563zi",
+                                         "st/stm32-usb", "st/stm32h503rb", "st/stm32h563zi",
                                          "st/stm32h755zi"])
         self.assertEqual(len(found["st/stm32h563zi"].pins), 114)
         self.assertIn("PB8", found["st/stm32h755zi"].provides["gpio"].names)

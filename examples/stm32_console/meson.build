@@ -81,7 +81,7 @@ components = {
   },
   'health': {
     'deps': ['util_dep'],
-    'sources': board == 'h563' ? ['../../platform/stm32h5/iwdg_handler.S'] : [],
+    'sources': board in ['h563', 'h503'] ? ['../../platform/stm32h5/iwdg_handler.S'] : [],
     'include': ['platform/stm32/console/health.hpp', 'util/version_stamp.h'],
     'members': ['stm32::Health<Event> health{platform, daveos::build::kApplicationVersion};'],
     'modules': ['health'],
@@ -200,7 +200,7 @@ configure_file(input: 'build-config.json.in', output: 'build-config.json',
 # fails the build; io.hpp holds gen::Io. Outputs sit beside the firmware;
 # io.svg needs Graphviz.
 fs = import('fs')
-io_chip = {'h563': 'stm32h5', 'h755': 'stm32h7'}[board]
+io_chip = {'h563': 'stm32h5', 'h503': 'stm32h5', 'h755': 'stm32h7'}[board]
 # Binding directories: one list (lib/io/bindings.txt) plus the MCU's own.
 io_binding_dirs = [meson.project_source_root() / 'platform' / io_chip]
 foreach line : fs.read(meson.project_source_root() / 'lib/io/bindings.txt').strip().split('\n')

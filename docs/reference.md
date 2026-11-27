@@ -243,8 +243,8 @@ STM32 adapter library is also built, even with examples disabled.
 Neither static library is a firmware image.
 The shared `meson/stm32.ini` cross file selects the ARM toolchain and
 `platform=stm32`. Meson selects CPU and hard-float flags from `board`: `h563`
-(the default, Cortex-M33/FPv5 single precision) or `h755` (Cortex-M7/FPv5
-double precision). The H755 sleeping M4 has its own Cortex-M4/FPv4 flags.
+(the default, Cortex-M33/FPv5 single precision), `h503` (the same core) or
+`h755` (Cortex-M7/FPv5 double precision). The H755 sleeping M4 has its own Cortex-M4/FPv4 flags.
 Board selection applies to the platform libraries as well as the application.
 
 To also build the DaveOS board console firmware:
@@ -276,6 +276,19 @@ target. Use `-Dboard=h755` with the same cross file for the other board.
 Separate build directories are convenient, but `meson configure build/arm
 -Dboard=h755` followed by a rebuild also switches the board (initialize its
 vendor submodules first).
+
+The NUCLEO-H503RB (`-Dboard=h503`, `platform/stm32/nucleo/h503/`) has 128 KiB
+of flash and 32 KiB of RAM. It supports the `usb` (its default) and `ssd1306`
+features only, without a bootloader: the console is the USB-C port, and the
+SSD1306 is on I2C1, PB6 SCL / PB7 SDA, at 0x3c. Its one user LED is
+`board led 1`. USB output buffers are 1 KiB (`kUsbTxCapacity`, matched by the
+`usb` node's `tx_buffer` in its `board.io.yaml`).
+
+```sh
+meson setup build/h503 --cross-file meson/stm32.ini -Dboard=h503 \
+  -Dexamples=true -Dfeatures=usb,ssd1306 -Dprobe_serial=<ST-LINK-serial>
+meson compile -C build/h503 flash-openocd
+```
 Both boards run the same console commands: `help`,
 `board led <1|2|3> <on|off|toggle>`, `board button`, `board stats`,
 `board timer <microseconds>`, `board version`, and `board reset`.

@@ -9,6 +9,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 GENERATED = ("third_party",
              "platform/stm32/nucleo/h563/Core", "platform/stm32/nucleo/h563/Drivers",
+             "platform/stm32/nucleo/h503/Core",
              "platform/stm32/nucleo/h755/CM7/Core",
              "platform/stm32/nucleo/h755/CM4/Core",
              "platform/stm32/nucleo/h755/Common",

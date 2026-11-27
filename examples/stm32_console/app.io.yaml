@@ -40,3 +40,6 @@ signals:
 overlays:
   - replace: {node: console, with: {compatible: daveos/console, port0: usart3, port2: tcp1000}}
     when: features has stream-bridge
+  # NUCLEO-H503RB: USB is the only console port so far.
+  - replace: {node: console, with: {compatible: daveos/console, port1: usb}}
+    when: board == h503

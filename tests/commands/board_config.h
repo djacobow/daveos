@@ -9,7 +9,8 @@ namespace board {
 
   using Platform = daveos::platform::fake::Platform;
   inline constexpr const char* kName = "test board";
-  inline std::array<bool, 3> leds{};
+  inline constexpr std::size_t kLedCount = 3;
+  inline std::array<bool, kLedCount> leds{};
   inline std::size_t writes = 0;
 
   inline void ToggleLed(std::size_t index) {

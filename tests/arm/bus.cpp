@@ -1,4 +1,4 @@
-#if defined(STM32H563xx)
+#if defined(STM32H563xx) || defined(STM32H503xx)
 #include "platform/stm32h5/bus.h"
 namespace target = daveos::platform::stm32h5;
 #else
