@@ -306,8 +306,9 @@ Bus commands come from the `io` runtime ([IO specification](spec/io.md)).
   and report a named outcome for each. Active client leases cause `busy`.
   The runtime also resets a faulted bus automatically, with a doubling
   backoff (`auto_reset`).
-- `adc sample`: start one 16-bit, gain-1 conversion and log signed raw code and
-  integer microvolts. No scheduler task blocks while waiting.
+- `io read probe_V`: the MCP3425's latest 16-bit, gain-1 conversion in volts,
+  with its age; the `probe_V` signal samples it every 200 ms through the io
+  runtime (see [signals](spec/io.md#signals)). No scheduler task blocks.
 - `io stats`: read/write/transaction/error counters for every IO node that
   keeps them, labelled by node path. Values above `UINT32_MAX` display as
   `4294967295+`; counters retain their full 64-bit values.

@@ -2,7 +2,27 @@
 schema: daveos-io/1
 headers: [io_types.hpp]
 devices:
-  mcu: {compatible: test/mcu}
+  mcu: {compatible: test/fake-mcu}
   bus: {compatible: test/fake-i2c, instance: I2C1, rate: 400 kHz}
   adc0: {compatible: microchip/mcp3425, bus: bus @ 0x68}
   oled: {compatible: solomon/ssd1306, bus: bus @ 0x3c}
+  sensor: {compatible: test/fake-adc, bus: bus @ 0x48}
+signals:
+  button: {from: mcu.PA0, mode: pull_up, sample: {period: 10 ms}}
+  lamp: {to: mcu.PA1, active: low, readback: true, sample: {period: 20 ms}}
+  probe: {at: mcu.PA2, modes: [in, out], initial: in, sample: {period: 10 ms}}
+  supply_V:
+    from: sensor.ch.0
+    unit: V
+    convert: [{scale: {factor: 2}}]
+    range: [0 V, 6 V]
+    sample: {period: 10 ms}
+  board_temp:
+    from: sensor.ch.1
+    unit: degC
+    convert:
+      - divider: {r_top: 10 kohm, r_bottom: unknown, v_ref: 3.3 V}
+      - ntc_beta: {r0: 10 kohm, t0: 25 degC, beta: 3950 K}
+    filter: {ewma: {alpha: 1/4}}
+    sample: {period: 100 ms}
+  adc_code: {from: adc0.ch.0, sample: {period: 100 ms}}

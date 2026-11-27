@@ -25,6 +25,7 @@ from dataclasses import dataclass, field
 from fractions import Fraction
 import re
 
+from . import signals
 from .bindings import Binding, Consumed, Interface, Provided
 from .diagnostics import Diagnostic, IoError, Location, Note, error
 from .expr import evaluate
@@ -105,6 +106,9 @@ class Model:
     devices: dict[str, Device]                     # declaration order
     order: list[str]                               # init order, provider-first
     roots: list[str]
+    signals: dict = field(default_factory=dict)     # path -> signals.Signal
+    domains: dict = field(default_factory=dict)     # bus path -> sampled signals
+    warnings: list[Diagnostic] = field(default_factory=list)
 
     def edges(self) -> list[tuple[str, str, str]]:
         """(consumer, provider, label) for every dependency, including pins."""
@@ -177,6 +181,8 @@ def build(description: Description, bindings: dict[str, Binding],
             if connection is not None:
                 device.connections[name] = connection
     stage.finish()
+    signals.attach(model, stage)
+    stage.finish()
     _prune(model)
     stage.run(_pins, model)
     stage.finish()
@@ -187,6 +193,7 @@ def build(description: Description, bindings: dict[str, Binding],
     stage.finish()
     _resources(model, stage)
     stage.finish()
+    signals.check(model, stage)
     return model
 
 
@@ -518,6 +525,7 @@ def _prune(model: Model) -> None:
                     used.add(connection.provider.node)
             for claim in device.claims:
                 used.add(claim.key[1])
+        used |= {signal.channel.node for signal in model.signals.values()}
         unused = [path for path, device in model.devices.items()
                   if device.node.optional and path not in used]
         if not unused:
@@ -675,6 +683,14 @@ def _resources(model: Model, stage: _Stage) -> None:
             key = claim.key if claim.kind != "pin" else ("line",) + claim.key[1:]
             per_line.setdefault(key, []).append((f"{device.path}.{claim.what}", claim.location,
                                                  False, "exclusive"))
+    # Signals: inputs read shared (when every reader says so), outputs own the line.
+    for signal in model.signals.values():
+        key = signal.channel.line_key()
+        if key is not None:
+            reading = signal.direction == "in"
+            per_line.setdefault(("line",) + key, []).append(
+                (f"signal {signal.path}", signal.location, reading and signal.shared,
+                 "shared_read" if reading else "exclusive"))
     for (node, port), users in per_port.items():
         provided = model.devices[node].binding.provides[port]
         interface = model.interfaces[provided.interface]

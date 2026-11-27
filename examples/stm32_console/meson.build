@@ -30,11 +30,9 @@ components = {
     'sources': ['irqs/i2c.cpp'],
     'include': ['i2c_probe.hpp'],
   },
-  'i2c-adc': {
-    'include': ['adc_probe.hpp'],
-    'members': ['AdcProbe adc{platform, io.i2c1, I2cBus::device<gen::kAdc0Bus>(io.i2c1)};'],
-    'modules': ['adc'],
-  },
+  # The MCP3425 is a gen::Io member read through the probe_V signal (`io read
+  # probe_V`); the feature only selects it in the description.
+  'i2c-adc': {},
   'ssd1306': {
     'include': ['display.hpp', 'debug_display.hpp'],
     'deps': ['util_dep'],
@@ -129,8 +127,7 @@ component_order = ['io', 'i2c-bus', 'i2c-adc', 'ssd1306', 'nca9555', 'gpio-loopb
                    'otp-h563', 'ota', 'net', 'ota-net', 'file-transfer', 'tcp', 'uart', 'usb']
 selected = features + (get_option('bootloader') ? ['boot'] : [])
 selected += ('i2c-adc' in features or 'ssd1306' in features) ? ['i2c-bus'] : []
-selected += ('i2c-adc' in features or 'ssd1306' in features or 'nca9555' in features
-             or 'gpio-loopback' in features) ? ['io'] : []
+selected += ['io']  # board signals (button, LEDs) exist on every build
 selected += 'ota' in features and 'net' in features ? ['ota-net'] : []
 
 component_includes = []
@@ -199,7 +196,7 @@ io_chip = {'h563': 'stm32h5', 'h755': 'stm32h7'}[board]
 io_description = 'i2c-bitbang' in features ? 'bitbang.io.yaml' : 'app.io.yaml'
 io_outputs = custom_target('io-check',
   input: [io_description, 'io.lock'],
-  output: ['io_report.txt', 'io.dot', 'io.mmd', 'io.hpp'],
+  output: ['io_report.txt', 'io.dot', 'io.mmd', 'io.hpp', 'io.json'],
   depfile: 'io.d',
   command: [python, files('../../tools/io_check.py'), 'check', '@INPUT0@',
     '--bindings', meson.project_source_root() / 'platform/stm32/bus',
@@ -209,7 +206,8 @@ io_outputs = custom_target('io-check',
     meson.project_source_root() / 'platform/stm32/console/usb',
     '--set', 'board=' + board, '--set', 'features=' + ','.join(features),
     '--lock', '@INPUT1@', '--report', '@OUTPUT0@', '--dot', '@OUTPUT1@',
-    '--mermaid', '@OUTPUT2@', '--cpp', '@OUTPUT3@', '--namespace', 'app',
+    '--mermaid', '@OUTPUT2@', '--cpp', '@OUTPUT3@', '--json', '@OUTPUT4@',
+    '--namespace', 'app',
     '--depfile', '@DEPFILE@'],
   build_by_default: true)
 graphviz = find_program('dot', required: false)

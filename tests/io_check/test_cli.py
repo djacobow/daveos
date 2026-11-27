@@ -13,6 +13,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 from daveos_io.bindings import discover, load_interfaces  # noqa: E402
 from daveos_io.cli import main  # noqa: E402
 from daveos_io.diagnostics import IoError  # noqa: E402
+from daveos_io.elaborated import loads  # noqa: E402
 from daveos_io.model import build  # noqa: E402
 from daveos_io.resolve import resolve  # noqa: E402
 from daveos_io.units import format_quantity  # noqa: E402
@@ -139,7 +140,8 @@ class CommandLine(unittest.TestCase):
         return run("check", description, "--bindings", *bindings_for("h563"),
                    "--set", "board=h563", "--set", "features=i2c-adc", "--lock", LOCK,
                    "--report", WORK / "io_report.txt", "--dot", WORK / "io.dot",
-                   "--mermaid", WORK / "io.mmd", "--depfile", WORK / "io.d", *extra)
+                   "--mermaid", WORK / "io.mmd", "--json", WORK / "io.json",
+                   "--depfile", WORK / "io.d", *extra)
 
     def test_outputs_and_provenance(self):
         code, _, stderr = self.outputs()
@@ -149,10 +151,17 @@ class CommandLine(unittest.TestCase):
         self.assertEqual(header, sorted(header))
         self.assertEqual(header, [
             "examples/stm32_console/app.io.yaml", "examples/stm32_console/io.lock",
-            "lib/drivers/mcp3425.h", "lib/io/interfaces.yaml", "lib/io/units.yaml",
+            "lib/drivers/mcp3425.h", "lib/io/conversions.yaml", "lib/io/interfaces.yaml",
+            "lib/io/units.yaml",
             "platform/stm32/bus/driver.h", "platform/stm32/nucleo/h563/board.io.yaml",
             "platform/stm32h5/platform.h"])
         self.assertIn("adc0.bus -> i2c1.i2c  [address=0x68]", report)
+        self.assertIn("probe_V  id 5     adc0.ch.0  in, quantity, V, every 200 ms", report)
+        self.assertIn("i2c1: 3.3% of bus time", report)
+        model_json = loads((WORK / "io.json").read_text())
+        self.assertEqual([s.path for s in model_json.signals],
+                         ["button", "led1", "led2", "led3", "probe_V"])
+        self.assertEqual(model_json.signal("led1").id, 2)
         self.assertIn("oled: when: features has ssd1306 is false", report)
         for name, prefix in (("io.dot", "//"), ("io.mmd", "%%")):
             self.assertTrue((WORK / name).read_text().startswith(

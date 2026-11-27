@@ -12,7 +12,7 @@ changes, and link to it rather than duplicating requirements.
 | [Utilities and services](services.md) | Reusable networking, console plumbing, CRC/version utilities, boot/update policy, watchdog health checks, and OTP storage/modules. |
 | [Platforms](platforms.md) | Injected platform contract, host/fake adapters, file-backed hardware models, and build/programming conventions. |
 | [STM32 integration](stm32.md) | H563/H755 board support, console integration, H563/H755 boot/OTA, H563 OTP hardware, and qualification boundaries. |
-| [IO descriptions](io.md) | Board IO description language, bindings, checks, stable identities, and checker outputs. |
+| [IO descriptions](io.md) | Board IO description language, bindings, checks, stable identities, checker outputs, generated providers and the signal layer. |
 
 This document defines platform contracts and host/fake implementations.
 Board-specific composition and hardware qualification live in the
@@ -900,9 +900,10 @@ MCP3425 at seven-bit address 0x68. Its portable reader borrows a HAL device,
 performs nonblocking 16-bit gain-1 one-shot conversions, checks configuration
 readback, and preserves transfer-buffer ownership on timeout. The fixture also
 uses the `io` runtime's `io scan` (a serialized 16-column by 8-row address map
-per I2C bus) and `io stats` (named counters), and a separate `adc` module whose
-`adc sample` requests a conversion. The ADC holds an I2C lease across the
-conversion so diagnostics cannot interrupt its transaction sequence.
+per I2C bus) and `io stats` (named counters). The MCP3425 is a generated `io`
+member whose channel the `probe_V` signal samples every 200 ms (`io read
+probe_V`). Its transfers are single transactions, so it holds no lease; a
+transfer rejected as busy during a scan is retried by the signal layer.
 `Controller::probe(address, callback, timeout)` copies the target address
 without mutating any registered device, and records only controller counters.
 A standalone I2C `probe` action sends the write address followed by STOP, with no payload; only ACK and

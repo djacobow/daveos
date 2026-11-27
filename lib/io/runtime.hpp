@@ -17,6 +17,7 @@
 #include "hal/i2c/action.hpp"
 #include "hal/status.h"
 #include "hal/transaction.hpp"
+#include "io/signal.hpp"
 
 namespace daveos::io {
 
@@ -77,7 +78,10 @@ namespace daveos::io {
   //   another client's in-flight transfer is retried on later ticks. A provider
   //   that is faulted after init (for example a held-low bus) gets one deferred
   //   startup reset.
-  // Lifetime: borrows the table and nodes; both outlive the module.
+  // Signals: when the generated aggregate has signals, the runtime calls
+  //   their init() after every node initialized and ticks them after the
+  //   nodes each 1 ms; `io signals|read|write|mode` reach them by path.
+  // Lifetime: borrows the table, nodes and signals; all outlive the module.
   template <typename Event, typename Platform, typename... Nodes>
   class Runtime
       : public core::Module<Runtime<Event, Platform, Nodes...>, Event> {
@@ -101,10 +105,16 @@ namespace daveos::io {
    public:
     Runtime(const char* name, std::span<const NodeInfo> table,
             std::span<const Edge> edges, Platform& platform, Nodes&... nodes)
+        : Runtime(name, table, edges, platform, nullptr, nodes...) {}
+
+    Runtime(const char* name, std::span<const NodeInfo> table,
+            std::span<const Edge> edges, Platform& platform,
+            Signals<Platform>* signals, Nodes&... nodes)
         : Base(name),
           table_(table),
           edges_(edges),
           platform_(platform),
+          signals_(signals),
           nodes_(&nodes...) {
       for (const auto& row : table_) {
         if (row.member < kCount) {
@@ -126,12 +136,26 @@ namespace daveos::io {
               Runtime, Tree, "tree",
               "List IO nodes in init order with identity and health"),
           DAVEOS_COMMAND(Runtime, Stats, "stats",
-                         "Show transfer counters for IO nodes that keep them"),
+                         "Show transfer counters and achieved sample rates"),
           DAVEOS_COMMAND(Runtime, Scan, "scan",
                          "Map ACK addresses on one or all I2C buses",
                          core::arg("bus")),
           DAVEOS_COMMAND(Runtime, Reset, "reset",
-                         "Recover one or all I2C buses", core::arg("bus"))};
+                         "Recover one or all I2C buses", core::arg("bus")),
+          DAVEOS_COMMAND(Runtime, List, "signals",
+                         "List signals with direction, kind and last value"),
+          DAVEOS_COMMAND(Runtime, Read, "read",
+                         "Show a signal's last reading, age and status",
+                         core::arg("signal")),
+          DAVEOS_COMMAND(Runtime, Write, "write",
+                         "Write an output signal (level: low/high, bool: "
+                         "true/false)",
+                         core::arg("signal"), core::arg("value")),
+          DAVEOS_COMMAND(Runtime, ModeCommand, "mode",
+                         "Show or set an inout signal's mode (out needs a "
+                         "value)",
+                         core::arg("signal"), core::arg("mode"),
+                         core::arg("value"))};
     }
 
     core::Status init(core::InitStage stage) {
@@ -165,6 +189,9 @@ namespace daveos::io {
         });
       }
       if (!failure_) {
+        if (signals_) {
+          signals_->init();
+        }
         // Startup recovery is the policy's first case: a provider faulted
         // at init is reset from the first task tick, never during init.
         return core::Status::ok;
@@ -237,6 +264,27 @@ namespace daveos::io {
       if (!any) {
         I_("no IO node keeps transfer counters");
       }
+      for (std::size_t index = 0; signals_ && index < signals_->size();
+           ++index) {
+        const auto& info = signals_->info(index);
+        const auto& state = signals_->state(index);
+        if (info.period_us == 0 || info.direction != Direction::in) {
+          continue;
+        }
+        // Achieved rate over the samples so far, against the declared one,
+        // in tenths of a hertz (no floating-point printf).
+        const core::Time span = state.captured_at - state.first_sample;
+        [[maybe_unused]] const std::uint64_t achieved =
+            state.samples > 1 && span ? (state.samples - 1) * 10000000ull / span
+                                      : 0;
+        [[maybe_unused]] const std::uint64_t declared =
+            10000000ull / info.period_us;
+        I_("%s: %" PRIu32 ".%" PRIu32 "/s of %" PRIu32 ".%" PRIu32
+           "/s declared, samples=%" PRIu32 " failures=%" PRIu32,
+           info.path, Display(achieved / 10), Display(achieved % 10),
+           Display(declared / 10), Display(declared % 10), state.samples,
+           state.failures);
+      }
       return core::Status::ok;
     }
 
@@ -268,8 +316,112 @@ namespace daveos::io {
           });
         }
         Readiness(now);
+        if (signals_) {
+          signals_->tick(now);
+        }
       }
       tools_.tick(*this);
+    }
+
+    // ----- signal console -----------------------------------------------
+    core::Status List() {
+      if (!signals_ || signals_->size() == 0) {
+        I_("no signals");
+        return core::Status::ok;
+      }
+      for (std::size_t index = 0; index < signals_->size(); ++index) {
+        [[maybe_unused]] const auto& info = signals_->info(index);
+        std::array<char, 32> value{};
+        Show(index, signals_->read_any(index), value);
+        I_("%s id %u %s %s %s", info.path, static_cast<unsigned>(info.id),
+           enum_name(info.direction), enum_name(info.kind), value.data());
+      }
+      return core::Status::ok;
+    }
+
+    core::Status Read(std::string_view path) {
+      const auto index = Find(path);
+      if (!index) {
+        return core::Status::invalid_argument;
+      }
+      const auto& info = signals_->info(*index);
+      const auto sample = signals_->read_any(*index);
+      if (!sample.last) {
+        I_("%s: never read (%s)", info.path, enum_name(sample.status));
+      } else {
+        std::array<char, 32> value{};
+        FormatValue(value.data(), value.size(), info, sample.last->value);
+        I_("%s: %s, %" PRIu32 " us old (last attempt %s)", info.path,
+           value.data(), Display(sample.last->age), enum_name(sample.status));
+      }
+      if (info.views & views::readback) {
+        const auto observed = signals_->read_back_any(*index);
+        std::array<char, 32> value{};
+        Show(*index, observed, value);
+        if (observed.last) {
+          I_("%s readback: %s, %" PRIu32 " us old (last attempt %s)", info.path,
+             value.data(), Display(observed.last->age),
+             enum_name(observed.status));
+        } else {
+          I_("%s readback: %s", info.path, value.data());
+        }
+      }
+      if (info.direction == Direction::inout) {
+        [[maybe_unused]] const auto mode = signals_->mode_any(*index);
+        I_("%s mode: commanded %s, confirmed %s", info.path,
+           enum_name(mode.commanded),
+           mode.confirmed ? enum_name(*mode.confirmed) : "unknown");
+      }
+      return core::Status::ok;
+    }
+
+    core::Status Write(std::string_view path, std::string_view text) {
+      const auto index = Find(path);
+      if (!index) {
+        return core::Status::invalid_argument;
+      }
+      const auto value = Parse(signals_->info(*index), text);
+      if (!value) {
+        E_("%s: cannot parse '%.*s' as %s", signals_->info(*index).path,
+           static_cast<int>(text.size()), text.data(),
+           enum_name(signals_->info(*index).kind));
+        return core::Status::invalid_argument;
+      }
+      return Report(signals_->info(*index).path,
+                    signals_->write_any(*index, *value));
+    }
+
+    core::Status ModeCommand(std::string_view path,
+                             std::optional<std::string_view> mode,
+                             std::optional<std::string_view> text) {
+      const auto index = Find(path);
+      if (!index) {
+        return core::Status::invalid_argument;
+      }
+      const auto& info = signals_->info(*index);
+      if (!mode) {
+        [[maybe_unused]] const auto state = signals_->mode_any(*index);
+        I_("%s mode: commanded %s, confirmed %s", info.path,
+           enum_name(state.commanded),
+           state.confirmed ? enum_name(*state.confirmed) : "unknown");
+        return core::Status::ok;
+      }
+      std::optional<Value> value;
+      if (text) {
+        value = Parse(info, *text);
+        if (!value) {
+          return core::Status::invalid_argument;
+        }
+      }
+      if (*mode == "in") {
+        return Report(info.path,
+                      signals_->set_mode_any(*index, Mode::in, std::nullopt));
+      }
+      if (*mode == "out") {
+        return Report(info.path,
+                      signals_->set_mode_any(*index, Mode::out, value));
+      }
+      return core::Status::invalid_argument;
     }
 
     // Increments each time the member becomes ready again (1 after init).
@@ -278,6 +430,59 @@ namespace daveos::io {
     }
 
    private:
+    std::optional<std::size_t> Find(std::string_view path) {
+      const auto index = signals_ ? signals_->find(path) : std::nullopt;
+      if (!index) {
+        E_("no signal %.*s", static_cast<int>(path.size()), path.data());
+      }
+      return index;
+    }
+
+    template <std::size_t N>
+    void Show(std::size_t index, const io::Sample<Value>& sample,
+              std::array<char, N>& out) const {
+      if (sample.last) {
+        FormatValue(out.data(), out.size(), signals_->info(index),
+                    sample.last->value);
+      } else {
+        std::snprintf(out.data(), out.size(), "- (%s)",
+                      enum_name(sample.status));
+      }
+    }
+
+    static std::optional<Value> Parse(const SignalInfo& info,
+                                      std::string_view text) {
+      switch (info.kind) {
+        case Kind::level:
+          if (text == "low" || text == "0") {
+            return Value{gpio::Level::low};
+          }
+          if (text == "high" || text == "1") {
+            return Value{gpio::Level::high};
+          }
+          return std::nullopt;
+        case Kind::boolean:
+          if (text == "true" || text == "on" || text == "1") {
+            return Value{true};
+          }
+          if (text == "false" || text == "off" || text == "0") {
+            return Value{false};
+          }
+          return std::nullopt;
+        default:
+          return std::nullopt;  // no integer or quantity outputs yet
+      }
+    }
+
+    core::Status Report([[maybe_unused]] const char* path, Status status) {
+      if (status == Status::ok) {
+        return core::Status::ok;
+      }
+      E_("%s: %s", path, enum_name(status));
+      return status == Status::busy ? core::Status::busy
+                                    : core::Status::invalid_argument;
+    }
+
     // Readiness generations and the automatic recovery policy.
     //
     // A member is ready when initialized and not faulted(). Becoming ready
@@ -593,6 +798,7 @@ namespace daveos::io {
     std::span<const NodeInfo> table_;
     std::span<const Edge> edges_;
     Platform& platform_;
+    Signals<Platform>* signals_ = nullptr;
     std::tuple<Nodes*...> nodes_;
     std::array<bool, kCount> initialized_{};
     std::optional<InitFailure> failure_;

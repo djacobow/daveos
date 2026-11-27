@@ -11,3 +11,6 @@ devices:
   # H755 fixture: PA8 and PE11 joined through a resistor (verified by register
   # pokes: each drives the other low, high, low).
   wire0: {compatible: daveos/line-loopback, a: mcu.PA8, b: mcu.PE11, when: features has gpio-loopback}
+signals:
+  # MCP3425 input in volts (62.5 uV per code at gain 1); present with its ADC.
+  probe_V: {from: adc0.ch.0, unit: V, sample: {period: 200 ms}, when: features has i2c-adc}

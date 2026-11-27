@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "daveos-io-model/1",
+  "title": "DaveOS IO elaborated model (io.json)",
+  "description": "Written by tools/daveos_io (--json); loaded by tools/daveos_io/elaborated.py. Quantities are SI; unit is the display unit name from lib/io/units.yaml.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["_meta", "build", "nodes", "signals", "domains"],
+  "properties": {
+    "_meta": {
+      "type": "object",
+      "required": ["format", "inputs"],
+      "properties": {
+        "format": {"const": "daveos-io-model/1"},
+        "generator": {"type": "string"},
+        "inputs": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "build": {"type": "object"},
+    "nodes": {"type": "array", "items": {"$ref": "#/$defs/node"}},
+    "signals": {"type": "array", "items": {"$ref": "#/$defs/signal"}},
+    "domains": {"type": "array", "items": {"$ref": "#/$defs/domain"}}
+  },
+  "$defs": {
+    "id": {"type": ["integer", "null"], "minimum": 1, "maximum": 65535},
+    "node": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "id", "compatible", "init_index", "generated", "when", "properties",
+                   "connections"],
+      "properties": {
+        "path": {"type": "string"},
+        "id": {"$ref": "#/$defs/id"},
+        "compatible": {"type": "string", "pattern": "^[a-z0-9-]+/[a-z0-9-]+$"},
+        "init_index": {"type": "integer", "minimum": 0},
+        "generated": {"type": "boolean"},
+        "when": {"type": ["string", "null"]},
+        "properties": {"type": "object", "additionalProperties": {"type": "string"}},
+        "connections": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["port", "provider", "attachment"],
+            "properties": {
+              "port": {"type": "string"},
+              "provider": {"type": ["string", "null"]},
+              "attachment": {"type": "object", "additionalProperties": {"type": "string"}}
+            }
+          }
+        }
+      }
+    },
+    "signal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "id", "index", "direction", "kind", "channel", "unit", "period_s",
+                   "views", "active_low", "modes", "initial", "pipeline", "filter", "range",
+                   "when"],
+      "properties": {
+        "path": {"type": "string"},
+        "id": {"$ref": "#/$defs/id"},
+        "index": {"type": "integer", "minimum": 0},
+        "direction": {"enum": ["in", "out", "inout"]},
+        "kind": {"enum": ["level", "bool", "uint", "int", "quantity"]},
+        "channel": {"type": "string"},
+        "unit": {"type": ["string", "null"]},
+        "period_s": {"type": ["number", "null"], "exclusiveMinimum": 0},
+        "views": {"type": "array",
+                  "items": {"enum": ["raw", "volts", "float", "level", "readback"]}},
+        "active_low": {"type": "boolean"},
+        "modes": {"type": "array", "items": {"enum": ["in", "out"]}},
+        "initial": {"enum": ["in", "out", null]},
+        "pipeline": {"type": "array", "items": {"type": "string"}},
+        "filter": {"type": ["string", "null"]},
+        "range": {"type": ["array", "null"], "items": {"type": "number"},
+                  "minItems": 2, "maxItems": 2},
+        "when": {"type": ["string", "null"]}
+      }
+    },
+    "domain": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bus", "load", "signals"],
+      "properties": {
+        "bus": {"type": "string"},
+        "load": {"type": "number", "minimum": 0},
+        "signals": {"type": "array", "items": {"type": "string"}}
+      }
+    }
+  }
+}

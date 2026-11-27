@@ -2,8 +2,10 @@
 
     io_check.py check DESCRIPTION --bindings DIR... [--set NAME=VALUE...]
                 [--lock FILE [--update-lock]] [--report FILE] [--dot FILE]
-                [--mermaid FILE] [--cpp FILE [--namespace NS]] [--depfile FILE]
+                [--mermaid FILE] [--cpp FILE [--namespace NS]] [--json FILE]
+                [--depfile FILE]
     io_check.py list-bindings --bindings DIR...
+    io_check.py signatures --out FILE
 
 `check` exits 1 with compiler-style diagnostics on stderr. Outputs are
 written only after every check passes, and only when their content changes,
@@ -18,12 +20,15 @@ import sys
 from . import lock as io_lock
 from .bindings import BINDING_MARKER, HEADER_SUFFIXES, INTERFACES_FILE, discover, \
     load_interfaces
+from .conversions import CONVERSIONS_FILE, library as conversions_library, signature_test
 from .diagnostics import IoError
+from .elaborated import dumps
 from .gen_cpp import generate
 from .graph import dot, mermaid
 from .model import Model, build
 from .provenance import header, inputs
 from .resolve import parse_assignments, resolve
+from .signals import budget_lines, describe
 from .types import show
 from .units import ROOT, UNITS_FILE
 
@@ -46,15 +51,22 @@ def main(argv: list[str] | None = None) -> int:
     check.add_argument("--dot", type=Path)
     check.add_argument("--mermaid", type=Path)
     check.add_argument("--cpp", type=Path, help="generated C++ header (gen::Io)")
+    check.add_argument("--json", type=Path, help="elaborated model (io.json)")
     check.add_argument("--namespace", default="app",
                        help="application namespace for --cpp (default app)")
     check.add_argument("--depfile", type=Path, help="Make-style dependencies for the first output")
     listing = commands.add_parser("list-bindings", help="list bindings in directories")
     listing.add_argument("--bindings", type=Path, nargs="+", required=True)
+    signatures = commands.add_parser("signatures", help="C++ checks of conversions.yaml "
+                                     "against lib/io/convert.hpp")
+    signatures.add_argument("--out", type=Path, required=True)
     args = parser.parse_args(argv)
     try:
         if args.command == "list-bindings":
             return _list(args)
+        if args.command == "signatures":
+            _write(args.out, signature_test(conversions_library()))
+            return 0
         return _check(args)
     except IoError as problem:
         print(problem, file=sys.stderr)
@@ -77,7 +89,10 @@ def _check(args) -> int:
     bindings = discover(args.bindings, interfaces)
     description = resolve(args.description, parse_assignments(args.assignments))
     model = build(description, bindings, interfaces)
+    for warning in model.warnings:
+        print(warning, file=sys.stderr)
     ids: dict[str, int] = {}
+    signal_ids: dict[str, int] = {}
     if args.lock:
         current = io_lock.load(args.lock)
         updated, changed = io_lock.check(model, current, str(_shown(args.lock)),
@@ -86,10 +101,11 @@ def _check(args) -> int:
             args.lock.write_text(updated.text(), encoding="utf-8")
             print(f"updated {_shown(args.lock)}", file=sys.stderr)
         ids = updated.nodes
+        signal_ids = updated.signals
     used = inputs(model) + ([str(_shown(args.lock))] if args.lock else [])
     outputs = []
     if args.report:
-        _write(args.report, report(model, ids, sorted(used)))
+        _write(args.report, report(model, ids, sorted(used), signal_ids))
         outputs.append(args.report)
     if args.dot:
         _write(args.dot, dot(model))
@@ -99,8 +115,11 @@ def _check(args) -> int:
         outputs.append(args.mermaid)
     if args.cpp:
         _write(args.cpp, generate(model, ids, args.namespace,
-                                  str(_shown(args.lock)) if args.lock else None))
+                                  str(_shown(args.lock)) if args.lock else None, signal_ids))
         outputs.append(args.cpp)
+    if args.json:
+        _write(args.json, dumps(model, ids, signal_ids, sorted(used)))
+        outputs.append(args.json)
     if args.depfile:
         if not outputs:
             raise SystemExit("--depfile needs --report, --dot or --mermaid")
@@ -129,7 +148,7 @@ def dependencies(model: Model, args) -> list[Path]:
     for directory in args.bindings:
         paths |= {path.resolve() for path in Path(directory).iterdir()
                   if path.suffix in HEADER_SUFFIXES and path.is_file()}
-    paths |= {UNITS_FILE, INTERFACES_FILE}
+    paths |= {UNITS_FILE, INTERFACES_FILE, CONVERSIONS_FILE}
     paths |= set(PACKAGE.glob("*.py"))
     if args.lock and Path(args.lock).exists():
         paths.add(Path(args.lock).resolve())
@@ -143,7 +162,8 @@ def _depfile(target: Path, model: Model, args) -> str:
     return f"{escape(target)}: \\\n  {deps}\n"
 
 
-def report(model: Model, ids: dict[str, int], used: list[str]) -> str:
+def report(model: Model, ids: dict[str, int], used: list[str],
+           signal_ids: dict[str, int] | None = None) -> str:
     description = model.description
     out = [header("report", used, "#"), "\n"]
     out.append(f"description: {description.root}\n")
@@ -179,10 +199,25 @@ def report(model: Model, ids: dict[str, int], used: list[str]) -> str:
         out.append(f"  {kind:8} {what:16} {owner}\n")
     if not claims:
         out.append("  (none)\n")
+    if model.signals or description.removed_signals:
+        signal_ids = signal_ids or {}
+        out.append("\nsignals:\n")
+        width = max((len(path) for path in model.signals), default=4)
+        for path, signal in model.signals.items():
+            identity = f"id {signal_ids[path]}" if path in signal_ids else "id -"
+            out.append(f"  {signal.index:3}  {path:{width}}  {identity:7}  {signal.channel}  "
+                       f"{describe(signal)}\n")
+        if not model.signals:
+            out.append("  (none)\n")
+        out.append("\nsampling budget (check 11):\n")
+        lines = budget_lines(model)
+        out += [line + "\n" for line in lines] or ["  (no bus-sampled signals)\n"]
     out.append("\nabsent from this build:\n")
     for path, removed in description.removed.items():
         out.append(f"  {path}: {removed.reason}\n")
-    if not description.removed:
+    for path, removed in description.removed_signals.items():
+        out.append(f"  signal {path}: {removed.reason}\n")
+    if not description.removed and not description.removed_signals:
         out.append("  (none)\n")
     return "".join(out)
 

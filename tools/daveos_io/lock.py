@@ -17,7 +17,8 @@ Rules:
     build variant (for example both boards), so absence is not an error.
   * `renamed_from: <old path>` on a node keeps the old path's ID; the update
     moves the entry to the new path.
-Signal IDs (phase 4) use the same file and rules under `signals:`.
+Signals have their own ID space under `signals:` (and `retired: signals:`),
+with the same rules; a signal's `renamed_from` keeps its ID.
 """
 from __future__ import annotations
 
@@ -37,9 +38,15 @@ MAX_ID = 0xFFFF
 class Lock:
     nodes: dict[str, int] = field(default_factory=dict)
     retired: list[int] = field(default_factory=list)
+    signals: dict[str, int] = field(default_factory=dict)
+    retired_signals: list[int] = field(default_factory=list)
 
     def next_id(self) -> int:
         used = set(self.nodes.values()) | set(self.retired)
+        return max(used, default=0) + 1
+
+    def next_signal_id(self) -> int:
+        used = set(self.signals.values()) | set(self.retired_signals)
         return max(used, default=0) + 1
 
     def text(self) -> str:
@@ -48,8 +55,15 @@ class Lock:
                  f"lock: {LOCK_FORMAT}", "nodes:" + (" {}" if not self.nodes else "")]
         lines += [f"  {path}: {number}" for path, number in
                   sorted(self.nodes.items(), key=lambda item: item[1])]
+        if self.signals or self.retired_signals:
+            lines.append("signals:")
+            lines += [f"  {path}: {number}" for path, number in
+                      sorted(self.signals.items(), key=lambda item: item[1])]
         lines.append("retired:")
         lines.append("  nodes: [" + ", ".join(str(n) for n in sorted(self.retired)) + "]")
+        if self.signals or self.retired_signals:
+            lines.append("  signals: [" + ", ".join(str(n) for n in
+                                                    sorted(self.retired_signals)) + "]")
         return "\n".join(lines) + "\n"
 
 
@@ -62,24 +76,26 @@ def load(path: Path) -> Lock:
     if fmt is None or scalar(fmt).value != LOCK_FORMAT:
         raise error(root.location, f"a lock file starts with 'lock: {LOCK_FORMAT}'")
     lock = Lock()
-    seen: dict[int, object] = {}
-    nodes = mapping(root.get("nodes"), "nodes") if "nodes" in root else None
-    for name, value in nodes.entries if nodes is not None else []:
-        number = _id(value)
-        if number in seen:
-            raise error(value.location, f"ID {number} is assigned twice",
-                        Note(seen[number], "first assigned here"))
-        seen[number] = value.location
-        lock.nodes[name.value] = number
+    seen: dict[str, dict[int, object]] = {"nodes": {}, "signals": {}}
+    for section, target in (("nodes", lock.nodes), ("signals", lock.signals)):
+        entries = mapping(root.get(section), section) if section in root else None
+        for name, value in entries.entries if entries is not None else []:
+            number = _id(value)
+            if number in seen[section]:
+                raise error(value.location, f"ID {number} is assigned twice in {section}",
+                            Note(seen[section][number], "first assigned here"))
+            seen[section][number] = value.location
+            target[name.value] = number
     if "retired" in root:
         body = mapping(root.get("retired"), "retired")
         known_keys(body, ("nodes", "signals"), "retired")
-        for item in sequence(body.get("nodes")).items if "nodes" in body else []:
-            number = _id(item)
-            if number in seen:
-                raise error(item.location, f"retired ID {number} is still assigned",
-                            Note(seen[number], "assigned here"))
-            lock.retired.append(number)
+        for section, target in (("nodes", lock.retired), ("signals", lock.retired_signals)):
+            for item in sequence(body.get(section)).items if section in body else []:
+                number = _id(item)
+                if number in seen[section]:
+                    raise error(item.location, f"retired ID {number} is still assigned",
+                                Note(seen[section][number], "assigned here"))
+                target.append(number)
     return lock
 
 
@@ -92,28 +108,33 @@ def _id(node) -> int:
 
 def check(model, lock: Lock, lock_path: str, update: bool) -> tuple[Lock, bool]:
     """Apply check 12. Returns the (possibly updated) lock and whether it changed."""
-    updated = Lock(dict(lock.nodes), list(lock.retired))
+    updated = Lock(dict(lock.nodes), list(lock.retired), dict(lock.signals),
+                   list(lock.retired_signals))
     problems: list[Diagnostic] = []
     changed = False
-    for path, device in model.devices.items():
-        entry = device.node.entries.get("renamed_from")
-        if path in updated.nodes:
+    items = [("node", path, device.node, updated.nodes, updated.next_id)
+             for path, device in model.devices.items()]
+    items += [("signal", path, signal.node, updated.signals, updated.next_signal_id)
+              for path, signal in model.signals.items()]
+    for what, path, node, table, next_id in items:
+        entry = node.entries.get("renamed_from")
+        if path in table:
             if entry is not None:
                 problems.append(Diagnostic(entry.defined, f"'{path}' already has an ID; remove "
                                            "renamed_from"))
             continue
         old = scalar(entry.value).value if entry is not None else None
-        if old is not None and old not in updated.nodes:
+        if old is not None and old not in table:
             problems.append(Diagnostic(entry.defined, f"renamed_from '{old}' is not in "
                                        f"{lock_path}"))
             continue
         if not update:
             how = f"renamed from '{old}'" if old else "new"
-            problems.append(Diagnostic(device.node.location, f"node '{path}' ({how}) has no ID "
+            problems.append(Diagnostic(node.location, f"{what} '{path}' ({how}) has no ID "
                                        f"in {lock_path}; run with --update-lock and review "
                                        "the diff"))
             continue
-        updated.nodes[path] = updated.nodes.pop(old) if old else updated.next_id()
+        table[path] = table.pop(old) if old else next_id()
         changed = True
     if problems:
         raise IoError(problems)

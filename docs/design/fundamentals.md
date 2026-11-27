@@ -158,7 +158,7 @@ including anything from `examples/`?
 | `sd_probe.hpp` session / block-device part | — | — | library (`storage/sd/`) |
 | `sd_probe.hpp` pins, DMA, `sd` commands | — | 28 | example |
 | `i2c_probe.hpp` | 117 | 21 | example (board wiring) |
-| `adc_probe.hpp`, `ota*.hpp`, `otp*.hpp`, `boot.hpp` | 34–90 | 0–2 | example (thin composition) |
+| `ota*.hpp`, `otp*.hpp`, `boot.hpp` | 34–90 | 0–2 | example (thin composition; `adc_probe.hpp` was replaced by the `probe_V` signal) |
 
 **Decision: change.** Extract an SD session / block-device owner into
 `storage/sd/` with injected bus, time and pump, reusing

@@ -1,0 +1,72 @@
+# Conversion and filter signatures for signal pipelines (docs/spec/io.md,
+# "Signals"). Read by tools/daveos_io/conversions.py; the C++ function
+# objects are in lib/io/convert.hpp, and tests/io_signals checks every entry
+# here against them.
+#
+# A dimension is a quantity name from units.yaml (voltage, resistance, ...),
+# `dimensionless`, or a variable (one capital letter) bound by the stage's
+# input and output, combined with * and /: `Y/X` is the output dimension
+# per input dimension. An entry declares:
+#   cpp       the C++ type; $X and $Y become units::Dimension constants
+#   input     dimension of the stage input
+#   output    dimension of the stage output
+#   args      {name: {type: <dimension>, required: bool, default: <expr>,
+#             unknown: true (the value may be `unknown`), absolute: true (an
+#             affine literal such as 25 degC is an absolute temperature)}}
+#   one_unknown  args of which exactly one is `unknown`
+#   inverse   true when the stage can be inverted (readback of outputs)
+# Filters run after the pipeline on the signal's own dimension (S).
+schema: daveos-io-conversions/1
+
+conversions:
+  linear:
+    description: y = gain * x + offset.
+    cpp: daveos::io::convert::Linear<$X, $Y>
+    input: X
+    output: Y
+    args:
+      gain: {type: Y/X, required: true}
+      offset: {type: Y, default: 0}
+    inverse: true
+
+  scale:
+    description: y = factor * x.
+    cpp: daveos::io::convert::Scale<$X, $Y>
+    input: X
+    output: Y
+    args:
+      factor: {type: Y/X, required: true}
+    inverse: true
+
+  divider:
+    # Measured at the midpoint of a divider from v_ref to ground; gives the
+    # one resistor marked unknown.
+    description: Resistive divider to resistance.
+    cpp: daveos::io::convert::Divider
+    input: voltage
+    output: resistance
+    args:
+      r_top: {type: resistance, unknown: true}
+      r_bottom: {type: resistance, unknown: true}
+      v_ref: {type: voltage, required: true}
+    one_unknown: [r_top, r_bottom]
+    inverse: true
+
+  ntc_beta:
+    description: NTC thermistor resistance to temperature, beta model.
+    cpp: daveos::io::convert::NtcBeta
+    input: resistance
+    output: temperature
+    args:
+      r0: {type: resistance, required: true}
+      t0: {type: temperature, required: true, absolute: true}
+      beta: {type: temperature, required: true}
+    inverse: true
+
+filters:
+  ewma:
+    description: Exponentially weighted moving average; max_step limits one step.
+    cpp: daveos::io::convert::Ewma
+    args:
+      alpha: {type: dimensionless, required: true, min: 0, max: 1}
+      max_step: {type: S, default: 0}

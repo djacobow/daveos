@@ -99,6 +99,9 @@ interfaces:
       bits: {type: int, min: 1, max: 32}
       signed: {type: bool}
       full_scale: {type: voltage}
-      conversion_time: {type: time}
+      conversion_time: {type: time, description: Shortest useful sample period.}
+      # Bus cost of one sample, for the sampling budget (check 11).
+      sample_transactions: {type: int, min: 0}
+      sample_bytes: {type: information}
     requirements:
       bits: {capability: bits, relation: ">="}

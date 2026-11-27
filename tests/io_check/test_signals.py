@@ -1,0 +1,210 @@
+"""Signals: typing, presence (9), pipelines (10), sampling (11), resources, lock."""
+from fractions import Fraction
+from pathlib import Path
+import sys
+import textwrap
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools"))
+
+from daveos_io import lock as io_lock  # noqa: E402
+from daveos_io.conversions import library  # noqa: E402
+from daveos_io.diagnostics import IoError  # noqa: E402
+from daveos_io.units import table  # noqa: E402
+from test_model import failure, model  # noqa: E402
+
+DEVICES = """
+    devices:
+      adc0: {compatible: microchip/mcp3425, bus: i2c1 @ 0x68}
+      exp0: {compatible: nxp/nca9555, bus: i2c1 @ 0x20}
+    """
+
+
+def _join(devices, text):
+    return textwrap.dedent(devices).lstrip("\n") + textwrap.dedent(text).lstrip("\n")
+
+
+def signals(text, assignment=None, devices=DEVICES):
+    return model(_join(devices, text), assignment)
+
+
+def problem(text, devices=DEVICES, assignment=None):
+    return str(failure(_join(devices, text), assignment))
+
+
+class Typing(unittest.TestCase):
+    def test_kinds_directions_and_views(self):
+        result = signals("""
+            signals:
+              button: {from: mcu.PC13, sample: {period: 20 ms}}
+              led: {to: mcu.PB0, active: high, readback: true, sample: {period: 100 ms}}
+              relay: {to: exp0.gpio.3, active: low}
+              sense: {at: exp0.gpio.4, modes: [in, out], initial: in, sample: {period: 50 ms}}
+              probe_V: {from: adc0.ch.0, unit: mV, sample: {period: 100 ms}}
+              code: {from: adc0.ch.0, shared: true, sample: {period: 200 ms}}
+            """.replace("probe_V: {", "probe_V: {shared: true, "))
+        s = result.signals
+        self.assertEqual([x.index for x in s.values()], list(range(6)))
+        self.assertEqual((s["button"].direction, s["button"].kind), ("in", "level"))
+        self.assertEqual((s["led"].kind, s["led"].active_low, s["led"].views),
+                         ("bool", False, ["level", "readback"]))
+        self.assertTrue(s["relay"].active_low)
+        self.assertEqual(s["sense"].modes, ["in", "out"])
+        self.assertEqual(s["probe_V"].kind, "quantity")
+        self.assertEqual(s["probe_V"].volts_per_code, Fraction(2048, 1000) / 32768)
+        self.assertEqual(s["probe_V"].views, ["raw", "volts", "float"])
+        self.assertEqual(s["code"].kind, "int")
+        self.assertEqual(s["code"].views, ["raw", "volts"])
+        self.assertEqual(s["button"].period, Fraction(1, 50))
+
+    def test_pipeline_types_through_conversions(self):
+        result = signals("""
+            signals:
+              temp:
+                from: adc0.ch.0
+                unit: degC
+                convert:
+                  - divider: {r_top: 10 kohm, r_bottom: unknown, v_ref: 2.048 V}
+                  - ntc_beta: {r0: 10 kohm, t0: 25 degC, beta: 3950 K}
+                filter: {ewma: {alpha: 1/8, max_step: 2 K}}
+                range: [-40 degC, 125 degC]
+                sample: {period: 1 s}
+            """)
+        temp = result.signals["temp"]
+        self.assertEqual([stage.signature.name for stage in temp.stages], ["divider", "ntc_beta"])
+        self.assertEqual(temp.stages[1].values["t0"], Fraction(29815, 100))  # absolute
+        self.assertEqual(temp.filter.values, {"alpha": Fraction(1, 8), "max_step": 2})
+        self.assertEqual(temp.range, (Fraction(23315, 100), Fraction(39815, 100)))
+        self.assertEqual(temp.stages[0].cpp(), "daveos::io::convert::Divider{.r_top = "
+                         "10000.0f, .r_bottom = 0.0f, .v_ref = 2.048f, .unknown_r_top = false}")
+
+    def test_linear_binds_dimensions_from_arguments(self):
+        stage = library().stage(_node("{linear: {gain: 1 / 10 mV, offset: -40}}"),
+                                table().quantity("voltage"))
+        self.assertEqual(stage.output, table().quantity("dimensionless"))
+        self.assertEqual(stage.values, {"gain": Fraction(100), "offset": Fraction(-40)})
+
+
+def _node(text):
+    from daveos_io.yaml_strict import loads
+    return loads(f"x: {text}\n", "case").get("x")
+
+
+class Rejected(unittest.TestCase):
+    CASES = {
+        "no channel": ("signals:\n  s: {sample: {period: 1 s}}\n", "exactly one of from:"),
+        "two channels": ("signals:\n  s: {from: mcu.PA0, to: mcu.PA1}\n", "exactly one of from:"),
+        "direction disagrees": ("signals:\n  s: {from: mcu.PA0, direction: out, sample: {period: 1 s}}\n",
+                                "disagrees with from:"),
+        "unknown key": ("signals:\n  s: {from: mcu.PA0, colour: red}\n", "unknown key 'colour'"),
+        "input without period": ("signals:\n  s: {from: mcu.PA0}\n", "needs sample: {period"),
+        "bool without polarity": ("signals:\n  s: {from: mcu.PA0, kind: bool, sample: {period: 1 s}}\n",
+                                  "needs active: low or high"),
+        "level with polarity": ("signals:\n  s: {from: mcu.PA0, active: low, kind: level, sample: {period: 1 s}}\n",
+                                "remove active:"),
+        "unit on a line": ("signals:\n  s: {from: mcu.PA0, unit: V, sample: {period: 1 s}}\n",
+                           "'unit' applies to quantity signals"),
+        "inout starts out": ("signals:\n  s: {at: exp0.gpio.1, modes: [in, out], initial: out, sample: {period: 1 s}}\n",
+                             "application policy"),
+        "readback on input": ("signals:\n  s: {from: mcu.PA0, readback: true, sample: {period: 1 s}}\n",
+                              "readback applies to outputs"),
+        "sampled output": ("signals:\n  s: {to: mcu.PA0, sample: {period: 1 s}}\n",
+                           "sampled only for readback"),
+        "analog output": ("signals:\n  s: {to: adc0.ch.0}\n", "analog-out provider"),
+        "quantity without unit": ("signals:\n  s: {from: adc0.ch.0, convert: [], sample: {period: 1 s}}\n",
+                                  "needs unit:"),
+        "wrong unit": ("signals:\n  s: {from: adc0.ch.0, unit: ohm, sample: {period: 1 s}}\n",
+                       "the pipeline gives voltage, but the unit 'ohm' is resistance"),
+        "stage input mismatch": ("signals:\n  s: {from: adc0.ch.0, unit: K, convert: "
+                                 "[{ntc_beta: {r0: 10 kohm, t0: 25 degC, beta: 3950 K}}], "
+                                 "sample: {period: 1 s}}\n",
+                                 "'ntc_beta' takes resistance, but its input is voltage"),
+        "unknown conversion": ("signals:\n  s: {from: adc0.ch.0, unit: V, convert: [{log: {}}], "
+                               "sample: {period: 1 s}}\n", "unknown conversion 'log'"),
+        "two unknowns": ("signals:\n  s: {from: adc0.ch.0, unit: ohm, convert: "
+                         "[{divider: {r_top: unknown, r_bottom: unknown, v_ref: 3.3 V}}], "
+                         "sample: {period: 1 s}}\n", "exactly one of r_top, r_bottom"),
+        "argument dimension": ("signals:\n  s: {from: adc0.ch.0, unit: ohm, convert: "
+                               "[{divider: {r_top: 10 V, r_bottom: unknown, v_ref: 3.3 V}}], "
+                               "sample: {period: 1 s}}\n", "'r_top' must be resistance"),
+        "range dimension": ("signals:\n  s: {from: adc0.ch.0, unit: V, range: [0 A, 1 A], "
+                            "sample: {period: 1 s}}\n", "range must be voltage"),
+        "faster than conversion": ("signals:\n  s: {from: adc0.ch.0, sample: {period: 10 ms}}\n",
+                                   "faster than 'adc0.ch' converts"),
+        "two outputs on a line": ("signals:\n  a: {to: mcu.PA0}\n  b: {to: mcu.PA0}\n",
+                                  "'mcu.PA0' is already used by 'signal a'"),
+        "unshared readers": ("signals:\n  a: {from: mcu.PA0, sample: {period: 1 s}}\n"
+                             "  b: {from: mcu.PA0, sample: {period: 1 s}}\n",
+                             "every reader of a shared input"),
+        "signal on a bus pin": ("signals:\n  a: {to: mcu.PB8}\n", "already used by 'i2c1.scl'"),
+        "whole port": ("signals:\n  a: {to: exp0.gpio}\n", "choose a line"),
+        "bus as channel": ("signals:\n  a: {from: i2c1, sample: {period: 1 s}}\n", None),
+        "scale not yet": ("signals:\n  s: {from: adc0.ch.0, scale: 1 mV, sample: {period: 1 s}}\n",
+                          "not implemented yet"),
+    }
+
+    def test_cases(self):
+        for name, (text, message) in self.CASES.items():
+            with self.subTest(name):
+                shown = problem(text)
+                if message is not None:
+                    self.assertIn(message, shown)
+
+    def test_absent_provider(self):
+        devices = "devices:\n  adc0: {compatible: microchip/mcp3425, bus: i2c1 @ 0x68, when: board == h755}\n"
+        text = "signals:\n  v: {from: adc0.ch.0, sample: {period: 1 s}}\n"
+        self.assertIn("not present in this build (check 9)",
+                      problem(text, devices, {"board": "h563"}))
+        result = signals(text.replace("{from", "{optional: true, from"), {"board": "h563"},
+                         devices)
+        self.assertNotIn("v", result.signals)
+        self.assertIn("optional", result.description.removed_signals["v"].reason)
+
+    def test_runtime_variants(self):
+        devices = """
+            variables:
+              rev: {kind: runtime, values: [a, b]}
+            devices:
+              adc0: {compatible: microchip/mcp3425, bus: i2c1 @ 0x68, when: rev == b}
+            """
+        bad = "signals:\n  v: {from: adc0.ch.0, sample: {period: 1 s}}\n"
+        self.assertIn("is present but its provider 'adc0' is not when rev=a",
+                      problem(bad, devices))
+        good = "signals:\n  v: {from: adc0.ch.0, when: rev == b, sample: {period: 1 s}}\n"
+        self.assertIn("v", signals(good, None, devices).signals)
+
+    def test_budget(self):
+        def readers(count):
+            return "signals:\n" + "".join(
+                f"  s{i}: {{from: adc0.ch.0, shared: true, sample: {{period: 70 ms}}}}\n"
+                for i in range(count))
+        # One MCP3425 sample on the 80 kHz bus: 15 transactions and 43 bytes,
+        # 58 x 9 bit times = 6.525 ms, so 9.3% of the bus every 70 ms.
+        result = signals(readers(6))
+        self.assertEqual(result.signals["s0"].cost, Fraction(58 * 9, 80000))
+        self.assertEqual(len(result.warnings), 1)
+        self.assertIn("sampling on 'i2c1' needs 55.9% of its time (above 50%)",
+                      result.warnings[0].message)
+        self.assertEqual(signals(readers(5)).warnings, [])
+        self.assertIn("needs 83.9% of its time, above the 80% limit (check 11)",
+                      problem(readers(9)))
+
+
+class Identity(unittest.TestCase):
+    def test_signals_get_their_own_ids(self):
+        result = signals("signals:\n  a: {to: mcu.PA0}\n  b: {to: mcu.PA1}\n")
+        lock = io_lock.Lock({"mcu": 1}, [], {"a": 1}, [2])
+        with self.assertRaises(IoError) as raised:
+            io_lock.check(result, lock, "io.lock", False)
+        self.assertIn("signal 'b' (new) has no ID", str(raised.exception))
+        updated, changed = io_lock.check(result, lock, "io.lock", True)
+        self.assertTrue(changed)
+        self.assertEqual(updated.signals, {"a": 1, "b": 3})  # 2 is retired
+        text = updated.text()
+        self.assertIn("signals:\n  a: 1\n  b: 3\n", text)
+        self.assertIn("  signals: [2]", text)
+
+
+if __name__ == "__main__":
+    unittest.main()

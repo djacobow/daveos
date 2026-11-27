@@ -11,7 +11,8 @@ from .units import UNITS_FILE
 
 
 def inputs(model) -> list[str]:
-    """Inputs used: descriptions, headers of bindings in use, units, interfaces.
+    """Inputs used: descriptions, headers of bindings in use, units, interfaces
+    and, with signals, conversions.
 
     The depfile lists more: every header scanned for bindings, since adding a
     binding anywhere there can change the result.
@@ -19,6 +20,9 @@ def inputs(model) -> list[str]:
     paths = set(model.description.files)
     paths |= {device.binding.path for device in model.devices.values()}
     paths |= {display(UNITS_FILE), display(INTERFACES_FILE)}
+    if model.signals:
+        from .conversions import CONVERSIONS_FILE
+        paths.add(display(CONVERSIONS_FILE))
     return sorted(paths)
 
 

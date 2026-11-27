@@ -17,3 +17,12 @@ devices:
   usart3: {compatible: st/stm32-usart, instance: USART3, tx: PD8, rx: PD9, baud: 1 MBd, when: features has uart}
   # USB-C user port; PA11/PA12 are the dedicated USB_DRD_FS pins.
   usb: {compatible: st/stm32-usb, instance: USB_DRD_FS, dm: PA11, dp: PA12, when: features has usb}
+signals:
+  # B1 USER (PC13): high while pressed (external pull-down). `board button`
+  # reads the same pin directly.
+  button: {from: mcu.PC13, sample: {period: 20 ms}}
+  # LD1-LD3 (PB0, PF4, PG4), lit when high. Readback samples the
+  # pin (IDR); `board led` drives the same pins directly.
+  led1: {to: mcu.PB0, active: high, readback: true, sample: {period: 100 ms}}
+  led2: {to: mcu.PF4, active: high, readback: true, sample: {period: 100 ms}}
+  led3: {to: mcu.PG4, active: high, readback: true, sample: {period: 100 ms}}

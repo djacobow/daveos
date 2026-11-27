@@ -115,9 +115,16 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
   bit-banged I2C swapped in by the graph (H563 MCP3425 suite passes unchanged; too slow for H755 display pages);
   readiness generations with consumer invalidation and automatic bus recovery (`auto_reset`); `i2c` commands
   replaced by `io scan/reset/stats`. Not done: generated MCP3425/SSD1306 consumers (still app modules).
-- [ ] Phase 3a: NCA9555 driver and HIL. Expander connected on the H755: I2C4 PF14/PF15, address 0x20 (A2..A0 low),
-  P1.0-P1.3 joined through 500 ohm (measured), INT unwired; `io scan i2c4` ACKs 0x20.
-- [ ] Phase 4: signal layer on the button, LEDs and MCP3425; remove `AdcProbe`.
+- [x] Phase 3a: NCA9555 driver and HIL. Expander connected on the H755: I2C4 PF14/PF15, address 0x20 (A2..A0 low),
+  P1.0-P1.3 joined through 500 ohm (measured), INT unwired; `io scan i2c4` ACKs 0x20. Generated `exp0` member with
+  deferred io::gpio::Pin lines; H755 test_expander.py passes (`exp loopback 8 11` both ways, recovery rewrite).
+- [x] Phase 4: signal layer on the button, LEDs and MCP3425; remove `AdcProbe`.
+  C++ units and conversion pipelines (dimension errors fail to compile), `conversions.yaml` with a generated
+  signature test, signals in descriptions (checks 9-11, signal IDs in `io.lock`, `io.json` with schema and typed
+  loader), `io::Signals` with never-read semantics, polarity, deferred confirmation, inout modes, views and untyped
+  access; `io signals/read/write/mode` and achieved rates in `io stats`. Board signals: button and LD1-LD3 on both
+  boards, `probe_V` (MCP3425, generated member) on H563; `adc sample` removed after matching `probe_V`.
+  Open: groups, enum kind, synthetic signals, quantity outputs, `scale:` view, runtime-variable latching.
 - [ ] Phase 5: remote bus over UDP; HIL on the H563 + H755 fixture.
 - [ ] Phase 6: serial ports. Done ahead: `usart3` and `usb` as claim-only nodes in both board descriptions.
   Remaining: consoles chosen by the description, and a `uart` stream interface for serial devices and bridges.

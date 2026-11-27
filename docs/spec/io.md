@@ -12,14 +12,15 @@ changes, and link to it rather than duplicating requirements.
 | [Utilities and services](services.md) | Reusable networking, console plumbing, CRC/version utilities, boot/update policy, watchdog health checks, and OTP storage/modules. |
 | [Platforms](platforms.md) | Injected platform contract, host/fake adapters, file-backed hardware models, and build/programming conventions. |
 | [STM32 integration](stm32.md) | H563/H755 board support, console integration, H563/H755 boot/OTA, H563 OTP hardware, and qualification boundaries. |
-| [IO descriptions](io.md) | Board IO description language, bindings, checks, stable identities, and checker outputs. |
+| [IO descriptions](io.md) | Board IO description language, bindings, checks, stable identities, checker outputs, generated providers and the signal layer. |
 
 This specification states what is implemented. The rationale and the full
 target design are in [the IO design](../design/io.md), and the remaining work
-is in [the implementation plan](../design/io-plan.md). Phases 1 and 2 are
-implemented. Descriptions are checked on every build, and the STM32 console's
-I2C controller, its device table and the device indexes its modules use are
-generated from the description.
+is in [the implementation plan](../design/io-plan.md). Phases 1 to 4 are
+implemented. Descriptions are checked on every build. The STM32 console's
+providers (I2C controllers, the MCU's lines, the MCP3425 and NCA9555), their
+device tables and indexes, and its [signals](#signals) are generated from the
+description.
 
 ## Contents
 
@@ -37,6 +38,7 @@ generated from the description.
 - [GPIO pins and the NCA9555](#gpio-pins-and-the-nca9555)
 - [Bit-banged I2C](#bit-banged-i2c)
 - [Serial ports](#serial-ports)
+- [Signals](#signals)
 - [Not yet implemented](#not-yet-implemented)
 
 ## Files
@@ -47,14 +49,18 @@ generated from the description.
 | `lib/io/interfaces.yaml` | Interface kinds: multiplicity, attachment fields, capabilities, requirements |
 | C++ headers beside each driver or platform backend | Bindings, embedded as YAML block comments |
 | `*.io.yaml` | Descriptions and components |
-| `io.lock` | Stable node IDs, committed beside the top-level description |
+| `lib/io/conversions.yaml` | Signal conversion and filter signatures (check 10) |
+| `lib/io/schema/model.schema.json` | JSON Schema of `io.json` |
+| `io.lock` | Stable node and signal IDs, committed beside the top-level description |
 | `tools/io_check.py`, `tools/daveos_io/` | The checker (Python standard library only) |
+| `lib/io/units.hpp`, `convert.hpp`, `analog.hpp`, `signal.hpp` | C++ units, conversions, the analog channel handle and the signal store |
 
 Current bindings:
 - `st/stm32-i2c` and `st/stm32-spi` in `platform/stm32/bus/driver.h`;
 - `st/stm32h563zi` and `st/stm32h755zi` in `platform/stm32h5/platform.h` and
   `platform/stm32h7/platform.h`;
-- `microchip/mcp3425` in `lib/drivers/mcp3425.h`;
+- `microchip/mcp3425` in `lib/drivers/mcp3425.h` (a generated member whose
+  channel is an `io::analog::In`);
 - `solomon/ssd1306` in `lib/drivers/ssd1306.h`.
 
 The MCU pin lists are marked unverified in their headers until they are
@@ -241,10 +247,12 @@ are compiler-style (`file:line:column: error:`), with notes.
 | 4 | Typing | Each connection resolves to a provided port whose interface equals or satisfies the consumer's; attachment fields are known, typed and complete; line fields resolve to a line. An optional port whose provider is absent, or whose optional parameter is not supplied, stays unconnected. |
 | 5 | Graph | Edges run from consumer to provider, including MCU pin and instance claims. The graph is acyclic (a cycle is reported with its path), and every node reaches a platform root. Init order is provider-first, ties in declaration order. |
 | 6 | Capabilities | Each consumer requirement holds against the provider's declared capability; an undeclared capability fails |
-| 7 | Resources | Attachment keys are unique per provided port. I2C address spans must not overlap. An exclusive line has one consumer. Shared reads are allowed only when every reader declares `shared`. MCU pins (including chip selects and other line references) and peripheral instances are claimed once, and must exist on the description's single MCU node. |
+| 7 | Resources | Attachment keys are unique per provided port. I2C address spans must not overlap. An exclusive line has one consumer. Shared reads are allowed only when every reader declares `shared`. MCU pins (including chip selects and other line references) and peripheral instances are claimed once, and must exist on the description's single MCU node. Signals take part: an input reads its line or channel (shared only when every reader says `shared: true`), an output or inout signal owns it. |
+| 8 | Line class | See [GPIO pins](#gpio-pins-and-the-nca9555) |
+| 9 | Presence | A signal whose channel's node is absent is an error, or absent itself when the signal is `optional: true`. Under every combination of runtime variables (at most 4,096, enumerated exhaustively), a present signal's provider is present. |
+| 10 | Units and conversions | Each quantity signal's pipeline types dimensionally from the channel (volts with full-scale metadata, otherwise raw codes) through every stage to its `unit`; arguments are typed against `conversions.yaml` |
+| 11 | Sampling | No analog channel is sampled faster than its `conversion_time`. Per bus, the sampled channels' cost (`sample_transactions` and `sample_bytes` at the bus rate, plus `latency_per_transaction`) times their rates warns above 50% and fails above 80% of the bus's time. |
 | 12 | Identity | See [stable identities](#stable-identities) |
-
-Checks 8 to 11 are [not yet implemented](#not-yet-implemented).
 
 ## Stable identities
 
@@ -259,6 +267,8 @@ Checks 8 to 11 are [not yet implemented](#not-yet-implemented).
   boards).
 - **Renames keep the ID.** `renamed_from: <old path>` on a node moves the old
   path's ID to the new path.
+- **Signals** have their own ID space under `signals:` (and `retired:
+  signals:`), with the same rules.
 
 ## Checker and outputs
 
@@ -268,22 +278,34 @@ python3 tools/io_check.py check examples/stm32_console/app.io.yaml \
     platform/stm32/console platform/stm32/console/usb \
   --set board=h563 --set features=uart,usb,i2c-adc,ssd1306 \
   --lock examples/stm32_console/io.lock \
-  --report io_report.txt --dot io.dot --mermaid io.mmd --depfile io.d
+  --report io_report.txt --dot io.dot --mermaid io.mmd --json io.json \
+  --depfile io.d
 python3 tools/io_check.py list-bindings --bindings platform/stm32/bus lib/drivers
+python3 tools/io_check.py signatures --out signatures.hpp
 ```
 
 - **Exit status.** `check` exits 1, printing the diagnostics and a count on
   stderr. Outputs are written only after every check passes, and only when
   their content changes.
+- **Warnings** (a sampling load above 50%) print to stderr and do not fail.
 - **`io_report.txt`:** nodes in init order with IDs and residual predicates,
-  connections with attachments, pin and instance claims, and absent nodes
-  with reasons.
+  connections with attachments, pin and instance claims, signals (index, ID,
+  channel, direction, kind, unit, pipeline, period, views), the sampling
+  budget per bus, and absent nodes and signals with reasons.
+- **`io.json`:** the elaborated model for tools that should not re-run the
+  checker (`lib/io/schema/model.schema.json`). `tools/daveos_io/elaborated.py`
+  loads it into typed dataclasses and rejects a mismatched document.
+- **`signatures`** writes the C++ that checks every `conversions.yaml` entry
+  against `lib/io/convert.hpp` (names, member order, dimensions, inverses);
+  the `io-units` test compiles it.
 - **`io.dot` and `io.mmd`:** the graph for Graphviz and Mermaid, drawn
   bottom to top. The MCU is highlighted, and absent nodes are dashed.
 - **Provenance header.** Each output starts with a comment naming the
   generator and listing the sorted, repository-relative inputs it used: the
   descriptions, the headers of bindings in use, `units.yaml`,
-  `interfaces.yaml` and the lock. Identical inputs give identical bytes.
+  `interfaces.yaml`, `conversions.yaml` when there are signals, and the lock.
+  `io.json` carries the same list in `_meta.inputs`. Identical inputs give
+  identical bytes.
 - **Depfile.** It lists a superset of those inputs: every scanned header and
   the checker's own source.
 
@@ -502,7 +524,7 @@ and commands are unchanged.
   | Operation | Hardware I2C | Bit-banged |
   | --- | --- | --- |
   | `i2c scan` | 113 ms | 113 ms |
-  | `adc sample` | 63–65 ms | 67–69 ms |
+  | `adc sample` (before phase 4) | 63–65 ms | 67–69 ms |
 
   The scan is paced by the 1 ms tick, and the sample by the ADC's own
   conversion.
@@ -536,16 +558,142 @@ checker does not yet compare them. Choosing consoles from the description, and a
 stream interface for serial devices and bridges, are planned for phase 6
 ([plan](../design/io-plan.md#phase-6-serial-ports)).
 
+## Signals
+
+Signals are typed, named values above the device layer. A signal names one
+provider channel; no device can name a signal. Descriptions declare them in a
+top-level `signals:` map (names may carry unit suffixes, such as `probe_V`):
+
+```yaml
+signals:
+  button: {from: mcu.PC13, sample: {period: 20 ms}}                  # in, level
+  led1: {to: mcu.PB0, active: high, readback: true, sample: {period: 100 ms}}
+  relay: {to: exp0.gpio.3, active: low}                              # out, bool
+  sense: {at: exp0.gpio.4, modes: [in, out], initial: in, sample: {period: 50 ms}}
+  probe_V: {from: adc0.ch.0, unit: V, sample: {period: 200 ms}, when: features has i2c-adc}
+  temp:
+    from: adc0.ch.0
+    unit: degC
+    convert:
+      - divider: {r_top: 10 kohm, r_bottom: unknown, v_ref: 2.048 V}
+      - ntc_beta: {r0: 10 kohm, t0: 25 degC, beta: 3950 K}
+    filter: {ewma: {alpha: 1/8, max_step: 2 K}}
+    range: [-40 degC, 125 degC]
+    sample: {period: 1 s}
+```
+
+**Direction** is fixed by the channel key and is the C++ handle type:
+`from:` is `in` (`InputRef<T>`), `to:` is `out` (`OutputRef<T>`), and `at:`
+is `inout` (`InoutRef<T>`), which also needs `modes: [in, out]` and
+`initial: in` (starting out would need a drive level, which is application
+policy, D5) and a provider declaring `switchable: true`. An explicit
+`direction:` must agree.
+
+**Kinds** (one native C++ type each, never through a float):
+
+| Channel | Kind | C++ type |
+| --- | --- | --- |
+| GPIO line without `active:` | `level` | `io::gpio::Level` |
+| GPIO line with `active: low` or `high` | `bool` | `bool` (true is asserted) |
+| `analog-in`, no `unit:` or `convert:` | `int` (signed codes) or `uint` | `std::int32_t` / `std::uint32_t` |
+| `analog-in` with `unit:` (and optional `convert:`) | `quantity` | `io::units::Quantity<D>` (SI float) |
+
+An explicit `kind:` that contradicts this is an error. The pipeline input is
+volts when the channel declares `bits` and `full_scale` (code × full scale /
+2^(bits−1) for signed channels, 2^bits otherwise), otherwise the raw code.
+
+**Other keys:** `sample: {period}` (required for `in` and `inout`, and for
+`readback`); `readback: true` (outputs; the provider must declare
+`readback`); `mode:` (a line mode applied by the signal layer: `input`,
+`pull_up`, `pull_down` for inputs, `output` or `open_drain` for outputs;
+pulls need an immediate line); `range: [low, high]` in the signal's unit;
+`filter:`; `shared: true` (inputs sharing a channel); `when:`, `optional:
+true`, `renamed_from:` and `description:`.
+
+**Conversions and filters** come from `lib/io/conversions.yaml`: `linear`
+(gain, offset), `scale` (factor), `divider` (r_top, r_bottom, v_ref; exactly
+one resistor is `unknown`), `ntc_beta` (r0, t0 absolute, beta), and the
+filter `ewma` (alpha, max_step). Signatures may use dimension variables (`X`,
+`Y`, and `S` for a filter's signal dimension) that the input and arguments
+bind. Each stage is generated as a structural aggregate of SI floats and the
+pipeline as `io::convert::Run<Stage{...}, ...>` (`lib/io/convert.hpp`),
+which `static_assert`s that each stage's input is the previous output.
+
+**Views** are read-only extras the handle type carries (`views::…` flags):
+`raw` (the channel code) and `volts` for analog inputs with full-scale
+metadata, `floating` for quantities, `level` for `bool` (before polarity),
+and `readback` for outputs that declare it. `read_volts`, `read_raw`,
+`read_level` and `read_back` compile only on handles with that view, and
+writing an input does not compile.
+
+**Generated code.** With signals, `io.hpp` adds `kSignals` (an
+`io::SignalInfo` per signal), `gen::signals::<name>` handles, and in `Io` the
+provider channels (`Mcu::line<'C', 13>()`, `exp0.pin(3)`, `adc0.channel(0)`),
+the signal state and `io::Signals<Platform> signals`. The runtime calls
+`signals.init()` after every provider initialized (applying line modes and
+inout initial modes) and `signals.tick(now)` after the providers each 1 ms.
+
+**`io::Signals`** (`lib/io/signal.hpp`), task context only:
+- **Reads.** `read(ref)` returns `Sample<T>{status, last}`. `status` is the
+  most recent attempt (`ok`, `not_attempted`, `device_error`,
+  `out_of_range`, `absent`, `inactive`); `last` is the most recent success
+  with its age at the moment of `read()`, measured from the capture time the
+  provider reports. A never-read signal has no `last`, so no value and no
+  age (D7). A failing channel keeps `last`, which keeps ageing. An
+  out-of-range value sets the status without replacing `last`; the raw view
+  still shows it.
+- **Sampling.** Each due signal is acquired on the tick: an MCU line by one
+  register read, an expander pin from its provider's sample cache, an
+  analog channel by `request()` and a later `result()`. A busy converter, or
+  a conversion rejected as busy because the bus is leased (`io scan`), is
+  retried on the next tick.
+- **Writes.** `write(ref, value)` on an MCU line sets the level and, the
+  first time, configures the line as an output, level first. On a deferred
+  pin it is a request: `read()` keeps the last confirmed value and
+  `pending()` is true until the provider confirms. An output never written
+  has no `last` and stays at its hardware reset state.
+- **Modes.** `set_mode(ref, Mode::in)` and `set_mode(ref, Mode::out,
+  value)`; `out` without a value is `invalid_argument`. A second request
+  while one is pending is `busy`. `mode(ref)` returns `{commanded,
+  confirmed}`. A confirmed change clears `last`. `write` in `in` mode is
+  `wrong_mode`.
+- **Untyped access.** `read_any`, `write_any`, `set_mode_any` use
+  `io::Value`, a `std::variant` of the native kinds (`QuantityValue` holds
+  SI). A kind mismatch or an input is `invalid_argument`.
+
+**Console** (`io` module):
+- `io signals` lists every signal with ID, direction, kind and last value.
+- `io read <signal>` prints the value in its display unit, its age and the
+  last attempt's status (`probe_V: 1.63050 V, 43057 us old (last attempt
+  ok)`, or `never read (not_attempted)`), plus readback and mode where they
+  apply.
+- `io write <signal> <value>` takes `low`/`high` for levels and
+  `true`/`false` (or `on`/`off`, `1`/`0`) for bools.
+- `io mode <signal> [in | out <value>]` shows or sets an inout mode.
+- `io stats` adds each input's achieved sample rate against its declared one.
+
+**The STM32 console's signals:** both board descriptions declare `button`
+(B1 on PC13, `level`, every 20 ms) and `led1`–`led3` (LD1–LD3, `bool`, active
+high, readback every 100 ms); `board button` and `board led` still drive the
+same pins directly. `app.io.yaml` adds `probe_V` (the MCP3425 in volts, every
+200 ms) with the `i2c-adc` feature, which replaced the `adc` module's `adc
+sample`. On the 80 kHz I2C1, one MCP3425 sample costs 6.525 ms of bus time
+(3.3% at 200 ms). The `io` runtime is now part of every console build.
+
 ## Not yet implemented
 
 The following are designed in [io.md](../design/io.md) but not implemented,
 and no current check enforces them:
-- **Generated consumers (partly):** the expander is generated, but the
-  MCP3425 and SSD1306 are still constructed by application modules from
-  generated device handles.
-- **Runtime presence (check 9):** enumerating runtime variants.
-- **Signals:** checks 10 and 11, signals, groups, `io.json` and its model
-  package (phase 4).
+- **Generated consumers (partly):** the expander and the MCP3425 are
+  generated; the SSD1306 is still constructed by an application module from
+  a generated device handle.
+- **Runtime variables at runtime:** check 9 enumerates them, but nothing yet
+  latches a runtime variable's value at init or makes nodes absent from it.
+- **Signals:** exclusive groups and configurable channels, the `enum` kind,
+  synthetic signals, analog and quantity outputs (no `analog-out` provider
+  exists), the `scale:` float view of raw codes, calibration stages, signal
+  overlays, signals inside components, and autonomous (provider-pushed)
+  sampling.
 - **Serial ports as providers (phase 6):** console selection from the
   description and a `uart` stream interface for devices.
 - **Transfer splitting:** the binding `chunk` field. Drivers state fixed

@@ -12,5 +12,12 @@ nodes:
   wire0: 8
   usart3: 9
   usb: 10
+signals:
+  button: 1
+  led1: 2
+  led2: 3
+  led3: 4
+  probe_V: 5
 retired:
   nodes: []
+  signals: []

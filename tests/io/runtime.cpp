@@ -378,9 +378,9 @@ TEST_CASE("generated gen::Io wires providers and device indexes") {
   STATIC_REQUIRE(testing_io::gen::kAdc0Bus == 0);
   STATIC_REQUIRE(testing_io::gen::kOledBus == 1);
   STATIC_REQUIRE(Io::Bus::kRateHz == 400000);  // 400 kHz from the description
-  STATIC_REQUIRE(testing_io::gen::kNodes.size() == 4);
-  STATIC_REQUIRE(testing_io::gen::kNodes[0].member == io::NodeInfo::kNoMember);
-  STATIC_REQUIRE(testing_io::gen::kNodes[1].member == 0);
+  STATIC_REQUIRE(testing_io::gen::kNodes.size() == 5);
+  STATIC_REQUIRE(testing_io::gen::kNodes[0].member == 0);  // fake MCU lines
+  STATIC_REQUIRE(testing_io::gen::kNodes[1].member == 1);
 
   test::Fake platform;
   Io generated{platform};
@@ -418,9 +418,105 @@ TEST_CASE("generated gen::Io wires providers and device indexes") {
                          return record.message.find(text) != std::string::npos;
                        });
   };
-  CHECK(logged("4 IO nodes in init order"));
-  CHECK(logged("#0 id 0 mcu test/mcu -"));
+  CHECK(logged("5 IO nodes in init order"));
+  CHECK(logged("#0 id 0 mcu test/fake-mcu ready"));
   CHECK(logged("#1 id 0 bus test/fake-i2c ready"));
   CHECK(logged("bus: reads=0 writes=0 completed=7"));
+#endif
+}
+
+TEST_CASE("generated signals sample, write and answer the console") {
+  using Io = testing_io::gen::Io;
+  namespace signals = testing_io::gen::signals;
+  namespace gpio = io::gpio;
+  STATIC_REQUIRE(testing_io::gen::kSignals.size() == 6);
+  STATIC_REQUIRE(std::is_same_v<decltype(signals::supply_V)::value_type,
+                                io::units::Volts>);
+  STATIC_REQUIRE(std::is_same_v<decltype(signals::board_temp)::value_type,
+                                io::units::Kelvin>);
+  STATIC_REQUIRE(
+      std::is_same_v<decltype(signals::adc_code)::value_type, std::int32_t>);
+
+  test::Fake platform;
+  Io generated{platform};
+  testing_io::fake_lines = {};
+  testing_io::fake_lines[0].input = gpio::Level::high;
+  test::Sink sink;
+  auto logger =
+      core::make_logger(platform, core::SubscriberList{sink.subscriber()});
+  auto modules = core::ModuleList{&generated.runtime};
+  auto scheduler = core::make_scheduler<test::Event>(platform, modules, logger);
+  core::CommandDispatcher<test::Event, decltype(modules)> dispatcher{modules,
+                                                                     scheduler};
+  REQUIRE(scheduler.init() == core::Status::ok);
+  REQUIRE(dispatcher.bind_sources(core::CommandSourceList{}) ==
+          core::Status::ok);
+  // init() applied the button's pull-up and put the inout line in input.
+  CHECK(testing_io::fake_lines[0].mode == gpio::Mode::pull_up);
+  CHECK(generated.signals.mode(signals::probe).confirmed == io::Mode::in);
+  CHECK_FALSE(generated.signals.read(signals::button).last);
+  CHECK(generated.runtime.Read("button") == core::Status::ok);  // never read
+
+  platform.advance(1000);
+  generated.runtime.Tick();
+  REQUIRE(generated.signals.read(signals::button).last);
+  CHECK(generated.signals.read(signals::button).last->value ==
+        gpio::Level::high);
+  // Conversions requested on the first tick finish on the provider's time.
+  REQUIRE(generated.sensor.requested[0]);
+  generated.sensor.finish(0, 1500, platform.now());  // 1.5 V, x2
+  generated.sensor.finish(1, 1650, platform.now());  // divider midpoint
+  generated.runtime.Tick();
+  CHECK(std::abs(generated.signals.read(signals::supply_V).last->value.si() -
+                 3.0f) < 1e-4f);
+  CHECK(std::abs(io::units::to_celsius(
+                     generated.signals.read(signals::board_temp).last->value) -
+                 25.0f) < 0.01f);
+  CHECK(generated.signals.read_raw(signals::supply_V).last->value == 1500);
+
+  REQUIRE(generated.signals.write(signals::lamp, true) == io::Status::ok);
+  CHECK(testing_io::fake_lines[1].latch == gpio::Level::low);  // active low
+  CHECK(generated.runtime.Write("lamp", "off") == core::Status::ok);
+  CHECK(testing_io::fake_lines[1].latch == gpio::Level::high);
+  CHECK(generated.runtime.Write("lamp", "maybe") ==
+        core::Status::invalid_argument);
+  CHECK(generated.runtime.Write("button", "high") ==
+        core::Status::invalid_argument);
+  CHECK(generated.runtime.ModeCommand("probe", "out", std::nullopt) ==
+        core::Status::invalid_argument);  // out needs its level
+  CHECK(generated.runtime.ModeCommand("probe", "out", "high") ==
+        core::Status::ok);
+  CHECK(testing_io::fake_lines[2].mode == gpio::Mode::output);
+  CHECK(generated.runtime.Read("supply_V") == core::Status::ok);
+  CHECK(generated.runtime.Read("board_temp") == core::Status::ok);
+  CHECK(generated.runtime.Read("lamp") == core::Status::ok);
+  CHECK(generated.runtime.Read("probe") == core::Status::ok);
+  CHECK(generated.runtime.Read("nope") == core::Status::invalid_argument);
+  CHECK(generated.runtime.List() == core::Status::ok);
+  // Eleven button samples 10 ms apart: 100 Hz achieved and declared.
+  for (int i = 0; i < 10; ++i) {
+    platform.advance(10000);
+    generated.runtime.Tick();
+  }
+  CHECK(generated.runtime.Stats() == core::Status::ok);
+  while (logger.dispatch()) {
+  }
+#if DAVEOS_LOGGING
+  auto logged = [&](const std::string& text) {
+    return std::any_of(sink.records.begin(), sink.records.end(),
+                       [&](const auto& record) {
+                         return record.message.find(text) != std::string::npos;
+                       });
+  };
+  CHECK(logged("button: never read (not_attempted)"));
+  CHECK(logged("supply_V: 3.00000 V, "));
+  CHECK(logged("board_temp: 25.0000 degC, "));
+  CHECK(logged("lamp: false, "));
+  CHECK(logged("lamp readback: "));
+  CHECK(logged("probe mode: commanded out, confirmed out"));
+  CHECK(logged("no signal nope"));
+  CHECK(logged("adc_code id 0 in sint - (not_attempted)"));
+  CHECK(logged("lamp: cannot parse 'maybe' as boolean"));
+  CHECK(logged("button: 100.0/s of 100.0/s declared, samples=11 failures=0"));
 #endif
 }

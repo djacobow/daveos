@@ -14,6 +14,10 @@ only (no function bodies):
       };
     }
 
+With signals, the namespace also holds `kSignals` (descriptors) and
+`signals::<name>` typed handles, and `Io` holds the provider channels, the
+signal state and `io::Signals<Platform> signals`, which the runtime ticks.
+
 An application holds `gen::Io io{platform};` and registers `io.runtime`.
 Members exist only for nodes whose binding names a driver with an `init`
 template; `Event` and `Platform` resolve in the application's namespace.
@@ -141,14 +145,19 @@ def _device_handle(model: Model, path: str, port: str, location) -> str:
             f"({identifier(provider)})")
 
 
-def generate(model: Model, ids: dict[str, int], namespace: str, lock_path: str | None) -> str:
+def generate(model: Model, ids: dict[str, int], namespace: str, lock_path: str | None,
+             signal_ids: dict[str, int] | None = None) -> str:
     members = [path for path in model.order
                if model.devices[path].binding.driver is not None
                and model.devices[path].binding.driver.init is not None]
     used = inputs(model) + ([lock_path] if lock_path else [])
     out = [header("cpp", sorted(used), "//"), "#pragma once\n\n",
-           "#include <array>\n#include <cstddef>\n\n",
+           "#include <array>\n#include <cstddef>\n#include <cstdint>\n\n",
            '#include "io/runtime.hpp"\n']
+    if model.signals:
+        out.append('#include "io/signal.hpp"\n')
+        if any(signal.stages for signal in model.signals.values()):
+            out.append('#include "io/convert.hpp"\n')
     includes: list[str] = []
     for path in members:
         driver = model.devices[path].binding.driver
@@ -184,6 +193,8 @@ def generate(model: Model, ids: dict[str, int], namespace: str, lock_path: str |
     out.append("  // Member dependencies (consumer, provider), for readiness propagation.\n")
     out.append(f"  inline constexpr std::array<daveos::io::Edge, {len(edges)}> kEdges{{{{")
     out.append("".join(f"{{{c}, {p}}}, " for c, p in edges).rstrip(", ") + "}};\n\n")
+    if model.signals:
+        out.append(_signal_table(model, signal_ids or {}))
     out.append("  // Hold one in the application (`gen::Io io{platform};`) and register\n"
                "  // `io.runtime`. Members are declared provider-first.\n")
     out.append("  struct Io {\n")
@@ -196,8 +207,105 @@ def generate(model: Model, ids: dict[str, int], namespace: str, lock_path: str |
         out.append(f"    {camel(path)} {identifier(path)}{init};\n")
     types = "".join(f", {camel(path)}" for path in members)
     names = "".join(f", {identifier(path)}" for path in members)
+    signals_arg = ""
+    if model.signals:
+        count = len(model.signals)
+        out.append(f"    std::array<daveos::io::Channel, {count}> channels{{{{\n")
+        for signal in model.signals.values():
+            out.append(f"        daveos::io::Channel{{{_channel(model, signal)}}},  // "
+                       f"{signal.path}\n")
+        out.append("    }};\n")
+        out.append(f"    std::array<daveos::io::SignalState, {count}> signal_state{{}};\n")
+        out.append("    daveos::io::Signals<Platform> signals{kSignals, channels, signal_state, "
+                   "platform};\n")
+        signals_arg = ", &signals"
     out.append(f"    daveos::io::Runtime<Event, Platform{types}> runtime{{\"io\", kNodes, kEdges, "
-               f"platform{names}}};\n")
+               f"platform{signals_arg}{names}}};\n")
     out.append("  };\n\n")
     out.append(f"}}  // namespace {namespace}::gen\n")
     return "".join(out)
+
+
+# ----- signals ---------------------------------------------------------------
+_KINDS = {"level": "level", "bool": "boolean", "uint": "uint", "int": "sint",
+          "quantity": "quantity"}
+_REFS = {"in": "InputRef", "out": "OutputRef", "inout": "InoutRef"}
+_VIEWS = {"raw": "raw", "volts": "volts", "float": "floating", "level": "level",
+          "readback": "readback"}
+
+
+def _native(signal) -> str:
+    from .conversions import dimension_cpp
+    if signal.kind == "quantity":
+        return f"daveos::io::units::Quantity<{dimension_cpp(signal.unit.dimension)}>"
+    return {"level": "daveos::io::gpio::Level", "bool": "bool", "uint": "std::uint32_t",
+            "int": "std::int32_t"}[signal.kind]
+
+
+def _views(signal) -> str:
+    names = [f"daveos::io::views::{_VIEWS[view]}" for view in signal.views]
+    return " | ".join(names) if names else "0u"
+
+
+def _float(value) -> str:
+    from .conversions import float_cpp
+    return float_cpp(Fraction(value))
+
+
+def _signal_table(model: Model, signal_ids: dict[str, int]) -> str:
+    out = ["  // Signals in declaration order; handles index this table.\n",
+           f"  inline constexpr std::array<daveos::io::SignalInfo, {len(model.signals)}> "
+           "kSignals{{\n"]
+    for signal in model.signals.values():
+        fields = [f'.path = "{signal.path}"', f".id = {signal_ids.get(signal.path, 0)}",
+                  f".direction = daveos::io::Direction::{signal.direction}",
+                  f".kind = daveos::io::Kind::{_KINDS[signal.kind]}"]
+        if signal.period is not None:
+            fields.append(f".period_us = {round(signal.period * 1000000)}")
+        fields.append(f".views = {_views(signal)}")
+        if signal.active_low:
+            fields.append(".active_low = true")
+        mode = signal.line_mode
+        if mode is None and signal.direction == "out":
+            mode = "output"
+        if mode is not None:
+            fields += [".configure_line = true", f".line_mode = daveos::io::gpio::Mode::{mode}"]
+        if signal.volts_per_code is not None and signal.interface == "analog-in":
+            fields.append(f".volts_per_code = {_float(signal.volts_per_code)}")
+        if signal.stages:
+            stages = ", ".join(stage.cpp() for stage in signal.stages)
+            fields.append(f".convert = &daveos::io::convert::Run<{stages}>")
+        if signal.filter is not None:
+            values = signal.filter.values
+            fields += [".filtered = true", f".alpha = {_float(values['alpha'] or 0)}",
+                       f".max_step = {_float(values['max_step'] or 0)}"]
+        if signal.range is not None:
+            fields += [".has_range = true", f".range_low = {_float(signal.range[0])}",
+                       f".range_high = {_float(signal.range[1])}"]
+        if signal.unit is not None:
+            fields += [f'.unit = "{signal.unit_name}"',
+                       f".unit_scale = {_float(signal.unit.scale)}",
+                       f".unit_offset = {_float(signal.unit.offset)}"]
+        out.append("      {" + ", ".join(fields) + "},\n")
+    out.append("  }};\n\n")
+    out.append("  // Typed signal handles: the direction is the type, T the native kind.\n")
+    out.append("  namespace signals {\n")
+    for signal in model.signals.values():
+        ref = _REFS[signal.direction]
+        out.append(f"    inline constexpr daveos::io::{ref}<{_native(signal)}, {_views(signal)}> "
+                   f"{identifier(signal.path)}{{{signal.index}}};\n")
+    out.append("  }  // namespace signals\n\n")
+    return "".join(out)
+
+
+def _channel(model: Model, signal) -> str:
+    target = signal.channel
+    provider = target.node
+    driver = model.devices[provider].binding.driver
+    if driver is None or driver.init is None:
+        raise error(signal.location, f"signal '{signal.path}' uses '{provider}', which has no "
+                    "generated C++ object to take a channel from")
+    if target.line is not None:
+        return f"{camel(provider)}::line<'{target.line[1]}', {int(target.line[2:])}>()"
+    method = "channel" if signal.interface == "analog-in" else "pin"
+    return f"{identifier(provider)}.{method}({target.index or 0})"

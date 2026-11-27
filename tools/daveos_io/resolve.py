@@ -9,6 +9,8 @@ Description files (`schema: daveos-io/1`) may contain:
     instances:  {name: {component: path, when: ..., <param>: <reference>}}
     overlays:   ordered [{set: {node: path, ...}} | {delete: {node: path}} |
                          {replace: {node: path, with: {...}}}]
+    signals:    {name: {from|to|at: <channel>, when: ..., optional: true,
+                        <entries>}}   typed by signals.py (checks 9 and 10)
 
 Component files (`component: name`) declare `params:` and may contain
 `devices:` and `instances:`. Labels inside an instance are prefixed with the
@@ -35,9 +37,11 @@ from .yaml_strict import Mapping, Node, Scalar, load_file
 
 DESCRIPTION_FORMAT = "daveos-io/1"
 _LABEL = re.compile(r"[a-z][a-z0-9_]*$")
+_SIGNAL = re.compile(r"[a-z][A-Za-z0-9_]*$")    # unit suffixes: probe_V, temp_degC
 _PATH = re.compile(r"[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$")
 RESERVED_ENTRIES = ("compatible", "when", "optional")
-NOT_YET = {"signals": "phase 4", "groups": "phase 4"}
+NOT_YET = {"groups": "exclusive groups need a configurable-channel provider"}
+SIGNAL_RESERVED = ("when", "optional")
 
 
 def display(path: Path) -> str:
@@ -89,6 +93,18 @@ class DeviceNode:
 
 
 @dataclass
+class SignalNode:
+    """A signal declaration after presence evaluation; typed later (signals.py)."""
+    path: str
+    entries: dict[str, Entry]
+    when: object                                  # True or a residual runtime predicate
+    when_node: Node | None
+    scope: Scope
+    location: Location
+    optional: bool = False                        # absent, not an error, if its channel is
+
+
+@dataclass
 class Removed:
     path: str
     reason: str
@@ -104,6 +120,8 @@ class Description:
     nodes: dict[str, DeviceNode]
     removed: dict[str, Removed]
     headers: list[str] = field(default_factory=list)   # C++ includes for generated code
+    signals: dict[str, SignalNode] = field(default_factory=dict)
+    removed_signals: dict[str, Removed] = field(default_factory=dict)
 
 
 # ----- resolution ------------------------------------------------------------
@@ -132,6 +150,7 @@ class _Resolver:
         self.components: dict[Path, Mapping] = {}
         self.top = Scope("", set())
         self.headers: list[str] = []
+        self.signals: dict[str, tuple[Mapping, Location]] = {}
 
     # files ---------------------------------------------------------------
     def read(self, path: Path) -> Mapping:
@@ -152,7 +171,8 @@ class _Resolver:
         self.loaded.add(path)
         root = self.read(path)
         known_keys(root, ("schema", "include", "headers", "variables", "devices",
-                          "instances", "overlays") + tuple(NOT_YET), "description")
+                          "instances", "overlays", "signals") + tuple(NOT_YET),
+                   "description")
         fmt = root.get("schema")
         if fmt is None or scalar(fmt).value != DESCRIPTION_FORMAT:
             raise error(root.location, f"a description starts with 'schema: {DESCRIPTION_FORMAT}'")
@@ -174,6 +194,14 @@ class _Resolver:
         if "variables" in root:
             self.declare_variables(root.get("variables"))
         self.collect(root, path, self.top, [])
+        for name, body in mapping(root.get("signals") or Mapping(root.location)).entries:
+            if not _SIGNAL.match(name.value):
+                raise error(name.location, f"invalid signal name '{name.value}' (letters, "
+                            "digits and underscores, starting with a lowercase letter)")
+            if name.value in self.signals:
+                raise error(name.location, f"duplicate signal '{name.value}'",
+                            Note(self.signals[name.value][1], "first defined here"))
+            self.signals[name.value] = (mapping(body, f"signal '{name.value}'"), name.location)
         for item in sequence(root.get("overlays")).items if "overlays" in root else []:
             self.overlays.append((mapping(item, "overlay"), item.location))
 
@@ -327,7 +355,7 @@ class _Resolver:
             if target_node is None:
                 if "signal" in body:
                     raise error(body.key("signal").location, "signal overlays are not "
-                                "implemented yet (phase 4)")
+                                "implemented yet")
                 raise error(body.location, f"{op.value} overlay needs 'node'")
             target = scalar(target_node).value
             if target in deleted:
@@ -424,8 +452,25 @@ def resolve(root: Path | str, assignment: dict[str, object] | None = None) -> De
         nodes[path] = DeviceNode(path, compatible, pending.compatible_node, pending.entries,
                                  when, pending.when_node, pending.scope, pending.location,
                                  pending.optional)
+    signals: dict[str, SignalNode] = {}
+    removed_signals: dict[str, Removed] = {}
+    for name, (body, location) in resolver.signals.items():
+        entries = {}
+        for key, value in body.entries:
+            if key.value in SIGNAL_RESERVED:
+                continue
+            entries[key.value] = Entry(key.value, value, key.location)
+        when_node = body.get("when")
+        when = resolver.evaluate(when_node, resolver.top) if when_node is not None else True
+        if when is False:
+            removed_signals[name] = Removed(name, f"when: {scalar(when_node).value} is false "
+                                            "for this build", when_node.location)
+            continue
+        optional = boolean(body.get("optional")) if "optional" in body else False
+        signals[name] = SignalNode(name, entries, when, when_node, resolver.top, location,
+                                   optional)
     return Description(display(root_path), resolver.files, resolver.variables, assignment,
-                       nodes, removed, resolver.headers)
+                       nodes, removed, resolver.headers, signals, removed_signals)
 
 
 def parse_assignments(items: list[str]) -> dict[str, object]:

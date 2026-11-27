@@ -1068,7 +1068,7 @@ signals:
     from: adc0.ch.0                      # analog::In
     unit: degC
     convert:
-      - divider: {r_top: 10 kohm, r_bottom: ntc}   # volts -> ohms
+      - divider: {r_top: 10 kohm, r_bottom: unknown, v_ref: 3.3 V}  # volts -> ohms
       - ntc_beta: {r0: 10 kohm, t0: 25 degC, beta: 3950 K}
     filter: {ewma: {alpha: 1/16, max_step: 5 degC}}
     sample: {period: 100 ms}
