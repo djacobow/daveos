@@ -18,6 +18,7 @@ the Form g2 firmware (`~/form/g2/fw`) and builds on the existing
 - [Runtime: bridges](#runtime-bridges)
 - [Runtime: lifecycle, readiness and recovery](#runtime-lifecycle-readiness-and-recovery)
 - [Runtime: the signal layer](#runtime-the-signal-layer)
+- [Runtime: byte streams](#runtime-byte-streams)
 - [Generated code](#generated-code)
 - [The elaborated model and tooling](#the-elaborated-model-and-tooling)
 - [Host, fake and SIL builds](#host-fake-and-sil-builds)
@@ -1413,6 +1414,96 @@ Firmware-produced values (ioconfig's synthetic store) are signals with
 `from: synthetic`. Application code writes them through an
 `io::SyntheticRef<T>`. Everything else treats them like hardware inputs:
 telemetry, age reporting and alerts.
+
+## Runtime: byte streams
+
+Phase 6. UART, USB CDC and TCP all carry raw bytes, and before this phase
+each had its own console transport with its own input buffering and output
+framing (the specification has what was built: [byte streams](../spec/io.md#byte-streams)). A byte stream becomes one more IO interface: providers are
+the UARTs, the USB device and TCP listeners; consumers are consoles, serial
+device drivers and bridges, which never know which kind of port they have.
+
+### `io::stream::Port`
+
+A copyable `{owner, index, ops}` handle, task context only. Providers buffer
+in their interrupts or network callbacks; nothing here waits.
+
+| Operation | Meaning |
+| --- | --- |
+| `peek() -> span<const uint8_t>` | The oldest unread bytes, contiguous (may be less than all that is buffered). |
+| `consume(n)` | Releases `n` peeked bytes (and opens a TCP window). |
+| `write(pieces) -> bool` | Copies every piece before returning, or none: a log line or reply is never split. False when it does not fit (counted as a dropped frame). |
+| `writable() -> size_t` | Bytes that a write would accept now. |
+| `session() -> uint32` | 0 while nothing is connected; a new value on every connection, link reset or line reconfiguration. Buffers are flushed at a change, so a consumer that sees a new session starts afresh (a console resets its line editor). A UART is session 1 from init. |
+| `configure(LineSettings)` | Baud, data bits, parity, stop bits; only where the provider declares `configurable`. |
+| `counters()` | Bytes in and out, dropped input bytes, dropped output frames, line errors (framing, overrun, parity). |
+
+Input overflow drops bytes and counts them; it never blocks the sender.
+There is no flow control at first; RTS/CTS and RS-485 direction control are
+capabilities a later UART provider can add.
+
+### Interface and providers
+
+`stream` is **exclusive**: one consumer per port. Its capabilities are
+`rx_buffer` and `tx_buffer` (information), `max_write` (largest atomic
+write), `sessions` (`fixed` for a UART, `connections` for USB and TCP), and
+for UARTs `baud` and `configurable`. Consumers require buffer sizes, a
+`max_write` and, for devices, a baud.
+
+| Provider | Binding | Notes |
+| --- | --- | --- |
+| STM32 U(S)ART | `st/stm32-usart` gains a driver | RX interrupt per byte into a ring; TX DMA from the existing double buffer. USART3 through the board's hooks; other instances need board traits, as for I2C. |
+| STM32 USB CDC | `st/stm32-usb` gains a driver | Wraps the existing CDC transport; a session starts when the host opens the port. |
+| TCP listener | `daveos/lwip-tcp`, one node per listening port, on the `ip` port of the lwIP node | Wraps `net::TcpServer` (one client; a second is reset). A session per connection. |
+| Host | `daveos/host-stdio`; tests: `test/loopback-stream` | The host console and in-process stream pairs. |
+
+### Hardware validation without wiring
+
+The host is the far end: a board bridges a TCP listener to its USB CDC
+port, and on the host `socat` (or the test itself) echoes the USB serial
+device back. Bytes sent to the board over TCP come back over TCP only if
+they crossed both stream providers and the bridge twice. The ST-LINK UART
+stays the console, so the existing HIL harness keeps working.
+
+### Consumers
+
+- **Console** (`daveos/console`): consumes any subset of stream ports
+  (`port0` to `port3`, each optional). It is one command source and one log
+  subscriber: every log line goes to every connected port, and each port has
+  its own line editor and echo, so a command typed on the USB port and one
+  typed over TCP are both accepted, and either session can come and go. It
+  is today's `console::Module` behavior over any ports, so the three
+  transport-specific consoles collapse into one.
+- **Serial devices**: drivers that consume a port and require a baud, for
+  example a line-oriented device (NMEA GPS) or Modbus RTU later.
+- **Bridges**: `daveos/stream-bridge` copies bytes both ways between two
+  ports (a TCP listener to a UART is ser2net); the remote bus can serve a
+  stream port the same way it serves I2C (serial over the LAN).
+
+### Composition and lifecycle
+
+The console stays a hand-composed application module, constructed from
+handles the generated aggregate provides, as the SSD1306 display module is
+built from a generated device handle (decided with the user). The
+description still has a `daveos/console` node: it has no driver, so it gets
+no member, but the checker sees it consume its ports (a stream port has one
+consumer) and the graph shows it. For it, `io.hpp` adds a data member,
+`std::array<io::stream::Port, N> console_ports{usart3.stream(), tcp1000.stream()}`,
+listing the present ports, and the composition builds `Console console{platform,
+io.console_ports}`. Which ports a build has is decided in one place, the
+description (`when:` on the `uart`, `usb` and `tcp` features); the meson
+components shrink to that one console member.
+
+Consoles carry the logs that report IO faults, which collides with the
+runtime's all-or-nothing initialization: a failing sensor bus must not take
+the console down with it. The proposal is **failure isolation**: a node
+whose init fails is reported and left down, together with the nodes that
+depend on it (transitively, from `kEdges`); every other node initializes,
+and the runtime's own init succeeds. `io tree` shows the failed node and
+the nodes left down because of it. The console's stream provider starts in
+the runtime's stage 1, which runs before the other modules' stage 1, so it
+is up before the first module logs anything that matters, and the logger
+already buffers records from before that.
 
 ## Generated code
 

@@ -134,8 +134,11 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
   restart detection, interrupt-context completion via a scheduler timer); feature `remote-bus`. Two-board HIL
   (`--hil-pair`): discovery, remote MCP3425 equal to direct, remote SSD1306 pages, remote LD3 with readback, server
   reset recovered. Open: RemoteSpi, authenticated frames, serving expander pins.
-- [ ] Phase 6: serial ports. Done ahead: `usart3` and `usb` as claim-only nodes in both board descriptions.
-  Remaining: consoles chosen by the description, and a `uart` stream interface for serial devices and bridges.
+- [x] Phase 6: byte streams. `io::stream::Port`; USART3, USB CDC and TCP listener providers; one console over any
+  subset of ports (from the description's `console` node and generated `console_ports`); per-node failure isolation
+  in `io::Runtime`; `daveos/stream-bridge` with a TCP 2000 to USB build looped back by socat on the host. HIL:
+  existing console/memory/UART stress cases unchanged on both boards; 16 KiB bridged intact.
+  Open: remote bus serving a stream, other UART instances, line settings/flow control, serial devices.
 
 ## Test organization
 

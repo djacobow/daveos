@@ -37,7 +37,7 @@ description.
 - [Generated code and runtime](#generated-code-and-runtime)
 - [GPIO pins and the NCA9555](#gpio-pins-and-the-nca9555)
 - [Bit-banged I2C](#bit-banged-i2c)
-- [Serial ports](#serial-ports)
+- [Byte streams](#byte-streams)
 - [Signals](#signals)
 - [Remote bus](#remote-bus)
 - [Not yet implemented](#not-yet-implemented)
@@ -48,13 +48,14 @@ description.
 | --- | --- |
 | `lib/io/units.yaml` | Dimensions, quantity type names and every accepted unit |
 | `lib/io/interfaces.yaml` | Interface kinds: multiplicity, attachment fields, capabilities, requirements |
-| C++ headers beside each driver or platform backend | Bindings, embedded as YAML block comments |
+| C++ headers beside each driver or platform backend | Bindings, embedded as YAML block comments, in the directories `lib/io/bindings.txt` lists (plus the MCU's own) |
 | `*.io.yaml` | Descriptions and components |
 | `lib/io/conversions.yaml` | Signal conversion and filter signatures (check 10) |
 | `lib/io/schema/model.schema.json` | JSON Schema of `io.json` |
 | `io.lock` | Stable node and signal IDs, committed beside the top-level description |
 | `tools/io_check.py`, `tools/daveos_io/` | The checker (Python standard library only) |
 | `lib/io/units.hpp`, `convert.hpp`, `analog.hpp`, `signal.hpp` | C++ units, conversions, the analog channel handle and the signal store |
+| `lib/io/stream.hpp`, `stream_bridge.hpp`, `lib/console/console.hpp` | Byte-stream ports, the bridge, and the console over them |
 | `lib/net/datagram.h`, `lib/net/udp.h` | The datagram socket handle and its lwIP UDP provider |
 | `lib/io/remote/` | Remote-bus wire format, server and client providers |
 | `tools/daveos_io/remote.py` | Python reference codec and host client for the remote bus |
@@ -173,6 +174,7 @@ compatible: microchip/mcp3425
 | --- | --- |
 | `compatible` | `vendor/part`, lowercase. A comma would split the value inside YAML flow mappings, so it is not used. |
 | `description` | Text |
+| `handles` | `true` for a binding without a driver whose module the application builds: the generator adds `<node>_ports`, the handles of its connected consumed ports (byte streams), and the node needs no platform root. |
 | `driver` | `{type, init?, header?, includes?, dependency?}`. `header` defaults to the containing file's include path (relative to `lib/`, otherwise the repository). `type` and `init` are C++ templates for [generated members](#generated-code-and-runtime). |
 | `properties` | Property specs |
 | `consumes` | Ports: `interface`, `optional` (+ `without: [features]`), `shared` (shared_read only), `span` (I2C only, default 1), `attachment` (narrowing `min`/`max`/`enum`/`default` of interface fields), `requires` |
@@ -208,7 +210,9 @@ A description starts with `schema: daveos-io/1` and may contain:
   - `delete: {node: path}`;
   - `replace: {node: path, with: {...}}`.
 
-  Every value touched by an overlay records the overlay's location.
+  An item may add `when:`, which must be decided at build time; the overlay
+  applies only when it holds. Every value touched by an overlay records the
+  overlay's location.
 
 A **component** file starts with `component: <name>` and declares
 `params: {name: {interface, optional}}`. It may contain `devices` and
@@ -383,10 +387,15 @@ namespace app::gen {
   has one, in init order, with the platform's microseconds (the runtime takes
   the platform: `Runtime<Event, Platform, Members...>`).
 - **Init.** At stage 1 it calls `validate()` on every member, then
-  `init(scheduler)` (or `init()`) in member order. Every hook is optional. The
-  first failure deinitializes the members already initialized, in reverse
-  order. It logs the failing node, keeps the failure
-  (`initialization_failure()`), and fails initialization.
+  `init(scheduler)` (or `init()`) in member order. Every hook is optional.
+  Failures are isolated: a member whose validate or init fails is logged and
+  left down (health `faulted`), and so is every member that depends on it
+  through the generated edges (health `down`, logged as `x is down: it needs
+  y`). Every other member initializes and the runtime's init succeeds, so a
+  missing sensor does not take the console's ports with it. The first failure
+  is kept (`initialization_failure()`). Only initialized members tick or
+  recover. `shutdown()` deinitializes the initialized members in reverse
+  order (the application's terminal stop path).
 - **Commands:**
   - `io tree` lists every node with init index, lock ID, path, compatible and
     health (`ready`, `faulted` from the member's `faulted()`, `down`, or `-`
@@ -549,27 +558,60 @@ and commands are unchanged.
   work. This is the case for deadlines that include transport overhead
   ([design](../design/io.md#small-additions-to-the-transport-contract)).
 
-## Serial ports
+## Byte streams
 
-The board descriptions list the console transports as **claim-only nodes**:
-bindings with no `driver`, so they have no `gen::Io` member and `io tree`
-shows them with `-` in place of health. They exist so the checker reserves
-their instance and pins (check 7) and the graph outputs show them. The
-consoles themselves are still built by the application composition (the
-meson `uart` and `usb` components), start before `io::Runtime`, and take no
-part in its readiness or `auto_reset`: the console carries the logs that
-report IO faults.
+UART, USB CDC and TCP carry raw bytes through one interface, `stream`
+(exclusive: one consumer per port). Providers are generated members;
+consumers (the console, bridges, serial devices) never know which kind of
+port they have.
 
-| Node | Binding (header) | H563 | H755 |
-|---|---|---|---|
-| `usart3` (`when: features has uart`) | `st/stm32-usart` (`platform/stm32/console/uart.hpp`) | USART3, TX PD8, RX PD9, 1 MBd | same |
-| `usb` (`when: features has usb`) | `st/stm32-usb` (`platform/stm32/console/usb/usb.hpp`) | USB_DRD_FS, PA11/PA12 (dedicated) | USB2_OTG_FS, PA11/PA12 (AF10), VBUS sense PA9 |
+**`io::stream::Port`** (`lib/io/stream.hpp`), a handle used in task context:
+`peek()` (the oldest unread bytes, contiguous) and `consume(n)`;
+`write(pieces)`, all-or-nothing (a log line is never split), false when it
+does not fit; `writable()`; `session()`, 0 while nothing is connected and a
+new value on every connection or reset, when buffers are flushed; `counters()`
+(bytes each way, dropped input bytes, dropped writes, line errors); and
+`echo()`, whether the far end is a terminal that expects device echo.
+`io::stream::Ring<N>` is the interrupt-to-task input buffer providers use: a
+full ring drops and counts, never blocks.
 
-USART3 on PD8/PD9 is the ST-LINK virtual COM port on both boards. The
-`baud` property records the rate the board code configures (`main.c`); the
-checker does not yet compare them. Choosing consoles from the description, and a
-stream interface for serial devices and bridges, are planned for phase 6
-([plan](../design/io-plan.md#phase-6-serial-ports)).
+| Provider | Binding (header) | Node | Notes |
+| --- | --- | --- | --- |
+| `stm32::UartStream` | `st/stm32-usart` (`platform/stm32/console/uart.hpp`) | `usart3`, feature `uart` | USART3 only (board hooks); RX interrupt into a 1 KiB ring, TX DMA double buffer; session 1 from init; echo |
+| `stm32::UsbStream` | `st/stm32-usb` (`platform/stm32/console/usb/usb.hpp`) | `usb`, feature `usb` | CDC-ACM; a session per host open or reset; echo |
+| `net::TcpStream` | `daveos/lwip-tcp` (`lib/net/tcp_stream.h`) | `tcp1000`, feature `tcp` | One listener, one client; a session per connection; no echo (clients echo locally) |
+
+TCP listeners consume the `ip` port of the lwIP node, `daveos/lwip`
+(`lib/net/udp.h`, node `net`), which also provides UDP sockets; it claims the
+ETH instance once.
+
+**The console** (`daveos::console::Console<Event, Platform, N>`,
+`lib/console/console.hpp`) works over any subset of ports: one command
+source and log subscriber; every log line to every connected port; per port
+its own line collection, echo (where `echo()`), and a fresh line at each new
+session; input polled round robin, one line per tick. The description's
+`console` node (`daveos/console`, `port0` to `port3`, all optional) has no
+driver but `handles: true`, so the checker reserves its ports and the
+generator adds `std::array<io::stream::Port, N> console_ports` (the connected
+ports, in port order) to `gen::Io`; the composition builds `Console terminal{platform,
+io.console_ports}`. The STM32 console's `console` takes `usart3`, `usb` and
+`tcp1000`, each present with its feature. `stm32::UartConsole<Event>` remains
+a standalone UART console for programs without a description (the starters).
+
+**`io::StreamBridge`** (`daveos/stream-bridge`, `lib/io/stream_bridge.hpp`)
+copies bytes both ways between ports `a` and `b`, in atomic writes of up to
+512 bytes that fit the destination; bytes wait in the source while the
+destination is full or disconnected. The console's `stream-bridge` feature
+bridges `tcp2000` (TCP 2000) to `usb`, and a build-time overlay
+(`when: features has stream-bridge`) gives the console only `usart3` and
+`tcp1000`. On the fixture the host echoes the USB serial device with `socat
+<device>,raw,echo=0 PIPE`, so TCP bytes return through both providers and the
+bridge.
+
+USART3 on PD8/PD9 is the ST-LINK virtual COM port on both boards; `baud`
+records the rate board code sets (`main.c`), which the checker does not yet
+compare. Serial devices with their own UART instances need further board
+hooks.
 
 ## Signals
 
@@ -845,7 +887,8 @@ and no current check enforces them:
   synthetic signals, the `scale:` float view of raw codes, calibration
   stages, signal overlays, signals inside components, and autonomous
   (provider-pushed) sampling.
-- **Serial ports as providers (phase 6):** console selection from the
-  description and a `uart` stream interface for devices.
+- **Byte streams:** UART instances other than the console's USART3, line
+  settings (`configure`), flow control, RS-485 direction, serial devices
+  (a GPS, Modbus), and serving a stream over the remote bus.
 - **Transfer splitting:** the binding `chunk` field. Drivers state fixed
   `max_write`/`max_read` requirements today.

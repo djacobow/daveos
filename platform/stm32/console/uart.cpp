@@ -1,89 +1,65 @@
 #include "uart.hpp"
 
+#include <algorithm>
 
 extern "C" UART_HandleTypeDef huart3;
 
 namespace {
   // HAL callbacks have no user context. This route owns no application state.
-  daveos::platform::stm32::UartTransport* active_uart = nullptr;
+  daveos::platform::stm32::UartStream* active_uart = nullptr;
 }  // namespace
 
 namespace daveos::platform::stm32 {
-  bool UartTransport::Driver::start(const std::uint8_t* bytes,
-                                    std::size_t size) {
+  bool UartStream::Driver::start(const std::uint8_t* bytes, std::size_t size) {
     return board::StartTransmit(bytes, size);
   }
 
-  UartTransport::UartTransport(Platform& platform)
-      : input_(platform),
-        output_(platform, driver_, board::tx_storage),
-        display_(this, [](void* context, std::string_view text) {
-          static_cast<UartTransport*>(context)->output_.write(text);
-        }) {}
+  UartStream::UartStream(Platform& platform)
+      : output_(platform, driver_, board::tx_storage) {}
 
-  bool UartTransport::init() {
+  hal::Status UartStream::init() {
     if (active_uart || attempted_) {
-      return false;
+      return hal::Status::initialization_failed;
     }
     attempted_ = true;
     if (HAL_UARTEx_EnableFifoMode(&huart3) != HAL_OK) {
-      return false;
+      return hal::Status::initialization_failed;
     }
     active_uart = this;
-    start_receive();
-    return true;
+    active_ = true;
+    StartReceive();
+    return hal::Status::ok;
   }
 
-  void UartTransport::start_receive() {
+  void UartStream::StartReceive() {
     if (HAL_UART_Receive_IT(&huart3, &rx_byte_, 1) != HAL_OK) {
       Error_Handler();
     }
   }
 
-  void UartTransport::received() {
+  void UartStream::received() {
     if (huart3.ErrorCode & ~HAL_UART_ERROR_DMA) {
-      input_.error();
-    } else {
-      input_.receive(static_cast<char>(rx_byte_));
+      line_errors_.fetch_add(1, std::memory_order_relaxed);
+    } else if (rx_.push(static_cast<char>(rx_byte_))) {
+      rx_bytes_.fetch_add(1, std::memory_order_relaxed);
     }
-    start_receive();
+    StartReceive();
   }
 
-  void UartTransport::error() {
+  void UartStream::error() {
     if (huart3.ErrorCode & HAL_UART_ERROR_DMA) {
       output_.error();
     }
     if (huart3.ErrorCode & ~HAL_UART_ERROR_DMA) {
-      input_.error();
+      line_errors_.fetch_add(1, std::memory_order_relaxed);
     }
     // Overrun ends reception; other line errors can leave it active.
     if (huart3.RxState == HAL_UART_STATE_READY) {
-      start_receive();
+      StartReceive();
     }
   }
 
-  void UartTransport::output(const core::LogRecord& record) {
-    display_.before_log();
-    core::LogPrefix prefix(record);
-    output_.write(prefix.view());
-    output_.write(record.message);
-    output_.write("\r\n");
-    display_.after_log();
-    output_.flush();
-  }
-
-  bool UartTransport::poll_line(console::Line& line) {
-    const bool pending = input_.pop(line);
-    if (pending) {
-      display_.clear();
-    } else {
-      display_.show(input_.preview());
-    }
-    output_.flush();
-    return pending;
-  }
-
-  void UartTransport::stop() {
+  void UartStream::deinit() {
     if (active_uart != this) {
       return;
     }
@@ -92,7 +68,44 @@ namespace daveos::platform::stm32 {
     HAL_UART_AbortTransmit(&huart3);
     HAL_UART_AbortReceive(&huart3);
     active_uart = nullptr;
+    active_ = false;
   }
+
+  const io::stream::Port::Operations UartStream::kOperations{
+      [](void* owner, std::size_t) { return Self(owner).rx_.peek(); },
+      [](void* owner, std::size_t, std::size_t size) {
+        Self(owner).rx_.consume(size);
+      },
+      [](void* owner, std::size_t, std::span<const std::string_view> pieces) {
+        auto& self = Self(owner);
+        if (!self.active_) {
+          return false;
+        }
+        for (const auto piece : pieces) {
+          self.output_.write(piece);
+        }
+        return self.output_.flush() == core::Status::ok;
+      },
+      [](void* owner, std::size_t) {
+        return Self(owner).active_ ? Self(owner).output_.writable()
+                                   : std::size_t{0};
+      },
+      [](void* owner, std::size_t) {
+        return Self(owner).active_ ? std::uint32_t{1} : std::uint32_t{0};
+      },
+      [](void* owner, std::size_t) {
+        auto& self = Self(owner);
+        const auto tx = self.output_.counters();
+        io::stream::Counters counters;
+        counters.rx_bytes = self.rx_bytes_.load(std::memory_order_relaxed);
+        counters.tx_bytes = tx.sent_bytes;
+        counters.rx_dropped = self.rx_.dropped();
+        counters.tx_dropped = tx.dropped_frames;
+        counters.line_errors =
+            self.line_errors_.load(std::memory_order_relaxed) + tx.errors;
+        return counters;
+      },
+      true};
 
 }  // namespace daveos::platform::stm32
 

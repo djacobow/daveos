@@ -18,12 +18,13 @@ auto app = core::make_application<Event>(
 ```
 
 `Console` borrows transports; it does not allocate, own hardware, or create a
-singleton. It provides their module, subscriber, and source lists. With additional
-transports, use `stm32::Console{uart, usb, tcp}`; with none, use `stm32::Console{}`.
-UART and USB use `stm32::UartConsole<Event>` and `stm32::UsbConsole<Event>`.
-TCP uses `daveos::console::TcpConsole<Event, Platform>` and borrows an independent
-lwIP service. These headers/components have separate dependencies so unused
-transports stay out of the build.
+singleton. It provides their module, subscriber, and source lists. With none, use `stm32::Console{}`.
+`stm32::UartConsole<Event>` is a standalone UART console: it owns a
+`stm32::UartStream` (USART3 as a byte stream) and starts it at stage 1. Other
+ports, and several ports under one console, come from byte streams: a
+`daveos::console::Console<Event, Platform, N>` over any `io::stream::Port`
+handles (USART3, USB CDC, TCP listeners), which the full example takes from its
+IO description ([byte streams](spec/io.md#byte-streams)).
 
 The library's `stm32::Board<Event>` provides `board led`, `board button`,
 `board stats`, `board timer`, `board version`, and `board reset`. Board commands use the configured

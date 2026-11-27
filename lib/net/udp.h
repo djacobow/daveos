@@ -2,14 +2,15 @@
 
 // clang-format off
 /* daveos-io-binding/1
-# lwIP UDP sockets (net::UdpSockets below), one per attached consumer, bound
-# to the consumer's port. Needs the `net` feature (lwIP and the Ethernet
-# service); the service module polls lwIP, and these sockets bind once the
-# interface has an address. Claims the Ethernet MAC instance.
-compatible: daveos/lwip-udp
-description: UDP sockets over the lwIP Ethernet service.
+# The lwIP stack over the Ethernet MAC: UDP sockets (net::UdpSockets below),
+# one per attached consumer, bound to its port, and the `ip` port that TCP
+# listeners (daveos/lwip-tcp) are created on. Needs the `net` feature; the
+# network service module polls lwIP, and sockets bind once the interface has
+# an address.
+compatible: daveos/lwip
+description: The lwIP Ethernet stack - UDP sockets and the base for TCP listeners.
 driver:
-  type: daveos::net::UdpSockets<$datagram.count>
+  type: daveos::net::UdpSockets<$datagram.size>
   header: net/udp.h
   init: "{{$datagram.table}}"
 properties:
@@ -18,6 +19,7 @@ provides:
   datagram:
     interface: datagram
     capabilities: {max_payload: 1472 bytes, broadcast: true}
+  ip: {interface: ip}
 */
 // clang-format on
 

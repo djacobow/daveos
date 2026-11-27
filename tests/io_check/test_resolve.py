@@ -105,6 +105,23 @@ class Resolution(unittest.TestCase):
         self.assertEqual(str(late.when), "zone == north")  # runtime residue
         self.assertIs(description.nodes["mcu"].when, True)
 
+    def test_conditional_overlays(self):
+        directory = files("conditional", board_dot_io_dot_yaml=BOARD, app_dot_io_dot_yaml="""
+            schema: daveos-io/1
+            include: [board.io.yaml]
+            overlays:
+              - set: {node: i2c1, rate: 400 kHz}
+                when: board_rev >= b
+              - delete: {node: i2c1}
+                when: board_rev == c
+            """)
+        rev_a = resolve(directory / "app.io.yaml", {"board_rev": "a"})
+        self.assertEqual(values(rev_a.nodes["i2c1"])["rate"], "80 kHz")
+        rev_b = resolve(directory / "app.io.yaml", {"board_rev": "b"})
+        self.assertEqual(values(rev_b.nodes["i2c1"])["rate"], "400 kHz")
+        rev_c = resolve(directory / "app.io.yaml", {"board_rev": "c"})
+        self.assertNotIn("i2c1", rev_c.nodes)
+
     def test_overlays(self):
         directory = files("overlays", board_dot_io_dot_yaml=BOARD,
                           sensors_dot_io_dot_yaml=SENSORS, app_dot_io_dot_yaml="""

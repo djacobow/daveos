@@ -604,8 +604,11 @@ def _graph(model: Model) -> None:
     for path in model.devices:
         if path not in state:
             visit(path)
+    # A node the application builds from handles (a console) may have none
+    # of its optional ports in a build; it is then empty, not floating.
     unrooted = [path for path, providers in depends.items()
-                if not providers and path not in model.roots]
+                if not providers and path not in model.roots
+                and not model.devices[path].binding.handles]
     if unrooted:
         raise IoError([Diagnostic(model.devices[path].node.location,
                                   f"'{path}' is not connected to the platform (it consumes "

@@ -117,6 +117,29 @@ interfaces:
     requirements:
       bits: {capability: bits, relation: ">="}
 
+  stream:
+    description: A byte stream (io::stream::Port) - a UART, USB CDC port or TCP connection.
+    multiplicity: exclusive
+    attachment: {}
+    capabilities:
+      rx_buffer: {type: information, description: Input buffered before bytes drop.}
+      tx_buffer: {type: information}
+      max_write: {type: information, description: Largest atomic write.}
+      sessions: {type: enum, values: [fixed, connections], description: "fixed: always connected (a UART); connections: sessions come and go."}
+      baud: {type: frequency, description: UARTs only.}
+      echo: {type: bool, description: The far end is a terminal expecting device echo.}
+    requirements:
+      rx_buffer: {capability: rx_buffer, relation: ">="}
+      tx_buffer: {capability: tx_buffer, relation: ">="}
+      max_write: {capability: max_write, relation: ">="}
+      baud: {capability: baud, relation: "=="}
+
+  ip:
+    description: An IP stack that listeners and sockets are created on (lwIP).
+    multiplicity: shared_read
+    attachment: {}
+    capabilities: {}
+
   datagram:
     description: A bound UDP socket (net::Datagram) per consumer, keyed by local port.
     multiplicity: multi_drop

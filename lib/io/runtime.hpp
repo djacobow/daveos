@@ -60,9 +60,12 @@ namespace daveos::io {
   //   validate() on every node first, then init(scheduler) (or init()) in
   //   pack order, which the generator makes provider-first. Each hook is
   //   optional per node; this replaces hal::BusRegistry.
-  // Failure: initialization is all-or-nothing. On the first failure the
-  //   nodes already initialized are deinit()ed in reverse order, the failure
-  //   is logged and kept, and init returns initialization_failed.
+  // Failure: isolated per node. A node whose validate() or init() fails is
+  //   logged and left down (health faulted), and so is every node that
+  //   depends on it, directly or through others (from the generated edges;
+  //   health down). Every other node initializes, and init succeeds, so a
+  //   missing sensor never takes the console's ports with it.
+  //   initialization_failure() keeps the first failure.
   // Execution: task context only; no interrupts are routed here. A 1 ms
   //   task ticks members that have tick(now), in init order, with the
   //   platform's monotonic microseconds.
@@ -164,17 +167,24 @@ namespace daveos::io {
         return core::Status::ok;
       }
       failure_.reset();
-      for (std::size_t index = 0; index < kCount && !failure_; ++index) {
+      for (std::size_t index = 0; index < kCount; ++index) {
         Visit(index, [&](auto& node) {
           if constexpr (requires { node.validate(); }) {
-            const hal::Status status = node.validate();
-            if (status != hal::Status::ok) {
-              failure_ = InitFailure{index, status};
-            }
+            Failed(index, node.validate());
           }
         });
       }
-      for (std::size_t index = 0; index < kCount && !failure_; ++index) {
+      // Members are in init (provider-first) order, so a provider's outcome
+      // is known before its consumers are reached.
+      for (std::size_t index = 0; index < kCount; ++index) {
+        if (failed_[index]) {
+          continue;
+        }
+        if (const auto provider = DownProvider(index)) {
+          blocked_[index] = true;
+          E_("%s is down: it needs %s", Path(index), Path(*provider));
+          continue;
+        }
         Visit(index, [&](auto& node) {
           hal::Status status = hal::Status::ok;
           if constexpr (requires { node.init(this->scheduler()); }) {
@@ -182,21 +192,22 @@ namespace daveos::io {
           } else if constexpr (requires { node.init(); }) {
             status = node.init();
           }
-          if (status != hal::Status::ok) {
-            failure_ = InitFailure{index, status};
-            return;
+          if (!Failed(index, status)) {
+            initialized_[index] = true;
           }
-          initialized_[index] = true;
         });
       }
-      if (!failure_) {
-        if (signals_) {
-          signals_->init();
-        }
-        // Startup recovery is the policy's first case: a provider faulted
-        // at init is reset from the first task tick, never during init.
-        return core::Status::ok;
+      if (signals_) {
+        signals_->init();
       }
+      // Startup recovery is the policy's first case: a provider faulted
+      // at init is reset from the first task tick, never during init.
+      return core::Status::ok;
+    }
+
+    // Deinitializes every initialized member in reverse init order: the
+    // application's terminal stop path. The runtime stays stopped.
+    void shutdown() {
       for (std::size_t index = kCount; index-- > 0;) {
         if (initialized_[index]) {
           Visit(index, [](auto& node) {
@@ -207,9 +218,7 @@ namespace daveos::io {
           initialized_[index] = false;
         }
       }
-      E_("%s failed to initialize: %s", Path(failure_->member),
-         enum_name(failure_->status));
-      return core::Status::initialization_failed;
+      stopped_ = true;
     }
 
     std::optional<InitFailure> initialization_failure() const {
@@ -218,8 +227,8 @@ namespace daveos::io {
 
     Health health(std::size_t member) const {
       if (member >= kCount || !initialized_[member]) {
-        return failure_ && failure_->member == member ? Health::faulted
-                                                      : Health::down;
+        return member < kCount && failed_[member] ? Health::faulted
+                                                  : Health::down;
       }
       bool faulted = false;
       Visit(member, [&](const auto& node) {
@@ -306,13 +315,11 @@ namespace daveos::io {
       return Select(bus, true);
     }
 
-    // Every 1 ms: members with tick(now) run in init order (after a failed
-    // init, none do), then the bus tools advance.
-    // Every 1 ms: members with tick(now) run in init order (after a failed
-    // init, none do); readiness and recovery are evaluated; the bus tools
-    // advance.
+    // Every 1 ms: initialized members with tick(now) run in init order;
+    // readiness and recovery are evaluated; the bus tools advance. Nothing
+    // runs after shutdown().
     void Tick() {
-      if (!failure_) {
+      if (!stopped_) {
         const core::Time now = platform_.now();
         for (std::size_t index = 0; index < kCount; ++index) {
           if (!initialized_[index]) {
@@ -439,6 +446,30 @@ namespace daveos::io {
     }
 
    private:
+    // Records an init or validation failure; true when `status` is one.
+    bool Failed(std::size_t index, hal::Status status) {
+      if (status == hal::Status::ok) {
+        return false;
+      }
+      failed_[index] = true;
+      if (!failure_) {
+        failure_ = InitFailure{index, status};
+      }
+      E_("%s failed to initialize: %s", Path(index), enum_name(status));
+      return true;
+    }
+
+    // A provider of `index` that failed or is itself down, if any.
+    std::optional<std::size_t> DownProvider(std::size_t index) const {
+      for (const auto& edge : edges_) {
+        if (edge.consumer == index && edge.provider < kCount &&
+            (failed_[edge.provider] || blocked_[edge.provider])) {
+          return edge.provider;
+        }
+      }
+      return std::nullopt;
+    }
+
     std::optional<std::size_t> Find(std::string_view path) {
       const auto index = signals_ ? signals_->find(path) : std::nullopt;
       if (!index) {
@@ -565,8 +596,10 @@ namespace daveos::io {
         } else if (!ready) {
           member_ready_[index] = false;
         }
-        if (!ready && kI2cMembers[index] && backoff_ms_[index] && !requested_ &&
-            now >= retry_at_[index]) {
+        // Only initialized members recover; a member that failed to
+        // initialize stays down until reset.
+        if (!ready && initialized_[index] && kI2cMembers[index] &&
+            backoff_ms_[index] && !requested_ && now >= retry_at_[index]) {
           std::array<bool, kCount> one{};
           one[index] = true;
           if (Request(one, true) == core::Status::ok) {
@@ -861,7 +894,8 @@ namespace daveos::io {
     Platform& platform_;
     Signals<Platform>* signals_ = nullptr;
     std::tuple<Nodes*...> nodes_;
-    std::array<bool, kCount> initialized_{};
+    std::array<bool, kCount> initialized_{}, failed_{}, blocked_{};
+    bool stopped_ = false;
     std::optional<InitFailure> failure_;
     // Readiness and recovery state per member.
     std::array<bool, kCount> member_ready_{};

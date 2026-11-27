@@ -9,7 +9,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 
-from daveos_io.bindings import discover, load_interfaces  # noqa: E402
+from daveos_io.bindings import discover, load_interfaces, repository_dirs  # noqa: E402
 from daveos_io.diagnostics import IoError  # noqa: E402
 from daveos_io.graph import dot, mermaid  # noqa: E402
 from daveos_io.model import build  # noqa: E402
@@ -18,11 +18,8 @@ from daveos_io.units import format_quantity  # noqa: E402
 
 WORK = ROOT / "build" / "io_check_model"
 INTERFACES = load_interfaces()
-BINDINGS = discover([ROOT / path for path in ("platform/stm32/bus", "platform/stm32h5",
-                                               "platform/stm32h7", "lib/drivers", "platform/stm32/console",
-                                               "platform/stm32/console/usb", "lib/net",
-                                               "lib/io/remote",
-                                               "tests/io_check/fixtures")], INTERFACES)
+BINDINGS = discover(repository_dirs("stm32h5") + [ROOT / "platform/stm32h7",
+                                                  ROOT / "tests/io_check/fixtures"], INTERFACES)
 
 BOARD = """
     schema: daveos-io/1

@@ -23,6 +23,14 @@ components = {
     'deps': ['drivers_dep', 'io_dep'], 'include': ['io.hpp'],
     'members': ['gen::Io io{platform};'],
     'modules': ['io.runtime'],
+    'stop': ['io.runtime.shutdown();'],
+  },
+  # One console over every byte-stream port the description gives it
+  # (app.io.yaml `console`: USART3, USB, TCP 1000, each with its feature).
+  'console': {
+    'include': ['console/console.hpp'],
+    'members': ['daveos::console::Console<Event, Platform, std::tuple_size_v<decltype(gen::Io::console_ports)>> terminal{platform, io.console_ports};'],
+    'consoles': ['terminal'],
   },
   # I2C1 users: IRQ routing and the I2cBus alias. Bus commands are `io
   # scan/reset/stats` from the io runtime.
@@ -117,25 +125,17 @@ components = {
     'members': ['daveos::net::FileTransferModule<Platform, Event> files{platform, network.service, filesystem.file_access()};'],
     'modules': ['files'],
   },
-  'tcp': {
-    'include': ['console/tcp.hpp'],
-    'members': ['daveos::console::TcpConsole<Event, Platform> tcp{platform, network.service};'],
-    'consoles': ['tcp'],
-  },
-  'uart': {
-    'deps': ['stm32_uart_console_dep'], 'include': ['platform/stm32/console/uart.hpp'],
-    'members': ['stm32::UartConsole<Event> uart{platform};'], 'consoles': ['uart'],
-  },
-  'usb': {
-    'include': ['platform/stm32/console/usb/usb.hpp'],
-    'members': ['stm32::UsbConsole<Event> usb{platform};'], 'consoles': ['usb'],
-  },
+  # The uart, usb and tcp features select the console's ports in the
+  # description (gen::Io members); only the UART sources are linked here.
+  'tcp': {},
+  'uart': {'deps': ['stm32_uart_console_dep']},
+  'usb': {},
 }
-component_order = ['io', 'i2c-bus', 'i2c-adc', 'ssd1306', 'nca9555', 'gpio-loopback', 'remote-bus', 'sd', 'fatfs', 'health', 'boot', 'otp-emulator',
+component_order = ['io', 'console', 'i2c-bus', 'i2c-adc', 'ssd1306', 'nca9555', 'gpio-loopback', 'remote-bus', 'sd', 'fatfs', 'health', 'boot', 'otp-emulator',
                    'otp-h563', 'ota', 'net', 'ota-net', 'file-transfer', 'tcp', 'uart', 'usb']
 selected = features + (get_option('bootloader') ? ['boot'] : [])
 selected += ('i2c-adc' in features or 'ssd1306' in features) ? ['i2c-bus'] : []
-selected += ['io']  # board signals (button, LEDs) exist on every build
+selected += ['io', 'console']  # board signals and the console exist on every build
 selected += 'ota' in features and 'net' in features ? ['ota-net'] : []
 
 component_includes = []
@@ -199,7 +199,15 @@ configure_file(input: 'build-config.json.in', output: 'build-config.json',
 # IO description check and generation (docs/spec/io.md): a bad description
 # fails the build; io.hpp holds gen::Io. Outputs sit beside the firmware;
 # io.svg needs Graphviz.
+fs = import('fs')
 io_chip = {'h563': 'stm32h5', 'h755': 'stm32h7'}[board]
+# Binding directories: one list (lib/io/bindings.txt) plus the MCU's own.
+io_binding_dirs = [meson.project_source_root() / 'platform' / io_chip]
+foreach line : fs.read(meson.project_source_root() / 'lib/io/bindings.txt').strip().split('\n')
+  if line.strip() != '' and not line.startswith('#')
+    io_binding_dirs += meson.project_source_root() / line.strip()
+  endif
+endforeach
 # i2c-bitbang selects an overlay that replaces I2C1's provider in the graph.
 io_description = 'i2c-bitbang' in features ? 'bitbang.io.yaml' : 'app.io.yaml'
 io_outputs = custom_target('io-check',
@@ -207,13 +215,7 @@ io_outputs = custom_target('io-check',
   output: ['io_report.txt', 'io.dot', 'io.mmd', 'io.hpp', 'io.json'],
   depfile: 'io.d',
   command: [python, files('../../tools/io_check.py'), 'check', '@INPUT0@',
-    '--bindings', meson.project_source_root() / 'platform/stm32/bus',
-    meson.project_source_root() / 'platform' / io_chip,
-    meson.project_source_root() / 'lib/drivers',
-    meson.project_source_root() / 'platform/stm32/console',
-    meson.project_source_root() / 'platform/stm32/console/usb',
-    meson.project_source_root() / 'lib/net',
-    meson.project_source_root() / 'lib/io/remote',
+    '--bindings', io_binding_dirs,
     '--set', 'board=' + board, '--set', 'features=' + ','.join(features),
     '--lock', '@INPUT1@', '--report', '@OUTPUT0@', '--dot', '@OUTPUT1@',
     '--mermaid', '@OUTPUT2@', '--cpp', '@OUTPUT3@', '--json', '@OUTPUT4@',

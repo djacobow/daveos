@@ -1,105 +1,113 @@
 #include "usb.hpp"
 
-#include "core/logging/log_format.hpp"
 #include "usb_device.h"
 
 namespace {
   // The STM32 C middleware offers no user-context parameter for these
-  // callbacks. This pointer routes them to an application-owned transport; it
+  // callbacks. This pointer routes them to an application-owned provider; it
   // owns no state.
-  daveos::platform::stm32::UsbTransport* active_usb = nullptr;
+  daveos::platform::stm32::UsbStream* active_usb = nullptr;
 }  // namespace
 
 namespace daveos::platform::stm32 {
 
 
-  UsbTransport::UsbTransport(Platform& platform)
-      : platform_(platform),
-        input_(platform),
-        output_(platform, driver_, storage_),
-        display_(this, [](void* context, std::string_view text) {
-          static_cast<UsbTransport*>(context)->Write(text);
-        }) {}
+  UsbStream::UsbStream(Platform& platform)
+      : platform_(platform), output_(platform, driver_, storage_) {}
 
-  UsbTransport::~UsbTransport() { stop(); }
-
-  bool UsbTransport::Driver::start(const std::uint8_t* bytes,
-                                   std::size_t size) {
+  bool UsbStream::Driver::start(const std::uint8_t* bytes, std::size_t size) {
     return UsbDeviceTransmit(bytes, static_cast<std::uint32_t>(size));
   }
 
-  bool UsbTransport::init() {
+  hal::Status UsbStream::init() {
     if (active_usb || attempted_) {
-      return false;
+      return hal::Status::initialization_failed;
     }
     attempted_ = true;
     active_usb = this;
     if (UsbDeviceInit()) {
-      return true;
+      active_ = true;
+      return hal::Status::ok;
     }
-    stop();
-    return false;
+    deinit();
+    return hal::Status::initialization_failed;
   }
 
-  void UsbTransport::stop() {
+  void UsbStream::deinit() {
     if (active_usb != this) {
       return;
     }
     UsbDeviceStop();
     active_usb = nullptr;
+    active_ = false;
   }
 
-  void UsbTransport::ResetDisplay() {
-    if (!reset_display_) {
-      return;
-    }
-    display_.reset();
-    reset_display_ = false;
-  }
-
-  bool UsbTransport::poll_line(daveos::console::Line& line) {
-    daveos::core::Guard guard(platform_);
-    if (active_usb != this || !UsbDeviceReady()) {
-      return false;
-    }
-    ResetDisplay();
-    const bool pending = input_.pop(line);
-    if (pending) {
-      display_.clear();
-    } else {
-      display_.show(input_.preview());
-    }
-    output_.flush();
-    return pending;
-  }
-
-  void UsbTransport::output(const daveos::core::LogRecord& record) {
-    daveos::core::Guard guard(platform_);
-    if (active_usb != this || !UsbDeviceReady()) {
-      return;
-    }
-    ResetDisplay();
-    display_.before_log();
-    daveos::core::LogPrefix prefix(record);
-    Write(prefix.view());
-    Write(record.message);
-    Write("\r\n");
-    display_.after_log();
-    output_.flush();
-  }
-
-  void UsbTransport::receive(const std::uint8_t* bytes, std::uint32_t size) {
+  void UsbStream::receive(const std::uint8_t* bytes, std::uint32_t size) {
     for (std::uint32_t i = 0; i < size; ++i) {
-      input_.receive(static_cast<char>(bytes[i]));
+      if (rx_.push(static_cast<char>(bytes[i]))) {
+        rx_bytes_.fetch_add(1, std::memory_order_relaxed);
+      }
     }
   }
 
-  void UsbTransport::reset() {
-    daveos::core::Guard guard(platform_);
-    input_.reset();
+  // USB interrupt: drop output queued for the old session at once (as the
+  // transfer it belonged to is gone); the task clears input at its next look.
+  void UsbStream::reset() {
     output_.discard();
-    reset_display_ = true;
+    reset_.store(true, std::memory_order_release);
   }
+
+  // A new session number when the device becomes ready (the host opened
+  // the port) or the host reset it. Only a reset discards input: bytes the
+  // host sent right after opening belong to the new session.
+  std::uint32_t UsbStream::Session() {
+    const bool ready = active_ && UsbDeviceReady();
+    const bool reset = reset_.exchange(false, std::memory_order_acq_rel);
+    if (reset) {
+      rx_.clear();  // output was discarded in the interrupt
+    }
+    if (!ready) {
+      session_ = 0;
+      return 0;
+    }
+    if (session_ == 0 || reset) {
+      session_ = ++counter_ == 0 ? ++counter_ : counter_;
+    }
+    return session_;
+  }
+
+  const io::stream::Port::Operations UsbStream::kOperations{
+      [](void* owner, std::size_t) { return Self(owner).rx_.peek(); },
+      [](void* owner, std::size_t, std::size_t size) {
+        Self(owner).rx_.consume(size);
+      },
+      [](void* owner, std::size_t, std::span<const std::string_view> pieces) {
+        auto& self = Self(owner);
+        if (self.Session() == 0) {
+          return false;
+        }
+        for (const auto piece : pieces) {
+          self.output_.write(piece);
+        }
+        return self.output_.flush() == core::Status::ok;
+      },
+      [](void* owner, std::size_t) {
+        return Self(owner).Session() ? Self(owner).output_.writable()
+                                     : std::size_t{0};
+      },
+      [](void* owner, std::size_t) { return Self(owner).Session(); },
+      [](void* owner, std::size_t) {
+        auto& self = Self(owner);
+        const auto tx = self.output_.counters();
+        io::stream::Counters counters;
+        counters.rx_bytes = self.rx_bytes_.load(std::memory_order_relaxed);
+        counters.tx_bytes = tx.sent_bytes;
+        counters.rx_dropped = self.rx_.dropped();
+        counters.tx_dropped = tx.dropped_frames;
+        counters.line_errors = tx.errors;
+        return counters;
+      },
+      true};
 
 
 }  // namespace daveos::platform::stm32

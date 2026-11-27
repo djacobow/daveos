@@ -10,7 +10,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 
-from daveos_io.bindings import discover, load_interfaces  # noqa: E402
+from daveos_io.bindings import discover, load_interfaces, repository_dirs  # noqa: E402
 from daveos_io.cli import main  # noqa: E402
 from daveos_io.diagnostics import IoError  # noqa: E402
 from daveos_io.elaborated import loads  # noqa: E402
@@ -25,9 +25,7 @@ CHIPS = {"h563": "stm32h5", "h755": "stm32h7"}
 
 
 def bindings_for(board):
-    return [ROOT / "platform/stm32/bus", ROOT / "platform" / CHIPS[board], ROOT / "lib/drivers",
-            ROOT / "platform/stm32/console", ROOT / "platform/stm32/console/usb",
-            ROOT / "lib/net", ROOT / "lib/io/remote"]
+    return repository_dirs(CHIPS[board])
 
 
 def with_device(text, line):
@@ -85,7 +83,7 @@ class ConsoleDescriptions(unittest.TestCase):
         interfaces = load_interfaces()
         model = build(resolve(APP, {"board": "h755", "features": ["nca9555"]}),
                       discover(bindings_for("h755"), interfaces), interfaces)
-        self.assertEqual(model.order, ["mcu", "i2c4", "exp0"])
+        self.assertEqual(model.order, ["mcu", "i2c4", "exp0", "console"])
         self.assertEqual(model.devices["exp0"].connections["bus"].attachment, {"address": 0x20})
         for unused in ("i2c1", "spi1"):  # pruned, so their pins stay free
             self.assertEqual(model.description.removed[unused].reason, "optional and unused")
@@ -100,7 +98,7 @@ class ConsoleDescriptions(unittest.TestCase):
             with self.subTest(board):
                 model = build(resolve(APP, {"board": board, "features": ["uart", "usb"]}),
                               found, interfaces)
-                self.assertEqual(model.order, ["mcu", "usart3", "usb"])
+                self.assertEqual(model.order, ["mcu", "usart3", "usb", "console"])
                 pins = {claim.key[-1] for path in ("usart3", "usb")
                         for claim in model.devices[path].claims if claim.kind == "pin"}
                 self.assertEqual(pins, claims[board])
@@ -152,7 +150,7 @@ class CommandLine(unittest.TestCase):
         self.assertEqual(header, sorted(header))
         self.assertEqual(header, [
             "examples/stm32_console/app.io.yaml", "examples/stm32_console/io.lock",
-            "lib/drivers/mcp3425.h", "lib/io/conversions.yaml", "lib/io/interfaces.yaml",
+            "lib/console/console.hpp", "lib/drivers/mcp3425.h", "lib/io/conversions.yaml", "lib/io/interfaces.yaml",
             "lib/io/units.yaml",
             "platform/stm32/bus/driver.h", "platform/stm32/nucleo/h563/board.io.yaml",
             "platform/stm32h5/platform.h"])

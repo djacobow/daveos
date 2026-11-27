@@ -38,7 +38,9 @@ def main():
 
                 def counters(phase):
                     data = send(b"board stats\r", .5)
-                    match = re.search(rb"TX DMA: [^\r\n]* (\d+) dropped frames, (\d+) errors", data)
+                    # The console's UART is port0 (app.io.yaml `console`).
+                    match = re.search(rb"console port0: [^\r\n]* (\d+) dropped writes, "
+                                      rb"(\d+) line errors", data)
                     if not match:
                         raise RuntimeError(f"{phase}: missing UART statistics")
                     dropped, errors = map(int, match.groups())

@@ -81,7 +81,7 @@ TEST_CASE("io runtime validates every node before initializing in order") {
   CHECK(runtime.health(2) == io::Health::faulted);
 }
 
-TEST_CASE("io runtime validation failure touches no node") {
+TEST_CASE("io runtime leaves a node that fails validation down, alone") {
   test::Fake platform;
   calls.clear();
   Node a{"a"}, b{"b"};
@@ -89,36 +89,47 @@ TEST_CASE("io runtime validation failure touches no node") {
   Bare bare;
   io::Runtime<test::Event, test::Fake, Node, Bare, Node> runtime{
       "io", kTable, {}, platform, a, bare, b};
-  REQUIRE(Init(runtime) != core::Status::ok);
-  CHECK(calls == std::vector<std::string>{"validate a", "validate b"});
+  REQUIRE(Init(runtime) == core::Status::ok);
+  CHECK(calls ==
+        std::vector<std::string>{"validate a", "validate b", "init a"});
   REQUIRE(runtime.initialization_failure());
   CHECK(runtime.initialization_failure()->member == 2);
   CHECK(runtime.initialization_failure()->status ==
         hal::Status::invalid_argument);
-  CHECK(runtime.health(0) == io::Health::down);
+  CHECK(runtime.health(0) == io::Health::ready);
   CHECK(runtime.health(2) == io::Health::faulted);
 }
 
-TEST_CASE("io runtime rolls back initialized nodes in reverse on failure") {
+TEST_CASE("io runtime isolates a failed node and the nodes that need it") {
   test::Fake platform;
   calls.clear();
-  Node a{"a"}, b{"b"}, c{"c"};
-  c.init_status = hal::Status::initialization_failed;
-  constexpr std::array<io::NodeInfo, 3> table{
-      {{"a", "test/a", 1, 0}, {"b", "test/b", 2, 1}, {"c", "test/c", 3, 2}}};
-  io::Runtime<test::Event, test::Fake, Node, Node, Node> runtime{
-      "io", table, {}, platform, a, b, c};
-  REQUIRE(Init(runtime) != core::Status::ok);
-  CHECK(calls == std::vector<std::string>{"validate a", "validate b",
-                                          "validate c", "init a", "init b",
-                                          "init c", "deinit b", "deinit a"});
-  CHECK(runtime.initialization_failure()->member == 2);
-  CHECK(runtime.health(0) == io::Health::down);
-  CHECK(runtime.health(1) == io::Health::down);
-  CHECK(runtime.health(2) == io::Health::faulted);
+  // b fails; c needs b and d needs c (down too); a and e are independent.
+  Node a{"a"}, b{"b"}, c{"c"}, d{"d"}, e{"e"};
+  b.init_status = hal::Status::initialization_failed;
+  constexpr std::array<io::NodeInfo, 5> table{{{"a", "test/a", 1, 0},
+                                               {"b", "test/b", 2, 1},
+                                               {"c", "test/c", 3, 2},
+                                               {"d", "test/d", 4, 3},
+                                               {"e", "test/e", 5, 4}}};
+  constexpr std::array<io::Edge, 2> edges{{{2, 1}, {3, 2}}};
+  io::Runtime<test::Event, test::Fake, Node, Node, Node, Node, Node> runtime{
+      "io", table, edges, platform, a, b, c, d, e};
+  REQUIRE(Init(runtime) == core::Status::ok);  // the rest of the IO works
+  CHECK(calls == std::vector<std::string>{
+                     "validate a", "validate b", "validate c", "validate d",
+                     "validate e", "init a", "init b", "init e"});
+  CHECK(runtime.initialization_failure()->member == 1);
+  CHECK(runtime.health(0) == io::Health::ready);
+  CHECK(runtime.health(1) == io::Health::faulted);
+  CHECK(runtime.health(2) == io::Health::down);
+  CHECK(runtime.health(3) == io::Health::down);
+  CHECK(runtime.health(4) == io::Health::ready);
+  runtime.shutdown();  // reverse order, initialized members only
+  CHECK(std::vector<std::string>(calls.end() - 2, calls.end()) ==
+        std::vector<std::string>{"deinit e", "deinit a"});
 }
 
-TEST_CASE("io runtime rolls back real HAL controllers (was hal::BusRegistry)") {
+TEST_CASE("io runtime keeps a working HAL controller when another fails") {
   test::Fake platform;
   namespace fake = daveos::platform::fake;
   namespace spi = hal::spi;
@@ -134,12 +145,16 @@ TEST_CASE("io runtime rolls back real HAL controllers (was hal::BusRegistry)") {
       {{"spi_a", "test/spi", 1, 0}, {"spi_b", "test/spi", 2, 1}}};
   io::Runtime<test::Event, test::Fake, Bus, Bus> runtime{
       "io", table, {}, platform, first, second};
-  REQUIRE(Init(runtime) != core::Status::ok);
+  REQUIRE(Init(runtime) == core::Status::ok);
   CHECK(runtime.initialization_failure()->member == 1);
   CHECK(runtime.initialization_failure()->status ==
         hal::Status::initialization_failed);
-  CHECK(a.disabled);  // rolled back
-  CHECK(b.disabled);  // the controller quiesces its own failed init
+  CHECK_FALSE(a.disabled);  // still working
+  CHECK(b.disabled);        // the controller quiesces its own failed init
+  CHECK(runtime.health(0) == io::Health::ready);
+  CHECK(runtime.health(1) == io::Health::faulted);
+  runtime.shutdown();
+  CHECK(a.disabled);
   spi::Completion done;
   const std::array actions{spi::idle_clocks(80)};
   CHECK(done.start(first.device<0>(), actions) == hal::Status::not_initialized);

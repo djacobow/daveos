@@ -2,74 +2,121 @@
 
 // clang-format off
 /* daveos-io-binding/1
-# STM32 U(S)ART used as a console transport (UartTransport below). Claims
-# only, for now: the node claims the instance and pins so the IO checker
-# rejects other users, while the console itself is built by the application
-# composition, not gen::Io (docs/spec/io.md, "Serial ports").
+# The board's console U(S)ART as a byte stream (stm32::UartStream below):
+# USART3, the ST-LINK virtual COM port on both Nucleo boards. Its pins,
+# clocks, DMA and baud are set by board code (main.c); `baud` records them.
+# Other instances need their own board hooks.
 compatible: st/stm32-usart
-description: STM32 U(S)ART carrying the console, asynchronous 8N1.
+description: STM32 USART3 as a byte stream; RX interrupt per byte, TX DMA.
+driver:
+  type: daveos::platform::stm32::UartStream
+  header: platform/stm32/console/uart.hpp
+  init: "{platform}"
 properties:
-  instance: {type: instance, required: true}
+  instance: {type: instance, required: true, enum: [USART3]}
   tx: {type: pin, required: true}
   rx: {type: pin, required: true}
   baud: {type: frequency, required: true, description: Line rate in baud (symbols per second).}
+provides:
+  stream:
+    interface: stream
+    capabilities: {rx_buffer: 1024 bytes, tx_buffer: 4096 bytes, max_write: 768 bytes, sessions: fixed, baud: $baud, echo: true}
 */
 // clang-format on
 
 #include "board_config.h"
-#include "console/module.hpp"
+#include "console/console.hpp"
 #include "console/output.hpp"
-#include "console/transport.hpp"
+#include "hal/status.h"
+#include "io/stream.hpp"
 
 namespace daveos::platform::stm32 {
   namespace core = daveos::core;
   using Platform = board::Platform;
-  namespace console = daveos::console;
 
-  // USART3 owns its input queue and TX frame buffer; DMA storage is
-  // board-owned.
-  class UartTransport final {
+  // USART3 as an io::stream::Port. init() starts reception; each received
+  // byte goes from the interrupt into a ring (a full ring drops and counts);
+  // writes are framed into the board's DMA double buffer. Session 1 from
+  // init (a UART has no connections). One instance per program: the HAL's
+  // callbacks have no context. DMA storage is board-owned.
+  class UartStream final {
    public:
-    explicit UartTransport(Platform& platform);
+    explicit UartStream(Platform& platform);
+
+    ~UartStream() { deinit(); }
+
+    UartStream(const UartStream&) = delete;
+    UartStream& operator=(const UartStream&) = delete;
 
     static constexpr const char* name() { return "uart"; }
 
-    ~UartTransport() { stop(); }
+    io::stream::Port stream() { return {this, 0, &kOperations}; }
 
-    UartTransport(const UartTransport&) = delete;
-    UartTransport& operator=(const UartTransport&) = delete;
-    bool init();
-    void stop();
+    hal::Status init();
+    void deinit();
 
-    console::TxCounters counters() { return output_.counters(); }
-
-    static constexpr const char* statistics_label() { return "TX DMA"; }
-
-    void start_receive();
+    // HAL callbacks (interrupt context).
     void received();
 
     void complete() { output_.complete(); }
 
     void error();
 
-    std::uint32_t take_dropped() { return input_.take_dropped(); }
-
-    void output(const core::LogRecord& record);
-    bool poll_line(console::Line& line);
-
    private:
     struct Driver {
       bool start(const std::uint8_t* bytes, std::size_t size);
     };
 
+    static UartStream& Self(void* owner) {
+      return *static_cast<UartStream*>(owner);
+    }
+
+    void StartReceive();
+
+    static const io::stream::Port::Operations kOperations;
+
     Driver driver_;
-    console::Input<Platform, 16> input_;
+    io::stream::Ring<1024> rx_;
     console::BufferedOutput<Platform, Driver, board::kTxCapacity> output_;
-    console::LineDisplay display_;
     std::uint8_t rx_byte_ = 0;
-    bool attempted_ = false;
+    std::atomic<std::uint32_t> line_errors_{0};
+    std::atomic<std::uint32_t> rx_bytes_{0};
+    bool active_ = false, attempted_ = false;
   };
 
+  // A standalone UART console for programs without an IO description (the
+  // starters): owns its UartStream and starts it at stage 1.
   template <typename Event>
-  using UartConsole = daveos::console::TransportModule<Event, UartTransport>;
+  class UartConsole final : public console::Module<UartConsole<Event>, Event> {
+    using Base = console::Module<UartConsole<Event>, Event>;
+
+   public:
+    explicit UartConsole(Platform& platform, const char* name = nullptr)
+        : Base(name), uart_(platform), ports_(platform, {uart_.stream()}) {}
+
+    static constexpr const char* name() { return "uart"; }
+
+    core::Status init(core::InitStage stage) {
+      if (stage == core::InitStage::stage1 && uart_.init() != hal::Status::ok) {
+        return core::Status::initialization_failed;
+      }
+      return core::Status::ok;
+    }
+
+    void stop() { uart_.deinit(); }
+
+    bool poll_line(console::Line& line) { return ports_.poll_line(line); }
+
+    void output(const core::LogRecord& record) { ports_.output(record); }
+
+    std::uint32_t take_dropped() { return ports_.take_dropped(); }
+
+    void log_statistics(core::SchedulerInterface<Event>& scheduler) {
+      ports_.log_statistics(scheduler);
+    }
+
+   private:
+    UartStream uart_;
+    console::PortSet<Platform, 1> ports_;
+  };
 }  // namespace daveos::platform::stm32

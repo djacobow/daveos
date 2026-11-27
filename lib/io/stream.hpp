@@ -1,0 +1,150 @@
+#pragma once
+
+#include <array>
+#include <atomic>
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <string_view>
+
+// Byte streams (docs/spec/io.md, "Byte streams"): UARTs, USB CDC and TCP
+// listeners provide them; consoles, serial devices and bridges consume them
+// without knowing which kind of port they have.
+namespace daveos::io::stream {
+
+
+  struct Counters {
+    std::uint64_t rx_bytes = 0, tx_bytes = 0;
+    std::uint32_t rx_dropped = 0;   // input bytes lost to a full buffer
+    std::uint32_t tx_dropped = 0;   // writes refused for lack of room
+    std::uint32_t line_errors = 0;  // framing, overrun, parity
+  };
+
+  // A byte stream as a copyable, non-owning handle.
+  //
+  // Admission: task context only. Providers buffer input in their interrupts
+  //   or network callbacks; nothing here waits.
+  // Input: peek() is the oldest unread bytes, contiguous (possibly fewer than
+  //   are buffered); consume(n) releases n of them. A full input buffer
+  //   drops new bytes and counts them; the sender is never blocked.
+  // Output: write(pieces) copies every piece before returning, or none of
+  //   them (a log line is never split); false when they do not fit now.
+  // Sessions: session() is 0 while nothing is connected, and a new value on
+  //   every connection, link reset or reconfiguration. Buffers are flushed
+  //   at a change, so a consumer seeing a new session starts afresh.
+  // echo: the far end is a terminal that expects the device to echo what is
+  //   typed (UART, USB); false where the client echoes locally (TCP).
+  // Lifetime: the provider outlives every handle.
+  class Port {
+   public:
+    struct Operations {
+      std::span<const char> (*peek)(void*, std::size_t);
+      void (*consume)(void*, std::size_t, std::size_t);
+      bool (*write)(void*, std::size_t, std::span<const std::string_view>);
+      std::size_t (*writable)(void*, std::size_t);
+      std::uint32_t (*session)(void*, std::size_t);
+      Counters (*counters)(void*, std::size_t);
+      bool echo;
+    };
+
+    constexpr Port() = default;
+
+    constexpr Port(void* owner, std::size_t index, const Operations* operations)
+        : owner_(owner), index_(index), operations_(operations) {}
+
+    std::span<const char> peek() const {
+      return operations_ ? operations_->peek(owner_, index_)
+                         : std::span<const char>{};
+    }
+
+    void consume(std::size_t size) const {
+      if (operations_) {
+        operations_->consume(owner_, index_, size);
+      }
+    }
+
+    bool write(std::span<const std::string_view> pieces) const {
+      return operations_ && operations_->write(owner_, index_, pieces);
+    }
+
+    bool write(std::string_view text) const {
+      const std::array<std::string_view, 1> pieces{text};
+      return write(pieces);
+    }
+
+    std::size_t writable() const {
+      return operations_ ? operations_->writable(owner_, index_) : 0;
+    }
+
+    std::uint32_t session() const {
+      return operations_ ? operations_->session(owner_, index_) : 0;
+    }
+
+    Counters counters() const {
+      return operations_ ? operations_->counters(owner_, index_) : Counters{};
+    }
+
+    bool echo() const { return operations_ && operations_->echo; }
+
+    explicit constexpr operator bool() const { return operations_ != nullptr; }
+
+   private:
+    void* owner_ = nullptr;
+    std::size_t index_ = 0;
+    const Operations* operations_ = nullptr;
+  };
+
+  // Input buffering from one interrupt (producer) to one task (consumer),
+  // lock-free. push() never waits: a full ring drops the byte and counts it.
+  // clear() is the task's, at a session change, while the producer is idle
+  // or its stale bytes no longer matter.
+  template <std::size_t N>
+  class Ring {
+    static_assert(N >= 2 && (N & (N - 1)) == 0, "a power of two");
+
+   public:
+    bool push(char byte) {
+      const auto head = head_.load(std::memory_order_relaxed);
+      if (head - tail_.load(std::memory_order_acquire) == N) {
+        dropped_.fetch_add(1, std::memory_order_relaxed);
+        return false;
+      }
+      bytes_[head % N] = byte;
+      head_.store(head + 1, std::memory_order_release);
+      return true;
+    }
+
+    std::span<const char> peek() const {
+      const auto tail = tail_.load(std::memory_order_relaxed);
+      const auto head = head_.load(std::memory_order_acquire);
+      const std::size_t start = tail % N;
+      const std::size_t count = head - tail;
+      const std::size_t run = count < N - start ? count : N - start;
+      return {bytes_.data() + start, run};
+    }
+
+    void consume(std::size_t size) {
+      const auto tail = tail_.load(std::memory_order_relaxed);
+      const auto head = head_.load(std::memory_order_acquire);
+      const std::size_t count = head - tail;
+      tail_.store(tail + (size < count ? size : count),
+                  std::memory_order_release);
+    }
+
+    void clear() {
+      tail_.store(head_.load(std::memory_order_acquire),
+                  std::memory_order_release);
+    }
+
+    std::uint32_t dropped() const {
+      return dropped_.load(std::memory_order_relaxed);
+    }
+
+   private:
+    std::array<char, N> bytes_{};
+    std::atomic<std::size_t> head_{0}, tail_{0};
+    std::atomic<std::uint32_t> dropped_{0};
+  };
+
+
+}  // namespace daveos::io::stream

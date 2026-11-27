@@ -155,6 +155,9 @@ def _device_handle(model: Model, path: str, port: str, location) -> str:
         return f"{camel(provider)}::line<'{target.line[1]}', {int(target.line[2:])}>()"
     if target.index is not None:  # an indexed line, e.g. an expander pin
         return f"{identifier(provider)}.pin({target.index})"
+    provided = model.devices[provider].binding.provides[target.port]
+    if model.interfaces[provided.interface].multiplicity != "multi_drop":
+        return f"{identifier(provider)}.{target.port}()"  # a whole port: stream()
     return (f"{camel(provider)}::device<k{camel(path)}{camel(port)}>"
             f"({identifier(provider)})")
 
@@ -180,6 +183,8 @@ def generate(model: Model, ids: dict[str, int], namespace: str, lock_path: str |
     out = [header("cpp", sorted(used), "//"), "#pragma once\n\n",
            "#include <array>\n#include <cstddef>\n#include <cstdint>\n\n",
            '#include "io/runtime.hpp"\n']
+    if any(d.binding.handles for d in model.devices.values()):
+        out.append('#include "io/stream.hpp"\n')
     if model.signals:
         out.append('#include "io/signal.hpp"\n')
         if any(signal.stages for signal in model.signals.values()):
@@ -195,7 +200,9 @@ def generate(model: Model, ids: dict[str, int], namespace: str, lock_path: str |
     out.append(f"\nnamespace {namespace}::gen {{\n\n")
     out.append("  // Device index of each consumer on its provider (attachment order).\n")
     for path in members:
-        for port in model.devices[path].binding.provides:
+        for port, provided in model.devices[path].binding.provides.items():
+            if model.interfaces[provided.interface].multiplicity != "multi_drop":
+                continue  # one consumer: no device table
             for index, (consumer, consumer_port, key) in enumerate(attachments(model, path, port)):
                 shown = f" @ 0x{key:02x}" if isinstance(key, int) else ""
                 out.append(f"  inline constexpr std::size_t k{camel(consumer)}"
@@ -234,6 +241,16 @@ def generate(model: Model, ids: dict[str, int], namespace: str, lock_path: str |
     types = "".join(f", {camel(path)}" for path in members)
     names = "".join(f", {identifier(path)}" for path in members)
     signals_arg = ""
+    for path, device in model.devices.items():
+        if not device.binding.handles:
+            continue
+        ports = [name for name, connection in device.connections.items()
+                 if connection.provider is not None]
+        out.append(f"    // Handles for the application's `{path}` ({device.compatible}).\n")
+        out.append(f"    std::array<daveos::io::stream::Port, {len(ports)}> "
+                   f"{identifier(path)}_ports{{{{")
+        out.append(", ".join(_device_handle(model, path, name, device.binding.location)
+                             for name in ports) + "}};\n")
     if model.signals:
         count = len(model.signals)
         out.append(f"    std::array<daveos::io::Channel, {count}> channels{{{{\n")

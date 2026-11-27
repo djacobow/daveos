@@ -33,7 +33,7 @@ endif
 # (needs -Dbootloader=true). Order here is the resolved order.
 is_stm32 = platform in ['stm32h5', 'stm32h7']
 feature_order = ['uart', 'usb', 'net', 'tcp', 'health', 'sd', 'sd-dma', 'fatfs', 'file-transfer',
-                 'i2c-adc', 'ssd1306', 'nca9555', 'gpio-loopback', 'i2c-bitbang', 'remote-bus', 'ota',
+                 'i2c-adc', 'ssd1306', 'nca9555', 'gpio-loopback', 'i2c-bitbang', 'remote-bus', 'stream-bridge', 'ota',
                  'otp-emulator', 'otp-h563']
 feature_rules = {
   'uart': {'stm32': true},
@@ -58,6 +58,9 @@ feature_rules = {
   # I2C1 and LD3 over UDP and uses the other's; the H755 reads the H563's
   # MCP3425 and the H563 drives the H755's SSD1306.
   'remote-bus': {'stm32': true, 'requires': ['net']},
+  # TCP 2000 bridged to the USB CDC port, which leaves the console (byte
+  # streams, docs/spec/io.md); the host's echo of the USB port loops it back.
+  'stream-bridge': {'stm32': true, 'requires': ['net', 'usb']},
   'ota': {'stm32': true, 'bootloader': true},
   'otp-emulator': {'stm32': true, 'boards': ['h563'], 'bootloader': true},
   'otp-h563': {'stm32': true, 'boards': ['h563'], 'bootloader': true},

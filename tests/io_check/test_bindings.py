@@ -8,7 +8,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 
-from daveos_io.bindings import (discover, extract_blocks, load_header,  # noqa: E402
+from daveos_io.bindings import (discover, extract_blocks, load_header, repository_dirs,  # noqa: E402
                                 load_interfaces)
 from daveos_io.diagnostics import IoError  # noqa: E402
 from daveos_io.units import format_quantity  # noqa: E402
@@ -320,17 +320,17 @@ class Embedding(unittest.TestCase):
         self.assertIn("x" * 150, result.stdout, before)
 
 
-REPOSITORY_BINDINGS = ["platform/stm32/bus", "platform/stm32h5", "platform/stm32h7", "lib/drivers",
-                       "platform/stm32/console", "platform/stm32/console/usb", "lib/net",
-                       "lib/io/remote"]
+REPOSITORY_BINDINGS = [str(path.relative_to(ROOT)) for path in repository_dirs()] + [
+    "platform/stm32h5", "platform/stm32h7"]
 
 
 class RepositoryBindings(unittest.TestCase):
     def test_all_load(self):
         found = discover([ROOT / path for path in REPOSITORY_BINDINGS], INTERFACES)
-        self.assertEqual(sorted(found), ["daveos/i2c-bitbang", "daveos/line-loopback",
-                                         "daveos/lwip-udp", "daveos/remote-bus",
-                                         "daveos/remote-bus-server",
+        self.assertEqual(sorted(found), ["daveos/console", "daveos/i2c-bitbang",
+                                         "daveos/line-loopback", "daveos/lwip",
+                                         "daveos/lwip-tcp", "daveos/remote-bus",
+                                         "daveos/remote-bus-server", "daveos/stream-bridge",
                                          "microchip/mcp3425", "microchip/mcp4728", "nxp/nca9555", "solomon/ssd1306",
                                          "st/stm32-i2c", "st/stm32-spi", "st/stm32-usart",
                                          "st/stm32-usb", "st/stm32h563zi",

@@ -1,0 +1,84 @@
+#pragma once
+
+// A host byte-stream provider for tests: input the test types, output it
+// can inspect, a bounded output buffer and sessions it controls.
+
+#include <cstdint>
+#include <string>
+
+#include "io/stream.hpp"
+
+namespace testing_streams {
+
+  namespace stream = daveos::io::stream;
+
+  struct FakeStream {
+    stream::Ring<64> input;
+    std::string output;
+    std::size_t capacity = 4096;  // output bytes accepted before writes fail
+    std::uint32_t session = 1;
+    bool echo = true;
+    stream::Counters counters{};
+
+    stream::Port port() { return {this, 0, echo ? &kEcho : &kQuiet}; }
+
+    void type(std::string_view text) {
+      for (const char c : text) {
+        input.push(c);
+      }
+    }
+
+    // A new connection: stale input is gone.
+    void reconnect() {
+      ++session;
+      input.clear();
+    }
+
+    static FakeStream& Self(void* owner) {
+      return *static_cast<FakeStream*>(owner);
+    }
+
+    static bool Write(void* owner, std::size_t,
+                      std::span<const std::string_view> pieces) {
+      auto& self = Self(owner);
+      std::size_t size = 0;
+      for (const auto piece : pieces) {
+        size += piece.size();
+      }
+      if (self.session == 0 || self.output.size() + size > self.capacity) {
+        ++self.counters.tx_dropped;
+        return false;
+      }
+      for (const auto piece : pieces) {
+        self.output += piece;
+      }
+      self.counters.tx_bytes += size;
+      return true;
+    }
+
+    static constexpr stream::Port::Operations Make(bool echo) {
+      return {
+          [](void* o, std::size_t) { return Self(o).input.peek(); },
+          [](void* o, std::size_t, std::size_t n) { Self(o).input.consume(n); },
+          Write,
+          [](void* o, std::size_t) {
+            return Self(o).capacity - Self(o).output.size();
+          },
+          [](void* o, std::size_t) { return Self(o).session; },
+          [](void* o, std::size_t) {
+            auto c = Self(o).counters;
+            c.rx_dropped = Self(o).input.dropped();
+            return c;
+          },
+          echo};
+    }
+
+    static const stream::Port::Operations kEcho, kQuiet;
+  };
+
+  inline const stream::Port::Operations FakeStream::kEcho =
+      FakeStream::Make(true);
+  inline const stream::Port::Operations FakeStream::kQuiet =
+      FakeStream::Make(false);
+
+}  // namespace testing_streams

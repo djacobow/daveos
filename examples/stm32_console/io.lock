@@ -12,13 +12,17 @@ nodes:
   wire0: 8
   usart3: 9
   usb: 10
-  udp: 11
+  net: 11
   serve563: 12
   h755: 13
   roled: 14
   serve755: 15
   h563: 16
   radc: 17
+  tcp1000: 18
+  console: 19
+  tcp2000: 20
+  bridge: 21
 signals:
   button: 1
   led1: 2

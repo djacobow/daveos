@@ -195,6 +195,7 @@ class Binding:
     provides: dict[str, Provided]
     pins: list[str] | None = None        # MCU resource table
     instances: list[str] | None = None
+    handles: bool = False                # emit <path>_ports for a hand-built module
 
 
 def extract_blocks(path: Path) -> list[tuple[int, str]]:
@@ -262,7 +263,7 @@ def load_binding_text(text: str, shown: str, first_line: int,
     # Leading newlines make parser line numbers equal the header's.
     root = mapping(loads("\n" * (first_line - 1) + text, shown), "binding")
     known_keys(root, ("compatible", "description", "driver", "properties",
-                      "consumes", "provides", "resources"), "binding")
+                      "consumes", "provides", "resources", "handles"), "binding")
     compatible_node = _need(root, "compatible")
     compatible = scalar(compatible_node).value
     if not _COMPATIBLE.match(compatible):
@@ -309,8 +310,14 @@ def load_binding_text(text: str, shown: str, first_line: int,
         instances = [identifier(item, "instance") for item in
                      sequence(body.get("instances")).items] if "instances" in body else []
         _unique(instances, body.get("instances"), "instance")
-    return Binding(compatible, shown, compatible_node.location, description, driver,
-                   properties, consumes, provides, pins, instances)
+    binding = Binding(compatible, shown, compatible_node.location, description, driver,
+                      properties, consumes, provides, pins, instances)
+    if "handles" in root:
+        binding.handles = boolean(root.get("handles"))
+        if binding.handles and driver is not None:
+            raise error(root.key("handles").location, "'handles' is for bindings without a "
+                        "driver (a module the application builds from the handles)")
+    return binding
 
 
 def _references(node: Node, properties: dict[str, PropertySpec], what: str) -> None:
@@ -472,3 +479,11 @@ def discover(directories: list[Path], interfaces: dict[str, Interface]) -> dict[
     if problems:
         raise IoError(problems)
     return found
+
+
+def repository_dirs(chip: str | None = None) -> list[Path]:
+    """The repository's binding directories (lib/io/bindings.txt), plus a chip's."""
+    root = Path(__file__).resolve().parents[2]
+    lines = (root / "lib/io/bindings.txt").read_text(encoding="utf-8").splitlines()
+    dirs = [root / line.strip() for line in lines if line.strip() and not line.startswith("#")]
+    return ([root / "platform" / chip] if chip else []) + dirs

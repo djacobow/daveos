@@ -1092,11 +1092,13 @@ terminal supplies echo. This is plain TCP, not Telnet or TLS, and has no
 authentication. Peer half-close also ends the session, so keep the connection
 open while waiting for command output.
 
-Omitting the `tcp` feature removes this transport while retaining networking. UART,
-USB, and logging remain independently selectable. To change the port, pass it
-to the application's `TcpConsole` constructor. `lib/net/tcp_server.h` exposes the
-DaveOS-independent, nonblocking `TcpServer` used by this adapter. Its service
-must outlive it; stop the server before stopping the service. Call both from the
+Omitting the `tcp` feature removes this port from the console while retaining
+networking. UART, USB, and logging remain independently selectable. The port
+is the `tcp1000` node's `port` in the board description (`daveos/lwip-tcp`,
+`net::TcpStream`; [byte streams](spec/io.md#byte-streams)). `lib/net/tcp_server.h`
+exposes the DaveOS-independent, nonblocking `TcpServer` used by it. Its service
+must outlive it (a server built with only a port checks lwIP's interface
+instead); stop the server before stopping the service. Call both from the
 same serialized context. It uses fixed 4 KiB input and 8 KiB output buffers;
 TCP receive-window flow control handles full input buffers, and slow-client
 output overflow drops whole records (`dropped_output()` counts these drops).

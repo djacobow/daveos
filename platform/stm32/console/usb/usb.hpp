@@ -2,52 +2,60 @@
 
 // clang-format off
 /* daveos-io-binding/1
-# STM32 full-speed USB device peripheral carrying the CDC-ACM console
-# (UsbTransport below). Claims only, for now: the node claims the instance
-# and pins so the IO checker rejects other users, while the console itself is
-# built by the application composition, not gen::Io (docs/spec/io.md,
-# "Serial ports").
+# The full-speed USB device's CDC-ACM port as a byte stream
+# (stm32::UsbStream below). A session starts when the host opens the port
+# (the device is configured) and ends when it closes or the bus resets.
 compatible: st/stm32-usb
 description: STM32 USB full-speed device (DRD or OTG core) running CDC-ACM.
+driver:
+  type: daveos::platform::stm32::UsbStream
+  header: platform/stm32/console/usb/usb.hpp
+  init: "{platform}"
 properties:
   instance: {type: instance, required: true}
   dm: {type: pin, required: true}
   dp: {type: pin, required: true}
   vbus: {type: pin, description: VBUS sense input; absent when the core needs none.}
+provides:
+  stream:
+    interface: stream
+    capabilities: {rx_buffer: 512 bytes, tx_buffer: 4096 bytes, max_write: 768 bytes, sessions: connections, echo: true}
 */
 // clang-format on
 
+#include <atomic>
+
 #include "board_config.h"
 #include "console/output.hpp"
-#include "console/transport.hpp"
+#include "hal/status.h"
+#include "io/stream.hpp"
 
 namespace daveos::platform::stm32 {
   using Platform = board::Platform;
 
-  // Application-owned USB transport. Only the C middleware callback route is
-  // global: one hardware USB device may be active at a time. All entry points
-  // except receive/complete/reset run on the scheduler thread. Stop quiesces
-  // callbacks before destruction; platform and DMA storage outlive transfers.
-  class UsbTransport {
+  // The CDC-ACM port as an io::stream::Port. The middleware's receive
+  // callback (USB interrupt) pushes bytes into a ring; writes are framed into
+  // a double buffer the USB FIFO sends from. Each new host session (a reset,
+  // or the device becoming configured again) is a new session number and
+  // discards buffered input and output. One instance per program: the C
+  // middleware routes callbacks through one pointer.
+  class UsbStream {
    public:
-    explicit UsbTransport(Platform& platform);
-    ~UsbTransport();
-    UsbTransport(const UsbTransport&) = delete;
-    UsbTransport& operator=(const UsbTransport&) = delete;
+    explicit UsbStream(Platform& platform);
+
+    ~UsbStream() { deinit(); }
+
+    UsbStream(const UsbStream&) = delete;
+    UsbStream& operator=(const UsbStream&) = delete;
 
     static constexpr const char* name() { return "usb"; }
 
-    static constexpr const char* statistics_label() { return "USB TX"; }
+    io::stream::Port stream() { return {this, 0, &kOperations}; }
 
-    bool init();
-    void stop();
-    bool poll_line(daveos::console::Line& line);
-    void output(const daveos::core::LogRecord& record);
+    hal::Status init();
+    void deinit();
 
-    daveos::console::TxCounters counters() { return output_.counters(); }
-
-    std::uint32_t take_dropped() { return input_.take_dropped(); }
-
+    // Middleware callbacks (USB interrupt).
     void receive(const std::uint8_t* bytes, std::uint32_t size);
 
     void complete() { output_.complete(); }
@@ -59,20 +67,24 @@ namespace daveos::platform::stm32 {
       bool start(const std::uint8_t* bytes, std::size_t size);
     };
 
-    void ResetDisplay();
+    static UsbStream& Self(void* owner) {
+      return *static_cast<UsbStream*>(owner);
+    }
 
-    void Write(std::string_view text) { output_.write(text); }
+    // Task side: follows the device state into a session number.
+    std::uint32_t Session();
+
+    static const io::stream::Port::Operations kOperations;
 
     Platform& platform_;
-    daveos::console::Input<Platform> input_;
+    io::stream::Ring<512> rx_;
     Driver driver_;
     std::array<std::uint8_t, 8192> storage_{};
-    daveos::console::BufferedOutput<Platform, Driver, 4096> output_;
-    daveos::console::LineDisplay display_;
-    bool reset_display_ = false, attempted_ = false;
+    console::BufferedOutput<Platform, Driver, 4096> output_;
+    std::atomic<bool> reset_{false};
+    std::atomic<std::uint32_t> rx_bytes_{0};
+    std::uint32_t session_ = 0, counter_ = 0;
+    bool active_ = false, attempted_ = false;
   };
-
-  template <typename Event>
-  using UsbConsole = daveos::console::TransportModule<Event, UsbTransport>;
 
 }  // namespace daveos::platform::stm32

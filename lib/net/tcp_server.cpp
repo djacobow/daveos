@@ -4,6 +4,7 @@
 #include <cstring>
 
 extern "C" {
+#include "lwip/netif.h"
 #include "lwip/tcp.h"
 }
 
@@ -78,7 +79,12 @@ namespace daveos::net {
   }
 
   void TcpServer::poll() {
-    if (service_.snapshot().state != State::ready) {
+    const bool ready =
+        service_ ? service_->snapshot().state == State::ready
+                 : netif_default && netif_is_up(netif_default) &&
+                       netif_is_link_up(netif_default) &&
+                       !ip4_addr_isany_val(*netif_ip4_addr(netif_default));
+    if (!ready) {
       stop();
       return;
     }

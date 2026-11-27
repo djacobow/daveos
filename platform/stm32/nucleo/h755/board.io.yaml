@@ -14,14 +14,17 @@ devices:
   # PF14 SCL / PF15 SDA (CN10 D4/D2), AF4, same 64 MHz HSI timing as I2C1.
   # Unused unless a device attaches, like every optional node here.
   i2c4: {compatible: st/stm32-i2c, instance: I2C4, scl: PF14, sda: PF15, rate: 80 kHz, recovery: true, optional: true}
-  # Console transports: claims only (docs/spec/io.md, "Serial ports"). The
-  # console itself is built by the application composition, not gen::Io.
-  # USART3 PD8 TX / PD9 RX (AF7) is wired to the ST-LINK virtual COM port.
+  # Byte-stream ports (docs/spec/io.md, "Byte streams"); the application's
+  # console takes them (app.io.yaml). USART3 PD8 TX / PD9 RX (AF7) is wired
+  # to the ST-LINK virtual COM port.
   usart3: {compatible: st/stm32-usart, instance: USART3, tx: PD8, rx: PD9, baud: 1 MBd, when: features has uart}
   # User USB connector on OTG2 FS: PA11/PA12 (AF10), PA9 VBUS sense.
   usb: {compatible: st/stm32-usb, instance: USB2_OTG_FS, dm: PA11, dp: PA12, vbus: PA9, when: features has usb}
-  # UDP sockets over the Ethernet service (lwIP), for the remote bus.
-  udp: {compatible: daveos/lwip-udp, instance: ETH, optional: true, when: features has net}
+  # The lwIP stack over the Ethernet MAC: UDP sockets (the remote bus) and
+  # TCP listeners.
+  net: {compatible: daveos/lwip, instance: ETH, optional: true, when: features has net}
+  # The TCP console port.
+  tcp1000: {compatible: daveos/lwip-tcp, port: 1000, net: net, optional: true, when: features has tcp}
 signals:
   # B1 USER (PC13): high while pressed (external pull-down). `board button`
   # reads the same pin directly.

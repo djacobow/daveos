@@ -15,7 +15,7 @@ document breaks each phase into commits, tests and exit criteria.
 - [Phase 3a: NCA9555 (when connected)](#phase-3a-nca9555-when-connected)
 - [Phase 4: signal layer](#phase-4-signal-layer)
 - [Phase 5: remote bus](#phase-5-remote-bus)
-- [Phase 6: serial ports](#phase-6-serial-ports)
+- [Phase 6: byte streams](#phase-6-byte-streams)
 - [Cross-cutting work](#cross-cutting-work)
 - [Hardware available](#hardware-available)
 - [Risks](#risks)
@@ -555,40 +555,68 @@ Deviations from the steps above:
   platform allows one scheduler run).
 - **`hal::Controller::transfer(address, ...)`** was added for forwarding.
 
-## Phase 6: serial ports
+## Phase 6: byte streams
 
-**Goal.** Serial ports (U(S)ARTs and USB CDC) are described like other IO:
-the description chooses the consoles, and serial devices attach to a port
-the way I2C devices attach to a bus.
+**Goal.** UART, USB CDC and TCP are one `stream` interface
+([design](io.md#runtime-byte-streams)); the description chooses the consoles,
+and serial devices and bridges attach to any stream port.
 
 **Done ahead of the phase (claims only).** Both board descriptions list
 `usart3` and `usb` as claim-only nodes gated by the `uart` and `usb`
-features ([spec](../spec/io.md#serial-ports)). The checker reserves their
-instances and pins and the graph shows them; nothing changed at runtime.
+features ([spec](../spec/io.md#serial-ports)).
 
 **Steps.**
 
-1. **Console selection from the description.**
-   - Console nodes consume a `serial` port; the generator emits the console
-     transport members that the meson `uart`/`usb` components supply today,
-     and those components go away.
-   - Consoles stay outside `io::Runtime`: they start early, before IO, and
-     are not reset by `auto_reset`, because they carry the logs that report
-     IO faults. The description says what exists and where; the runtime
-     manages only what can fail and recover.
-2. **A `uart` stream interface for devices.**
-   - Designed as a byte stream, not as a `hal::Controller` transaction bus:
-     RX buffering and overrun, framing and break errors, baud changes, and
-     optional half-duplex direction control (RS-485 DE).
-   - Capabilities include baud range, flow control and DMA.
-   - Driven by a real consumer (a GPS, RS-485/Modbus device, or the phase 5
-     bridge), not designed in the abstract.
+1. **`io::stream::Port` and the `stream` interface**, with a host loopback
+   provider and a stdio provider. Host tests: atomic writes, overflow
+   counting, sessions and flushing.
+2. **Providers.** The STM32 U(S)ART driver behind `st/stm32-usart` (board
+   traits for USART3 on both boards), USB CDC behind `st/stm32-usb`, and
+   `daveos/lwip-tcp` listeners. Each takes its logic from today's transport,
+   which then goes away.
+3. **One console over any subset of ports**, replacing the UART, USB and
+   TCP console classes: one command source and log subscriber, a line
+   editor per port. The description's `daveos/console` node (no driver)
+   reserves its ports; `io.hpp` adds `console_ports` (handles of the present
+   ports), from which the composition constructs the console.
+4. **Failure isolation in `io::Runtime`**: a failed node and its dependents
+   stay down, everything else initializes; `io tree` shows why.
+5. **A bridge, looped back by the host.** `daveos/stream-bridge` from a TCP
+   listener to the USB CDC port; the host echoes the USB serial device with
+   `socat`, so TCP bytes return only through both providers and the bridge.
+   Then the remote bus serving a stream port.
 
 **Exit criteria.**
-- The console build options come from the description; both boards build
-  and pass the existing UART and USB HIL tests unchanged.
-- One serial device or bridge works through the `uart` interface on
-  hardware.
+- Host suites and every ARM build pass; consoles come from the description.
+- The existing UART, USB and TCP console HIL tests pass unchanged on both
+  boards (they are the regression for step 3).
+- On hardware: bytes through the TCP-to-USB bridge and back via the host's
+  echo, a console on UART and TCP at once, and a failing IO node (an absent
+  device) that leaves the console running.
+
+**Phase 6 outcome (2026-11-27).** Steps 1 to 5 done; see
+[the specification](../spec/io.md#byte-streams). The console's UART, USB and
+TCP ports are generated providers under one console, and the existing UART,
+USB, TCP, memory and stress HIL cases pass unchanged on both boards. The
+bridge build moved 16 KiB from TCP 2000 through the USB port and the host's
+socat echo and back, intact, in 0.14 s.
+
+Deviations from the steps above:
+- **The console stays hand-composed** (decided with the user): the
+  description's `daveos/console` node has `handles: true` and no driver;
+  `io.hpp` gives `console_ports`, and the composition builds the console.
+- **TCP listeners** are nodes on a shared `ip` port of the lwIP node
+  (`daveos/lwip`, formerly `daveos/lwip-udp`), so the ETH instance is claimed
+  once.
+- **Overlays gained a build-time `when:`**, which the bridge build uses to
+  give USB to the bridge instead of the console.
+- **The console's line collection no longer masks interrupts**: input now
+  arrives through provider rings, and masking during parsing let the H755's
+  UART overrun at 1 Mbaud (found by the stress test).
+- **Binding directories** are listed once, in `lib/io/bindings.txt`.
+- **Not done:** the remote bus serving a stream port, other UART instances,
+  line settings and flow control. Failure isolation is host-tested only; no
+  fixture node fails initialization on hardware.
 
 ## Cross-cutting work
 

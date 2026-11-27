@@ -96,6 +96,13 @@ namespace daveos::console {
       return counters_;
     }
 
+    // Bytes one frame could take now.
+    std::size_t writable() {
+      daveos::core::Guard guard(platform_);
+      const std::size_t room = Capacity - pending_;
+      return room < FrameCapacity ? room : FrameCapacity;
+    }
+
     std::size_t queued() {
       daveos::core::Guard guard(platform_);
       return pending_ + active_;

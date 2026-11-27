@@ -8,7 +8,8 @@ Description files (`schema: daveos-io/1`) may contain:
                                        present node connects to it
     instances:  {name: {component: path, when: ..., <param>: <reference>}}
     overlays:   ordered [{set: {node: path, ...}} | {delete: {node: path}} |
-                         {replace: {node: path, with: {...}}}]
+                         {replace: {node: path, with: {...}}}], each with an
+                         optional when: decided at build time
     signals:    {name: {from|to|at: <channel>, when: ..., optional: true,
                         <entries>}}   typed by signals.py (checks 9 and 10)
 
@@ -343,10 +344,18 @@ class _Resolver:
     def apply_overlays(self) -> dict[str, Location]:
         deleted: dict[str, Location] = {}
         for overlay, location in self.overlays:
-            if len(overlay.entries) != 1:
+            operations = [(k, v) for k, v in overlay.entries if k.value != "when"]
+            if len(operations) != 1:
                 raise error(location, "each overlay has exactly one operation: set, delete or "
-                            "replace")
-            op, body_node = overlay.entries[0]
+                            "replace (and an optional when:)")
+            if "when" in overlay:
+                applies = self.evaluate(overlay.get("when"), self.top)
+                if applies not in (True, False):
+                    raise error(overlay.get("when").location, "an overlay's when: must be "
+                                "decided at build time (no runtime variables)")
+                if not applies:
+                    continue
+            op, body_node = operations[0]
             if op.value not in ("set", "delete", "replace"):
                 raise error(op.location, f"unknown overlay operation '{op.value}' (set, "
                             "delete, replace)")

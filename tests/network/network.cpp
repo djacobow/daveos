@@ -5,12 +5,13 @@
 #include <fstream>
 
 #include "catch_amalgamated.hpp"
-#include "console/tcp.hpp"
+#include "console/console.hpp"
 #include "core/command/command.hpp"
 #include "core/schedule/scheduler.hpp"
 #include "net/module.hpp"
 #include "net/service.h"
 #include "net/tcp_server.h"
+#include "net/tcp_stream.h"
 #include "net/update.h"
 #include "platform/fake/platform.h"
 #include "reliability/flash.hpp"
@@ -565,10 +566,14 @@ TEST_CASE(
   REQUIRE(service.init());
   service.poll();
   TestPlatform platform;
-  daveos::console::TcpConsole<ConsoleEvent, TestPlatform> console(platform,
-                                                                  service);
+  // A TCP listener stream (as generated for daveos/lwip-tcp) under the
+  // console: the listener opens when lwIP's interface has an address.
+  net::TcpStream tcp{1000};
+  daveos::console::Console<ConsoleEvent, TestPlatform, 1> console(
+      platform, {tcp.stream()});
   daveos::console::Line line;
-  REQUIRE_FALSE(console.poll_line(line));  // Open listener.
+  tcp.tick(0);  // Open listener.
+  REQUIRE_FALSE(console.poll_line(line));
   f.queue(Arp());
   service.poll();
   const auto ack = Connect(f, service, 40000);
@@ -587,6 +592,7 @@ TEST_CASE(
   REQUIRE_FALSE(console.poll_line(line));  // Collect unfinished fourth command.
   f.queue(Tcp(40000, 101 + burst.size(), ack, 0x18, "add\n"));
   service.poll();
+  tcp.tick(0);
   REQUIRE(console.poll_line(line));
   CHECK(line.view() == "sink add");
 }

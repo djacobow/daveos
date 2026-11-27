@@ -21,7 +21,11 @@ namespace daveos::net {
   class TcpServer {
    public:
     explicit TcpServer(Service& service, std::uint16_t port = 1000)
-        : service_(service), port_(port) {}
+        : service_(&service), port_(port) {}
+
+    // Without a Service: ready while lwIP's default interface is up with an
+    // address (for generated members, which have no Service reference).
+    explicit TcpServer(std::uint16_t port) : service_(nullptr), port_(port) {}
 
     ~TcpServer();
     TcpServer(const TcpServer&) = delete;
@@ -36,6 +40,9 @@ namespace daveos::net {
     std::uint32_t session() const { return session_; }
 
     std::uint32_t dropped_output() const { return dropped_; }
+
+    // Output bytes a write could take now.
+    std::size_t writable() const { return client_ ? tx_.size() - queued_ : 0; }
 
     std::size_t read(std::span<char> bytes);
     // Borrow the next contiguous RX range; valid until consumption, disconnect,
@@ -52,7 +59,7 @@ namespace daveos::net {
    private:
     friend struct TcpCallbacks;
     void Disconnect(bool abort);
-    Service& service_;
+    Service* service_;
     std::uint16_t port_;
     tcp_pcb* listener_ = nullptr;
     tcp_pcb* client_ = nullptr;
