@@ -105,3 +105,16 @@ interfaces:
       sample_bytes: {type: information}
     requirements:
       bits: {capability: bits, relation: ">="}
+
+  datagram:
+    description: A bound UDP socket (net::Datagram) per consumer, keyed by local port.
+    multiplicity: multi_drop
+    attachment:
+      port: {type: int, required: true, min: 1, max: 65535}
+    key: port
+    capabilities:
+      max_payload: {type: information, description: Largest datagram without IP fragmentation.}
+      broadcast: {type: bool}
+    requirements:
+      max_payload: {capability: max_payload, relation: ">="}
+      broadcast: {capability: broadcast, relation: "=="}

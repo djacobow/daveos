@@ -29,6 +29,9 @@ Driver templates substitute:
     $port.table   their attachment keys in index order, e.g. {0x68}, {0x3c}
     $pin.port     for a pin property, its port letter (PB8 -> B)
     $pin.index    for a pin property, its index (PB8 -> 8)
+    $port.size    like count, but 0 is allowed (a provider with no attachments)
+    $port.bus     for a `whole: true` consumed bus, io::BusPort::of(provider),
+                  or {} when the optional port is unconnected
     $port.device  for a consumed port, the handle from the provider member:
                   I2c4::device<kExp0Bus>(i2c4), Mcu::line<'E', 11>() for a
                   named MCU line, exp0.pin(8) for an indexed line
@@ -79,6 +82,8 @@ def attachments(model: Model, node: str, port: str) -> list[tuple[str, str, obje
         for connection in model.devices[path].connections.values():
             provider = connection.provider
             if provider and provider.node == node and provider.port == port:
+                if model.devices[path].binding.consumes[connection.port].whole:
+                    continue  # takes the bus as a whole: not in its device table
                 interface = model.interfaces[model.devices[node].binding.provides[port].interface]
                 key = connection.attachment.get(interface.key) if interface.key else None
                 result.append((path, connection.port, key))
@@ -103,6 +108,8 @@ def substitute(model: Model, path: str, template: str) -> str:
             return literal(device.properties[name], location)
         if attribute == "device":
             return _device_handle(model, path, name, location)
+        if attribute == "bus":
+            return _bus_port(model, path, name, location)
         if attribute in ("port", "index"):
             spec = device.binding.properties.get(name)
             if spec is None or spec.type != "pin":
@@ -112,11 +119,16 @@ def substitute(model: Model, path: str, template: str) -> str:
         if name not in device.binding.provides:
             raise error(location, f"driver template names unknown port '{name}'")
         users = attachments(model, path, name)
+        if attribute == "size":
+            return str(len(users))
         if attribute == "count":
             if not users:
                 raise error(device.node.location, f"'{path}.{name}' has no attached devices, "
                             "but its driver needs at least one; gate the node with when:")
             return str(len(users))
+        interface = model.interfaces[device.binding.provides[name].interface]
+        if interface.key != "address":  # plain keys (UDP ports): no wrapper type
+            return ", ".join(str(key) for _, _, key in users)
         return ", ".join(_key(key) for _, _, key in users)
 
     return _TEMPLATE.sub(replace, template)
@@ -129,6 +141,8 @@ def _device_handle(model: Model, path: str, port: str, location) -> str:
         raise error(location, f"driver template names unknown consumed port '{port}'")
     connection = device.connections.get(port)
     if connection is None or connection.provider is None:
+        if device.binding.consumes[port].optional:
+            return "{}"  # an empty handle: the feature is unavailable
         raise error(device.node.location, f"'{path}.{port}' is not connected, but its driver "
                     "needs it")
     target = connection.provider
@@ -143,6 +157,18 @@ def _device_handle(model: Model, path: str, port: str, location) -> str:
         return f"{identifier(provider)}.pin({target.index})"
     return (f"{camel(provider)}::device<k{camel(path)}{camel(port)}>"
             f"({identifier(provider)})")
+
+
+def _bus_port(model: Model, path: str, port: str, location) -> str:
+    """`$port.bus`: a whole-bus consumer's type-erased handle to its provider."""
+    device = model.devices[path]
+    consumed = device.binding.consumes.get(port)
+    if consumed is None or not consumed.whole:
+        raise error(location, f"'${port}.bus' needs a consumed port with whole: true")
+    connection = device.connections.get(port)
+    if connection is None or connection.provider is None:
+        return "{}"
+    return f"daveos::io::BusPort::of({identifier(connection.provider.node)})"
 
 
 def generate(model: Model, ids: dict[str, int], namespace: str, lock_path: str | None,

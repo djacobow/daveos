@@ -26,7 +26,8 @@ CHIPS = {"h563": "stm32h5", "h755": "stm32h7"}
 
 def bindings_for(board):
     return [ROOT / "platform/stm32/bus", ROOT / "platform" / CHIPS[board], ROOT / "lib/drivers",
-            ROOT / "platform/stm32/console", ROOT / "platform/stm32/console/usb"]
+            ROOT / "platform/stm32/console", ROOT / "platform/stm32/console/usb",
+            ROOT / "lib/net", ROOT / "lib/io/remote"]
 
 
 def with_device(text, line):

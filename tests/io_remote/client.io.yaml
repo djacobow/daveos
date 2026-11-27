@@ -1,0 +1,12 @@
+# The client board (like the H755): the same MCP3425 driver and signals, over
+# the remote bus.
+schema: daveos-io/1
+headers: [remote_types.hpp]
+devices:
+  mcu: {compatible: test/fake-mcu}
+  net: {compatible: test/loopback-udp, address: 10.0.0.2, instance: ETH}
+  h563: {compatible: daveos/remote-bus, server: h563, rate: 100 kHz, net: net @ 5702, auto_reset: off}
+  adc0: {compatible: microchip/mcp3425, bus: h563 @ 0x68}
+signals:
+  probe_V: {from: adc0.ch.0, unit: V, sample: {period: 100 ms}}
+  remote_led: {to: h563.gpio.0, active: high}

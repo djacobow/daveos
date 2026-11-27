@@ -321,13 +321,16 @@ class Embedding(unittest.TestCase):
 
 
 REPOSITORY_BINDINGS = ["platform/stm32/bus", "platform/stm32h5", "platform/stm32h7", "lib/drivers",
-                       "platform/stm32/console", "platform/stm32/console/usb"]
+                       "platform/stm32/console", "platform/stm32/console/usb", "lib/net",
+                       "lib/io/remote"]
 
 
 class RepositoryBindings(unittest.TestCase):
     def test_all_load(self):
         found = discover([ROOT / path for path in REPOSITORY_BINDINGS], INTERFACES)
         self.assertEqual(sorted(found), ["daveos/i2c-bitbang", "daveos/line-loopback",
+                                         "daveos/lwip-udp", "daveos/remote-bus",
+                                         "daveos/remote-bus-server",
                                          "microchip/mcp3425", "nxp/nca9555", "solomon/ssd1306",
                                          "st/stm32-i2c", "st/stm32-spi", "st/stm32-usart",
                                          "st/stm32-usb", "st/stm32h563zi",

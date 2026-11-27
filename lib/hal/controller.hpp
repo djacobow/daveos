@@ -123,6 +123,21 @@ namespace daveos::hal {
       return Start(N, kProbeActions, callback, timeout, address);
     }
 
+    // A transaction to any address, not a configured device: for bridges
+    // that forward another client's transfers (the remote-bus server).
+    // Counted like a probe (controller counters only); otherwise an ordinary
+    // transfer with the usual completion and deadline rules.
+    Status transfer(i2c::Address address, std::span<const Action> actions,
+                    TransferCallback callback,
+                    std::optional<Duration> timeout = std::nullopt)
+      requires std::same_as<Action, i2c::Action>
+    {
+      if (!address.valid()) {
+        return Reject(N, Status::invalid_argument);
+      }
+      return Start(N, actions, callback, timeout, address);
+    }
+
     Status reset(Callback<ResetResult> callback,
                  std::optional<Duration> timeout = std::nullopt) {
       if (!callback || (timeout && !timeout->valid())) {

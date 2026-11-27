@@ -10,7 +10,7 @@ description: Host MCU with eight simulated lines.
 driver:
   type: testing_io::FakeMcu
   init: "{}"
-resources: {pins: [PA0-PA7], instances: [I2C1]}
+resources: {pins: [PA0-PA7], instances: [I2C1, ETH]}
 provides:
   gpio:
     interface: gpio

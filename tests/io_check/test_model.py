@@ -20,7 +20,8 @@ WORK = ROOT / "build" / "io_check_model"
 INTERFACES = load_interfaces()
 BINDINGS = discover([ROOT / path for path in ("platform/stm32/bus", "platform/stm32h5",
                                                "platform/stm32h7", "lib/drivers", "platform/stm32/console",
-                                               "platform/stm32/console/usb",
+                                               "platform/stm32/console/usb", "lib/net",
+                                               "lib/io/remote",
                                                "tests/io_check/fixtures")], INTERFACES)
 
 BOARD = """

@@ -165,6 +165,7 @@ class Consumed:
     location: Location
     optional: bool = False
     shared: bool = False
+    whole: bool = False                  # a multi_drop bus as a whole (no key)
     span: int = 1
     without: list[str] = field(default_factory=list)
     attachment: dict[str, PropertySpec] = field(default_factory=dict)
@@ -287,9 +288,9 @@ def load_binding_text(text: str, shown: str, first_line: int,
                 if attribute is None and name not in properties and name not in ("path",):
                     raise error(body.location, f"driver template uses unknown property '${name}'")
                 if attribute is not None and attribute not in (
-                        "count", "table", "device", "port", "index"):
+                        "count", "size", "table", "device", "bus", "port", "index"):
                     raise error(body.location, f"driver template '${name}.{attribute}': use "
-                                ".count, .table, .device, .port or .index")
+                                ".count, .size, .table, .device, .bus, .port or .index")
     consumes = {name.value: _consumed(name, node, interfaces, properties)
                 for name, node in mapping(root.get("consumes") or Mapping(root.location)).entries}
     provides = {name.value: _provided(name, node, interfaces, properties)
@@ -320,8 +321,8 @@ def _references(node: Node, properties: dict[str, PropertySpec], what: str) -> N
 
 def _consumed(name: Scalar, node: Node, interfaces, properties) -> Consumed:
     body = mapping(node, f"consumed port '{name.value}'")
-    known_keys(body, ("interface", "optional", "shared", "span", "without", "attachment",
-                      "requires", "description"), f"consumed port '{name.value}'")
+    known_keys(body, ("interface", "optional", "shared", "whole", "span", "without",
+                      "attachment", "requires", "description"), f"consumed port '{name.value}'")
     interface = _interface(body, interfaces)
     port = Consumed(name.value, interface.name, name.location)
     if "optional" in body:
@@ -335,6 +336,11 @@ def _consumed(name: Scalar, node: Node, interfaces, properties) -> Consumed:
             raise error(body.key("shared").location,
                         f"'shared' applies to shared_read interfaces, not '{interface.name}'")
         port.shared = boolean(body.get("shared"))
+    if "whole" in body:
+        if interface.multiplicity != "multi_drop" or "attachment" in body or "span" in body:
+            raise error(body.key("whole").location, "'whole' takes a multi_drop bus as a "
+                        "whole, with no attachment or span")
+        port.whole = boolean(body.get("whole"))
     if "span" in body:
         if interface.name != "i2c":
             raise error(body.key("span").location, "'span' applies to i2c attachments")

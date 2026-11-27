@@ -474,6 +474,11 @@ def _select_port(model: Model, provider: Device, name: str | None, index: int | 
 
 def _attachment(model: Model, device: Device, consumed: Consumed, interface: Interface,
                 fields: dict[str, Node], value: Node) -> dict[str, object]:
+    if consumed.whole:  # forwards any address: no attachment key
+        if fields:
+            raise error(next(iter(fields.values())).location, f"'{consumed.name}' takes the "
+                        "whole bus; it has no attachment fields")
+        return {}
     specs = dict(interface.attachment)
     specs.update(consumed.attachment)
     result: dict[str, object] = {}
@@ -695,7 +700,12 @@ def _resources(model: Model, stage: _Stage) -> None:
         provided = model.devices[node].binding.provides[port]
         interface = model.interfaces[provided.interface]
         if interface.multiplicity == "multi_drop":
-            _distinct_keys(model, node, port, interface, users, stage)
+            keyed = [(d, c) for d, c in users if not d.binding.consumes[c.port].whole]
+            whole = [c for d, c in users if d.binding.consumes[c.port].whole]
+            for connection in whole[1:]:
+                stage.add(error(connection.location, f"'{node}.{port}' is already taken as a "
+                                "whole bus", Note(whole[0].location, "first taken here")))
+            _distinct_keys(model, node, port, interface, keyed, stage)
         elif interface.multiplicity == "exclusive" and len(users) > 1 and \
                 all(c.provider.line_key() is None for _, c in users):
             first = users[0][1]

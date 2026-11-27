@@ -9,7 +9,7 @@ lwip_sources = files(
   '../../third_party/lwip/src/core/ipv4/icmp.c', '../../third_party/lwip/src/core/ipv4/ip4.c',
   '../../third_party/lwip/src/core/ipv4/ip4_addr.c', '../../third_party/lwip/src/netif/ethernet.c')
 network_includes = include_directories('..', 'port', '../../third_party/lwip/src/include')
-network_lib = static_library('daveos-net', lwip_sources, 'service.cpp', 'tcp_server.cpp',
+network_lib = static_library('daveos-net', lwip_sources, 'service.cpp', 'tcp_server.cpp', 'udp.cpp',
   include_directories: network_includes)
 network_dep = declare_dependency(link_with: network_lib,
   include_directories: include_directories('..'))

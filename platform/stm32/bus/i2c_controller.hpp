@@ -87,6 +87,13 @@ namespace daveos::platform::stm32 {
       return bus_.probe(address, callback, timeout);
     }
 
+    Status transfer(hal::i2c::Address address,
+                    std::span<const hal::i2c::Action> actions,
+                    hal::i2c::Callback callback,
+                    std::optional<hal::Duration> timeout) {
+      return bus_.transfer(address, actions, callback, timeout);
+    }
+
     Status reset(hal::Callback<hal::ResetResult> callback,
                  std::optional<hal::Duration> timeout) {
       return bus_.reset(callback, timeout);

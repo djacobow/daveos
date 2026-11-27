@@ -6,6 +6,10 @@
 
 namespace daveos::hal {
 
+  // Values are stable (the remote-bus protocol carries them). unavailable:
+  // the provider is not ready or its link is down. uncertain: a write may or
+  // may not have reached the device (a remote link lost after sending);
+  // drivers must not blindly replay such a transaction.
 
 #define DAVEOS_HAL_STATUS_VALUES(X) \
   X(ok)                             \
@@ -21,7 +25,9 @@ namespace daveos::hal {
   X(hardware_error)                 \
   X(response_mismatch)              \
   X(faulted)                        \
-  X(aborted)
+  X(aborted)                        \
+  X(unavailable)                    \
+  X(uncertain)
   DAVEOS_ENUM(Status, std::uint8_t, DAVEOS_HAL_STATUS_VALUES)
 #undef DAVEOS_HAL_STATUS_VALUES
 
