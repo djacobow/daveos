@@ -271,6 +271,50 @@ def load_binding_text(text: str, shown: str, first_line: int,
                       interfaces: dict[str, Interface], header: str) -> Binding:
     # Leading newlines make parser line numbers equal the header's.
     root = mapping(loads("\n" * (first_line - 1) + text, shown), "binding")
+    return load_binding_mapping(root, shown, interfaces, header)
+
+
+CHIP_FORMAT = "daveos-chip/1"
+
+
+def is_chip_description(path: Path) -> bool:
+    """A targets/chips description, whose `io` section is an MCU binding."""
+    return path.suffix == ".yaml" and f"schema: {CHIP_FORMAT}" in path.read_text(encoding="utf-8")
+
+
+def load_chip(path: Path, interfaces: dict[str, Interface]) -> list[Binding]:
+    """The MCU binding of a chip description (targets/chips, docs/design/targets.md):
+    `io` gives the compatible, driver and GPIO capabilities, `pins` the named
+    lines and `peripherals` the instances. A chip without `io` has no binding."""
+    shown = display(path)
+    root = mapping(load_file(path, shown), "chip description")
+    io = root.get("io")
+    if io is None:
+        return []
+    io = mapping(io, "chip io section")
+    known_keys(io, ("compatible", "driver", "gpio"), "chip io section")
+    for key in ("pins", "peripherals"):
+        if key not in root:
+            raise error(root.location, f"a chip with an io section needs '{key}'")
+    at = io.location
+
+    def key(name: str) -> Scalar:
+        return Scalar(at, name)
+
+    gpio = Mapping(at, [(key("interface"), Scalar(at, "gpio")), (key("names"), root.get("pins")),
+                        (key("capabilities"), _need(io, "gpio"))])
+    entries = [(key("compatible"), _need(io, "compatible")),
+               (key("description"), Scalar(at, f"{path.stem} pins and peripheral instances "
+                                               f"({shown}).")),
+               (key("driver"), _need(io, "driver")),
+               (key("resources"), Mapping(at, [(key("pins"), root.get("pins")),
+                                               (key("instances"), root.get("peripherals"))])),
+               (key("provides"), Mapping(at, [(key("gpio"), gpio)]))]
+    return [load_binding_mapping(Mapping(root.location, entries), shown, interfaces, "")]
+
+
+def load_binding_mapping(root: Mapping, shown: str, interfaces: dict[str, Interface],
+                         header: str) -> Binding:
     known_keys(root, ("compatible", "description", "driver", "properties",
                       "consumes", "provides", "resources", "handles"), "binding")
     compatible_node = _need(root, "compatible")
@@ -461,18 +505,20 @@ def _unique(values: list[str], node: Node, what: str) -> None:
 
 
 def discover(directories: list[Path], interfaces: dict[str, Interface]) -> dict[str, Binding]:
-    """Load every binding embedded in headers directly inside the given directories."""
+    """Load every binding embedded in headers directly inside the given directories,
+    and the MCU bindings of chip descriptions there (targets/chips)."""
     found: dict[str, Binding] = {}
     problems = []
     for directory in directories:
         directory = Path(directory)
         if not directory.is_dir():
             raise error(None, f"binding directory not found: {display(directory)}")
-        headers = sorted(path for path in directory.iterdir()
-                         if path.suffix in HEADER_SUFFIXES and path.is_file())
+        headers = sorted(path for path in directory.iterdir() if path.is_file() and (
+            path.suffix in HEADER_SUFFIXES or is_chip_description(path)))
         for path in headers:
             try:
-                bindings = load_header(path, interfaces)
+                bindings = (load_chip(path, interfaces) if path.suffix == ".yaml"
+                            else load_header(path, interfaces))
             except IoError as problem:
                 problems += problem.diagnostics
                 continue
@@ -491,8 +537,9 @@ def discover(directories: list[Path], interfaces: dict[str, Interface]) -> dict[
 
 
 def repository_dirs(chip: str | None = None) -> list[Path]:
-    """The repository's binding directories (lib/io/bindings.txt), plus a chip's."""
+    """The repository's binding directories (lib/io/bindings.txt). MCU bindings
+    come from targets/chips, which the list includes; `chip` is ignored and
+    kept for callers that still name a family."""
     root = Path(__file__).resolve().parents[2]
     lines = (root / "lib/io/bindings.txt").read_text(encoding="utf-8").splitlines()
-    dirs = [root / line.strip() for line in lines if line.strip() and not line.startswith("#")]
-    return ([root / "platform" / chip] if chip else []) + dirs
+    return [root / line.strip() for line in lines if line.strip() and not line.startswith("#")]

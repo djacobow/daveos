@@ -1,9 +1,10 @@
 # Target configuration: CPUs, families, chips and boards
 
-**Status: phase 1 in progress.** Step 1 is implemented: `targets/` holds
-family, chip and board descriptions and the feature requirements, and
-`tools/target.py` (module `tools/daveos_io/targets.py`) checks them and
-resolves each build for Meson. The rest is still a proposal. It follows the
+**Status: phase 1 in progress.** Steps 1 and 2 are implemented: `targets/`
+holds family, chip and board descriptions and the feature requirements;
+`tools/target.py` (module `tools/daveos_io/targets.py`, in the IO checker's
+package) checks them and resolves each build for Meson; and the chip files
+are the MCU bindings the IO checker reads. The rest is still a proposal. It follows the
 NUCLEO-H503RB bring-up (commit `b3afc64`), which showed how much
 board knowledge is scattered, and plans for the NUCLEO-H533RE and the
 NUCLEO-G0B1RE. An H533 board is available, so phase 2 is tested on hardware.
@@ -305,7 +306,7 @@ the display itself is the example's generic `oled` node.
    1. Family, chip and board files, `targets/features.yaml` and the tool;
       Meson takes family, CPU flags, CMSIS define and resolved features from
       it (done).
-   2. Chip files become the MCU bindings the IO checker reads.
+   2. Chip files become the MCU bindings the IO checker reads (done).
    3. `target.hpp` replaces the `board_config.h` constants.
    4. Fixture files and `-Dfixture`; HIL tests require fixture facts.
    5. Boot layouts from the chip's flash geometry.
@@ -334,13 +335,13 @@ the display itself is the example's generic `oled` node.
 4. **HIL configurations build on boards** and add what is actually connected
    to them, as committed fixture descriptions plus a local file for serials
    and paths (see [test fixtures](#test-fixtures)).
+5. **One tool package.** Targets live in the IO checker's package
+   (`tools/daveos_io/targets.py`, entry point `tools/target.py`), and chip
+   files double as the MCU bindings, so the build and the IO checker share
+   one model of each chip.
 
 ## Open questions
 
-1. **One tool or two.** Extend `tools/daveos_io` (one model, the chip file
-   doubling as the MCU binding) or a separate `tools/daveos_target` that the
-   IO checker imports? This proposal leans to one package with two entry
-   points.
-2. **Where CubeMX output lives.** Keep a board directory of generated code
+1. **Where CubeMX output lives.** Keep a board directory of generated code
    per board (today's model), or generate more of it (clock and GPIO init)
    from the board file? The proposal keeps CubeMX.

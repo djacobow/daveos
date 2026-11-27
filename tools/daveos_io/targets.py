@@ -232,8 +232,13 @@ def _core(node: Node) -> Core:
 
 def _chip(path: Path) -> Chip:
     root = _document(path, "daveos-chip/1", "chip")
-    known_keys(root, ("schema", "chip", "family", "cores", "cmsis", "memory", "peripherals"),
-               "chip")
+    known_keys(root, ("schema", "chip", "family", "cores", "cmsis", "memory", "peripherals",
+                      "pins", "io"), "chip")
+    io = root.get("io")
+    if io is not None:
+        compatible = mapping(io, "chip io section").get("compatible")
+        if compatible is None or _text(compatible) != f"st/{path.stem}":
+            raise error(io.location, f"io.compatible must be 'st/{path.stem}'")
     cores = {key.value: _core(value)
              for key, value in mapping(_need(root, "cores", "chip"), "cores").entries}
     if "main" not in cores:

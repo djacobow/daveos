@@ -1,7 +1,8 @@
 # Directories whose C++ headers hold IO bindings (repository-relative), read
-# by examples/stm32_console/meson.build and the checker tests. The MCU's own
-# directory (platform/stm32h5 or platform/stm32h7) is added per board. A
+# by examples/stm32_console/meson.build and the checker tests. MCU bindings
+# come from the chip descriptions in targets/chips (their `io` sections). A
 # binding outside these directories is an error (tests/io_check).
+targets/chips
 platform/stm32/bus
 platform/stm32/console
 platform/stm32/console/usb

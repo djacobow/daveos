@@ -117,7 +117,8 @@ tests/io_check/               # pytest: good/bad description pairs, golden error
    - `lib/drivers/mcp3425.h` and `lib/drivers/ssd1306.h` embed their parts.
    - `platform/stm32h5/platform.h` and `platform/stm32h7/platform.h` embed
      `st/stm32h563zi` and `st/stm32h755zi`: valid pin names and peripheral
-     instances only (decision D1).
+     instances only (decision D1). These moved to the chip descriptions in
+     `targets/chips/` later (docs/design/targets.md).
 5. **Resolution to IR.**
    - Includes, components with typed parameters, labels and scoping,
      explicit overlays, and build-time `when:` predicates.

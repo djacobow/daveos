@@ -48,7 +48,8 @@ description.
 | --- | --- |
 | `lib/io/units.yaml` | Dimensions, quantity type names and every accepted unit |
 | `lib/io/interfaces.yaml` | Interface kinds: multiplicity, attachment fields, capabilities, requirements |
-| C++ headers beside each driver or platform backend | Bindings, embedded as YAML block comments, in the directories `lib/io/bindings.txt` lists (plus the MCU's own) |
+| C++ headers beside each driver or platform backend | Bindings, embedded as YAML block comments, in the directories `lib/io/bindings.txt` lists |
+| `targets/chips/*.yaml` | Chip descriptions ([targets](../design/targets.md)); their `io`, `pins` and `peripherals` form each MCU binding |
 | `*.io.yaml` | Descriptions and components |
 | `lib/io/conversions.yaml` | Signal conversion and filter signatures (check 10) |
 | `lib/io/schema/model.schema.json` | JSON Schema of `io.json` |
@@ -62,8 +63,8 @@ description.
 
 Current bindings:
 - `st/stm32-i2c` and `st/stm32-spi` in `platform/stm32/bus/driver.h`;
-- `st/stm32h563zi` and `st/stm32h755zi` in `platform/stm32h5/platform.h` and
-  `platform/stm32h7/platform.h`;
+- `st/stm32h563zi`, `st/stm32h755zi` and `st/stm32h503rb` from the `io`
+  sections of the chip descriptions in `targets/chips/` (see below);
 - `microchip/mcp3425` in `lib/drivers/mcp3425.h` (a generated member whose
   channel is an `io::analog::In`);
 - `microchip/mcp4728` in `lib/drivers/mcp4728.h` (four `io::analog::Out`
@@ -163,6 +164,14 @@ compatible: microchip/mcp3425
 */
 // clang-format on
 ```
+
+MCU bindings are the exception: they come from the chip descriptions in
+`targets/chips/` (also listed in `lib/io/bindings.txt`). A chip's `io`
+section gives the compatible (`st/<chip>`), driver and GPIO capabilities; its
+`pins` become the resource pins and the `gpio` port's named lines, and its
+`peripherals` the instances. The checker reports problems at the chip file's
+own lines, and the chip file appears in the provenance and depfile like a
+header.
 
 - **Block format.** The opening line is exactly `/* daveos-io-binding/1`.
   The YAML follows at column 1, and `*/` closes the block alone on its line.

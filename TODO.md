@@ -101,7 +101,7 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
   check of the STM32 console description. Validation: host 47/47 (io_check 68 tests, 216 subtests, plus 800k-input
   differential fuzz against PyYAML during development), format/lint, fresh H563/H755/default ARM builds with GCC 15.2;
   seeded description error fails the H563 build. No firmware change; no hardware testing.
-  Open: verify the MCU pin lists in platform/stm32h5/platform.h and platform/stm32h7/platform.h against the datasheets.
+  Open: verify the H563 and H755 pin lists (now in targets/chips/) against the datasheets; the H503's follows DS14053.
 - [x] Phase 2: generated composition for the existing I2C devices; remove `hal::Registry`/`BusRegistry`.
   `gen::Io` (io.hpp) builds the STM32 I2C controller and device table from the description, with `k<Device><Port>`
   indexes for the app modules; `io` runtime module (provider-first init with rollback, `io tree`, `io stats`);

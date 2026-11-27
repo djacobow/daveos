@@ -200,9 +200,9 @@ configure_file(input: 'build-config.json.in', output: 'build-config.json',
 # fails the build; io.hpp holds gen::Io. Outputs sit beside the firmware;
 # io.svg needs Graphviz.
 fs = import('fs')
-io_chip = platform  # the MCU binding directory: platform/<family>
-# Binding directories: one list (lib/io/bindings.txt) plus the MCU's own.
-io_binding_dirs = [meson.project_source_root() / 'platform' / io_chip]
+# Binding directories: one list (lib/io/bindings.txt), including the chip
+# descriptions (targets/chips) that carry the MCU bindings.
+io_binding_dirs = []
 foreach line : fs.read(meson.project_source_root() / 'lib/io/bindings.txt').strip().split('\n')
   if line.strip() != '' and not line.startswith('#')
     io_binding_dirs += meson.project_source_root() / line.strip()

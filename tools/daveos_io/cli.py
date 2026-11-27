@@ -19,7 +19,7 @@ import sys
 
 from . import lock as io_lock
 from .bindings import BINDING_MARKER, HEADER_SUFFIXES, INTERFACES_FILE, discover, \
-    load_interfaces
+    is_chip_description, load_interfaces
 from .conversions import CONVERSIONS_FILE, library as conversions_library, signature_test
 from .diagnostics import IoError
 from .elaborated import dumps
@@ -147,7 +147,8 @@ def dependencies(model: Model, args) -> list[Path]:
     paths = {ROOT / name for name in model.description.files}
     for directory in args.bindings:
         paths |= {path.resolve() for path in Path(directory).iterdir()
-                  if path.suffix in HEADER_SUFFIXES and path.is_file()}
+                  if path.is_file() and (path.suffix in HEADER_SUFFIXES
+                                         or is_chip_description(path))}
     paths |= {UNITS_FILE, INTERFACES_FILE, CONVERSIONS_FILE}
     paths |= set(PACKAGE.glob("*.py"))
     if args.lock and Path(args.lock).exists():

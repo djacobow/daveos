@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 
 from daveos_io import targets  # noqa: E402
+from daveos_io.bindings import discover, load_chip, load_interfaces  # noqa: E402
 from daveos_io.diagnostics import IoError  # noqa: E402
 
 WORK = ROOT / "build" / "targets_test"
@@ -112,6 +113,32 @@ class MesonOutput(unittest.TestCase):
         self.assertEqual(len(inputs), 2 + 3 + 3 + 1)
 
 
+class ChipBindings(unittest.TestCase):
+    """Chip descriptions carry the MCU bindings the IO checker uses."""
+
+    def test_discovered_from_targets_chips(self):
+        interfaces = load_interfaces()
+        found = discover([ROOT / "targets/chips"], interfaces)
+        self.assertEqual(sorted(found), ["st/stm32h503rb", "st/stm32h563zi", "st/stm32h755zi"])
+        h503 = found["st/stm32h503rb"]
+        self.assertEqual(len(h503.pins), 49)
+        self.assertNotIn("PB9", h503.pins)
+        self.assertIn("I3C1", h503.instances)
+        self.assertEqual(h503.path, "targets/chips/stm32h503rb.yaml")
+        self.assertEqual(h503.driver.type, "daveos::platform::stm32::Gpio")
+
+    def test_errors_point_into_the_chip_file(self):
+        text = (ROOT / "targets/chips/stm32h503rb.yaml").read_text().replace("PD2,", "PD99X,")
+        path = WORK / "chips" / "stm32h503rb.yaml"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+        with self.assertRaises(IoError) as raised:
+            load_chip(path, load_interfaces())
+        line = next(n for n, row in enumerate(text.splitlines(), 1) if row.startswith("pins:"))
+        self.assertIn(f"stm32h503rb.yaml:{line}:", str(raised.exception))
+        self.assertIn("invalid pin 'PD99X'", str(raised.exception))
+
+
 class InvalidDescriptions(unittest.TestCase):
     def tree(self, replace):
         """A copy of targets/ with some files replaced ({'chips/x.yaml': text})."""
@@ -153,6 +180,12 @@ class InvalidDescriptions(unittest.TestCase):
         text = (ROOT / "targets/chips/stm32h503rb.yaml").read_text().replace(
             "cortex-m33", "cortex-m55")
         self.assertIn("unknown cpu 'cortex-m55'", self.failure("chips/stm32h503rb.yaml", text))
+
+    def test_io_compatible_names_the_chip(self):
+        text = (ROOT / "targets/chips/stm32h503rb.yaml").read_text().replace(
+            "compatible: st/stm32h503rb", "compatible: st/stm32h503cb")
+        self.assertIn("io.compatible must be 'st/stm32h503rb'",
+                      self.failure("chips/stm32h503rb.yaml", text))
 
     def test_flash_geometry(self):
         text = (ROOT / "targets/chips/stm32h503rb.yaml").read_text().replace(

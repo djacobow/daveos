@@ -175,7 +175,7 @@ class CommandLine(unittest.TestCase):
             "lib/console/console.hpp", "lib/drivers/mcp3425.h", "lib/io/conversions.yaml", "lib/io/interfaces.yaml",
             "lib/io/units.yaml",
             "platform/stm32/bus/driver.h", "platform/stm32/nucleo/nucleo-h563zi/board.io.yaml",
-            "platform/stm32h5/platform.h"])
+            "targets/chips/stm32h563zi.yaml"])
         self.assertIn("adc0.bus -> i2c1.i2c  [address=0x68]", report)
         self.assertIn("probe_V  id 5     adc0.ch.0  in, quantity, V, every 200 ms", report)
         self.assertIn("i2c1: 3.3% of bus time", report)
@@ -232,8 +232,9 @@ class CommandLine(unittest.TestCase):
         code, stdout, _ = run("list-bindings", "--bindings", *bindings_for("nucleo-h755zi-q"))
         self.assertEqual(code, 0)
         self.assertIn("microchip/mcp3425", stdout)
-        self.assertIn("st/stm32h755zi", stdout)
-        self.assertNotIn("st/stm32h563zi", stdout)
+        # MCU bindings come from the chip descriptions, all in one directory.
+        self.assertIn("st/stm32h755zi           targets/chips/stm32h755zi.yaml", stdout)
+        self.assertIn("st/stm32h563zi", stdout)
 
     def test_missing_variable_in_include(self):
         code, _, stderr = run("check", APP, "--bindings", *bindings_for("nucleo-h563zi"))
