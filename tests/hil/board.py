@@ -8,6 +8,8 @@ import time
 
 from watcher import LineDecoder, WatcherGroup
 
+import build_config
+
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools'))
 from flash import tcl_word
@@ -38,7 +40,7 @@ class Board:
     @property
     def health_heartbeat(self):
         """GDB location of the health module's heartbeat task on this board."""
-        family = 'stm32h5' if self.config.get('board', 'h563') == 'h563' else 'stm32h7'
+        family = build_config.family(self.config)
         return ("'daveos::watchdog::HealthModule<std::variant<std::monostate>, "
                 f"daveos::platform::{family}::Platform, "
                 "daveos::platform::stm32::HealthHardware>::Heartbeat()'")
@@ -76,7 +78,7 @@ class Board:
         return stream.watch_for(pattern, timeout=timeout)
 
     def ready(self, slot='A', trial=False):
-        if self.config.get('board', 'h563') == 'h755' and not self.config.get('bootloader', False):
+        if build_config.family(self.config) == 'stm32h7' and not self.config.get('bootloader', False):
             self.uart.watch_for('DaveOS STM32H755 M7; type help', timeout=35)
             self.ip = self.uart.watch_for(r'ready, link .*IP ((?!0\.0\.0\.0)\d+\.\d+\.\d+\.\d+)', timeout=15)[1]
             # Survive a complete watchdog interval before declaring ready.
@@ -98,12 +100,12 @@ class Board:
     def factory(self):
         # No reuse option: even a single selected test starts from factory state.
         target = self.control('capture {targets}')
-        family = self.config.get('board', 'h563')
-        expected = 'stm32h5x' if family == 'h563' else 'stm32h7x'
+        family = build_config.family(self.config)
+        expected = 'stm32h5x' if family == 'stm32h5' else 'stm32h7x'
         if expected not in target:
             raise RuntimeError(f'OpenOCD must target the configured {family}')
         self.uart = self.connect('uart')
-        if family == 'h563':
+        if family == 'stm32h5':
             image = tcl_word(str(self.firmware / 'factory.hex'))
             self.control(f'reset halt; stm32h5x mass_erase 0; flash write_image {image}; verify_image {image}')
         elif self.config.get('bootloader', False):
@@ -111,7 +113,7 @@ class Board:
             self.control(f'targets stm32h7x.cpu0; reset halt; flash erase_address 0x08000000 0x200000; flash write_image {image}; verify_image {image}')
         else:
             # H755 standalone factory state includes both the sleeping M4 and M7.
-            m4 = tcl_word(str(Path(self.config['build']).resolve() / 'platform/stm32/nucleo/h755/CM4/stm32h755-sleep-m4.elf'))
+            m4 = tcl_word(str(Path(self.config['build']).resolve() / 'platform/stm32/nucleo/nucleo-h755zi-q/CM4/stm32h755-sleep-m4.elf'))
             m7 = tcl_word(str(self.firmware / 'stm32-console.elf'))
             self.control(f'targets stm32h7x.cpu0; reset halt; flash erase_address 0x08000000 0x200000; flash write_image {m4}; verify_image {m4}; flash write_image {m7}; verify_image {m7}')
         # Flash erase does not clear retained RAM; start with no old fault record.

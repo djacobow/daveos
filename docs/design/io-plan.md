@@ -133,7 +133,7 @@ tests/io_check/               # pytest: good/bad description pairs, golden error
    - Signals are not implemented yet, so this step covers node IDs only.
      Signal IDs follow in phase 4 with the same code.
 8. **Real descriptions.**
-   - `platform/stm32/nucleo/h563/board.io.yaml` and `h755/board.io.yaml`.
+   - `platform/stm32/nucleo/nucleo-h563zi/board.io.yaml` and `nucleo-h755zi-q/board.io.yaml`.
    - `examples/stm32_console/app.io.yaml`, using `when: features has
      i2c-adc` and `features has ssd1306` to reproduce today's hard-coded
      `{0x68, 0x3c}` table.
@@ -252,7 +252,7 @@ behavior and the HIL results are unchanged.
 **Exit criteria.**
 - The host, ASan/UBSan, TSan, fake and logging-disabled suites pass.
 - Both H563/H755 standalone and A/B builds and the starter builds pass.
-- HIL passes unchanged: `tests/hil/h563/test_i2c.py` (scan, 30
+- HIL passes unchanged: `tests/hil/nucleo-h563zi/test_i2c.py` (scan, 30
   conversions, recovery) on H563, and the SSD1306 cases on H755.
 - `io tree` and `io scan i2c1` are checked by hand on both boards and
   recorded in the commit.

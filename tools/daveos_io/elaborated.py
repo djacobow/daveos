@@ -4,7 +4,7 @@ io.json is for tools that should not re-run the checker: telemetry decoders,
 test harnesses, dashboards. It follows lib/io/schema/model.schema.json:
 
     {"_meta": {"format": "daveos-io-model/1", "inputs": [...]},
-     "build": {"board": "h563", "features": [...]},
+     "build": {"board": "nucleo-h563zi", "features": [...]},
      "nodes": [{"path", "id", "compatible", "init_index", "generated", ...}],
      "signals": [{"path", "id", "index", "direction", "kind", "channel", ...}],
      "domains": [{"bus", "load", "signals": [...]}]}

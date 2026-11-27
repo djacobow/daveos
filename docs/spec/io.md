@@ -292,7 +292,7 @@ are compiler-style (`file:line:column: error:`), with notes.
 python3 tools/io_check.py check examples/stm32_console/app.io.yaml \
   --bindings platform/stm32/bus platform/stm32h5 lib/drivers \
     platform/stm32/console platform/stm32/console/usb lib/console \
-  --set board=h563 --set features=uart,usb,i2c-adc,ssd1306 \
+  --set board=nucleo-h563zi --set features=uart,usb,i2c-adc,ssd1306 \
   --lock examples/stm32_console/io.lock \
   --report io_report.txt --dot io.dot --mermaid io.mmd --json io.json \
   --depfile io.d
@@ -443,7 +443,7 @@ namespace app::gen {
 - It `static_assert`s that the description's rate equals the traits' rate.
 - The console routes I2C1's IRQs to `components.io.i2c1`, and on the H755
   with `nca9555`, I2C4's IRQs to `components.io.i2c4`. I2C4's traits are
-  `I2C4Traits` in `platform/stm32/nucleo/h755/i2c4.hpp` (PF14/PF15, AF4, its
+  `I2C4Traits` in `platform/stm32/nucleo/nucleo-h755zi-q/i2c4.hpp` (PF14/PF15, AF4, its
   own kernel-clock selection). Bus commands are the runtime's `io scan`,
   `io reset` and `io stats`; the earlier `i2c` command module is removed.
 
@@ -546,7 +546,7 @@ Because the node keeps its label and lock ID, consumers, generated indexes
 and commands are unchanged.
 
 **Measured (2026-11-26):**
-- **H563.** The unchanged `tests/hil/h563/test_i2c.py` passes on the
+- **H563.** The unchanged `tests/hil/nucleo-h563zi/test_i2c.py` passes on the
   bit-banged bus: scans, 30 MCP3425 conversions, and command and startup
   recovery from a deliberately interrupted read.
 

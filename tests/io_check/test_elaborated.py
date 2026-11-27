@@ -27,7 +27,7 @@ TEXT = """
 
 class RoundTrip(unittest.TestCase):
     def setUp(self):
-        self.model = signals(TEXT, {"board": "h563"})
+        self.model = signals(TEXT, {"board": "nucleo-h563zi"})
         self.text = dumps(self.model, {"mcu": 1, "i2c1": 2}, {"button": 7},
                           ["examples/x.io.yaml"])
 
@@ -38,7 +38,7 @@ class RoundTrip(unittest.TestCase):
     def test_loads_what_the_checker_built(self):
         loaded = loads(self.text)
         self.assertEqual(loaded.inputs, ["examples/x.io.yaml"])
-        self.assertEqual(loaded.build, {"board": "h563"})
+        self.assertEqual(loaded.build, {"board": "nucleo-h563zi"})
         self.assertEqual([n.path for n in loaded.nodes], self.model.order)
         i2c1 = next(n for n in loaded.nodes if n.path == "i2c1")
         self.assertEqual((i2c1.id, i2c1.properties["rate"], i2c1.generated),

@@ -184,7 +184,7 @@ board wiring, diagnostics such as the `sd` inspection commands, and composition;
 same libraries used without it.
 Component constructors are passive; hardware setup remains in module init.
 Both boards build one `stm32-console` application target. `platform=stm32` and
-`board=h563` (default) or `board=h755` select board files under
+`board=nucleo-h563zi` (default) or `board=nucleo-h755zi-q` select board files under
 `platform/stm32/nucleo/`, the platform adapter, HAL, CPU/ABI flags, startup,
 and linker script. Both use `meson/stm32.ini`; H755 additionally builds its
 sleeping M4 image with separate CPU flags. Both
@@ -419,8 +419,8 @@ future bootloader/OTA integration.
 ## Test organization and board-specific HIL
 
 Keep Catch2 for C++ tests. Run Python tests through pytest, including Meson-driven
-host process and consumer checks. Hardware tests live in tests/hil/h563,
-tests/hil/h755 and tests/hil/pair (both boards, `--hil-pair`) and are excluded from ordinary pytest collection and normal CI.
+host process and consumer checks. Hardware tests live in tests/hil/nucleo-h563zi,
+tests/hil/nucleo-h755zi-q and tests/hil/pair (both boards, `--hil-pair`) and are excluded from ordinary pytest collection and normal CI.
 Explicit --hil selection requires a local configuration and matching firmware:
 H563 bootloader/network/USB/TCP or H755 standalone/network/USB/TCP,
 ST-LINK UART/SWD, USB CDC and reachable DHCP Ethernet.

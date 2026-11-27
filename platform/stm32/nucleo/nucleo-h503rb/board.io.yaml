@@ -1,5 +1,5 @@
 # NUCLEO-H503RB resources used by DaveOS IO descriptions. Pins and timing
-# match platform/stm32/nucleo/h503 board code; board wrapper types keep the
+# match platform/stm32/nucleo/nucleo-h503rb board code; board wrapper types keep the
 # TIMINGR and clock selection.
 schema: daveos-io/1
 # Buses are `optional`: present only while an application device uses them.

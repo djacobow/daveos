@@ -242,9 +242,10 @@ command dispatcher, and optional logger APIs without host dependencies. The
 STM32 adapter library is also built, even with examples disabled.
 Neither static library is a firmware image.
 The shared `meson/stm32.ini` cross file selects the ARM toolchain and
-`platform=stm32`. Meson selects CPU and hard-float flags from `board`: `h563`
-(the default, Cortex-M33/FPv5 single precision), `h503` (the same core) or
-`h755` (Cortex-M7/FPv5 double precision). The H755 sleeping M4 has its own Cortex-M4/FPv4 flags.
+`platform=stm32`. Meson selects CPU and hard-float flags from `board`, which
+takes ST's Nucleo board names: `nucleo-h563zi` (the default, Cortex-M33/FPv5
+single precision), `nucleo-h503rb` (the same core) or `nucleo-h755zi-q`
+(Cortex-M7/FPv5 double precision). The H755 sleeping M4 has its own Cortex-M4/FPv4 flags.
 Board selection applies to the platform libraries as well as the application.
 
 To also build the DaveOS board console firmware:
@@ -261,7 +262,7 @@ saved compiler/linker options when migrating (Meson preserves them across a wipe
 
 ```sh
 meson setup --wipe build/arm --cross-file meson/stm32.ini \
-  -Dplatform=stm32 -Dboard=h563 -Dexamples=true \
+  -Dplatform=stm32 -Dboard=nucleo-h563zi -Dexamples=true \
   -Dc_args= -Dcpp_args= -Dc_link_args= -Dcpp_link_args=
 ```
 
@@ -272,12 +273,12 @@ are written under `build/arm/examples/stm32_console/` as `stm32-console.*`.
 The board-specific CubeMX files and peripheral glue live in
 `platform/stm32/nucleo/{h563,h755}/`; their Meson files contribute
 sources, dependencies, compiler definitions, and a linker script to the shared
-target. Use `-Dboard=h755` with the same cross file for the other board.
+target. Use `-Dboard=nucleo-h755zi-q` with the same cross file for the other board.
 Separate build directories are convenient, but `meson configure build/arm
--Dboard=h755` followed by a rebuild also switches the board (initialize its
+-Dboard=nucleo-h755zi-q` followed by a rebuild also switches the board (initialize its
 vendor submodules first).
 
-The NUCLEO-H503RB (`-Dboard=h503`, `platform/stm32/nucleo/h503/`) has 128 KiB
+The NUCLEO-H503RB (`-Dboard=nucleo-h503rb`, `platform/stm32/nucleo/nucleo-h503rb/`) has 128 KiB
 of flash and 32 KiB of RAM. It supports the `usb` (its default) and `ssd1306`
 features only, without a bootloader: the console is the USB-C port, and the
 SSD1306 is on I2C1, PB6 SCL / PB7 SDA, at 0x3c. Its one user LED is
@@ -285,7 +286,7 @@ SSD1306 is on I2C1, PB6 SCL / PB7 SDA, at 0x3c. Its one user LED is
 `usb` node's `tx_buffer` in its `board.io.yaml`).
 
 ```sh
-meson setup build/h503 --cross-file meson/stm32.ini -Dboard=h503 \
+meson setup build/h503 --cross-file meson/stm32.ini -Dboard=nucleo-h503rb \
   -Dexamples=true -Dfeatures=usb,ssd1306 -Dprobe_serial=<ST-LINK-serial>
 meson compile -C build/h503 flash-openocd
 ```
@@ -330,7 +331,7 @@ TX DMA, all three LEDs, button press/release, the 200 ms timer command, DHCP,
 large-packet ping, and the TCP console. Software reset recovers UART/USB and
 DHCP/TCP operation.
 
-The CubeMX source project is `platform/stm32/nucleo/h563/blinky_demo.ioc`, selecting
+The CubeMX source project is `platform/stm32/nucleo/nucleo-h563zi/blinky_demo.ioc`, selecting
 STM32H563ZIT6. Keep generated Core sources, the startup assembly, and the FLASH
 linker script in Git. Copied drivers and generated CMake files are ignored;
 Meson owns the build. After CubeMX regeneration, update the example's HAL dependency
@@ -660,7 +661,7 @@ input collection and does not stop the scheduler.
 
 ## STM32H755 console (M7) and sleeping M4
 
-The CubeMX project in `platform/stm32/nucleo/h755/` builds two hard-float images,
+The CubeMX project in `platform/stm32/nucleo/nucleo-h755zi-q/` builds two hard-float images,
 using the pinned STM32CubeH7 **v1.13.0** HAL and CMSIS without a board BSP:
 
 ```sh
@@ -669,7 +670,7 @@ git -C third_party/STM32CubeH7 submodule update --init --recursive \
   Drivers/CMSIS/Device/ST/STM32H7xx Drivers/STM32H7xx_HAL_Driver
 git submodule update --init third_party/STM32_USB_Device_Library
 export PATH="$PWD/tools/external/arm-gnu-toolchain-15.2.rel1-x86_64-arm-none-eabi/bin:$PATH"
-meson setup build/h755 --cross-file meson/stm32.ini -Dboard=h755 -Dexamples=true
+meson setup build/h755 --cross-file meson/stm32.ini -Dboard=nucleo-h755zi-q -Dexamples=true
 meson compile -C build/h755
 ```
 
@@ -678,7 +679,7 @@ Outputs under `build/h755/`:
 | Core | Image | Flash base |
 | --- | --- | --- |
 | M7 | `examples/stm32_console/stm32-console.elf` | `0x08000000` |
-| M4 | `platform/stm32/nucleo/h755/CM4/stm32h755-sleep-m4.elf` | `0x08100000` |
+| M4 | `platform/stm32/nucleo/nucleo-h755zi-q/CM4/stm32h755-sleep-m4.elf` | `0x08100000` |
 
 Each image also has `.hex`, `.bin`, and `.map` outputs in its directory. Program
 both images and use the matching flash boot addresses with both cores enabled.
@@ -836,8 +837,8 @@ and queued USB output. UART remains available independently.
 `platform/stm32/console/usb/` owns the shared console, CDC glue, and descriptors.
 Both boards use ST's USB Device Library **v2.11.3**, pinned as a shared submodule
 under `third_party/STM32_USB_Device_Library` rather than depending on CubeH7.
-Each board's `usb/` directory (`platform/stm32/nucleo/h563/usb/`,
-`platform/stm32/nucleo/h755/CM7/usb/`) supplies its controller-specific setup.
+Each board's `usb/` directory (`platform/stm32/nucleo/nucleo-h563zi/usb/`,
+`platform/stm32/nucleo/nucleo-h755zi-q/CM7/usb/`) supplies its controller-specific setup.
 H755 configures USB2 OTG FS, PA9 VBUS sensing,
 PA11/PA12 data pins, IRQ priority 6, and HSI48 with USB2 SOF synchronization via
 CRS. These pins must remain reserved. This setup is application-owned rather
@@ -1026,9 +1027,9 @@ Initialize the additional pinned submodules and build:
 
 ```sh
 git submodule update --init third_party/lwip third_party/lan8742
-meson setup build/net-h755 --cross-file meson/stm32.ini --cross-file meson/profiles/network.ini -Dboard=h755 -Dexamples=true
+meson setup build/net-h755 --cross-file meson/stm32.ini --cross-file meson/profiles/network.ini -Dboard=nucleo-h755zi-q -Dexamples=true
 meson compile -C build/net-h755
-# H563: use build/net-h563 and omit -Dboard=h755 (or set -Dboard=h563).
+# H563: use build/net-h563 and omit -Dboard=nucleo-h755zi-q (or set -Dboard=nucleo-h563zi).
 ```
 
 Keep the regular HAL/CMSIS/USB dependency setup from the board sections above.

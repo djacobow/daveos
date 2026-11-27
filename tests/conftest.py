@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def pytest_addoption(parser):
-    parser.addoption('--starter-board', action='append', default=[], choices=['host', 'h563', 'h755'])
+    parser.addoption('--starter-board', action='append', default=[], choices=['host', 'nucleo-h563zi', 'nucleo-h755zi-q'])
     parser.addoption('--starter-work')
     parser.addoption('--starter-pinned', action='store_true', help='Test actual wrap revisions, not HEAD')
     parser.addoption('--test-binary')

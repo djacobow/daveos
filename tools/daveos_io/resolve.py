@@ -483,7 +483,7 @@ def resolve(root: Path | str, assignment: dict[str, object] | None = None) -> De
 
 
 def parse_assignments(items: list[str]) -> dict[str, object]:
-    """`--set board=h563 --set features=uart,usb` → {'board': 'h563', 'features': [...]}."""
+    """`--set board=nucleo-h563zi --set features=uart,usb` → {'board': 'nucleo-h563zi', 'features': [...]}."""
     result: dict[str, object] = {}
     for item in items:
         name, sep, value = item.partition("=")

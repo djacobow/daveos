@@ -21,7 +21,7 @@ from daveos_io.units import format_quantity  # noqa: E402
 WORK = ROOT / "build" / "io_check_cli"
 APP = ROOT / "examples/stm32_console/app.io.yaml"
 LOCK = ROOT / "examples/stm32_console/io.lock"
-CHIPS = {"h563": "stm32h5", "h755": "stm32h7"}
+CHIPS = {"nucleo-h563zi": "stm32h5", "nucleo-h755zi-q": "stm32h7"}
 
 
 def bindings_for(board):
@@ -74,15 +74,15 @@ class ConsoleDescriptions(unittest.TestCase):
 
     def test_i2c1_only_with_an_i2c_feature(self):
         interfaces = load_interfaces()
-        model = build(resolve(APP, {"board": "h563", "features": ["uart"]}),
-                      discover(bindings_for("h563"), interfaces), interfaces)
+        model = build(resolve(APP, {"board": "nucleo-h563zi", "features": ["uart"]}),
+                      discover(bindings_for("nucleo-h563zi"), interfaces), interfaces)
         self.assertNotIn("i2c1", model.devices)
         self.assertEqual(model.description.removed["i2c1"].reason, "optional and unused")
 
     def test_h755_expander_on_i2c4(self):
         interfaces = load_interfaces()
-        model = build(resolve(APP, {"board": "h755", "features": ["nca9555"]}),
-                      discover(bindings_for("h755"), interfaces), interfaces)
+        model = build(resolve(APP, {"board": "nucleo-h755zi-q", "features": ["nca9555"]}),
+                      discover(bindings_for("nucleo-h755zi-q"), interfaces), interfaces)
         self.assertEqual(model.order, ["mcu", "i2c4", "exp0", "console"])
         self.assertEqual(model.devices["exp0"].connections["bus"].attachment, {"address": 0x20})
         for unused in ("i2c1", "spi1"):  # pruned, so their pins stay free
@@ -91,7 +91,7 @@ class ConsoleDescriptions(unittest.TestCase):
     def test_h503_usb_console_and_display(self):
         """NUCLEO-H503RB: SSD1306 on I2C1 PB6/PB7, USB as the only console port."""
         interfaces = load_interfaces()
-        model = build(resolve(APP, {"board": "h503", "features": ["usb", "ssd1306"]}),
+        model = build(resolve(APP, {"board": "nucleo-h503rb", "features": ["usb", "ssd1306"]}),
                       discover(repository_dirs("stm32h5"), interfaces), interfaces)
         self.assertEqual(model.order, ["mcu", "i2c1", "usb", "oled", "console"])
         self.assertEqual(model.devices["mcu"].binding.compatible, "st/stm32h503rb")
@@ -105,7 +105,7 @@ class ConsoleDescriptions(unittest.TestCase):
         WORK.mkdir(parents=True, exist_ok=True)
         output = WORK / "io_h503.hpp"
         code, _, stderr = run("check", APP, "--bindings", *repository_dirs("stm32h5"),
-                              "--set", "board=h503", "--set", "features=usb,ssd1306",
+                              "--set", "board=nucleo-h503rb", "--set", "features=usb,ssd1306",
                               "--lock", LOCK, "--cpp", output)
         self.assertEqual(code, 0, stderr)
         self.assertIn("UsbStreamFor<1024>", output.read_text())
@@ -113,8 +113,8 @@ class ConsoleDescriptions(unittest.TestCase):
     def test_console_transports_claim_their_pins(self):
         """usart3 and usb are stream providers present with their console features."""
         interfaces = load_interfaces()
-        claims = {"h563": {"PD8", "PD9", "PA11", "PA12"},
-                  "h755": {"PD8", "PD9", "PA11", "PA12", "PA9"}}
+        claims = {"nucleo-h563zi": {"PD8", "PD9", "PA11", "PA12"},
+                  "nucleo-h755zi-q": {"PD8", "PD9", "PA11", "PA12", "PA9"}}
         for board in CHIPS:
             found = discover(bindings_for(board), interfaces)
             with self.subTest(board):
@@ -137,8 +137,8 @@ class ConsoleDescriptions(unittest.TestCase):
             APP.read_text(), "probe: {compatible: daveos/line-loopback, a: mcu.PD8, b: mcu.PA12}"))
         interfaces = load_interfaces()
         with self.assertRaises(IoError) as raised:
-            build(resolve(description, {"board": "h563", "features": ["uart", "usb"]}),
-                  discover(bindings_for("h563"), interfaces), interfaces)
+            build(resolve(description, {"board": "nucleo-h563zi", "features": ["uart", "usb"]}),
+                  discover(bindings_for("nucleo-h563zi"), interfaces), interfaces)
         problem = str(raised.exception)
         self.assertIn("usart3", problem)
         self.assertIn("usb", problem)
@@ -158,8 +158,8 @@ class CommandLine(unittest.TestCase):
         WORK.mkdir(parents=True)
 
     def outputs(self, description=APP, extra=()):
-        return run("check", description, "--bindings", *bindings_for("h563"),
-                   "--set", "board=h563", "--set", "features=i2c-adc", "--lock", LOCK,
+        return run("check", description, "--bindings", *bindings_for("nucleo-h563zi"),
+                   "--set", "board=nucleo-h563zi", "--set", "features=i2c-adc", "--lock", LOCK,
                    "--report", WORK / "io_report.txt", "--dot", WORK / "io.dot",
                    "--mermaid", WORK / "io.mmd", "--json", WORK / "io.json",
                    "--depfile", WORK / "io.d", *extra)
@@ -174,7 +174,7 @@ class CommandLine(unittest.TestCase):
             "examples/stm32_console/app.io.yaml", "examples/stm32_console/io.lock",
             "lib/console/console.hpp", "lib/drivers/mcp3425.h", "lib/io/conversions.yaml", "lib/io/interfaces.yaml",
             "lib/io/units.yaml",
-            "platform/stm32/bus/driver.h", "platform/stm32/nucleo/h563/board.io.yaml",
+            "platform/stm32/bus/driver.h", "platform/stm32/nucleo/nucleo-h563zi/board.io.yaml",
             "platform/stm32h5/platform.h"])
         self.assertIn("adc0.bus -> i2c1.i2c  [address=0x68]", report)
         self.assertIn("probe_V  id 5     adc0.ch.0  in, quantity, V, every 200 ms", report)
@@ -218,7 +218,7 @@ class CommandLine(unittest.TestCase):
         text = with_device(APP.read_text(), "extra: {compatible: microchip/mcp3425, bus: i2c1 @ 0x69}")
         description = WORK / "app.io.yaml"
         description.write_text(text)
-        args = ("check", description, "--bindings", *bindings_for("h563"), "--set", "board=h563",
+        args = ("check", description, "--bindings", *bindings_for("nucleo-h563zi"), "--set", "board=nucleo-h563zi",
                 "--set", "features=i2c-adc", "--lock", lock)
         code, _, stderr = run(*args)
         self.assertEqual(code, 1)
@@ -229,14 +229,14 @@ class CommandLine(unittest.TestCase):
         self.assertIn(f"  extra: {max(ids) + 1}\n", lock.read_text())  # next unused ID
 
     def test_list_bindings(self):
-        code, stdout, _ = run("list-bindings", "--bindings", *bindings_for("h755"))
+        code, stdout, _ = run("list-bindings", "--bindings", *bindings_for("nucleo-h755zi-q"))
         self.assertEqual(code, 0)
         self.assertIn("microchip/mcp3425", stdout)
         self.assertIn("st/stm32h755zi", stdout)
         self.assertNotIn("st/stm32h563zi", stdout)
 
     def test_missing_variable_in_include(self):
-        code, _, stderr = run("check", APP, "--bindings", *bindings_for("h563"))
+        code, _, stderr = run("check", APP, "--bindings", *bindings_for("nucleo-h563zi"))
         self.assertEqual(code, 1)
         self.assertIn("include path uses $board", stderr)
 

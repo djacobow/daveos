@@ -3,6 +3,8 @@ import json
 import re
 from pathlib import Path
 
+import build_config
+
 
 def inspect_memory(board, name, slot='A', deny_probe=False, setup=''):
     dump = board.output / f'{name}-stack.bin'
@@ -54,11 +56,11 @@ def check_memory_policy(board):
     board.query(board.uart, 'health status', 'Watchdog running')
     board.query(board.uart, 'health fault', 'No retained failure')
 
-    family = board.config.get('board', 'h563')
-    if board.config.get('bootloader', family == 'h563'):
+    family = build_config.family(board.config)
+    if board.config.get('bootloader', family == 'stm32h5'):
         boot = Path(board.config['build']).resolve() / 'apps/bootloader' / family / 'bootloader.elf'
         resume_m4 = ('monitor targets stm32h7x.cpu1\nmonitor resume\n'
-                     'monitor targets stm32h7x.cpu0') if family == 'h755' else ''
+                     'monitor targets stm32h7x.cpu0') if family == 'stm32h7' else ''
         board.uart.drain()
         inspect_memory(board, 'bootloader', setup=f"""file {boot}
 monitor reset halt

@@ -89,17 +89,17 @@ class Resolution(unittest.TestCase):
               s: {component: sensors.io.yaml, bus: i2c1, when: features has sensors}
             devices:
               late: {compatible: x/y, when: zone == north and board_rev == c}
-              never: {compatible: x/y, when: board == h755}
+              never: {compatible: x/y, when: board == nucleo-h755zi-q}
             """)
         description = resolve(directory / "app.io.yaml",
-                              {"board_rev": "a", "board": "h563", "features": ["sensors"]})
+                              {"board_rev": "a", "board": "nucleo-h563zi", "features": ["sensors"]})
         self.assertIn("s.adc", description.nodes)
         self.assertNotIn("s.oled", description.nodes)
         self.assertIn("board_rev >= b", description.removed["s.oled"].reason)
         self.assertNotIn("never", description.nodes)
         self.assertNotIn("late", description.nodes)  # board_rev == c is false
         description = resolve(directory / "app.io.yaml",
-                              {"board_rev": "c", "board": "h563", "features": []})
+                              {"board_rev": "c", "board": "nucleo-h563zi", "features": []})
         self.assertNotIn("s.adc", description.nodes)  # instance when: is false
         late = description.nodes["late"]
         self.assertEqual(str(late.when), "zone == north")  # runtime residue
@@ -240,8 +240,8 @@ class Resolution(unittest.TestCase):
                 with self.assertRaises(IoError) as raised:
                     resolve(directory / "app.io.yaml", assignment)
                 self.assertIn(message, str(raised.exception))
-        self.assertEqual(parse_assignments(["board=h563", "features=uart,usb"]),
-                         {"board": "h563", "features": ["uart", "usb"]})
+        self.assertEqual(parse_assignments(["board=nucleo-h563zi", "features=uart,usb"]),
+                         {"board": "nucleo-h563zi", "features": ["uart", "usb"]})
         self.assertEqual(parse_assignments(["features=uart"]), {"features": ["uart"]})
 
 
@@ -253,10 +253,10 @@ class Predicates(unittest.TestCase):
         return pred.parse(text, Location("p", 1, 1), self.VARIABLES)
 
     def test_simplification(self):
-        assignment = {"rev": "b", "features": ["net"], "board": "h563"}
+        assignment = {"rev": "b", "features": ["net"], "board": "nucleo-h563zi"}
         cases = {
             "rev >= b": True, "rev < b": False, "features has net": True,
-            "not features has usb": True, "board == h563 and rev > a": True,
+            "not features has usb": True, "board == nucleo-h563zi and rev > a": True,
             "rev == a or zone == north": "zone == north",
             "rev == b and (zone == north or zone == south)": "zone == north or zone == south",
             "not (zone == north)": "not zone == north", "true": True, "false or false": False,

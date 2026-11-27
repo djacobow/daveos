@@ -179,7 +179,7 @@ def test_sd_foreign_update_opt_in(spi_board, hil_config):
     board.query(board.uart, 'sd probe', 'SD ready', timeout=15)
     board.query(board.uart, 'fs mount', 'Filesystem mounted read-only')
     package = _card_package(board, path)
-    product = 0x755 if hil_config.get('board') == 'h755' else 0x563
+    product = 0x755 if hil_config.get('board') == 'nucleo-h755zi-q' else 0x563
     assert struct.unpack_from('<I', package, 12)[0] != product
     board.query(board.uart, f'ota init "{path}"', 'OTA SD failed: incompatible')
     board.query(board.uart, 'ota install', 'not_running')
@@ -282,7 +282,7 @@ def test_sd_update_opt_in(spi_board, hil_config):
         results.append(dict(destination=destination, seconds=time.monotonic()-started,
                             timer_count=len(latencies), maximum_timer_ms=max(latencies)*1000))
         expected = expected_images[destination]
-        address = (0x08140000 if destination == 'B' else 0x08040000) if hil_config.get('board') == 'h755' else (0x0810a000 if destination == 'B' else 0x0800a000)
+        address = (0x08140000 if destination == 'B' else 0x08040000) if hil_config.get('board') == 'nucleo-h755zi-q' else (0x0810a000 if destination == 'B' else 0x0800a000)
         dump = board.output / f'installed-{destination}.bin'
         board.control(f'dump_image {tcl_word(str(dump))} {address:#x} {len(expected)}')
         assert dump.read_bytes() == expected

@@ -242,8 +242,8 @@ for the GPDMA suspend/reset sequence.
 
 ## Nucleo SD fixture and validation
 
-Select the `sd` feature with `-Dexamples=true` and `-Dboard=h563` or
-`-Dboard=h755`. Both use SPI1 on PA5 SCK, PB5 MOSI and PD14 GPIO CS.
+Select the `sd` feature with `-Dexamples=true` and `-Dboard=nucleo-h563zi` or
+`-Dboard=nucleo-h755zi-q`. Both use SPI1 on PA5 SCK, PB5 MOSI and PD14 GPIO CS.
 MISO is PG9 on H563 and PA6 on H755, selected by the board's `sd_board.h`.
 The H755 AF5 assignments are listed in the [ST datasheet](https://www.st.com/resource/en/datasheet/stm32h755zi.pdf).
 The kernel
@@ -288,7 +288,7 @@ capacity overflow, FAT type boundaries, invalid BPBs, partition bounds and
 overlap. The formats follow the [SD physical-layer specification](https://www.sdcard.org/downloads/pls/)
 and [Microsoft FAT specification](https://www.scs.stanford.edu/~zyedidia/docs/_other/fat.pdf).
 
-`tests/hil/h563/test_spi.py` requires this build option and a connected card.
+`tests/hil/nucleo-h563zi/test_spi.py` requires this build option and a connected card.
 Like other HIL cases, it factory-provisions main flash first. The inspection
 and read-only filesystem cases never write the card or real OTP. A separate
 file-creation case requires explicit opt-in; see [storage](storage.md). The
@@ -309,7 +309,7 @@ Select the `i2c-adc` feature with the H563 example. Connect I2C1 PB8 SCL,
 PB9 SDA, common ground and suitable power to the MCP3425; external pull-ups
 must bring both bus lines high. The pins use AF4 open-drain, with no internal
 pull-ups. The ADC is `adc0` in `examples/stm32_console/app.io.yaml`, on the
-board's `i2c1` node (`platform/stm32/nucleo/h563/board.io.yaml`). The board
+board's `i2c1` node (`platform/stm32/nucleo/nucleo-h563zi/board.io.yaml`). The board
 traits in `platform/stm32/nucleo/i2c1.hpp` select HSI 64 MHz for I2C1 and
 conservative Standard-mode TIMINGR `0xf0421317` (an 80 kHz nominal rate, SCL
 below 100 kHz; waveform/rise-time qualification is not claimed). The checker
@@ -366,7 +366,7 @@ timeouts, and buffer lifetime. The host recovery suite covers SDA release after
 abort at each waveform phase, reset reuse, probe/device address isolation, and
 per-controller counters.
 
-`tests/hil/h563/test_i2c.py` factory-provisions main flash, then:
+`tests/hil/nucleo-h563zi/test_i2c.py` factory-provisions main flash, then:
 - resets and scans `i2c1` three times, checking that `0x68` acknowledges,
   and takes ten fresh `probe_V` readings after each scan (30 in all), with a
   running watchdog, no retained failure, no transaction timeouts and a

@@ -32,7 +32,7 @@ python = import('python').find_installation('python3')
 foreach backend : ['cubeprogrammer', 'openocd', 'plan']
   name = backend == 'cubeprogrammer' ? 'flash' : 'flash-' + backend
   run_target(name, command: [python, daveos.get_variable('flash_script'),
-    '--backend', backend, '--family', board == 'h563' ? 'stm32h5' : 'stm32h7',
+    '--backend', backend, '--family', daveos.get_variable('platform'),
     '--serial', get_option('probe_serial'), '--openocd', get_option('openocd'),
     '--cubeprogrammer', get_option('cubeprogrammer')] + images)
 endforeach

@@ -29,7 +29,7 @@ To select a consumer build explicitly:
 ```sh
 python3 -B -m pytest tests/starter/test_starter.py --starter-board host
 # ARM toolchain and board dependencies must already be available:
-python3 -B -m pytest tests/starter/test_starter.py --starter-board h563
+python3 -B -m pytest tests/starter/test_starter.py --starter-board nucleo-h563zi
 ```
 
 Use `python -B` to keep Python bytecode out of the source tree. pytest's cache
@@ -39,7 +39,7 @@ lives under `build/pytest-cache/`.
 
 The opt-in [TCP file-transfer test](file-transfer.md) is available for either
 board with an SD card and the `file-transfer` feature. Set
-`DAVEOS_HIL_FILE_TRANSFER=1` and select `tests/hil/h563/test_files.py` (or the
+`DAVEOS_HIL_FILE_TRANSFER=1` and select `tests/hil/nucleo-h563zi/test_files.py` (or the
 H755 equivalent). It factory-provisions firmware, creates uniquely named
 temporary files, verifies binary upload/download on rw/ro mounts, validates the
 uploaded OTA package without installing it, and checks disconnect/checksum
@@ -70,7 +70,7 @@ uv pip install --python build/hil-venv/bin/python --reinstall-package watcher \
 export PATH="$PWD/tools/external/arm-gnu-toolchain-15.2.rel1-x86_64-arm-none-eabi/bin:$PATH"
 meson setup build/boot-h563 --cross-file meson/stm32.ini \
   --cross-file meson/profiles/hil.ini -Dexamples=true
-cp tests/hil/h563.toml.example build/hil.toml
+cp tests/hil/nucleo-h563zi.toml.example build/hil.toml
 ```
 
 Edit `build/hil.toml` with the ST-LINK UART and DaveOS USB paths from
@@ -99,7 +99,7 @@ and add `-c 'adapter serial <ST-LINK-serial>'` when starting its OpenOCD server.
 Use `/dev/serial/by-id/` paths rather than numbered `ttyACM` devices. Concurrent
 OpenOCD servers need distinct GDB, Tcl, and Telnet ports; the HIL TOML must name
 the ports and UART/USB paths belonging to the H563. H563 and H755 have separate suites; the runner skips tests for the other board.
-Select `tests/hil/h563` or `tests/hil/h755` when running a single board suite.
+Select `tests/hil/nucleo-h563zi` or `tests/hil/nucleo-h755zi-q` when running a single board suite.
 
 ```sh
 build/hil-venv/bin/python -B -m pytest --hil --hil-config build/hil.toml \
@@ -109,7 +109,7 @@ build/hil-venv/bin/python -B -m pytest --hil --hil-config build/hil.toml \
 build/hil-venv/bin/python -B -m pytest --hil --hil-config build/hil.toml \
   tests/hil -m 'not slow' -q
 build/hil-venv/bin/python -B -m pytest --hil --hil-config build/hil.toml \
-  tests/hil/h563/test_watchdog.py -q
+  tests/hil/nucleo-h563zi/test_watchdog.py -q
 ```
 
 One fixture owns board access for the run. HIL rejects pytest-xdist and holds
@@ -131,7 +131,7 @@ checks only; HIL requires explicit selection and the physical board.
 | Boot metadata | Journal rollover and sector reclamation; both eligible images failing CRC, reset loop and factory recovery |
 
 Watcher manages asynchronous text streams and their cleanup. Binary OTA keeps
-its protocol client; byte-level UART stress uses a helper under `tests/hil/h563/`
+its protocol client; byte-level UART stress uses a helper under `tests/hil/nucleo-h563zi/`
 with an exclusive UART lease. GDB experiments stop at known execution points
 and preserve fault records before resuming reset. Teardown releases connections
 and resets the board, including after a failed assertion. A subsequent test
@@ -169,7 +169,7 @@ bootloader major/minor to verify they remain independent of application versions
 
 ### OTP emulator selection
 
-`tests/hil/h563/test_otp.py` requires the `otp-emulator` feature; it skips when
+`tests/hil/nucleo-h563zi/test_otp.py` requires the `otp-emulator` feature; it skips when
 that backend is absent. It covers all console ports, exact deduplication,
 confirmation rejection, reset retention, exhaustion, factory clearing, torn-lock
 recovery, bidirectional OTA retention and serial writes during OTA. Emulator
@@ -209,7 +209,7 @@ Without `--hil-pair` the pair cases skip.
 
 ### Byte-stream bridge
 
-`tests/hil/h563/test_streams.py` needs an H563 HIL build with the
+`tests/hil/nucleo-h563zi/test_streams.py` needs an H563 HIL build with the
 `stream-bridge` feature (TCP 2000 bridged to the USB port; the console keeps
 USART3 and TCP 1000) and `socat` on the host. Configure it like the other HIL
 builds with `stream-bridge` added to `-Dfeatures=`, point a single-board HIL
@@ -228,11 +228,11 @@ Select them by file as for the bridge.
 
 | Test | Board, feature | Fixture | Checks |
 | --- | --- | --- | --- |
-| `h563/test_signals.py`, `h755/test_signals.py` | both, none extra (`i2c-adc` for the probe case) | User button B1 and LD1-LD3 | The button reads low; each LED written with `io write` reads back through its input register; `probe_V` (H563) gives fresh readings in range |
-| `h563/test_i2c.py` | H563, `i2c-adc` | MCP3425 at 0x68 on PB8/PB9 | Three resets and scans of `i2c1` with 30 fresh `probe_V` readings; recovery of a deliberately interrupted read by `io reset` and by the runtime on its own |
-| `h755/test_expander.py` | H755, `nca9555` | NCA9555 at 0x20 on I2C4 (PF14/PF15); P1.0 and P1.3 joined through 500 ohm | Scan and `io tree`; five `exp loopback 8 11` passes; single-step direction and level changes; lines released to inputs |
-| `h755/test_lines.py` | H755, `gpio-loopback` | PA8 and PE11 joined through a resistor | Ten `wire loopback` passes on MCU `io::gpio::Line`s, then both lines read high as inputs |
-| `h755/test_display.py` | H755, `ssd1306` | SSD1306 at 0x3c on I2C1 | Display commands and the bus counters in `io stats` (see [SSD1306](ssd1306.md)); the picture itself needs a person |
+| `nucleo-h563zi/test_signals.py`, `nucleo-h755zi-q/test_signals.py` | both, none extra (`i2c-adc` for the probe case) | User button B1 and LD1-LD3 | The button reads low; each LED written with `io write` reads back through its input register; `probe_V` (H563) gives fresh readings in range |
+| `nucleo-h563zi/test_i2c.py` | H563, `i2c-adc` | MCP3425 at 0x68 on PB8/PB9 | Three resets and scans of `i2c1` with 30 fresh `probe_V` readings; recovery of a deliberately interrupted read by `io reset` and by the runtime on its own |
+| `nucleo-h755zi-q/test_expander.py` | H755, `nca9555` | NCA9555 at 0x20 on I2C4 (PF14/PF15); P1.0 and P1.3 joined through 500 ohm | Scan and `io tree`; five `exp loopback 8 11` passes; single-step direction and level changes; lines released to inputs |
+| `nucleo-h755zi-q/test_lines.py` | H755, `gpio-loopback` | PA8 and PE11 joined through a resistor | Ten `wire loopback` passes on MCU `io::gpio::Line`s, then both lines read high as inputs |
+| `nucleo-h755zi-q/test_display.py` | H755, `ssd1306` | SSD1306 at 0x3c on I2C1 | Display commands and the bus counters in `io stats` (see [SSD1306](ssd1306.md)); the picture itself needs a person |
 
 `tests/hil/signal_cases.py` holds the button, LED and fresh-probe helpers both
 suites share. Only one of the two joined lines is driven at a time in the
@@ -243,10 +243,10 @@ loopback tests, so the resistor limits any current.
 The H755 suite covers the M7 console and sleeping M4, with networking, UART and
 USB enabled. It has its own A/B tests and does not run H563 OTP tests. For a
 standalone build, set up
-`build/net-h755` with `board=h755`, `bootloader=false` and the network profile
+`build/net-h755` with `board=nucleo-h755zi-q`, `bootloader=false` and the network profile
 (features `uart,usb,health,net,tcp`). Set
 `probe_serial` to the H755 ST-LINK serial, and copy
-[`h755.toml.example`](../tests/hil/h755.toml.example) to `build/hil-h755.toml`.
+[`nucleo-h755zi-q.toml.example`](../tests/hil/nucleo-h755zi-q.toml.example) to `build/hil-h755.toml`.
 Fill in that board's stable serial paths and toolchain path. The fixture verifies
 that the Meson board/options and probe selection match its configuration.
 
@@ -268,7 +268,7 @@ Run a separate, explicitly selected OpenOCD server (replace the serial):
   -c 'reset_config srst_only srst_nogate connect_assert_srst'
 
 build/hil-venv/bin/python -B -m pytest --hil \
-  --hil-config build/hil-h755.toml tests/hil/h755 -q
+  --hil-config build/hil-h755.toml tests/hil/nucleo-h755zi-q -q
 ```
 
 GDB ports 3335/3336 address M7/M4. The suite uses M7 port 3335 and Tcl port 6668;
@@ -309,7 +309,7 @@ of binary inspection and watermark measurements.
 ## Optional SPI SD fixture
 
 Build either Nucleo console with the `sd` feature to include `sd probe`.
-`tests/hil/h563/test_spi.py` and `tests/hil/h755/test_sd.py` share the cases
+`tests/hil/nucleo-h563zi/test_spi.py` and `tests/hil/nucleo-h755zi-q/test_sd.py` share the cases
 in `tests/hil/sd_cases.py`, with board-specific HIL configurations. SPI1 uses
 PA5/PG9/PB5 on H563 or PA5/PA6/PB5 on H755 for SCK/MISO/MOSI, with PD14 GPIO CS
 on both. The suite checks five full read-only inspections: startup, CSD/CID, CRC-checked repeated
@@ -354,7 +354,7 @@ requiring a Python-enabled ARM GDB.
 ### SD timeout injection (opt-in)
 
 `DAVEOS_HIL_SD_FAULT=1` enables
-`tests/hil/h563/test_sd_timeout.py` or `tests/hil/h755/test_sd_timeout.py`
+`tests/hil/nucleo-h563zi/test_sd_timeout.py` or `tests/hil/nucleo-h755zi-q/test_sd_timeout.py`
 with the matching board configuration and an `sd-dma` build. Both use
 `tests/hil/sd_timeout_cases.py`; only the debugger target, DMA request injection
 and register addresses differ.
@@ -367,7 +367,7 @@ needed before or after the test. Keep it out of unattended suites. No SD or
 OTP writes are performed.
 
 The H755 SSD1306 fixture uses PB8/PB9 with a 128×64 panel at 0x3c. With
-`ssd1306` selected, run `tests/hil/h755/test_display.py` through the normal
+`ssd1306` selected, run `tests/hil/nucleo-h755zi-q/test_display.py` through the normal
 `--hil --hil-config ...` workflow. It starts from a factory image, checks automatic startup, then pauses the
 status renderer to scan and exercise clear/pattern/text over UART and USB.
 It verifies the paused counters stay unchanged and live mode resumes at 1 Hz. Visual
@@ -383,7 +383,7 @@ Run:
 
 ```sh
 python -B -m pytest tests/starter/test_starter.py --starter-pinned \
-  --starter-board host --starter-board h563 --starter-board h755 \
+  --starter-board host --starter-board nucleo-h563zi --starter-board nucleo-h755zi-q \
   --starter-work build/pinned-starters
 ```
 

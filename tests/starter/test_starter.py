@@ -10,9 +10,9 @@ from pinned import prepare
 
 
 @pytest.mark.parametrize('board, starter', [('host', 'application'),
-                                            ('h563', 'stm32'), ('h755', 'stm32'),
-                                            ('h563', 'stm32_storage'),
-                                            ('h755', 'stm32_storage')])
+                                            ('nucleo-h563zi', 'stm32'), ('nucleo-h755zi-q', 'stm32'),
+                                            ('nucleo-h563zi', 'stm32_storage'),
+                                            ('nucleo-h755zi-q', 'stm32_storage')])
 def test_starter(board, starter, request):
     if board not in request.config.getoption('--starter-board'):
         pytest.skip('select with --starter-board')

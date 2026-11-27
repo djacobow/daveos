@@ -200,7 +200,7 @@ could be added later without touching the checker or the generator.
 ```yaml
 schema: daveos-io/1
 include:
-  - platform/stm32/nucleo/h563/board.io.yaml
+  - platform/stm32/nucleo/nucleo-h563zi/board.io.yaml
 
 devices:
   i2c1:                              # node label: unique, [a-z][a-z0-9_]*
@@ -1768,7 +1768,7 @@ validation case; no SC18IS604 binding exists). The real description is
 ```yaml
 # app.io.yaml (sketch)
 schema: daveos-io/1
-include: [../../platform/stm32/nucleo/h563/board.io.yaml]   # defines i2c1, spi1, mcu
+include: [../../platform/stm32/nucleo/nucleo-h563zi/board.io.yaml]   # defines i2c1, spi1, mcu
 
 devices:
   adc0: {compatible: microchip/mcp3425, bus: i2c1 @ 0x68}

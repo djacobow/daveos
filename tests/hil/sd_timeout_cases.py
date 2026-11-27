@@ -25,7 +25,7 @@ def test_sd_dma_timeout_cleanup(spi_board, hil_config):
     board.query(board.uart, 'sd reset', 'busy')
     board.query(board.uart, 'fs unmount', 'Filesystem unmounted')
 
-    h755 = hil_config.get('board') == 'h755'
+    h755 = hil_config.get('board') == 'nucleo-h755zi-q'
     family = 'stm32h7' if h755 else 'stm32h5'
     target = 'stm32h7x.cpu0' if h755 else 'stm32h5x.cpu'
     enable = 'DMA1_Stream2->CR = control' if h755 else 'GPDMA1_Channel2->CCR = kControl'

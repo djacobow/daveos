@@ -54,7 +54,7 @@ hardware testing still requires a card; SD DMA timeout injection was deferred.
 - [x] Stall H563 trial B in SystemClock_Config before clock setup: verify IWDG early-warning frame/CRC, natural reset, rejection of unconfirmed B, and healthy confirmed-A fallback.
 - [x] Add H563 interrupt-masked-hang assertions (reset without a new frame), valid PSP, inaccessible PSP, stack-limit faults, and fault recovery with core debugging disabled. ST-LINK stays physically connected. Fix frame validation to reject CFSR.STKOF; hardware verifies invalid frames are not copied.
 - [x] Report retained watchdog/init failures on startup and provide health status/fault/clear commands.
-- [x] Integrate H563 application HardFault/BusFault/MemManage/UsageFault handlers with retained capture; trigger all four CPU faults on hardware and verify type/status bits, frame PC, CRC, reset and next-boot reporting. Add tests/hil/h563/test_faults.py for repeatable injection. ASan 24/24, format/lint, H563 boot/standalone/starter builds pass.
+- [x] Integrate H563 application HardFault/BusFault/MemManage/UsageFault handlers with retained capture; trigger all four CPU faults on hardware and verify type/status bits, frame PC, CRC, reset and next-boot reporting. Add tests/hil/nucleo-h563zi/test_faults.py for repeatable injection. ASan 24/24, format/lint, H563 boot/standalone/starter builds pass.
 - [x] IWDG validation: ASan 24/24, fake 18/18, formatting/lint, H563 boot/standalone and H755 builds; OTA with the watchdog active and automatic confirmation on H563. H755 hardware remains deferred.
 
 ### H755 reliability parity
@@ -152,7 +152,7 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
 - [x] Add capacity-first application factories and document the raw-handler token-limit migration; keep explicit handler-name extraction tests.
 - [x] Reflash and verify the final H563 image; pass another 120 command checks across UART/USB/TCP, two runs of the checked-in UART stress tool (1,160 burst commands), 1,400-byte ping, TCP reconnect, and software-reset recovery. All transmit counters remained clean; no visual LED/button confirmation in this run.
 - [x] Fix the UART DMA completion race: a post-start control-register read/modify/write could re-enable an exhausted H563 GPDMA transfer (captured HAL_DMA_ERROR_USE). Leave HAL half-transfer handling enabled on both boards; reduce echo pressure by appending only new input bytes.
-- [x] Repeat H563 hardware validation: the baseline failed 8/10 cycles; with both UART fixes, all 10 cycles passed 1,200 UART/USB/TCP command checks and 5,800 unpaced burst commands, with zero dropped frames/transmit errors. Add tests/hil/h563/uart_stress.py for repeatable UART regression checks. H755 remains build-tested only, with hardware testing deferred.
+- [x] Repeat H563 hardware validation: the baseline failed 8/10 cycles; with both UART fixes, all 10 cycles passed 1,200 UART/USB/TCP command checks and 5,800 unpaced burst commands, with zero dropped frames/transmit errors. Add tests/hil/nucleo-h563zi/uart_stress.py for repeatable UART regression checks. H755 remains build-tested only, with hardware testing deferred.
 
 - [x] Default event-free modules/factories to NoEvent; add named application capacities and full logger constraints.
 - [x] Compact command metadata into one shared static table per module and emit one specific diagnostic per adapter failure. With six typed parameters, 32-bit/float bounds and variant policies, at `88f03b5`, the H563 debug (-O0) full network-console image shrank by 7,016 flash bytes (text+data: 332,292 to 325,276) and 64 bytes of static RAM. ARM metadata: 28 bytes per argument, 32 bytes per compact command. Build measurement only.
@@ -270,7 +270,7 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
 
 ## For STM32
 
-- [x] Bring up the NUCLEO-H503RB (`-Dboard=h503`): USB CDC console and the
+- [x] Bring up the NUCLEO-H503RB (`-Dboard=nucleo-h503rb`): USB CDC console and the
   SSD1306 on I2C1 PB6/PB7, checked by hand on hardware.
 - [ ] H503 follow-ups: an automated HIL suite; the USART3 ST-LINK console
   (PA4 TX / PA3 RX, the board's default per UM3121); health/IWDG; a bootloader and

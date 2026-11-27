@@ -4,6 +4,19 @@ from pathlib import Path
 
 import pytest
 
+# HIL boards (ST Nucleo names, as -Dboard) and their chip families.
+FAMILIES = {'nucleo-h563zi': 'stm32h5', 'nucleo-h755zi-q': 'stm32h7'}
+DEFAULT_BOARD = 'nucleo-h563zi'
+
+
+def board_name(config):
+    """The HIL configuration's board, defaulting to the NUCLEO-H563ZI."""
+    return config.get('board', DEFAULT_BOARD)
+
+
+def family(config):
+    return FAMILIES[board_name(config)]
+
 
 def load(build):
     """Board, bootloader, logging and the resolved (expanded) feature list."""

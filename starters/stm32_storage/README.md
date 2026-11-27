@@ -21,7 +21,7 @@ available as `subprojects/daveos`:
 
 ```sh
 export PATH="$PWD/tools/external/arm-gnu-toolchain-15.2.rel1-x86_64-arm-none-eabi/bin:$PATH"
-meson setup build --cross-file meson/stm32.ini -Dboard=h563
+meson setup build --cross-file meson/stm32.ini -Dboard=nucleo-h563zi
 meson compile -C build
 meson compile -C build flash
 ```

@@ -29,10 +29,10 @@ def hil_config(request):
     build = Path(config['build']).resolve()
     options = json.loads((build / 'meson-info/intro-buildoptions.json').read_text())
     options = {item['name']: item['value'] for item in options}
-    board_name = config.get('board', 'h563')
-    if board_name not in ('h563', 'h755'):
-        pytest.fail('HIL supports h563 or h755')
-    bootloader = config.get('bootloader', board_name == 'h563')
+    board_name = build_config.board_name(config)
+    if board_name not in build_config.FAMILIES:
+        pytest.fail('HIL supports ' + ' or '.join(build_config.FAMILIES))
+    bootloader = config.get('bootloader', board_name == 'nucleo-h563zi')
     for key, value in dict(board=board_name, bootloader=bootloader).items():
         if options.get(key) != value:
             pytest.fail(f'HIL build requires {key}={value}')
@@ -56,13 +56,13 @@ def hil_config(request):
             pytest.fail('Another HIL session owns this board')
         with (output / 'build.log').open('w') as log:
             subprocess.run(['meson', 'compile', '-C', str(build)], check=True, stdout=log, stderr=subprocess.STDOUT)
-        names = ('factory.hex', 'stm32-console.elf', 'stm32-console-b.elf', 'application.ota') if config.get('bootloader', board_name == 'h563') else ('stm32-console.elf',)
+        names = ('factory.hex', 'stm32-console.elf', 'stm32-console-b.elf', 'application.ota') if config.get('bootloader', board_name == 'nucleo-h563zi') else ('stm32-console.elf',)
         firmware = build / 'examples/stm32_console'
         images = {name: firmware / name for name in names}
-        if config.get('bootloader', board_name == 'h563'):
+        if config.get('bootloader', board_name == 'nucleo-h563zi'):
             images['bootloader.elf'] = build / 'apps/bootloader' / board_name / 'bootloader.elf'
-        if board_name == 'h755':
-            images['stm32h755-sleep-m4.elf'] = build / 'platform/stm32/nucleo/h755/CM4/stm32h755-sleep-m4.elf'
+        if board_name == 'nucleo-h755zi-q':
+            images['stm32h755-sleep-m4.elf'] = build / 'platform/stm32/nucleo/nucleo-h755zi-q/CM4/stm32h755-sleep-m4.elf'
         for image in images.values():
             if not image.is_file():
                 pytest.fail(f'Missing firmware artifact: {image}')
@@ -77,7 +77,7 @@ def hil_config(request):
 def board(hil_config, request):
     output = ROOT / 'build/hil' / re.sub(r'[^a-zA-Z0-9_.-]', '_', request.node.nodeid)
     output.mkdir(parents=True, exist_ok=True)
-    selected = hil_config.get('board', 'h563')
+    selected = build_config.board_name(hil_config)
     if selected not in request.node.path.parts:
         pytest.skip(f'requires {request.node.path.parent.name} board')
     device = Board(hil_config, output)
@@ -102,11 +102,12 @@ def pair_config(request):
         pytest.skip('two-board HIL requires --hil-pair')
     pair = tomllib.loads(Path(path).read_text())
     configs = {}
-    for name in ('h563', 'h755'):
+    # Roles are the remote-bus server names (app.io.yaml); each runs on one board.
+    for name, expected in (('h563', 'nucleo-h563zi'), ('h755', 'nucleo-h755zi-q')):
         if name not in pair.get('boards', {}):
             pytest.fail(f'--hil-pair must name boards.{name}')
         config = tomllib.loads(Path(pair['boards'][name]).read_text())
-        if config.get('board') != name:
+        if config.get('board') != expected:
             pytest.fail(f'{pair["boards"][name]} is not the {name} configuration')
         build = Path(config['build']).resolve()
         missing = {'net', 'remote-bus'} - build_config.features(build)

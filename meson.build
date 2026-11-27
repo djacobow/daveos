@@ -11,11 +11,12 @@ if platform == 'stm32'
   add_languages('c', native: false)
   # Select one CPU/ABI consistently for all libraries and the application.
   # The H755's sleeping M4 overrides these flags on its own target.
-  if board in ['h563', 'h503']
-    platform = 'stm32h5'
+  # Board -> chip family, until target descriptions (docs/design/targets.md).
+  platform = {'nucleo-h563zi': 'stm32h5', 'nucleo-h503rb': 'stm32h5',
+              'nucleo-h755zi-q': 'stm32h7'}[board]
+  if platform == 'stm32h5'
     cpu_flags = ['-mcpu=cortex-m33', '-mfpu=fpv5-sp-d16']
   else
-    platform = 'stm32h7'
     cpu_flags = ['-mcpu=cortex-m7', '-mfpu=fpv5-d16']
   endif
   cpu_flags += ['-mthumb', '-mfloat-abi=hard', '-Os', '-g3']
@@ -36,7 +37,7 @@ feature_order = ['uart', 'usb', 'net', 'tcp', 'health', 'sd', 'sd-dma', 'fatfs',
                  'i2c-adc', 'ssd1306', 'nca9555', 'gpio-loopback', 'i2c-bitbang', 'remote-bus', 'stream-bridge', 'ota',
                  'otp-emulator', 'otp-h563']
 # NUCLEO-H503RB (32 KiB RAM) supports usb and ssd1306 so far.
-full_boards = ['h563', 'h755']
+full_boards = ['nucleo-h563zi', 'nucleo-h755zi-q']
 feature_rules = {
   'uart': {'stm32': true, 'boards': full_boards},
   'usb': {'stm32': true},
@@ -49,11 +50,11 @@ feature_rules = {
   'fatfs': {'requires': is_stm32 ? ['sd'] : []},
   'file-transfer': {'stm32': true, 'requires': ['net', 'fatfs']},
   'ssd1306': {'stm32': true},
-  'i2c-adc': {'stm32': true, 'boards': ['h563']},
+  'i2c-adc': {'stm32': true, 'boards': ['nucleo-h563zi']},
   # NCA9555 expander on I2C4 (PF14/PF15) of the H755 fixture; docs/design/io.md.
-  'nca9555': {'stm32': true, 'boards': ['h755']},
+  'nca9555': {'stm32': true, 'boards': ['nucleo-h755zi-q']},
   # PA8-PE11 resistor on the H755 fixture: io::gpio::Line loopback (`wire`).
-  'gpio-loopback': {'stm32': true, 'boards': ['h755']},
+  'gpio-loopback': {'stm32': true, 'boards': ['nucleo-h755zi-q']},
   # I2C1 as software I2C on PB8/PB9 (examples/stm32_console/bitbang.io.yaml).
   'i2c-bitbang': {'stm32': true, 'boards': full_boards},
   # Two-board remote bus (docs/spec/io.md "Remote bus"): each board serves its
@@ -64,14 +65,14 @@ feature_rules = {
   # streams, docs/spec/io.md); the host's echo of the USB port loops it back.
   'stream-bridge': {'stm32': true, 'requires': ['net', 'usb']},
   'ota': {'stm32': true, 'bootloader': true},
-  'otp-emulator': {'stm32': true, 'boards': ['h563'], 'bootloader': true},
-  'otp-h563': {'stm32': true, 'boards': ['h563'], 'bootloader': true},
+  'otp-emulator': {'stm32': true, 'boards': ['nucleo-h563zi'], 'bootloader': true},
+  'otp-h563': {'stm32': true, 'boards': ['nucleo-h563zi'], 'bootloader': true},
 }
 requested_features = []
 foreach name : get_option('features')
   if name == 'default'
     if is_stm32
-      requested_features += board == 'h503' ? ['usb'] : ['uart', 'usb', 'health']
+      requested_features += board == 'nucleo-h503rb' ? ['usb'] : ['uart', 'usb', 'health']
     endif
   else
     requested_features += name
@@ -122,7 +123,7 @@ if get_option('bootloader')
   if platform not in ['stm32h5', 'stm32h7'] or not get_option('examples')
     error('Bootloader requires STM32 and examples=true')
   endif
-  if board == 'h503'
+  if board == 'nucleo-h503rb'
     error('The H503 has no bootloader or A/B layout yet; use -Dbootloader=false')
   endif
   subdir('apps/bootloader' / board)

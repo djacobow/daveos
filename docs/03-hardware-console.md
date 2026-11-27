@@ -53,7 +53,7 @@ The H563 example can boot through the small CRC-verifying bootloader. With the
 ARM toolchain on `PATH`, build a factory image with:
 
 ```sh
-meson setup build/boot-h563 --cross-file meson/stm32.ini --cross-file meson/profiles/hil.ini -Dboard=h563 -Dexamples=true
+meson setup build/boot-h563 --cross-file meson/stm32.ini --cross-file meson/profiles/hil.ini -Dboard=nucleo-h563zi -Dexamples=true
 meson compile -C build/boot-h563
 meson compile -C build/boot-h563 flash-plan
 meson compile -C build/boot-h563 flash
@@ -89,10 +89,10 @@ smoke scripts.
 
 ## H755 factory boot image
 
-Use the same options with `-Dboard=h755` and a separate build directory:
+Use the same options with `-Dboard=nucleo-h755zi-q` and a separate build directory:
 
 ```sh
-meson setup build/boot-h755 --cross-file meson/stm32.ini --cross-file meson/profiles/hil.ini -Dboard=h755 -Dexamples=true
+meson setup build/boot-h755 --cross-file meson/stm32.ini --cross-file meson/profiles/hil.ini -Dboard=nucleo-h755zi-q -Dexamples=true
 meson compile -C build/boot-h755
 meson compile -C build/boot-h755 flash-plan
 ```

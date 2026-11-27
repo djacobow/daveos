@@ -9,13 +9,13 @@ EXCLUDE = (
     r"/(?:build|\.git)/"
     r"|/tools/external/"
     r"|/third_party/"
-    r"|/platform/stm32/nucleo/h755/(?:Drivers|Common|EWARM)/"
-    r"|/platform/stm32/nucleo/h755/CM[47]/Core/"
-    r"|/platform/stm32/nucleo/h755/.*\.(?:cmake|ioc|ld)$"
-    r"|/platform/stm32/nucleo/h563/(?:Core|Drivers|cmake)/"
-    r"|/platform/stm32/nucleo/h503/Core/"
-    r"|/platform/stm32/nucleo/h503/startup_stm32h503xx\.s$"
-    r"|/platform/stm32/nucleo/h563/(?:CMakeLists\.txt|CMakePresets\.json|"
+    r"|/platform/stm32/nucleo/nucleo-h755zi-q/(?:Drivers|Common|EWARM)/"
+    r"|/platform/stm32/nucleo/nucleo-h755zi-q/CM[47]/Core/"
+    r"|/platform/stm32/nucleo/nucleo-h755zi-q/.*\.(?:cmake|ioc|ld)$"
+    r"|/platform/stm32/nucleo/nucleo-h563zi/(?:Core|Drivers|cmake)/"
+    r"|/platform/stm32/nucleo/nucleo-h503rb/Core/"
+    r"|/platform/stm32/nucleo/nucleo-h503rb/startup_stm32h503xx\.s$"
+    r"|/platform/stm32/nucleo/nucleo-h563zi/(?:CMakeLists\.txt|CMakePresets\.json|"
     r"startup_stm32h563xx\.s|STM32H563xx_(?:FLASH|RAM)\.ld|blinky_demo\.ioc)$"
 )
 
@@ -29,9 +29,9 @@ CONFIG = {
         "fake": ("fake adapter", ["platform", "fake"]),
         "stm32": ("STM32H5 adapter", ["platform", "stm32h5"]),
         "examples": ("examples", ["examples"]),
-        "blink": ("STM32H563 console", ["platform", "stm32", "nucleo", "h563"]),
-        "h755": ("STM32H755 console", ["platform", "stm32", "nucleo", "h755"]),
-        "h503": ("STM32H503 console", ["platform", "stm32", "nucleo", "h503"]),
+        "blink": ("STM32H563 console", ["platform", "stm32", "nucleo", "nucleo-h563zi"]),
+        "h755": ("STM32H755 console", ["platform", "stm32", "nucleo", "nucleo-h755zi-q"]),
+        "h503": ("STM32H503 console", ["platform", "stm32", "nucleo", "nucleo-h503rb"]),
         "stm32h7": ("STM32H7 adapter", ["platform", "stm32h7"]),
         "tests": ("tests", ["tests"]),
         "tools": ("tools", ["tools"]),
@@ -74,7 +74,7 @@ CONFIG = {
             "examples": {"default": False, "include": ["examples"], "exclude": EXCLUDE},
             "tests": {"default": False, "include": ["tests"]},
             "tools": {"default": False, "include": ["tools"], "exclude": EXCLUDE},
-            "generated": {"default": False, "include": ["platform/stm32/nucleo/h563"], "exclude": r"/(?:Drivers|cmake)/"},
+            "generated": {"default": False, "include": ["platform/stm32/nucleo/nucleo-h563zi"], "exclude": r"/(?:Drivers|cmake)/"},
             "vendor": {"default": False, "include": ["third_party/STM32CubeH5/Drivers"]},
             "artifacts": {"default": False, "include": ["build"]},
         },

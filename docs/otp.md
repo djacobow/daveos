@@ -87,7 +87,7 @@ Enable it explicitly on an H563 A/B build:
 ```sh
 meson configure build/boot-h563 -Dfeatures=default,net,tcp,ota,otp-emulator
 meson compile -C build/boot-h563
-build/hil-venv/bin/python -B -m pytest tests/hil/h563/test_otp.py \
+build/hil-venv/bin/python -B -m pytest tests/hil/nucleo-h563zi/test_otp.py \
   --hil --hil-config build/hil.toml -v
 ```
 
@@ -135,7 +135,7 @@ build with real programming enabled, and the real-OTP test sends only read and
 reset commands:
 
 ```sh
-build/hil-venv/bin/python -B -m pytest tests/hil/h563/test_otp_hardware.py \
+build/hil-venv/bin/python -B -m pytest tests/hil/nucleo-h563zi/test_otp_hardware.py \
   --hil --hil-config build/hil-otp.toml -v
 ```
 

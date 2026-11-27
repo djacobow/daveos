@@ -67,8 +67,8 @@ One request may be active at a time; another returns `busy`.
 ## Nucleo SD example
 
 Use SPI1 with GPIO-controlled CS: H563 uses PA5/PG9/PB5 for SCK/MISO/MOSI;
-H755 uses PA5/PA6/PB5. Both use PD14 for CS. Select `-Dboard=h563` or
-`-Dboard=h755` with the `sd` and `fatfs` features (`meson/profiles/storage.ini`).
+H755 uses PA5/PA6/PB5. Both use PD14 for CS. Select `-Dboard=nucleo-h563zi` or
+`-Dboard=nucleo-h755zi-q` with the `sd` and `fatfs` features (`meson/profiles/storage.ini`).
 See [SPI/I2C](spi-i2c.md) for the bus contract.
 
 ```sh
@@ -297,7 +297,7 @@ without writing SD files or OTP):
 ```sh
 DAVEOS_HIL_SD_UPDATE_PATH=/application.ota build/hil-venv/bin/python -B -m pytest \
   --hil --hil-config build/hil-spi-h755.toml \
-  tests/hil/h755/test_sd.py -k sd_update_opt_in
+  tests/hil/nucleo-h755zi-q/test_sd.py -k sd_update_opt_in
 ```
 
 Copy a compatible paired A/B package first; it may be an older build. The case
@@ -305,7 +305,7 @@ starts from a factory image, reads the supplied package through the text file
 preview command, independently reconstructs both images and compares installed
 flash byte-for-byte. It checks that preparation leaves flash unchanged and
 installs/boots/confirms A→B→A with concurrent console timers. H563 uses the shared case in
-`tests/hil/h563/test_spi.py`, with its own build/package/config.
+`tests/hil/nucleo-h563zi/test_spi.py`, with its own build/package/config.
 
 ## Failure and explicit recovery
 

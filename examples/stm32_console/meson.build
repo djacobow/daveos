@@ -62,14 +62,14 @@ components = {
   # Remote bus: the generated nodes need no component; the H563 adds a
   # display module for the H755's panel (named `display`, so not combined
   # with a local ssd1306 on the same board).
-  'remote-bus': board == 'h563' ? {
+  'remote-bus': board == 'nucleo-h563zi' ? {
     'include': ['remote_display.hpp'],
     'members': ['RemoteDisplay remote_display{io.h755, gen::Io::H755::device<gen::kRoledBus>(io.h755)};'],
     'modules': ['remote_display'],
   } : {},
   'sd': {
     'deps': ['hal_dep'],
-    'sources': ['irqs/sd.cpp'] + (sd_dma ? ['irqs/sd_dma_' + board + '.cpp'] : []),
+    'sources': ['irqs/sd.cpp'] + (sd_dma ? ['irqs/sd_dma_' + platform + '.cpp'] : []),
     'include': ['sd_probe.hpp'],
     'members': ['SdProbe sd{platform, ' + (sd_dma ? 'true' : 'false') + '};'],
     'modules': ['sd'],
@@ -81,7 +81,7 @@ components = {
   },
   'health': {
     'deps': ['util_dep'],
-    'sources': board in ['h563', 'h503'] ? ['../../platform/stm32h5/iwdg_handler.S'] : [],
+    'sources': platform == 'stm32h5' ? ['../../platform/stm32h5/iwdg_handler.S'] : [],
     'include': ['platform/stm32/console/health.hpp', 'util/version_stamp.h'],
     'members': ['stm32::Health<Event> health{platform, daveos::build::kApplicationVersion};'],
     'modules': ['health'],
@@ -200,7 +200,7 @@ configure_file(input: 'build-config.json.in', output: 'build-config.json',
 # fails the build; io.hpp holds gen::Io. Outputs sit beside the firmware;
 # io.svg needs Graphviz.
 fs = import('fs')
-io_chip = {'h563': 'stm32h5', 'h503': 'stm32h5', 'h755': 'stm32h7'}[board]
+io_chip = platform  # the MCU binding directory: platform/<family>
 # Binding directories: one list (lib/io/bindings.txt) plus the MCU's own.
 io_binding_dirs = [meson.project_source_root() / 'platform' / io_chip]
 foreach line : fs.read(meson.project_source_root() / 'lib/io/bindings.txt').strip().split('\n')
@@ -274,7 +274,7 @@ if get_option('bootloader')
     build_by_default: true)
   factory_inputs = [boot_binary, application_binary, boot_layout[4], version_header[1]]
   factory_args = []
-  if board == 'h755'
+  if board == 'nucleo-h755zi-q'
     factory_inputs += m4_binary
     factory_args = ['--m4', '@INPUT4@']
   endif

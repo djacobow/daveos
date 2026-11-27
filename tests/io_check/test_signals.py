@@ -152,11 +152,11 @@ class Rejected(unittest.TestCase):
                     self.assertIn(message, shown)
 
     def test_absent_provider(self):
-        devices = "devices:\n  adc0: {compatible: microchip/mcp3425, bus: i2c1 @ 0x68, when: board == h755}\n"
+        devices = "devices:\n  adc0: {compatible: microchip/mcp3425, bus: i2c1 @ 0x68, when: board == nucleo-h755zi-q}\n"
         text = "signals:\n  v: {from: adc0.ch.0, sample: {period: 1 s}}\n"
         self.assertIn("not present in this build (check 9)",
-                      problem(text, devices, {"board": "h563"}))
-        result = signals(text.replace("{from", "{optional: true, from"), {"board": "h563"},
+                      problem(text, devices, {"board": "nucleo-h563zi"}))
+        result = signals(text.replace("{from", "{optional: true, from"), {"board": "nucleo-h563zi"},
                          devices)
         self.assertNotIn("v", result.signals)
         self.assertIn("optional", result.description.removed_signals["v"].reason)

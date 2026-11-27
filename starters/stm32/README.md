@@ -6,7 +6,7 @@ Application, and modules. The `daveos-nucleo` dependency supplies configured
 CubeMX startup, linker settings, HAL components, and peripheral setup. It uses
 our pinned HAL submodules, not ST's board BSP.
 
-NUCLEO-H563ZI is the default. NUCLEO-H755ZI-Q is selected with `-Dboard=h755`;
+NUCLEO-H563ZI is the default. NUCLEO-H755ZI-Q is selected with `-Dboard=nucleo-h755zi-q`;
 its separate M4 image completes startup synchronization and sleeps immediately.
 
 ## Start with a local checkout
@@ -42,7 +42,7 @@ For H755, initialize `third_party/STM32CubeH7`, then its
 and configure a fresh build with:
 
 ```sh
-meson setup build/h755 --cross-file meson/stm32.ini -Dboard=h755
+meson setup build/h755 --cross-file meson/stm32.ini -Dboard=nucleo-h755zi-q
 meson compile -C build/h755
 meson compile -C build/h755 flash-plan
 ```
@@ -68,7 +68,7 @@ worker tick each second. Try `help`, `board led 1 on`, `board button`,
 The application image is `build/arm/my-device.elf`, with `.hex`, `.bin`, and `.map`
 files alongside it. Board support propagates the CPU/hard-float flags and linker
 script. H755's M4 artifacts live under the build's
-`subprojects/daveos/platform/stm32/nucleo/h755/CM4/` directory.
+`subprojects/daveos/platform/stm32/nucleo/nucleo-h755zi-q/CM4/` directory.
 
 Change `worker.hpp` for application behavior. For another board, replace the
 `daveos-nucleo` dependency with your startup/linker/peripheral support and supply

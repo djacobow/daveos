@@ -213,8 +213,8 @@ until a board is attached.
 
 ## Flash layouts
 
-Today the board name is also the chip name (`h563` means the STM32H563ZI on a
-NUCLEO-H563ZI), and `tools/boot_layout.py` keys every layout value on it. Those
+Today the board name also stands for the chip (`nucleo-h563zi` implies the
+STM32H563ZI, and the short `h563` did before), and `tools/boot_layout.py` keys every layout value on it. Those
 values come from three places:
 
 | Input | Belongs to |
@@ -313,7 +313,8 @@ the display itself is the example's generic `oled` node.
 
 1. **Names follow ST's Nucleo convention**: boards are `nucleo-h563zi`,
    `nucleo-h755zi-q`, `nucleo-h503rb`, `nucleo-h533re`, `nucleo-g0b1re`; chips
-   are `stm32h563zi` and so on. The short `h563`-style names go.
+   are `stm32h563zi` and so on. The short `h563`-style names are gone
+   (renamed in the commit after this design).
 2. **The G0 console starts on its UART** (the ST-LINK virtual COM port); USB
    follows.
 3. **Chip and board are separate layers**, and boot layouts derive from the

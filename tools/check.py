@@ -8,12 +8,12 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 GENERATED = ("third_party",
-             "platform/stm32/nucleo/h563/Core", "platform/stm32/nucleo/h563/Drivers",
-             "platform/stm32/nucleo/h503/Core",
-             "platform/stm32/nucleo/h755/CM7/Core",
-             "platform/stm32/nucleo/h755/CM4/Core",
-             "platform/stm32/nucleo/h755/Common",
-             "platform/stm32/nucleo/h755/Drivers")
+             "platform/stm32/nucleo/nucleo-h563zi/Core", "platform/stm32/nucleo/nucleo-h563zi/Drivers",
+             "platform/stm32/nucleo/nucleo-h503rb/Core",
+             "platform/stm32/nucleo/nucleo-h755zi-q/CM7/Core",
+             "platform/stm32/nucleo/nucleo-h755zi-q/CM4/Core",
+             "platform/stm32/nucleo/nucleo-h755zi-q/Common",
+             "platform/stm32/nucleo/nucleo-h755zi-q/Drivers")
 
 
 def main():

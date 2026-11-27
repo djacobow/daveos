@@ -76,18 +76,23 @@ jobs:
       - run: |
           git submodule update --init third_party/STM32CubeH7
           git -C third_party/STM32CubeH7 submodule update --init --recursive Drivers/CMSIS/Device/ST/STM32H7xx Drivers/STM32H7xx_HAL_Driver
-      - run: meson setup build/h755 --cross-file meson/stm32.ini -Dboard=h755 -Dexamples=true -Dversion_build="$GITHUB_RUN_NUMBER"
+      - run: meson setup build/h755 --cross-file meson/stm32.ini -Dboard=nucleo-h755zi-q -Dexamples=true -Dversion_build="$GITHUB_RUN_NUMBER"
       - run: meson compile -C build/h755
       - name: Build optional H755 SD filesystem and file updater
         run: |
           meson configure build/h755 -Dbootloader=true -Dfeatures=default,sd,sd-dma,fatfs,ota
           meson compile -C build/h755
           meson configure build/h755 -Dbootloader=false -Dfeatures=default
+      - name: Build the NUCLEO-H503RB USB console and SSD1306
+        run: |
+          meson setup build/h503 --cross-file meson/stm32.ini -Dboard=nucleo-h503rb -Dexamples=true -Dfeatures=usb,ssd1306
+          meson compile -C build/h503
+          meson compile -C build/h503 flash-plan
       - name: Switch boards without replacing the cross file
         run: |
-          meson configure build/arm -Dboard=h755
+          meson configure build/arm -Dboard=nucleo-h755zi-q
           meson compile -C build/arm flash-plan
-          meson configure build/arm -Dboard=h563
+          meson configure build/arm -Dboard=nucleo-h563zi
           meson compile -C build/arm flash-plan
       - name: Build independent console combinations
         run: |
@@ -121,7 +126,7 @@ jobs:
           done
       - name: Build A/B bootloader and verify CI version propagation
         run: |
-          for board in h563 h755; do
+          for board in nucleo-h563zi nucleo-h755zi-q; do
             meson setup build/boot-$board --cross-file meson/stm32.ini --cross-file meson/profiles/hil.ini -Dboard="$board" -Dexamples=true -Dversion_build="$GITHUB_RUN_NUMBER"
             meson compile -C build/boot-$board -j 2
             meson compile -C build/boot-$board flash-plan
@@ -129,11 +134,11 @@ jobs:
           done
       - name: Build standalone device starters
         run: |
-          python -B -m pytest tests/starter/test_starter.py --starter-board h563 --starter-work "$PWD/build/device-starters"
-          python -B -m pytest tests/starter/test_starter.py --starter-board h755 --starter-work "$PWD/build/device-starters"
+          python -B -m pytest tests/starter/test_starter.py --starter-board nucleo-h563zi --starter-work "$PWD/build/device-starters"
+          python -B -m pytest tests/starter/test_starter.py --starter-board nucleo-h755zi-q --starter-work "$PWD/build/device-starters"
       - name: Test published starter pins
         run: |
           for pin in $(sed -n 's/^revision = //p' starters/*/subprojects/daveos.wrap | sort -u); do
             git fetch --no-tags origin "$pin"
           done
-          python -B -m pytest tests/starter/test_starter.py --starter-pinned --starter-board host --starter-board h563 --starter-board h755 --starter-work "$PWD/build/pinned-starters"
+          python -B -m pytest tests/starter/test_starter.py --starter-pinned --starter-board host --starter-board nucleo-h563zi --starter-board nucleo-h755zi-q --starter-work "$PWD/build/pinned-starters"

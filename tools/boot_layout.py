@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Emit fixed H563/H755 layouts and check the final bootloader code-size limit."""
+"""Emit fixed NUCLEO-H563ZI/NUCLEO-H755ZI-Q layouts and check the bootloader code-size limit."""
 import argparse
 import json
 from pathlib import Path
@@ -43,7 +43,7 @@ def linker(source, origin, length):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--probe", type=Path)
-    parser.add_argument("--board", choices=["h563", "h755"], default="h563")
+    parser.add_argument("--board", choices=["nucleo-h563zi", "nucleo-h755zi-q"], default="nucleo-h563zi")
     parser.add_argument("--source-linker", type=Path, required=True)
     parser.add_argument("--directory", type=Path, required=True)
     parser.add_argument("--check", type=Path)
@@ -60,17 +60,17 @@ def main():
         return
     directory = args.directory
     directory.mkdir(parents=True, exist_ok=True)
-    sector = 128 * 1024 if args.board == 'h755' else SECTOR
-    prefix = sector if args.board == 'h755' else reserve
-    write_size = 32 if args.board == 'h755' else 16
-    product = 0x755 if args.board == 'h755' else 0x563
+    sector = 128 * 1024 if args.board == 'nucleo-h755zi-q' else SECTOR
+    prefix = sector if args.board == 'nucleo-h755zi-q' else reserve
+    write_size = 32 if args.board == 'nucleo-h755zi-q' else 16
+    product = 0x755 if args.board == 'nucleo-h755zi-q' else 0x563
     slots = [BASE + prefix + sector, BASE + BANK_SIZE + prefix + sector]
     metadata = [BASE + prefix, BASE + BANK_SIZE + prefix]
     layout = {"boot_size": size, "boot_reservation": reserve, "boot_erase_reservation": prefix, "slot_size": BANK_SIZE - prefix - sector,
               "slots": slots, "metadata": metadata, "sector_size": sector, "write_size": write_size,
               "product": product, "revision": 1,
-              "otp_emulator_base": OTP_EMULATOR_BASE, "otp_emulator_size": OTP_EMULATOR_SIZE if args.board == "h563" else 0}
-    if args.board == "h755":
+              "otp_emulator_base": OTP_EMULATOR_BASE, "otp_emulator_size": OTP_EMULATOR_SIZE if args.board == "nucleo-h563zi" else 0}
+    if args.board == "nucleo-h755zi-q":
         layout["m4_address"] = BASE + BANK_SIZE
         layout["m4_reservation"] = sector
     (directory / "layout.json").write_text(json.dumps(layout, indent=2) + "\n")
@@ -78,9 +78,9 @@ def main():
               "inline constexpr Layout kLayout{{"
               + ",".join(hex(x) for x in slots) + "},{"
               + ",".join(hex(x) for x in metadata)
-              + f"}}, {layout['slot_size']}, {sector}, {write_size}, {product}, 1, {5000000 if args.board == 'h755' else 1000000}}};\n"
+              + f"}}, {layout['slot_size']}, {sector}, {write_size}, {product}, 1, {5000000 if args.board == 'nucleo-h755zi-q' else 1000000}}};\n"
               )
-    if args.board == 'h563':
+    if args.board == 'nucleo-h563zi':
         header += (f"inline constexpr std::uint32_t kOtpEmulatorBase = {OTP_EMULATOR_BASE:#x};\n"
                    f"inline constexpr std::uint32_t kOtpEmulatorSize = {OTP_EMULATOR_SIZE};\n"
                    "static_assert(kOtpEmulatorBase % 8192 == 0);\n"

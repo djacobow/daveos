@@ -43,7 +43,7 @@ def main(argv: list[str] | None = None) -> int:
     check.add_argument("--bindings", type=Path, nargs="+", required=True,
                        help="directories whose headers hold bindings")
     check.add_argument("--set", dest="assignments", action="append", default=[],
-                       metavar="NAME=VALUE", help="build variable, e.g. board=h563")
+                       metavar="NAME=VALUE", help="build variable, e.g. board=nucleo-h563zi")
     check.add_argument("--lock", type=Path, help="io.lock with stable node IDs")
     check.add_argument("--update-lock", action="store_true",
                        help="assign IDs to new nodes and rewrite the lock")

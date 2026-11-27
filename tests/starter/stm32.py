@@ -34,7 +34,7 @@ plan = subprocess.run(['meson', 'compile', '-C', str(build), 'flash-plan'],
                       check=True, env=env, capture_output=True, text=True)
 print(plan.stdout)
 assert f'{name}.elf' in plan.stdout
-assert ('stm32h755-sleep-m4.elf' in plan.stdout) == (board == 'h755')
+assert ('stm32h755-sleep-m4.elf' in plan.stdout) == (board == 'nucleo-h755zi-q')
 assert (build / f'{name}.elf').is_file()
 assert (build / f'{name}.bin').stat().st_size > 0
 subprocess.run([sys.executable, '-B', str(root / 'tools/memory_report.py'),
