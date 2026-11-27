@@ -5,6 +5,8 @@
     target.py list                       boards with their chip and family
     target.py meson --platform stm32 --board nucleo-h563zi --features default,ssd1306
                     [--bootloader]       resolved values for meson.build
+    target.py header --board nucleo-h563zi --output target.hpp
+                                         the board's C++ facts
 """
 import argparse
 from pathlib import Path
@@ -26,6 +28,9 @@ def main(argv=None):
     meson.add_argument("--board")
     meson.add_argument("--features", default="")
     meson.add_argument("--bootloader", action="store_true")
+    generated = commands.add_parser("header")
+    generated.add_argument("--board", required=True)
+    generated.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(argv)
     try:
         loaded = targets.load()
@@ -37,6 +42,12 @@ def main(argv=None):
                 chip = loaded.chips[board.chip]
                 print(f"{board.name}: {chip.name} ({chip.family}; "
                       f"{targets.flash_summary(chip)})")
+        elif args.command == "header":
+            if args.board not in loaded.boards:
+                raise IoError(targets.error(None, f"unknown board '{args.board}'"))
+            text = targets.header(loaded, args.board)
+            if not args.output.exists() or args.output.read_text() != text:
+                args.output.write_text(text)
         else:
             requested = [name for name in args.features.split(",") if name]
             resolved = targets.resolve(loaded, args.platform, args.board, requested,

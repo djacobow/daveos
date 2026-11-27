@@ -6,6 +6,7 @@
 #include "platform/stm32h5/crc32.h"
 #include "platform/stm32h5/platform.h"
 #include "platform/stm32h5/reliability.h"
+#include "target.hpp"
 
 namespace board {
 
@@ -20,8 +21,8 @@ namespace board {
   // Start an asynchronous transfer from DMA-accessible, caller-owned storage.
   bool StartTransmit(const std::uint8_t* bytes, std::size_t size);
   std::uint32_t TimerClock();
-  // LEDs for `board led`; indices are zero-based and below kLedCount.
-  inline constexpr std::size_t kLedCount = 3;
+  // LEDs for `board led` (targets/boards); indices are zero-based.
+  inline constexpr std::size_t kLedCount = target::kLedCount;
   // USB CDC output: two buffers of this size; matches the board.io.yaml
   // `usb` node's tx_buffer (checked by the generated code).
   inline constexpr std::size_t kUsbTxCapacity = 4096;

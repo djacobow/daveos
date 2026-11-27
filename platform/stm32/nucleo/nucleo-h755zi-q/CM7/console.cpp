@@ -3,9 +3,14 @@ extern "C" UART_HandleTypeDef huart3;
 
 namespace board {
   namespace {
-    constexpr std::array<std::uint16_t, 3> kLedPins{LD1_Pin, LD2_Pin, LD3_Pin};
-    const std::array<GPIO_TypeDef*, 3> kLedPorts{LD1_GPIO_Port, LD2_GPIO_Port,
-                                                 LD3_GPIO_Port};
+    // Pins from the board description (target.hpp); CubeMX's main.c sets them
+    // up with its own macros, which must agree.
+    constexpr std::array<std::uint16_t, kLedCount> kLedPins{TARGET_LED_PINS};
+    const std::array<GPIO_TypeDef*, kLedCount> kLedPorts{TARGET_LED_PORTS};
+    static_assert(kLedPins[0] == LD1_Pin && kLedPins[1] == LD2_Pin &&
+                  kLedPins[2] == LD3_Pin && TARGET_BUTTON_PIN == BTN1_Pin);
+    static_assert(target::kLedsActiveHigh && target::kButtonActiveHigh,
+                  "SetLed and ReadButton assume active-high LEDs and button");
   }  // namespace
 
   void SetLed(std::size_t index, bool on) {
@@ -18,7 +23,8 @@ namespace board {
   }
 
   bool ReadButton() {
-    return HAL_GPIO_ReadPin(BTN1_GPIO_Port, BTN1_Pin) == GPIO_PIN_SET;
+    return HAL_GPIO_ReadPin(TARGET_BUTTON_PORT, TARGET_BUTTON_PIN) ==
+           GPIO_PIN_SET;
   }
 
   // H7 requires AXI SRAM; H5's normal SRAM is GPDMA-accessible (no D-cache).

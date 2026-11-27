@@ -113,6 +113,22 @@ class MesonOutput(unittest.TestCase):
         self.assertEqual(len(inputs), 2 + 3 + 3 + 1)
 
 
+class Header(unittest.TestCase):
+    def test_h563(self):
+        text = targets.header(LOADED, "nucleo-h563zi")
+        self.assertIn('inline constexpr const char* kBoard = "nucleo-h563zi";', text)
+        self.assertIn("inline constexpr std::size_t kLedCount = 3;", text)
+        self.assertIn("#define TARGET_LED_PORTS GPIOB, GPIOF, GPIOG", text)
+        self.assertIn("#define TARGET_LED_PINS GPIO_PIN_0, GPIO_PIN_4, GPIO_PIN_4", text)
+        self.assertIn("#define TARGET_BUTTON_PORT GPIOC", text)
+        self.assertTrue(text.endswith("\n"))
+
+    def test_h503_has_one_led(self):
+        text = targets.header(LOADED, "nucleo-h503rb")
+        self.assertIn("kLedCount = 1;", text)
+        self.assertIn("#define TARGET_LED_PINS GPIO_PIN_5", text)
+
+
 class ChipBindings(unittest.TestCase):
     """Chip descriptions carry the MCU bindings the IO checker uses."""
 

@@ -51,6 +51,13 @@ when consuming them without DaveOS's examples. Nucleo support selects the board
 at Meson setup and propagates CPU/ABI flags and linker settings to the application.
 USB and networking remain explicit options with their own upstream submodules.
 
+Each supported board has a description in `targets/boards/` and its chip one
+in `targets/chips/` ([target design](design/targets.md)); `-Dboard=` names the
+board file. The build generates `target.hpp` from them (board and chip names,
+LED count, and the LED and button pins as `TARGET_LED_PORTS`,
+`TARGET_LED_PINS`, `TARGET_BUTTON_PORT` and `TARGET_BUTTON_PIN`), which the
+board's `board_config.h` and `console.cpp` use.
+
 For custom hardware, keep your startup code, HAL configuration, linker script,
 and `board_config.h` in your application. The Nucleo files under
 `platform/stm32/nucleo/` document the current contract: platform type, timer clock,

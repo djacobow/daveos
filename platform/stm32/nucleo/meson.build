@@ -1,9 +1,13 @@
 # Board startup/peripheral support is a source dependency: it compiles in the
 # consumer, whose appmain.h/appmain() supply the application entry point.
 objcopy = find_program('objcopy')
+# target.hpp: the board's LEDs, button and names from targets/ (board_config.h).
+configure_file(output: 'target.hpp',
+  command: [python, meson.project_source_root() / 'tools/target.py', 'header',
+            '--board', board, '--output', '@OUTPUT@'])
 subdir(board)
 stm32_nucleo_sources_dep = declare_dependency(sources: board_sources,
-  include_directories: board_includes, dependencies: firmware_deps + [stm32_memory_dep],
+  include_directories: [board_includes, include_directories('.')], dependencies: firmware_deps + [stm32_memory_dep],
   compile_args: board_args + cpu_flags + ['-U_GLIBCXX_ASSERTIONS', '-D_GLIBCXX_NO_ASSERTIONS'],
   link_args: cpu_flags + ['--specs=nosys.specs',
                          '-Wl,--gc-sections'])

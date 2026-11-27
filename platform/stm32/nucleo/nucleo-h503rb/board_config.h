@@ -6,6 +6,7 @@
 
 #include "main.h"
 #include "platform/stm32h5/platform.h"
+#include "target.hpp"
 
 // NUCLEO-H503RB (32 KiB RAM): USB CDC console and I2C1 only. No UART
 // console, Ethernet, SD, health or bootloader support yet.
@@ -14,8 +15,8 @@ namespace board {
 
   using Platform = daveos::platform::stm32h5::Platform;
   inline constexpr const char* kName = "STM32H503";
-  // One user LED (LD2) for `board led`.
-  inline constexpr std::size_t kLedCount = 1;
+  // One user LED (LD2) for `board led` (targets/boards).
+  inline constexpr std::size_t kLedCount = target::kLedCount;
   // USB CDC output: two buffers of this size. The board.io.yaml `usb` node
   // declares the same `tx_buffer`, which the generated code checks.
   inline constexpr std::size_t kUsbTxCapacity = 1024;
