@@ -9,9 +9,12 @@
 #define TCP_WND 4096
 #define TCP_SND_BUF 4096
 #define TCP_SND_QUEUELEN 16
-#define MEMP_NUM_TCP_PCB 4
-// Console, OTA, and file service may listen simultaneously.
-#define MEMP_NUM_TCP_PCB_LISTEN 3
+// One connection per listener, plus one spare for a refused or closing client.
+#define MEMP_NUM_TCP_PCB 5
+// Console, OTA, file service and the stream bridge may listen simultaneously.
+// The daveos/lwip binding (lib/net/udp.h) declares the same number, so the
+// IO checker rejects a description with more TCP listeners.
+#define MEMP_NUM_TCP_PCB_LISTEN 4
 #define MEMP_NUM_TCP_SEG 24
 #define TCP_LISTEN_BACKLOG 1
 #define TCP_OVERSIZE 0

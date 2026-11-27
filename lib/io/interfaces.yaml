@@ -135,10 +135,12 @@ interfaces:
       baud: {capability: baud, relation: "=="}
 
   ip:
-    description: An IP stack that listeners and sockets are created on (lwIP).
+    description: An IP stack that TCP listeners are created on (lwIP); each consumer is one listener.
     multiplicity: shared_read
     attachment: {}
-    capabilities: {}
+    capacity: listeners
+    capabilities:
+      listeners: {type: int, min: 1, description: TCP listeners the stack can hold at once.}
 
   datagram:
     description: A bound UDP socket (net::Datagram) per consumer, keyed by local port.

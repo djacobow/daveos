@@ -14,6 +14,9 @@ devices:
   # The console: commands and logs on every byte-stream port this build has
   # (each port is present with its feature: uart, usb, tcp).
   console: {compatible: daveos/console, port0: usart3, port1: usb, port2: tcp1000}
+  # TCP listeners outside the IO layer, counted against the stack's pool.
+  ota_tcp: {compatible: daveos/ota-tcp, net: net, when: features has ota and features has net}
+  files_tcp: {compatible: daveos/file-transfer-tcp, net: net, when: features has file-transfer}
   # Feature stream-bridge: TCP 2000 bridged to the USB CDC port (ser2net
   # style). The console then keeps USART3 and TCP 1000 (overlay below).
   tcp2000: {compatible: daveos/lwip-tcp, port: 2000, net: net, when: features has stream-bridge}

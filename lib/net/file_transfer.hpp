@@ -1,5 +1,18 @@
 #pragma once
 
+// clang-format off
+/* daveos-io-binding/1
+# Claims one of the stack's TCP listeners so the checker can count them; the
+# application constructs FileTransferModule itself, with the same port.
+compatible: daveos/file-transfer-tcp
+description: The file service's TCP listener (net::FileTransferModule).
+properties:
+  port: {type: int, default: 1002, min: 1, max: 65535}
+consumes:
+  net: {interface: ip, shared: true}
+*/
+// clang-format on
+
 #include <cinttypes>
 
 #include "core/schedule/module.hpp"

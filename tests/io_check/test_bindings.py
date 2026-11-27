@@ -327,9 +327,11 @@ REPOSITORY_BINDINGS = [str(path.relative_to(ROOT)) for path in repository_dirs()
 class RepositoryBindings(unittest.TestCase):
     def test_all_load(self):
         found = discover([ROOT / path for path in REPOSITORY_BINDINGS], INTERFACES)
-        self.assertEqual(sorted(found), ["daveos/console", "daveos/i2c-bitbang",
+        self.assertEqual(sorted(found), ["daveos/console", "daveos/file-transfer-tcp",
+                                         "daveos/i2c-bitbang",
                                          "daveos/line-loopback", "daveos/lwip",
-                                         "daveos/lwip-tcp", "daveos/remote-bus",
+                                         "daveos/lwip-tcp", "daveos/ota-tcp",
+                                         "daveos/remote-bus",
                                          "daveos/remote-bus-server", "daveos/stream-bridge",
                                          "microchip/mcp3425", "microchip/mcp4728", "nxp/nca9555", "solomon/ssd1306",
                                          "st/stm32-i2c", "st/stm32-spi", "st/stm32-usart",

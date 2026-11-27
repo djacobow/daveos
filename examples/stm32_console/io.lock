@@ -23,6 +23,8 @@ nodes:
   console: 19
   tcp2000: 20
   bridge: 21
+  ota_tcp: 22
+  files_tcp: 23
 signals:
   button: 1
   led1: 2

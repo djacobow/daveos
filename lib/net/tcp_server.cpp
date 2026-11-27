@@ -8,6 +8,11 @@ extern "C" {
 #include "lwip/tcp.h"
 }
 
+// The daveos/lwip binding's `listeners: 4` (lib/net/udp.h) lets the IO
+// checker count TCP listeners; it must match the pool.
+static_assert(MEMP_NUM_TCP_PCB_LISTEN == 4,
+              "update the daveos/lwip binding's listeners capability");
+
 namespace daveos::net {
 
 

@@ -19,7 +19,9 @@ provides:
   datagram:
     interface: datagram
     capabilities: {max_payload: 1472 bytes, broadcast: true}
-  ip: {interface: ip}
+  # Keep listeners equal to MEMP_NUM_TCP_PCB_LISTEN (lib/net/port/lwipopts.h);
+  # tcp_server.cpp asserts it.
+  ip: {interface: ip, capabilities: {listeners: 4}}
 */
 // clang-format on
 

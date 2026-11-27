@@ -642,22 +642,26 @@ TEST_CASE("Network stop and reconnect cannot abort a local update owner") {
   CHECK(engine.reserved());
 }
 
-TEST_CASE("console files and OTA can listen and connect simultaneously") {
+TEST_CASE("console, files, OTA and a bridge can listen and connect at once") {
+  // Four listeners: the pool the daveos/lwip binding declares (lib/net/udp.h).
   Fake f;
   net::Service service(f.driver(), f.clock(), Static());
   REQUIRE(service.init());
   service.poll();
   net::TcpServer console(service, 1000), files(service, 1002),
-      ota(service, 1001);
+      ota(service, 1001), bridge(service, 2000);
   console.poll();
   files.poll();
   ota.poll();
+  bridge.poll();
   f.queue(Arp());
   service.poll();
   Connect(f, service, 40000, 1000);
   Connect(f, service, 40001, 1002);
   Connect(f, service, 40002, 1001);
+  Connect(f, service, 40003, 2000);
   CHECK(console.connected());
   CHECK(files.connected());
   CHECK(ota.connected());
+  CHECK(bridge.connected());
 }

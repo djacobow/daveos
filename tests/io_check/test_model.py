@@ -50,7 +50,21 @@ def failure(app, assignment=None, **extra):
     raise AssertionError("expected the check to fail")
 
 
+LISTENERS = """
+    devices:
+      net: {compatible: daveos/lwip, instance: ETH}
+      t1: {compatible: daveos/lwip-tcp, port: 1000, net: net}
+      ota: {compatible: daveos/ota-tcp, net: net}
+      files: {compatible: daveos/file-transfer-tcp, net: net}
+      t2: {compatible: daveos/lwip-tcp, port: 2000, net: net}
+    """
+
+
 class Accepted(unittest.TestCase):
+    def test_tcp_listeners_up_to_capacity(self):
+        result = model(LISTENERS)
+        self.assertEqual(result.devices["net"].capabilities["ip"]["listeners"], 4)
+
     def test_console_wiring(self):
         result = model("""
             devices:
@@ -174,6 +188,10 @@ class Rejected(unittest.TestCase):
     CASES = {
         "unknown compatible": ("devices:\n  x: {compatible: acme/widget}\n",
                                "no binding for compatible 'acme/widget'"),
+        "too many TCP listeners": (textwrap.dedent(LISTENERS).lstrip("\n")
+                                   + "  t3: {compatible: daveos/lwip-tcp, port: 3000, net: net}\n",
+                                   "'net.ip' admits 4 consumers (listeners), but 5 use it: "
+                                   "t1, ota, files, t2, t3"),
         "unknown entry": ("devices:\n  a: {compatible: microchip/mcp3425, bus: i2c1 @ 0x68, speed: 1}\n",
                           "has no property or port 'speed'"),
         "property type": ("overlays:\n  - set: {node: i2c1, rate: 80 ms}\n",

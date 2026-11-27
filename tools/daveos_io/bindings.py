@@ -71,6 +71,8 @@ class Interface:
     capabilities: dict[str, PropertySpec]
     requirements: dict[str, Requirement]
     satisfies: list[str] = field(default_factory=list)
+    # An int capability bounding how many consumers one provided port admits.
+    capacity: str | None = None
 
 
 def load_interfaces(path: Path = INTERFACES_FILE) -> dict[str, Interface]:
@@ -83,7 +85,7 @@ def load_interfaces(path: Path = INTERFACES_FILE) -> dict[str, Interface]:
     for name, node in mapping(root.get("interfaces") or Mapping(root.location)).entries:
         body = mapping(node, f"interface '{name.value}'")
         known_keys(body, ("description", "multiplicity", "attachment", "key", "capabilities",
-                          "requirements", "satisfies"), f"interface '{name.value}'")
+                          "requirements", "satisfies", "capacity"), f"interface '{name.value}'")
         multiplicity = scalar(_need(body, "multiplicity")).value
         if multiplicity not in MULTIPLICITIES:
             raise error(body.get("multiplicity").location,
@@ -118,8 +120,15 @@ def load_interfaces(path: Path = INTERFACES_FILE) -> dict[str, Interface]:
         satisfies = [scalar(item).value for item in
                      sequence(body.get("satisfies")).items] if "satisfies" in body else []
         description = scalar(body.get("description")).value if "description" in body else ""
+        capacity = None
+        if "capacity" in body:
+            capacity = scalar(body.get("capacity")).value
+            if capacity not in capabilities or capabilities[capacity].type != "int":
+                raise error(body.get("capacity").location,
+                            f"capacity '{capacity}' must name an int capability")
         result[name.value] = Interface(name.value, name.location, description, multiplicity,
-                                       attachment, key, capabilities, requirements, satisfies)
+                                       attachment, key, capabilities, requirements, satisfies,
+                                       capacity)
     for interface in result.values():
         for other in interface.satisfies:
             if other not in result:

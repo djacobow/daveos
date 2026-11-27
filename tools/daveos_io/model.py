@@ -702,6 +702,14 @@ def _resources(model: Model, stage: _Stage) -> None:
     for (node, port), users in per_port.items():
         provided = model.devices[node].binding.provides[port]
         interface = model.interfaces[provided.interface]
+        if interface.capacity is not None:
+            limit = model.devices[node].capabilities[port].get(interface.capacity)
+            if limit is not None and len(users) > limit:
+                names = ", ".join(device.path for device, _ in users)
+                stage.add(error(users[limit][1].location,
+                                f"'{node}.{port}' admits {limit} consumers "
+                                f"({interface.capacity}), but {len(users)} use it: {names}",
+                                Note(users[0][1].location, "first consumer here")))
         if interface.multiplicity == "multi_drop":
             keyed = [(d, c) for d, c in users if not d.binding.consumes[c.port].whole]
             whole = [c for d, c in users if d.binding.consumes[c.port].whole]
