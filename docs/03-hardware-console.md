@@ -17,7 +17,7 @@ auto app = core::make_application<Event>(
     platform, console.modules(board_module, worker), logger, console.sources());
 ```
 
-`Console` borrows transports; it does not allocate, own hardware, or create a
+`Console` borrows console modules; it does not allocate, own hardware, or create a
 singleton. It provides their module, subscriber, and source lists. With none, use `stm32::Console{}`.
 `stm32::UartConsole<Event>` is a standalone UART console: it owns a
 `stm32::UartStream` (USART3 as a byte stream) and starts it at stage 1. Other
@@ -29,7 +29,7 @@ IO description ([byte streams](spec/io.md#byte-streams)).
 The library's `stm32::Board<Event>` provides `board led`, `board button`,
 `board stats`, `board timer`, `board version`, and `board reset`. Board commands use the configured
 board's hardware functions; the scheduler itself knows nothing about LEDs or
-console transports.
+console ports.
 
 The starter uses USART3 at **1 Mb/s, 8N1**, through ST-LINK's virtual serial port.
 The full [STM32 example](../examples/stm32_console/appmain.cpp) adds independently
@@ -40,7 +40,7 @@ commands to the small starter using only library components.
 
 All long-lived application objects may have file scope. Generated `main()` calls
 `appmain()` after peripheral setup. `appmain()` initializes the platform timer,
-then calls `app.run()`. Transport setup waits for stage1. Stop consoles before
+then calls `app.run()`. Port setup waits for stage1. Stop consoles before
 their network service or platform, so outstanding transfers are quiesced first.
 
 See the [board/programming reference](reference.md) for cable connections,
@@ -84,7 +84,7 @@ both slots and installs confirmed A; it is not a slot-B update command.
 
 The [pytest HIL suite](testing.md) provisions a factory image before every
 selected test, then checks UART/USB/TCP commands, reset recovery and networking.
-Use its local board configuration instead of passing transport paths to separate
+Use its local board configuration instead of passing port paths to separate
 smoke scripts.
 
 ## H755 factory boot image
@@ -144,7 +144,7 @@ A reset before confirmation rejects that trial and returns to the other valid,
 confirmed image. `ota status` reports progress; `ota disable` closes the listener
 and aborts unfinished work. Updates start disabled after every reset. Disconnecting
 mid-upload discards progress: a new connection restarts from the beginning.
-UART and USB remain text-only console transports.
+UART and USB remain text-only console ports.
 
 The HIL OTA test checks CRC rejection, disconnect abort, bidirectional uploads,
 concurrent TCP timers, reboot and automatic health-based confirmation. It starts

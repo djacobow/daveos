@@ -62,7 +62,7 @@ while calling sleep does.
 
 The implementation provides real-time host and fake-time adapters, an STM32H563
 adapter and an STM32H755 M7 adapter with one shared, board-selected console.
-UART, USB CDC, and optional TCP transports register independently.
+UART, USB CDC, and optional TCP byte streams serve that one console.
 STM32CubeH5 and STM32CubeH7 are pinned as submodules; no board BSP is used.
 The H755 M4 completes CubeMX boot synchronization, disables SysTick, and sleeps
 in a WFI loop. It does not run DaveOS or access M7-owned peripherals.
@@ -226,7 +226,8 @@ this enum. Keep vendor-specific
 diagnostic details accessible through the backend, outside the portable
 completion result. The enum contains `ok`, `busy`, `invalid_argument`,
 `unsupported_buffer`, `not_initialized`, `initialization_failed`, `timeout`,
-`timer_error`, `nack`, `arbitration_lost`, `hardware_error`, and `faulted`.
+`timer_error`, `nack`, `arbitration_lost`, `hardware_error`,
+`response_mismatch`, `faulted`, `aborted`, `unavailable`, and `uncertain`.
 
 Interrupt callbacks may submit transfers, request reset under the contract
 below, and publish completion through the polling helper. Statistics snapshots
@@ -280,12 +281,10 @@ compile time where possible; validate
 backend handles, pins, and other runtime-only properties during initialization.
 Do not silently omit an invalid entry and report successful initialization.
 
-Validate all configuration before beginning hardware setup. If hardware setup
-fails partway through, disable controllers already initialized by the IO
-runtime and safely quiesce any partially configured controller. Leave
-configured SPI chip selects inactive and keep every controller unavailable; no
-device handle may submit a transfer through a partially initialized set of
-controllers. Report
+Validate all configuration before beginning hardware setup. If a controller's
+hardware setup fails partway through, safely quiesce it, leave its configured
+SPI chip selects inactive and keep it unavailable; no device handle may submit
+a transfer through a partially initialized controller. Report
 the failing configuration entry and error. Within one controller,
 initialization is all-or-nothing, never partial availability of some of its
 devices. Across controllers the IO runtime isolates failures: a failed
@@ -380,8 +379,8 @@ auto adc_device = gen::Io::I2c1::device<gen::kAdc0Bus>(io.i2c1);
 daveos::drivers::Mcp3425 adc{adc_device};
 ```
 
-The portable driver stores a `daveos::hal::spi::Device` handle by value. Use the
-same injection pattern for I2C devices. Device handles expose transaction
+The portable driver stores a `daveos::hal::i2c::Device` handle by value. Use the
+same injection pattern for SPI devices. Device handles expose transaction
 submission and per-device statistics. Controller reset and controller-wide
 statistics are operations on the controller object, for example
 `io.i2c1.reset(on_reset, timeout)`. They remain application-level operations
@@ -696,9 +695,9 @@ sequence or retry a transaction. Backends without recovery pins retain the
 peripheral-only reset plus idle check.
 
 A recovering-capable backend can initialize with a low bus line, exposing
-`needs_reset()` so the controller begins faulted. The command adapter defers
-startup reset until scheduler dispatch starts; other HAL users explicitly reset
-a faulted controller. No recovery timer is started during initialization.
+`needs_reset()` so the controller begins faulted. The `io` runtime resets it
+from its first task tick, after scheduler dispatch starts; other HAL users
+explicitly reset a faulted controller. No recovery timer is started during initialization.
 
 ### Borrowed transaction storage
 
@@ -789,9 +788,9 @@ card or display. Full device-protocol models are not required for this phase.
 - `Controller::bind<Index>(controller)` takes an address without accessing an
   unconstructed dependency. Instance `device<Index>()` requires a live object.
   The IO runtime (`daveos::io::Runtime`, [IO descriptions](io.md)) validates
-  every generated provider before setup and rolls back initialized ones if a
-  later initialization fails. It runs before application transfers are
-  allowed.
+  every generated provider before setup and isolates failures: a failed
+  provider and the nodes that need it stay down while the others start. It
+  runs before application transfers are allowed.
 - The shared CRTP machine performs all transitions through its `Step` switch.
   Public submissions publish requests; the bus interrupt drains bounded work.
   Application completion is delivered only after the tick returns and internal

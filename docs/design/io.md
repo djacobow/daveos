@@ -1,7 +1,15 @@
 # DaveOS IO layer: detailed design
 
-Status: **draft for review**, 2026-11-26. Nothing here is implemented yet.
-This document proposes `daveos::io`, a typed description language and a
+Status: design rationale, reviewed 2026-11-26 and revised 2026-11-27 to
+describe what was built. Phases 1 to 6 are implemented. The
+[specification](../spec/io.md) states the built behavior and wins where the
+two differ. Parts of the original design that were not built, or were built
+differently, are collected in
+[original design intent not yet built](#original-design-intent-not-yet-built),
+and the specification's
+[not yet implemented](../spec/io.md#not-yet-implemented) list names them too.
+
+This document describes `daveos::io`, a typed description language and a
 generated C++ composition layer for board IO, built on the existing
 [SPI/I2C HAL](../spec/platforms.md#spi-and-i2c-hal).
 
@@ -24,6 +32,7 @@ generated C++ composition layer for board IO, built on the existing
 - [Worked example](#worked-example)
 - [Alternatives considered](#alternatives-considered)
 - [Phasing](#phasing)
+- [Original design intent not yet built](#original-design-intent-not-yet-built)
 - [Decisions](#decisions)
 - [Open questions](#open-questions)
 - [Two-board fixture](#two-board-fixture)
@@ -100,9 +109,9 @@ generator for embedded firmware.
 | Peripheral and signal namespaces were interleaved. Chip selects, mux lines and interrupt lines were output/input signals referenced by device configs, so init order had to be phased by hand. | Devices consume *lines and channels*, never signals. Signals reference devices and nothing references signals. Init order is a topological sort of the device graph. |
 | The set of transports was closed. Each bridge kind was another field on the bus record, with an "exactly one of" check, a feature macro and an if-chain in dispatch. | Interfaces are open: any binding may `provide: i2c`. Dispatch goes through the existing `hal::Device` operations table, with no transport enum. |
 | Only one bridge hop was in the graph. A remote node implicitly used whatever network driver was linked, and a bridge named a raw peripheral register block. | Every hop is a node. A bridge *consumes* an interface instance from the graph, so chains of any depth are explicit and checkable. |
-| "Bridged" meant one bridge chip. Latency differences were handled with per-target defines and a fixed timeout floor for the slowest transport. | Providers declare **capabilities and costs** (latency, maximum transfer, NACK fidelity, completion context). The checker and the sampling planner use them. |
+| "Bridged" meant one bridge chip. Latency differences were handled with per-target defines and a fixed timeout floor for the slowest transport. | Providers declare **capabilities and costs** (latency, maximum transfer, NACK fidelity, completion context). The checker uses them for capability matching and the per-bus sampling budget. |
 | Bridge quirks leaked into the driver API (special idempotent-write and side-effect-free-read calls). | Drivers state their *requirements* in the binding (for example "needs repeated START"). Bridges absorb their quirks internally or fail the build check. |
-| Bus readiness was implicit. A remote bus was handed out untried and the application re-ran a device's init on the first tick; bridge recovery used a hard-coded step list. | Every provider has an explicit readiness state with a generation counter. Consumers re-initialize when their parent's generation changes. Order comes from the graph. |
+| Bus readiness was implicit. A remote bus was handed out untried and the application re-ran a device's init on the first tick; bridge recovery used a hard-coded step list. | `io::Runtime` tracks each provider's health and a readiness generation. When a provider recovers, its consumers are invalidated and re-establish their device state. Order comes from the graph. |
 | Field names inside per-type data blocks and cross-references were unchecked, left to the C compiler or silently set to zero. Address and pin collisions went undetected. | Every property has a schema. Every reference is resolved and type-checked. Resource conflicts are build errors. |
 | Merging concatenated lists, had no delete, and dropped source locations; provenance tools re-parsed raw YAML text with regexes. | Overlays use explicit operations. Every value carries its source location into the elaborated model. |
 | Raw C expressions sat in YAML strings (`m: (((1.7288f - 0.4f) / 2.048f))`). | A small, side-effect-free expression language with units is evaluated by the checker to constants. |
@@ -116,24 +125,24 @@ generator for embedded firmware.
 ```
  ┌───────────────────────────────────────────────────────────────┐
  │ Application modules                                           │
- │   io::Input<degC> board_temp;  io::Output<Percent> valve;     │
+ │   InputRef<Kelvin> board_temp;  OutputRef<bool> heater_on;    │
  ├───────────────────────────────────────────────────────────────┤
- │ Signal layer  (daveos::io::signal)                            │
+ │ Signal layer  (daveos::io::Signals)                           │
  │   binding to a channel, conversion pipeline, units, filter,   │
- │   sampling plan, last-good reading + age, stable IDs, metadata│
+ │   sample periods, last good reading + age, stable IDs         │
  ├───────────────────────────────────────────────────────────────┤
  │ Channel interfaces (daveos::io)                               │
- │   gpio::Line  gpio::Pin  analog::In  analog::Out  quantity::In│
+ │   gpio::Line  gpio::Pin  analog::In  analog::Out  stream::Port│
  ├───────────────────────────────────────────────────────────────┤
- │ Device layer: drivers and bridges (daveos::drivers)           │
- │   Mcp3425  Nca9555  Sc18is604  Ad3301  RemoteBus  BitBangI2c  │
+ │ Device layer: drivers and bridges (daveos::drivers, io)       │
+ │   Mcp3425  Nca9555  Mcp4728  RemoteBus  BitBangI2c            │
  │   each CONSUMES interfaces and PROVIDES interfaces            │
  ├───────────────────────────────────────────────────────────────┤
- │ Transport interfaces (daveos::hal)                            │
- │   i2c::Device  spi::Device  gpio::Line  net::Datagram         │
+ │ Transport interfaces (daveos::hal, daveos::net)               │
+ │   i2c::Device  spi::Device  net::Datagram                     │
  ├───────────────────────────────────────────────────────────────┤
  │ Platform providers (daveos::platform::*)                      │
- │   hal::Controller<stm32h5::I2cBus,...>  stm32 GPIO  lwIP UDP  │
+ │   stm32::I2cController  stm32::Gpio  UartStream  lwIP UDP/TCP │
  └───────────────────────────────────────────────────────────────┘
 ```
 
@@ -147,7 +156,7 @@ The core abstraction is a directed acyclic graph of **nodes**.
   nodes. Examples: an I2C bus, a set of GPIO lines, a set of analog channels.
 
 An MCU I2C controller is a node that consumes pins and provides `i2c`. An
-SC18IS604 consumes `spi` (and optionally a reset `gpio-out` and an IRQ
+SC18IS604 (a design-validation case, not built) consumes `spi` (and optionally a reset `gpio-out` and an IRQ
 `gpio-in`), and provides `i2c` plus six GPIO lines. An MCP3425 consumes `i2c`
 and provides one `analog-in` channel. A signal consumes a channel and is a
 leaf.
@@ -181,7 +190,7 @@ could be added later without touching the checker or the generator.
 | A YAML block comment at the top of each driver or platform header (e.g. `lib/drivers/mcp3425.h`, `platform/stm32/bus/driver.h`); see [Bindings](#bindings) | One binding per compatible: schema, consumed/provided ports, capabilities, driver type. Shared by all boards. |
 | `lib/io/interfaces.yaml` | Interface kinds and their attachment schemas (`i2c`, `spi`, `gpio`, `analog-in`, ...). |
 | `lib/io/units.yaml`, `lib/io/conversions.yaml` | Unit dimensions and the conversion/filter library signatures. |
-| `platform/<board>/board.io.yaml` | MCU resources and on-board devices. |
+| `platform/stm32/nucleo/<board>/board.io.yaml` | The MCU node and on-board devices. |
 | `<component>.io.yaml` | Reusable device subgraphs, for example a sensor daughterboard. They are parameterized by the ports they attach to. |
 | `<app>/app.io.yaml` | The top-level description: includes, instantiations, overlays, signals. |
 | `<app>/io.lock` | Committed stable IDs (see [stable identity](#stable-identity)). |
@@ -197,7 +206,8 @@ devices:
   i2c1:                              # node label: unique, [a-z][a-z0-9_]*
     compatible: st/stm32-i2c
     instance: I2C1                   # checked against the MCU resource table
-    pins: {scl: PB8, sda: PB9}
+    scl: PB8
+    sda: PB9
     rate: 100 kHz
     recovery: true                   # supplies bus-clear GPIO hooks
 
@@ -209,7 +219,6 @@ devices:
   oled:
     compatible: solomon/ssd1306
     bus: i2c1 @ 0x3c
-    size: 128x64
 ```
 
 The `<port>: <provider> @ <attachment>` form is shorthand. The long form is:
@@ -237,8 +246,8 @@ Quantities are written with units: `100 kHz`, `10 ms`, `3.3 V`, `115 kohm`,
 declared as `frequency` rejects `10 ms`.
 
 Expressions are a pure subset: `+ - * /`, parentheses, unit-bearing literals,
-references to constant properties (`$.vref`), and a few functions (`min`,
-`max`, `clamp`). They are evaluated at check time to exact rationals, then
+references to constant properties (`$vref`), and a few functions (`min`,
+`max`, `clamp`, `abs`). They are evaluated at check time to exact rationals, then
 emitted as `constexpr` values. Any expression whose value cannot be known at
 check time is an error. Raw C is never pasted into output.
 
@@ -253,8 +262,8 @@ Components replace an include-and-redefine-the-bus trick with explicit
 parameters:
 
 ```yaml
-# components/sam2.io.yaml
-component: sam2
+# components/sensor_board.io.yaml
+component: sensor_board
 params:
   bus: {interface: i2c}             # the only thing the board must supply
   irq: {interface: gpio-in, optional: true}
@@ -266,7 +275,7 @@ devices:
   baro:  {compatible: st/lps22hh,    bus: $bus @ 0x5c}
 
 signals:
-  h2a_diff_press_Pa:
+  diff_press_Pa:
     from: adc_a.ch.0
     unit: Pa
     convert:
@@ -277,15 +286,20 @@ Using a component:
 
 ```yaml
 instances:
-  sam:
-    component: components/sam2.io.yaml
-    bus: bridge0.i2c                # or i2c1, or e2b_sam.i2c, or remote0.i2c
+  sensors:
+    component: components/sensor_board.io.yaml
+    bus: bridge0.i2c                # or i2c1, or e2b_sensors.i2c, or remote0.i2c
 ```
 
-Labels inside an instance are scoped as `sam.exp`, `sam.adc_a`, and so on.
-Signal names are prefixed the same way (`sam.h2a_diff_press_Pa`) unless the
-component declares `export_signals: bare`. Parameters are typed, so passing
-an SPI port where `bus: {interface: i2c}` is expected is a build error.
+Labels inside an instance are scoped as `sensors.exp`, `sensors.adc_a`, and so on.
+Parameters are typed, so passing an SPI port where `bus: {interface: i2c}`
+is expected is a build error.
+
+Not built yet: components hold `devices` and `instances` only. The
+`signals:` block above, with names prefixed by the instance
+(`sensors.diff_press_Pa`) unless the component declares
+`export_signals: bare`, is design intent; see
+[description language](#description-language-extensions).
 
 ### Overlays
 
@@ -298,15 +312,20 @@ overlays:
   - delete: {node: oled}                 # dependants must also be deleted,
                                          # or the check fails
   - replace:
-      node: sam.baro
+      node: sensors.baro
       with: {compatible: st/lps22df, bus: $bus @ 0x5c}
-  - set:    {signal: sam.h2a_diff_press_Pa, filter: {ewma: {alpha: 1/8}}}
+  - set:    {signal: sensors.diff_press_Pa, filter: {ewma: {alpha: 1/8}}}
 ```
 
 `set` refuses keys that the node's binding does not declare. `delete` of a
 node that is still referenced is an error that names every remaining
 reference. Each overlay records its location, so the elaborated model can
-report "defined at X, modified at Y".
+report "defined at X, modified at Y". An overlay may carry a build-time
+`when:`.
+
+Not built yet: overlays act on nodes only; the `set: {signal: ...}` form
+above is design intent (see
+[description language](#description-language-extensions)).
 
 ### Presence and variants
 
@@ -338,6 +357,12 @@ whose source can be absent must be declared `optional: true`, otherwise the
 build fails. This makes "this signal may disappear on rev A" a visible
 decision.
 
+Built: build-time selectors, presence propagation, `optional` signals, and
+the check over every runtime-variant combination. Not built yet: nothing
+reads a runtime variable on the target, so a node with a residual runtime
+predicate cannot yet be made absent at init; see
+[runtime variants](#runtime-variants-at-init).
+
 ## Bindings
 
 A binding is the single source of truth for a node type. Every tool reads it,
@@ -368,7 +393,8 @@ and gives the generator nothing: the checker is Python and cannot evaluate
 C++.
 
 ```cpp
-// lib/drivers/sc18is604.h
+// Hypothetical binding: the SC18IS604 is a design-validation case, and no
+// driver or header for it exists.
 #pragma once
 
 // clang-format off
@@ -423,10 +449,14 @@ provides:
 // clang-format off
 /* daveos-io-binding/1
 compatible: microchip/mcp3425
-driver: {type: daveos::drivers::Mcp3425}
+description: Microchip MCP3425 16-bit delta-sigma ADC with internal 2.048 V reference.
+driver:
+  type: daveos::drivers::Mcp3425
+  dependency: daveos-drivers
+  init: "{$bus.device}"                   # brace initializer the generator emits
 properties:
-  gain:       {type: int, enum: [1, 2, 4, 8], default: 1}
-  resolution: {type: int, enum: [12, 14, 16], default: 16}
+  gain:       {type: int, enum: [1], default: 1, description: The driver fixes gain 1 (configuration 0x88).}
+  resolution: {type: int, enum: [16], default: 16, description: The driver fixes 16-bit conversions.}
 consumes:
   bus:
     interface: i2c
@@ -440,7 +470,9 @@ provides:
       bits: $resolution
       signed: true
       full_scale: 2.048 V / $gain
-      conversion_time: 1 / (240 Hz * 2^(16 - $resolution) / 4)   # informational, feeds the planner
+      conversion_time: 1 / 15 Hz
+      sample_transactions: 15             # bus cost of one sample (check 11)
+      sample_bytes: 43 bytes
 */
 // clang-format on
 ```
@@ -451,15 +483,16 @@ its attachment schema, its capability vocabulary, and how a consumer's
 `max_write` is a numeric `<=`, and `repeated_start` is an ordered enum
 `none < write_then_read_only < full`.
 
-The schema of bindings themselves is checked by a JSON Schema
-(`lib/io/schema/binding.schema.json`). Bindings are code: a change to one is
+The binding loader (`tools/daveos_io/bindings.py`) checks the schema of
+bindings themselves: known keys, property specs, and ports against
+`interfaces.yaml`. Bindings are code: a change to one is
 reviewed and tested like a driver change.
 
 ## Static checking
 
-The checker (`tools/daveos_io/`) runs at Meson configure/build time. Its errors are
-compiler-style: `app.io.yaml:41:9: error: ...` followed by notes pointing at
-related locations. It runs in this order, and each stage only runs if the
+The checker (`tools/io_check.py`, package `tools/daveos_io/`) runs at Meson
+build time. Its errors are compiler-style: `app.io.yaml:41:9: error: ...`
+followed by notes pointing at related locations. It runs in this order, and each stage only runs if the
 previous one passed:
 
 1. **Parse.** Strict YAML, known top-level keys, no anchors or duplicates.
@@ -474,7 +507,7 @@ previous one passed:
    same interface kind. Attachment fields are validated by the interface
    schema (for example a 7-bit I2C address in 0x08 to 0x77, as in the HAL).
 5. **Graph.** Each edge points from a **consumer to the provider it
-   depends on** (`adc0 → i2c1`, `sam.exp → bridge0 → spi1`). The graph must
+   depends on** (`adc0 → i2c1`, `sensors.exp → bridge0 → spi1`). The graph must
    be acyclic: bridge chains are fine, but a bridge that is ultimately its
    own transport is not. Every node must reach a platform root by following
    edges.
@@ -492,27 +525,33 @@ previous one passed:
    comparison rules. Size limits use two binding fields:
    - `requires.max_write`/`max_read` is the largest single action the driver
      issues and cannot split. The provider must satisfy `>=`.
-   - `chunk: {write: {min: N}}` declares that the driver splits larger
-     payloads itself, adapting to `Device::capabilities()` at runtime. Any
-     unit of at least N bytes works. The provider must satisfy
-     `max_write >= N`, and the driver must not exceed the provider's runtime
-     value.
+   - `chunk: {write: {min: N}}` (not built; see
+     [transport queries](#transport-capability-query-and-transfer-splitting))
+     would declare that the driver splits larger payloads itself, adapting
+     to `Device::capabilities()` at runtime.
 
-   Example: an SSD1306 that sends 1025-byte page writes on a bridge with
-   `max_write: 96 bytes` is an error, unless its binding declares
-   `chunk: {write: {min: 17}}` (one control byte plus a 16-byte segment).
+   Example: an SSD1306 that sends 129-byte page writes on a bridge with
+   `max_write: 96 bytes` is an error. With `chunk:` its binding could
+   instead declare `chunk: {write: {min: 17}}` (one control byte plus a
+   16-byte segment).
 7. **Resources and attachment multiplicity.** Each interface declares, in
    `lib/io/interfaces.yaml`, how many consumers one provided port admits:
 
    | Multiplicity | Interfaces | Rule |
    | --- | --- | --- |
-   | `multi_drop` | `i2c`, `spi`, `net::Datagram` | Any number of consumers, each with a distinct attachment key (I2C address span, SPI chip select, UDP port). |
-   | `exclusive` | `gpio-out`, `gpio` (bidirectional), `analog-out`, `quantity` outputs, `configurable` channels | Exactly one consumer: a device, *or* one `out`/`inout` signal, *or* the members of one exclusive group (which count together as one consumer). |
-   | `shared_read` | `gpio-in`, `analog-in`, `quantity-in` | Several readers are allowed only when *every* reader declares `shared: true`. A device consumer and a signal may then observe the same channel. The provider samples once and fans out. |
+   | `multi_drop` | `i2c`, `spi`, `datagram` | Any number of consumers, each with a distinct attachment key (I2C address span, SPI chip select, UDP port). |
+   | `exclusive` | `gpio-out`, `gpio` (bidirectional), `analog-out`, `stream` | Exactly one consumer: a device, *or* one `out`/`inout` signal. |
+   | `shared_read` | `gpio-in`, `analog-in` | Several readers are allowed only when *every* reader declares `shared: true`. A device consumer and a signal may then observe the same channel. The provider samples once and fans out. |
+   | `shared_read` with `capacity` | `ip` | Several consumers, at most the provider's `listeners` capability (lwIP's TCP listener pool). |
+
+   The `quantity` and `configurable` interfaces, and exclusive groups that
+   count as one consumer, are not built; see
+   [signal layer additions](#signal-layer-additions).
 
    An I2C attachment occupies an **address span**, not one address. The
-   binding declares `address: {range: [lo, hi], span: K}`, where `span`
-   defaults to 1. A 24C16-style EEPROM, for example, declares `span: 8`.
+   binding's consumed port declares `span: K` beside its
+   `attachment: {address: {min: lo, max: hi}}`, where `span` defaults to 1.
+   A 24C16-style EEPROM, for example, declares `span: 8`.
    Spans on one bus must not overlap.
 
    Beyond attachments, exclusive resources must not be claimed twice:
@@ -520,8 +559,10 @@ previous one passed:
    - I2C addresses per provided bus, including the device's whole address
      range where a chip uses several addresses;
    - SPI chip-select lines;
-   - expander lines;
-   - DMA streams and channels, and IRQ vectors.
+   - expander lines.
+
+   DMA streams and channels and IRQ vectors are not claimed (they stay in
+   board code); see [resource claims](#dma-and-irq-resource-claims).
 
    Two signals on one output line is an error, which catches two LEDs
    accidentally described on the same pin.
@@ -550,29 +591,26 @@ previous one passed:
      counts is capped at 4,096. A larger space is a build error naming the
      variables, not a partial check. Runtime variables only enumerate within
      the build combination being built.
-   - **Groups and modes.** Every member of an exclusive group binds to the
-     same channel. `initial:` names a member, and the group is present
-     exactly when that channel is. An `inout` signal's `initial:` must be
-     one of its `modes:`, and the provider must declare `switchable: true`
-     for every direction listed.
-   - **Runtime variants are latched.** `io::Runtime` reads each runtime
-     variable once, during `init()`, before any node initializes. The value
-     then holds until reset. A change in the strap or source at runtime is
-     not observed: presence never changes after init, and nodes never move
-     between `absent` and present. A read that fails, or a value outside the
-     declared set, makes `init()` fail with a named error. The runtime never
-     guesses a default. Applications that need to react to a changed variant
-     must reset.
+   - **Modes.** An `inout` signal's `initial:` must be `in` (starting as an
+     output would need a drive level, which is application policy), and the
+     provider must declare `switchable: true`. Exclusive groups are not
+     built.
+   - **Runtime variants** are only checked, not yet evaluated on the
+     target. The intended latching at init is described under
+     [runtime variants](#runtime-variants-at-init).
 10. **Units and conversions.** Each signal's conversion pipeline must type-check
     dimensionally: channel output unit, then each stage's input and output, then
     the signal's declared `unit`. Arguments are checked against the conversion
     library's signatures.
-11. **Sampling budget.** For each *serialization domain* (see
-    [bridges](#serialization-domains)), the checker sums the declared sample
-    rates times each transaction's estimated cost, using the provider's
-    `latency` capability. It warns above 50% and fails above 80% of the
-    domain's time. This replaces `ADS7138_DIRECT_TASK`-style per-target rate
-    hacks with a visible calculation, and the report shows the numbers.
+11. **Sampling budget.** For each I2C bus, the checker sums the sampled
+    channels' rates times their bus cost (the driver's declared
+    `sample_transactions` and `sample_bytes` at the bus rate, plus the
+    provider's `latency_per_transaction`). It warns above 50% and fails
+    above 80% of the bus's time, and it rejects a channel sampled faster
+    than its `conversion_time`. This replaces per-target rate hacks with a
+    visible calculation, and the report shows the numbers. The design's
+    unit was the [serialization domain](#serialization-domains), which is
+    not built; see [domains and leases](#serialization-domains-and-leases).
 12. **Identity.** Stable IDs are compared against `io.lock` (see below).
 
 Each rule has unit tests: a good description that passes and a minimal bad one
@@ -580,16 +618,21 @@ that fails with the expected message. They live under `tests/io_check/`.
 
 ### Stable identity
 
-Every node and signal has a **path** (`sam.h2a_diff_press_Pa`) and an
+Every node and signal has a **path** (`sensors.diff_press_Pa`) and an
 **ID** (`u16`). IDs are allocated on first appearance and recorded in
-`io.lock`:
+`io.lock`, with separate ID spaces for nodes and signals:
 
 ```yaml
-# io.lock: generated by `io-check --update-lock`, committed
+# io.lock: written by `tools/io_check.py check ... --update-lock`, committed
+lock: daveos-io-lock/1
+nodes:
+  mcu: 1
+  i2c1: 2
 signals:
   board_temp_C: 1
-  sam.h2a_diff_press_Pa: 2
-retired: [7, 9]          # never reused
+  sensors.diff_press_Pa: 2
+retired:                 # never reused
+  nodes: [7, 9]
 ```
 
 The rules:
@@ -613,24 +656,25 @@ The C++ enum order is declaration order. Nothing on the wire depends on it.
 
 ### Starting point
 
-The new layer starts from these pieces, which exist at `3e3bf7f`:
+The new layer started from these pieces, which existed at `3e3bf7f`. The
+last column records what became of each.
 
-| Exists today | Where | Role in this design |
+| Existed at `3e3bf7f` | Where | Outcome |
 | --- | --- | --- |
 | `hal::Device<Action>`, `Callback`, `Result`, `Completion` | `lib/hal/transaction.hpp` | Kept unchanged as the driver-facing transport handle |
 | `hal::Controller<Backend, Timing, Critical, N>` | `lib/hal/controller.hpp` | Kept as the MCU I2C/SPI provider |
 | `hal::Registry`, `hal::BusRegistry` | `lib/hal/registry.hpp` | Replaced by generated wiring and `io::Runtime` init, then removed (no backward compatibility; see the plan's decision P4) |
 | `hal::I2cModule<Event, Buses...>` (`i2c scan/reset/stats`) | `lib/hal/adapters/i2c_module.hpp` | Replaced by `io scan/reset/stats`, then removed at the end of phase 3 |
-| Task-time bus lease (`acquire`/`release`) | `examples/stm32_console/i2c_probe.hpp` (`app::I2cBus`) | Generalized into domain leases |
-| STM32 I2C/SPI backends, `I2cRecoveryPins`, `PinIdentity`, `pend()` | `platform/stm32/bus/driver.h`, `platform/stm32h5/bus.h`, `platform/stm32h7/bus.h` | MCU providers; the recovery pins become `gpio::Line` |
-| Fake buses and simulated interrupt domain | `platform/fake/bus.hpp`, `platform/detail/synchronized.hpp` | Host providers and the host `CompletionRelay` |
+| Task-time bus lease (`acquire`/`release`) | `examples/stm32_console/i2c_probe.hpp` (`app::I2cBus`) | Kept per provider: every I2C provider (`stm32::I2cController`, `BitBangI2c`, `RemoteBus`) has `acquire`/`release`, which `io scan`/`io reset` and the remote-bus server use. Domain leases are [not built](#serialization-domains-and-leases). |
+| STM32 I2C/SPI backends, `I2cRecoveryPins`, `PinIdentity`, `pend()` | `platform/stm32/bus/driver.h`, `platform/stm32h5/bus.h`, `platform/stm32h7/bus.h` | MCU I2C providers, generated as `stm32::I2cController` (SPI has a binding but no generated provider). `I2cRecoveryPins` still supplies bus-clear recovery through `hal::i2c::BusClearPins` (`lib/hal/i2c/bus_clear.h`); it did not become a `gpio::Line`. |
+| Fake buses and simulated interrupt domain | `platform/fake/bus.hpp`, `platform/detail/synchronized.hpp` | Host providers. The completion relay is a scheduler timer on every platform. |
 | `drivers::Mcp3425`, `drivers::Ssd1306` + `Ssd1306Module` | `lib/drivers/` | First bound drivers |
 | F5 composition (Meson feature entries, `Components`) | `examples/stm32_console/meson.build`, `composition.hpp.in` | Target for generated member declarations |
 
 Everything else in this document is new: the description language and
-checker, `gpio::Line`/`gpio::Pin`, channel interfaces, `io::Runtime`,
-`io::CompletionRelay`, readiness, bridges, the remote-bus protocol and the
-signal layer.
+checker, `gpio::Line`/`gpio::Pin`, channel interfaces, `io::Runtime`, the
+completion relay, readiness generations, bridges, the remote-bus protocol
+and the signal layer.
 
 ### Reusing the existing HAL handles
 
@@ -646,16 +690,16 @@ who implements `Device::Operations`:
 
 | Provider | Implements `i2c::Device::Operations` by |
 | --- | --- |
-| `hal::Controller<stm32h5::I2cBus, ...>` | Existing MCU path, IRQ-driven (unchanged). |
-| `drivers::BitBangI2c<Lines...>` | A timer-driven `StateMachine` toggling two immediate open-drain lines. |
-| `drivers::Sc18is604` | Translating each action list into SPI transactions on its consumed `spi::Device`. |
-| `drivers::Ad330x` (E2B) | Encoding FIFO_WRITE frames on a consumed `net::L2Endpoint`. |
-| `drivers::RemoteI2c` | Encoding the [DaveOS remote-bus protocol](#daveos-remote-bus-protocol) on a consumed `net::Datagram`. |
-| `platform::fake::I2cScript` | Scripted host tests (exists today as `platform/fake/bus.hpp`). |
+| `stm32::I2cController` (`platform/stm32/bus/i2c_controller.hpp`), wrapping `hal::Controller` over the STM32 backend | Existing MCU path, IRQ-driven (unchanged). |
+| `BitBangI2c` (`platform/stm32/bus/bitbang.hpp`): `hal::Controller` with the `hal::i2c::BitBang<Lines, Timing>` backend | DaveOS timer steps on two immediate open-drain lines. |
+| `drivers::Sc18is604` (design case, not built) | Translating each action list into SPI transactions on its consumed `spi::Device`. |
+| `drivers::Ad330x` (E2B; design case, not built) | Encoding FIFO_WRITE frames on a consumed `net::L2Endpoint`. |
+| `io::RemoteBus` (`lib/io/remote/client.hpp`) | Encoding the [DaveOS remote-bus protocol](#daveos-remote-bus-protocol) on a consumed `net::Datagram`. |
+| `platform::fake::ScriptedBus` | Scripted host tests (`platform/fake/bus.hpp`). |
 
 The registry-time address table also stays. Each provider is templated on the
-number of attached devices `N`, receives `std::array<Config, N>` from the
-generator, and keeps per-device statistics. The checker has already rejected
+number of attached devices `N`, receives its device table (the I2C addresses,
+`{{{0x68}, {0x3c}}}`) from the generator, and keeps statistics. The checker has already rejected
 duplicate addresses. The runtime check remains as a cheap backstop.
 
 ### Small additions to the transport contract
@@ -670,26 +714,24 @@ duplicate addresses. The runtime check remains as a cheap backstop.
      downstream directly from the upstream callback.
    - A bridge whose upstream completes in **task context** (the remote bridge,
      whose replies arrive from the network task) must **hand off before
-     completing**. It publishes the result into an `io::CompletionRelay` slot
-     and pends the relay's interrupt. The downstream callback then runs from
-     that interrupt handler.
-   - On STM32 the relay is one otherwise-unused NVIC vector at the same
-     priority as TIM2 and the bus IRQs. `NVIC_SetPendingIRQ` is the mechanism
-     the bus backends' `pend()` already uses. On host and fake platforms it is
-     a simulated interrupt in the existing serialized domain
-     (`platform/detail/synchronized.hpp`).
-   - One relay serves every task-context bridge. Each bridge owns its own
-     slot, so there is no queue. A slot holds at most one result, because a
-     provider has at most one transaction in flight.
+     completing**. As built, `io::RemoteBus` keeps the result in its own
+     staging and arms a 1 µs scheduler timer from its tick. The timer
+     callback runs in the HAL interrupt domain (TIM2 on STM32, the simulated
+     domain of `platform/detail/synchronized.hpp` on host) and calls the
+     consumer (`lib/io/remote/client.hpp`). A provider has at most one
+     transaction in flight, so one pending timer per bridge is enough and
+     there is no queue.
+   - The design's dedicated relay, an otherwise-unused NVIC vector pended
+     with `NVIC_SetPendingIRQ`, was not built; see
+     [completion relay](#completion-relay-interrupt).
 
    Consumers therefore keep a single rule: callbacks are interrupt context.
    Bindings still record each provider's *upstream* context, for latency
    diagnostics only.
-2. **Capabilities query.** `Device::capabilities()` returns a `constexpr`
-   struct (max write/read, repeated-start class, latency estimate). Drivers
-   rarely need it because the checker has already matched requirements, but
-   generic tools need it, for example `i2c scan` chunking or a console
-   `io tree`.
+2. **Capabilities query (not built).** The design adds
+   `Device::capabilities()`, returning a `constexpr` struct for generic
+   tools; see
+   [transport queries](#transport-capability-query-and-transfer-splitting).
 3. **Deadlines.** The rules below make one deadline cover one whole
    transaction, owned by the provider the driver called:
    - **What it covers.** A transaction's deadline is end-to-end: from
@@ -698,14 +740,15 @@ duplicate addresses. The runtime check remains as a cheap backstop.
      one deadline per downstream transaction.
    - **Who computes it.** The provider whose `start()` the driver called (the
      *top provider*), once, at acceptance:
-     `deadline = now + budget + overhead(actions)`.
+     `deadline = now + budget + allowance`.
      - `budget` is the driver's explicit timeout, or the HAL's existing
        automatic estimate (the pauses plus `max(10 ms, 4 × wire time + 1 ms)`)
        when none is given.
-     - `overhead(actions)` is a **static** function of the action list and
-       the provider's declared `latency` capability: per-transaction plus
-       per-byte cost, summed down the bridge chain. For an MCU controller it
-       is zero, so existing behavior is unchanged.
+     - `allowance` is fixed per provider. It is zero for MCU controllers
+       and bit-banged I2C, so their behavior is unchanged, and 50 ms for
+       `io::RemoteBus`. The design's static `overhead(actions)`, computed
+       from the action list and the declared `latency` capabilities down the
+       bridge chain, is [not built](#deadline-allowance-from-declared-latency).
 
      The provider never tries to measure how much of the budget the device
      used. The driver states how long it is willing to wait for the device,
@@ -722,10 +765,10 @@ duplicate addresses. The runtime check remains as a cheap backstop.
        number.
      - If writes may have reached the device, the status is `uncertain`
        instead of `timeout` (see below).
-   - **What it replaces.** This removes the E2B "raise every timeout to
-     100 ms" floor. Driver timeouts remain device-time budgets, and the
-     transport allowance becomes explicit, static and checkable (it is the
-     same `latency` data that check 11 uses).
+   - **What it replaces.** This removes the need for a blanket timeout
+     floor sized for the slowest transport. Driver timeouts remain
+     device-time budgets, and the transport allowance is explicit per
+     provider.
 4. **New status values.** `unavailable` (provider not ready, or a link is
    down) and `uncertain` (a write may or may not have reached the device, for
    example a remote link lost after send). Drivers must not blindly replay a
@@ -733,18 +776,20 @@ duplicate addresses. The runtime check remains as a cheap backstop.
 
 ### GPIO: two line classes
 
-DaveOS has no GPIO abstraction today. The new one must handle MCU pins
+DaveOS had no GPIO abstraction before this layer. The new one must handle MCU pins
 (cheap, synchronous, ISR-safe) and expander pins (each access is a bus
 transaction) without hiding that difference.
 
 - **`gpio::Line` (immediate):** only MCU pins and similar memory-mapped
-  sources provide it. SPI chip selects, bit-banged buses and recovery pins
-  require immediate lines. The STM32 backends' existing `PinIdentity` and
-  `I2cRecoveryPins` hooks become implementations of this interface.
+  sources provide it (`stm32::Gpio`, `Mcu::line<'E', 11>()`). SPI chip
+  selects, bit-banged buses and recovery pins require immediate lines. The
+  STM32 backends' existing `PinIdentity` and `I2cRecoveryPins` hooks were
+  kept as they are: I2C bus-clear recovery still drives its pins through
+  `hal::i2c::BusClearPins`, not through `gpio::Line`.
 
   | Operation | Contexts | Guarantee |
   | --- | --- | --- |
-  | `set(Level)`, `release()` (open drain) | Task and interrupt | One atomic register write (STM32 `BSRR`); no read-modify-write, no lock, no wait. Safe against concurrent `set` of *other* lines on the same port. |
+  | `set(Level)` (high releases an open-drain line) | Task and interrupt | One atomic register write (STM32 `BSRR`); no read-modify-write, no lock, no wait. Safe against concurrent `set` of *other* lines on the same port. |
   | `get() -> Level` | Task and interrupt | One register read (`IDR`); no debouncing or filtering. |
   | `configure(Mode)` | **Task context only**, with no transaction using the line | May read-modify-write mode, pull and AF registers inside a short critical section. Not callable from interrupts. |
 
@@ -759,17 +804,16 @@ transaction) without hiding that difference.
   never race on one line. A consumer that switches a line between modes, as
   I2C recovery switches from alternate function to open-drain GPIO, does so
   only from task context and only while it holds that line's peripheral
-  quiesced. This matches the current `I2cRecoveryPins` `enter`/`exit`
-  hooks.
+  quiesced. This is what the `enter`/`leave` hooks of
+  `hal::i2c::BusClearPins`, which `I2cRecoveryPins` implements, already do.
 - **`gpio::Pin` (deferred):** a latched shadow model.
   - `write(Level)` records the request and returns at once; the provider's
-    task flushes it. The flush coalesces several pins on one expander into a
-    single transaction, which replaces `hal_gpio_write_bool3` special-casing
-    with a generic `gpio::Group` write.
-  - `read()` returns the last sampled level with its timestamp and status.
-  - `pending()` and `committed_generation()` let a consumer wait until a write
-    has reached hardware.
-  - `request_direction(Direction, optional<Level>)` is the deferred
+    tick flushes it. The NCA9555 writes all pending output changes in
+    one transaction. A generic `gpio::Group` write across pins is not built.
+  - `read()` returns a `Sample`: the last attempt's status and the last good
+    level with its age.
+  - `pending()` lets a consumer wait until a write has reached hardware.
+  - `set_direction(Direction, optional<Level>)` is the deferred
     direction change that `inout` signals use. It is offered only by
     providers whose binding declares `switchable: true`. An immediate
     `gpio::Line` implements the same request with its task-context
@@ -778,8 +822,9 @@ transaction) without hiding that difference.
     state, not a default. It never chooses a "safe" value on its own; that is
     [application policy](#output-safety-is-application-policy).
 
-  Every immediate line can also be used as a deferred pin through a trivial
-  adapter. The reverse is forbidden by check 8.
+  The reverse, a deferred pin where an immediate line is required, is
+  forbidden by check 8. No line-to-pin adapter was needed: the signal layer
+  accepts either kind of channel.
 
 ### Analog and quantity channels
 
@@ -788,13 +833,14 @@ transaction) without hiding that difference.
   sample timestamp and status. The provider's tick does the sampling; reads
   return the latest sample. Conversion to volts uses the metadata, so no
   per-input-type switch statements are needed.
-- **`analog::Out`** accepts a code or a fraction of full scale, with deferred
-  semantics like `gpio::Pin`.
-- **`quantity::In<Unit>`** is for sensors that report engineering units
-  themselves (HDC3020 humidity and temperature, LPS22 pressure). The signal
-  layer skips the raw-to-volts stage for these.
-- Further kinds as needed: `counter::In`, `frequency::In`, `pwm::Out`. Each
-  is one entry in `interfaces.yaml` and one small C++ interface.
+- **`analog::Out`** accepts a code, with deferred semantics like
+  `gpio::Pin`: `pending()` until hardware holds it, and `readback()` for the
+  code last read back. Signals with a `unit:` convert to a code themselves.
+- Not built yet: **`quantity::In<Unit>`**, for sensors that report
+  engineering units themselves (HDC3020 humidity and temperature, LPS22
+  pressure), and further kinds (`counter::In`, `frequency::In`, `pwm::Out`).
+  Each would be one entry in `interfaces.yaml` and one small C++ interface;
+  see [signal layer additions](#signal-layer-additions).
 
 All channel handles follow the same pattern as `hal::Device`: a copyable
 `{owner, index, ops}` value with function-pointer dispatch. That keeps
@@ -802,25 +848,34 @@ drivers swappable without virtual functions and matches F3's rule.
 
 ### Driver shape
 
-Drivers keep the recommended `request / tick / result / reset` shape. Two
-small additions make them composable by generated code:
+Drivers keep the recommended `request / tick / result / reset` shape. As
+built, a generated node is a class with a passive constructor taking its
+consumed ports (from the binding's `driver.init` template), plus optional
+lifecycle hooks that `io::Runtime` finds by name:
 
 ```cpp
-// Every node type: passive constructor taking its consumed ports and its
-// generated, constexpr configuration. No hardware access in the constructor.
+// lib/drivers/mcp3425.h (abridged)
 class Mcp3425 {
  public:
-  struct Config { std::uint8_t gain = 1; std::uint8_t resolution = 16; };
-  Mcp3425(hal::i2c::Device bus, const Config& config);
+  explicit Mcp3425(const hal::i2c::Device& device);  // passive: no hardware access
 
-  // Lifecycle, called by io::Runtime in graph order (see below).
-  io::Readiness readiness() const;
-  void tick(core::Instant now);                 // advances its StateMachine
+  hal::Status request();                    // start one conversion
+  void tick(std::uint64_t now);             // advances its StateMachine
+  std::optional<Sample> result() const;
 
-  // Provided ports, as handles; usable before init (passive).
-  io::analog::In ch(std::size_t index = 0);
+  // Provided port, as a handle; usable before init (passive).
+  io::analog::In channel(std::size_t index);
 };
 ```
+
+The runtime calls each hook only if the type has it: `validate()`,
+`init(scheduler)` or `init()`, `tick(now)`, `faulted()` (health),
+`statistics()` (`io stats`), `invalidate()` (a provider recovered) and, for
+I2C providers, `acquire`/`release`, `probe` and `reset`. Properties reach a
+driver as template or constructor arguments through the binding's
+`driver.type` and `driver.init` templates, not as a `Config` struct, and
+readiness is computed by the runtime from `faulted()` rather than exposed by
+the driver as a `Readiness` value (see [readiness](#readiness)).
 
 Generated code only constructs and wires drivers; it never calls driver
 internals. A driver that is not yet ported can be wrapped by a thin adapter.
@@ -838,7 +893,7 @@ design must cover four bridge kinds, each validated against a real case:
 | DaveOS remote bus | `net::Datagram` (UDP) | `i2c`, `spi`, `gpio::Pin` | Our own protocol for reaching another DaveOS board's buses. |
 
 **Plan versus validation case.** Only bit-banged I2C and the DaveOS remote bus
-are planned for implementation. The SC18IS604 and AD330x rows are
+were planned for implementation, and both are built. The SC18IS604 and AD330x rows are
 **design-validation cases**: the abstractions must be able to express them.
 They are not scheduled. Hardware validation of bridging uses the local two-board
 setup described under [the remote-bus protocol](#daveos-remote-bus-protocol).
@@ -864,8 +919,8 @@ practice one, since providers do not queue). A typical sequence:
 4. Exactly one downstream completion is delivered, with the original borrowed
    action span, once no borrowed downstream buffer is in use. It is delivered
    in the HAL interrupt domain: directly, if the last upstream step completed
-   there, or otherwise through `io::CompletionRelay` (see
-   [completion context](#small-additions-to-the-transport-contract)).
+   there, or otherwise through the completion relay, a 1 µs scheduler timer
+   (see [completion context](#small-additions-to-the-transport-contract)).
 
 The F3 rule "completion is the release point" applies at every level. A bridge
 never completes downstream while an upstream transaction still holds a buffer
@@ -874,6 +929,10 @@ their own buffers, sized by their `max_write`/`max_read` capabilities. The
 remote bridge serializes into its own datagram buffer.
 
 ### Serialization domains
+
+Not built: this section is design intent. What exists is a task-time lease
+per I2C provider (`acquire`/`release`), and the sampling budget is computed
+per bus. See [domains and leases](#serialization-domains-and-leases).
 
 A lock is needed per bridge, not per bus peripheral: with several tasks
 sampling, a transaction slipped in between steps makes the
@@ -909,7 +968,7 @@ provides:
 In `sampled` mode, the downstream chip drivers do not run on the MCU. Their
 bindings declare an `offload` recipe: the transaction list and the decoding of
 the result bytes. The bridge programs the node with that recipe, and the
-signals bind to `e2b_sam.sampled.N`. Choosing a mode is a build-time
+signals bind to `e2b_sensors.sampled.N`. Choosing a mode is a build-time
 choice. This is an extension point only; nothing in phases 1 to 4 depends on
 it.
 
@@ -917,24 +976,28 @@ it.
 
 This is a small request/response protocol over UDP. One DaveOS board runs
 `io::RemoteBusServer`, which exposes some of its provided ports, listed in its
-description. Another board (or a host tool) uses `drivers::RemoteI2c`,
-`RemoteSpi` or `RemoteGpio` as providers.
+description. Another board uses `io::RemoteBus` as the provider of the served
+I2C bus and lines (a served SPI bus is designed but not built); the host
+client is `tools/daveos_io/remote.py`.
 
 - **Frame:** `version u8 | kind u8 | flags u8 | session u16 | seq u16 | port u16 |
   op u8 | len u16 | payload | trailer_len u8 | trailer`, then CRC32 (in
   addition to the UDP checksum).
 - **Operations:** `xfer` (an encoded action list: phase kinds, lengths, write
-  bytes), `probe`, `reset`, `gpio_write`, `gpio_read`, `describe` (returns the
+  bytes), `probe`, `reset`, `gpio_write`, `gpio_read`, `gpio_direction`,
+  `describe` (returns the
   served ports and their capabilities, so the client can check them against
-  its own description at link-up).
+  its own description at link-up; as built, it checks the I2C rate).
 - **Ordering and failure:**
   - One outstanding request per port, and each request is idempotency-tagged
     by `seq`. The server keeps the last reply per port and resends it for a
     duplicate `seq`, so retransmission never replays a write.
   - Client timeouts produce `timeout` if nothing was acknowledged, or
     `uncertain` if a send succeeded but no reply arrived.
-  - A `session` change (server reboot) makes the provider `unavailable`, which
-    bumps the generation so consumers re-initialize.
+  - A `session` change (server reboot), or three expired requests in a row,
+    takes the link down: the provider reports `faulted()` and `start()`
+    returns `unavailable`. When the link is back, the runtime bumps its
+    readiness generation and invalidates its consumers.
 - **Security: out of scope (decided).** No authentication, encryption or
   replay protection is designed here. Two placeholders keep it possible
   without a format break:
@@ -959,39 +1022,49 @@ Each board already has a real I2C device:
 So both directions can be tested:
 
 - The H563 runs `RemoteBusServer`. The H755 reaches the MCP3425 through
-  `RemoteI2c` and runs the same MCP3425 driver and checks as the direct-bus
-  HIL case, so the direct and remote results can be compared.
-- The H755 serves its SSD1306 to the H563. A 1 KiB page write exercises
-  larger transfers and checks `max_write` handling.
+  `io::RemoteBus` and runs the same MCP3425 driver and checks as the
+  direct-bus HIL case, so the direct and remote results can be compared.
+- The H755 serves its SSD1306 to the H563. Its 129-byte page writes exercise
+  larger transfers and check `max_write` handling.
 
-The HIL harness needs a two-board configuration. Today `tests/hil/h563.toml`
-and `h755.toml` each describe a single board. Board addresses come from DHCP,
-so the harness must read them from each board's `net status` and never
-hard-code them.
+The HIL harness's two-board configuration is `tests/hil/pair.toml` (see
+`tests/hil/pair.toml.example`), which names one single-board configuration
+per board. Board addresses come from DHCP, so the harness reads them from
+each board's `net status` and never hard-codes them.
 
-Host tests use the same protocol through a loopback, with a host process as
-the remote end.
+Host tests (`tests/io_remote/`) run the server and client over an in-process
+UDP loopback, and check frames against the Python reference codec.
 
 ## Runtime: lifecycle, readiness and recovery
 
 ### Readiness
 
-Every node exposes `io::Readiness`:
+`io::Runtime` (`lib/io/runtime.hpp`) derives each member's health; drivers
+do not expose a readiness value of their own:
 
 ```cpp
-enum class Health : std::uint8_t { absent, down, initializing, ready, degraded, faulted };
-struct Readiness { Health health; std::uint32_t generation; };
+enum class Health : std::uint8_t { absent, down, ready, faulted };
 ```
 
-- `generation` increments every time the node becomes `ready`.
-- A consumer records the generations of its required providers when it
-  initializes. If any of them changes, or a provider leaves `ready`, the
-  consumer drops to `down` and re-initializes once the providers are back.
-  This one rule replaces `spi2c_reinit.c`'s hard-coded step list, the
-  E2B "untried" hack and the app-level `nca9555_gpio_init()` retry.
-- `absent` covers runtime-variant presence. A node whose predicate is false
-  becomes `absent`, its handles return `unavailable`, and its dependants are
-  `absent` too.
+- A member is `ready` when it initialized and its `faulted()` (if it has
+  one) is false, and `faulted` when `faulted()` is true or its validate or
+  init failed. A member left uninitialized because a provider it depends on
+  failed is `down`. `absent` is reserved for runtime-variant presence and is
+  not produced yet.
+- The runtime keeps a **generation** per member, incremented every time the
+  member becomes `ready` (1 after init).
+- From the second generation on, which means a recovery, every direct
+  consumer of that member (from the generated `kEdges`) gets
+  `invalidate()`, and re-establishes its device state on its next ticks.
+  The NCA9555 rewrites its commanded state; the MCP4728 re-applies its
+  commanded codes. This one rule replaces hard-coded recovery step lists,
+  special "untried" states for remote buses and application-level retries
+  of chip init.
+
+The design's richer per-node `Readiness {health, generation}`, with
+`initializing` and `degraded` states and consumers that drop to `down`
+while a provider is away, was not built; see
+[node readiness](#node-readiness-states).
 
 ### io::Runtime module
 
@@ -999,57 +1072,62 @@ The generated composition includes one `io::Runtime` scheduler module, a
 normal DaveOS module with an instance name (default `io`). It is responsible
 for:
 
-- `init()`: latching runtime variants, then initializing nodes in
-  provider-first order (check 5). This is all passive configuration; no hardware transfer
-  happens during module init, consistent with the existing I2C module.
-- A periodic task that ticks each node's state machine in graph order. The
-  tick rate is generated from the fastest requirement, and nodes that need a
-  faster response can schedule their own task.
-- Propagating readiness and generations.
+- `init()`, at stage 1: `validate()` on every member, then `init(scheduler)`
+  or `init()` in provider-first order (check 5), with failure isolation (see
+  [byte streams](#composition-and-lifecycle)). This is all passive
+  configuration; no hardware transfer happens during module init, as in the
+  I2C module it replaced.
+- A fixed 1 ms periodic task that ticks each member that has `tick(now)`,
+  in init order, then the signals. Nodes that need a faster response can
+  schedule their own task or timer. The design's tick rate generated from
+  the fastest requirement was not built; see
+  [runtime tick rate](#runtime-tick-rate).
+- Readiness generations and automatic recovery (below).
 - Commands, one set for every board:
-  - `io tree`: graph, health and generation;
-  - `io stats [node]`;
-  - `io read <signal>`, `io write <signal> <value>`;
-  - `io scan <i2c-port>`: works on any provider, including bridged and remote
-    buses, and generalizes `hal::I2cModule`;
-  - `io reset <node>`.
+  - `io tree`: graph order, lock IDs, health and generation;
+  - `io stats`: transfer counters, remote round trips, and achieved signal
+    sample rates;
+  - `io signals`, `io read <signal>`, `io write <signal> <value>`,
+    `io mode <signal> [in | out <value>]`;
+  - `io scan [bus]`: works on any I2C provider, including bit-banged and
+    remote buses, and replaced `hal::I2cModule`;
+  - `io reset [bus]`.
 
-The scheduler sees no dynamic registration: node types and counts are fixed,
-and the module's tick list is a generated `constexpr` table.
+The scheduler sees no dynamic registration: node types and counts are fixed
+by the runtime's template parameter pack, and the node table is generated
+`constexpr` data.
 
 ### Recovery
 
 Recovery policy lives with the node that owns the resource.
 
-- An MCU I2C controller uses its existing bus-clear `reset()`.
-- A bridge's `reset()` pulses its reset line (if the description supplied
-  one), reconfigures the chip, and bumps its generation.
-- A remote bridge re-handshakes `describe`.
+- An MCU or bit-banged I2C controller uses its existing bus-clear `reset()`.
+- The remote bus recovers its own link (rediscovery and `describe`), so its
+  nodes set `auto_reset: off`.
+- Drivers such as the NCA9555 and MCP4728 retry after 100 ms on their own
+  and report `faulted()` meanwhile.
 
-`io::Runtime` triggers recovery on repeated failures, using a per-node policy
-from the description (`recovery: {after_failures: 3, backoff: 100 ms..5 s}`),
-or on command. Consistent with the HAL, nothing ever silently replays an
+As built, `io::Runtime` resets a faulted I2C provider automatically, through
+the same leased path as `io reset`: the first attempt is immediate, then the
+backoff doubles from 100 ms to 5 s, starting afresh after each recovery. A
+node sets its own policy with `auto_reset: {backoff: <time>, max: <time>}`
+(carried in `NodeInfo::backoff_ms` and `max_backoff_ms`), or turns it off
+with `auto_reset: off`. A bus held low at startup is the first case of this
+policy. Consistent with the HAL, nothing ever silently replays an
 interrupted transaction.
 
-These rules keep recovery consistent across providers:
+These rules hold as built:
 
-- **Failure attribution.** A completion status is charged to the node whose
-  layer produced it. `nack` and `response_mismatch` are *device* failures:
-  they count against the consumer, not the bus. `timeout`, `hardware_error`,
-  `faulted`, `unavailable` and `uncertain` are charged to the top provider.
-  A bridge that can tell an upstream failure from a device failure (as the
-  SC18IS604 does) reports it as `unavailable` from its own side, so the
-  failure is charged to the right layer. `after_failures` counts
-  consecutive failures per node, and any success resets the count.
-- **One recovery at a time per chain.** Recovering a node first drives its
-  consumers to `down`, waiting for each to finish or abandon its in-flight
-  transaction through normal completion. Only then does it call `reset()`.
-  If a node and one of its upstream providers both qualify for recovery,
-  the upstream one wins, and the node is reconsidered after the provider's
-  generation changes.
 - **Ownership.** `reset()` is only called by `io::Runtime`, or by the
   `io reset` command routed through it. Drivers never reset their
   providers.
+- **No interleaving.** A reset leases the bus first, so it never lands in
+  the middle of a client's transaction sequence.
+
+The design's failure-counting policy (`recovery: {after_failures: 3,
+backoff: 100 ms..5 s}`), failure attribution between device and transport,
+and one recovery at a time per bridge chain were not built; see
+[recovery policy](#failure-counting-recovery-policy).
 
 ## Runtime: the signal layer
 
@@ -1114,6 +1192,11 @@ groups:
     initial: ch0_volts
 ```
 
+Not built yet in this example: the `uint`/`int` raw form is built, but
+configurable channels (`function:`) and `groups:` are design intent; see
+[signal layer additions](#signal-layer-additions). The built set of keys is
+in the [specification](../spec/io.md#signals).
+
 ### Direction and mode
 
 All signals share **one namespace**: one declaration map, one ID space in
@@ -1135,7 +1218,7 @@ resets) are not signals and are unaffected by any of this.
 **Mode rules for `inout` signals:**
 
 - **Declared modes only.** `modes:` lists the allowed modes and `initial:`
-  selects the mode at init. The checker verifies that the provider supports
+  selects the mode at init; as built it must be `in`. The checker verifies that the provider supports
   switching direction at runtime (`directions: [in, out]` with
   `switchable: true` in its binding).
 - **One native kind across modes.** A mode change never changes the
@@ -1154,8 +1237,9 @@ resets) are not signals and are unaffected by any of this.
     reports it. `mode(ref)` returns `{commanded, confirmed}`.
 - **Glitch-free ordering.** On a switch to `out`, the provider writes the
   output value before enabling the driver. On a switch to `in`, it disables
-  the driver first. A provider that cannot guarantee this ordering must
-  declare `glitch_free: false`, and the checker reports it.
+  the driver first. Every built provider (MCU lines, the NCA9555, the remote
+  bus's lines) guarantees this; the `glitch_free: false` capability for one
+  that cannot is not built.
 - **Readings restart on a mode change.** A confirmed mode change clears
   `last`, because a sampled input and a commanded output are different
   facts. Age then starts again from the first reading in the new mode, so no
@@ -1165,7 +1249,7 @@ resets) are not signals and are unaffected by any of this.
 - **Telemetry and tools** see `direction` per signal, plus the confirmed
   mode of each `inout` signal as part of its sample.
 
-**Exclusive groups (software-configurable channels).** Some chips let one
+**Exclusive groups (software-configurable channels; not built).** Some chips let one
 channel act as an ADC input, a DAC output or a GPIO. Each function is a
 separate signal with its own fixed direction, kind and unit, bound to the
 same channel with a `function:`. The signals are placed in a `groups:` entry
@@ -1196,8 +1280,8 @@ signal:
   `read()` keeps returning the confirmed commanded value.
 - For `quantity` outputs, readback converts the provider's raw value back
   through the inverse pipeline. Every stage must declare an inverse in
-  `lib/io/conversions.yaml`; otherwise only `read_back_raw()` is available,
-  and the checker reports that.
+  `lib/io/conversions.yaml`, or the check fails. (The design's fallback, a
+  `read_back_raw()` view for pipelines without inverses, is not built.)
 - Comparing commanded with observed values (for example a shorted output or
   a stuck valve) is application policy. The layer only reports both.
 
@@ -1212,7 +1296,7 @@ delivered as that kind, without passing through a float.
 | `bool` | `bool` | A GPIO line with declared polarity (`active: low/high`); logical asserted/deasserted |
 | `uint` | `std::uint32_t` | A raw ADC code, a counter, a register field |
 | `int` | `std::int32_t` | A signed raw code (for example MCP3425 output) |
-| `enum` | A generated `enum class` | Multi-state inputs (selector switches, multi-pin states); values listed in the description |
+| `enum` (not built) | A generated `enum class` | Multi-state inputs (selector switches, multi-pin states); values listed in the description |
 | `quantity` | `units::Quantity<Dim, float>` | Converted analog values, sensor readings in engineering units |
 
 The kind is inferred where it is unambiguous:
@@ -1238,51 +1322,55 @@ this:
 
 So a `bool` signal has no float view. A raw `uint` ADC signal has a `raw`
 view, plus a `float` view only if the description gives it an explicit
-`scale:`.
+`scale:` (the `scale:` view is not built yet).
 
 ### C++ API
 
-The generator emits a `constexpr` descriptor table and typed handles. The
-handle's template argument is the native type, so typed reads are exact:
+The generator emits a `constexpr` descriptor table (`kSignals`) and typed
+handles in `gen::signals`. A handle holds the signal's index in that table;
+its first template argument is the native type, so typed reads are exact, and
+its second is the set of views (`io::views::...` flags) it offers. Reads and
+writes go through the generated `io::Signals` member, `io.signals`:
 
 ```cpp
-namespace app::io_signals {
-  inline constexpr io::InputRef<units::Celsius> board_temp_C{/*id*/ 1};
-  inline constexpr io::OutputRef<bool> heater_on{/*id*/ 2};
-  inline constexpr io::InoutRef<gpio::Level> sense_bus{/*id*/ 5};
-  inline constexpr io::InputRef<gpio::Level> door_switch{/*id*/ 3};
-  inline constexpr io::InputRef<std::uint32_t> adc_raw_ch2{/*id*/ 4};
+namespace app::gen::signals {
+  using namespace daveos::io;
+  inline constexpr InputRef<units::Kelvin, views::floating> board_temp_C{0};
+  inline constexpr OutputRef<bool, views::level> heater_on{1};
+  inline constexpr InputRef<gpio::Level, 0u> door_switch{2};
+  inline constexpr InputRef<std::uint32_t, views::raw | views::volts> adc_raw_ch2{3};
+  inline constexpr InoutRef<gpio::Level, 0u> sense_bus{5};
 }
 
 // Application module: native, exact types.
-auto t = io.read(io_signals::board_temp_C);   // io::Sample<units::Celsius>
-if (t.last && t.last->age < 2s) { use(t.last->value); }  // caller's freshness policy
+auto t = io.signals.read(signals::board_temp_C);   // io::Sample<units::Kelvin>
+if (t.last && t.last->age < 2'000'000) { use(t.last->value); }  // caller's freshness policy (us)
 
-auto code = io.read(io_signals::adc_raw_ch2); // io::Sample<std::uint32_t>
+auto code = io.signals.read(signals::adc_raw_ch2); // io::Sample<std::uint32_t>
 
-io.write(io_signals::heater_on, true);        // returns Status; deferred commit
-// io.write(io_signals::door_switch, ...);    // compile error: input signal
+io.signals.write(signals::heater_on, true);        // returns io::Status; deferred commit
+// io.signals.write(signals::door_switch, ...);    // compile error: input signal
 
-io.set_mode(io_signals::sense_bus, io::Mode::out, gpio::Level::low);  // value required
-auto m = io.mode(io_signals::sense_bus);      // {commanded, confirmed}
+io.signals.set_mode(signals::sense_bus, io::Mode::out, gpio::Level::low);  // value required
+auto m = io.signals.mode(signals::sense_bus);      // {commanded, confirmed}
 
-// Views: only compile when the descriptor declares that view.
-auto v = io.read_volts(io_signals::adc_raw_ch2);   // Sample<units::Volt>
-// io.read_float(io_signals::door_switch);         // compile error: no float view
+// Views: only compile when the handle carries that view.
+auto v = io.signals.read_volts(signals::adc_raw_ch2);   // Sample<units::Volts>
+// io.signals.read_level(signals::door_switch);         // compile error: no level view
 ```
 
 ```cpp
 template <typename T>
 struct Reading {
   T value;
-  core::Duration age;        // now - time of acquisition, at the moment of read()
+  core::Time age;            // microseconds since acquisition, at the moment of read()
 };
 
 template <typename T>
 struct Sample {
   // Outcome of the most recent acquisition attempt:
-  //   ok, device_error, out_of_range, absent, not_attempted, inactive
-  SampleStatus status;
+  //   ok, not_attempted, device_error, out_of_range, absent, inactive
+  SampleStatus status = SampleStatus::not_attempted;
   // Most recent *successful* reading. Empty until the first success.
   std::optional<Reading<T>> last;
 };
@@ -1297,16 +1385,16 @@ signal. The rules are:
 - **Never read means no age.** A signal that has never been acquired
   successfully has `last == std::nullopt`. No value or age exists to misuse,
   so a never-read signal can no longer masquerade as a reading taken at boot.
-  Code must test `last` before using `last->value` or `last->age`.
-  `io.age(id) -> std::optional<core::Duration>` is a convenience with the
-  same meaning.
+  Code must test `last` before using `last->value` or `last->age`. (A
+  convenience `io.age(id)` with the same meaning was designed but not
+  built.)
 - **Last attempt and last good are separate.** `status` reports the most
   recent attempt, while `last` keeps the last good reading. A failing sensor
   therefore shows `status == device_error` with `last` still holding the
   previous value and a growing age. Callers can tell "failing now" from
   "never worked".
   - `not_attempted` means no acquisition has been tried yet, for example
-    before the sampling plan's first slot.
+    before the signal's first sample period.
   - `absent` means the source is not present in this variant (check 9) or
     is currently unavailable.
 - **Out-of-range readings are not good readings.** A converted value outside
@@ -1331,15 +1419,17 @@ It uses a tagged union over the native kinds:
 
 ```cpp
 using Value = std::variant<gpio::Level, bool, std::uint32_t, std::int32_t,
-                           EnumValue,          // {enum descriptor id, underlying u16}
-                           QuantityValue>;     // {unit id, float}
+                           QuantityValue>;     // {float si}; the descriptor has the unit
 
-Sample<Value> io.read_any(SignalId id);   // same status/last semantics
-Status io.write_any(SignalId id, const Value& value);
+// `index` is the signal's position in kSignals; find(path) looks it up.
+io::Sample<Value> io.signals.read_any(std::size_t index);   // same status/last semantics
+Status io.signals.write_any(std::size_t index, const Value& value);
 // Rejects a kind mismatch (invalid_argument), an `in` signal
-// (invalid_argument), and an inout signal not in `out` mode or an inactive
-// group member (wrong_mode).
+// (invalid_argument), and an inout signal not in `out` mode (wrong_mode).
 ```
+
+The design also had an `EnumValue` alternative for the `enum` kind, and
+`wrong_mode` for an inactive group member; neither is built.
 
 `wrong_mode` and `inactive` are signal-layer statuses in `io::Status` and
 `io::SampleStatus`. They are not added to the transport-level `hal::Status`.
@@ -1363,14 +1453,18 @@ and console or telemetry formatting follows from the variant.
 
 The signal layer, not each chip driver, owns *when* channels are sampled.
 
-- Each `sample.period` becomes an entry in a generated **sampling plan**,
-  grouped by serialization domain. Within a domain, the plan orders requests
-  to balance load.
-- Channels whose provider samples autonomously (MCU ADC with DMA, SMC
-  offload) skip the plan. The provider pushes samples into the signal's cache.
-- The plan's budget numbers are the ones the checker verified (rule 11).
-  `io stats` reports achieved rate against declared rate per domain, so a slow
-  bridge shows up as a measured shortfall rather than silently stale data.
+- As built, `io::Signals::tick(now)` runs on the runtime's 1 ms tick and
+  acquires each signal whose `sample.period` is due: an MCU line by one
+  register read, an expander pin from its provider's sample cache, an
+  analog channel by `request()` and a later `result()`. A busy converter
+  (or a bus leased by `io scan`) is retried on the next tick.
+- The load is bounded by check 11, per bus. `io stats` reports each input's
+  achieved rate against its declared rate, so a slow bridge shows up as a
+  measured shortfall rather than silently stale data.
+- Not built: a generated **sampling plan** grouped by serialization domain
+  that orders requests to balance load, and autonomous providers (MCU ADC
+  with DMA, SMC offload) that push samples into the signal's cache; see
+  [sampling plan](#sampling-plan).
 
 ### Conversions and filters
 
@@ -1378,12 +1472,14 @@ The signal layer, not each chip driver, owns *when* channels are sampled.
   function objects. Their signatures (input unit, output unit, typed
   arguments) are declared in `lib/io/conversions.yaml`, and a host test checks
   each declaration against the C++ implementation.
-- Each signal's pipeline is generated as a type: a
-  `std::tuple<Divider, NtcBeta>` with constexpr arguments. Conversion is
-  therefore statically dispatched and inlinable, with no `switch` on a
-  conversion enum.
-- Calibration overrides (per-unit gain and offset from OTP or a file) are a
-  pipeline stage that reads a store, and are declared in the description.
+- Each signal's pipeline is generated as one template instance,
+  `io::convert::Run<Divider{...}, NtcBeta{...}>` (`lib/io/convert.hpp`),
+  with the constexpr stage arguments as template arguments; the signal's
+  descriptor points at it. Within a pipeline the stages are statically
+  dispatched and inlinable, with no `switch` on a conversion enum.
+- Not built yet: calibration overrides (per-unit gain and offset from OTP or
+  a file), designed as a pipeline stage that reads a store and is declared
+  in the description.
 
 ### Output safety is application policy
 
@@ -1394,9 +1490,12 @@ belongs to application state machines. They can observe the conditions they
 need:
 
 - `Sample::status` / `Status::unavailable` on reads and writes;
-- the provider's `Readiness` (health and generation) through the output's
-  descriptor;
-- `io::Runtime` readiness-change events posted to the scheduler.
+- the provider's health and generation, from `io::Runtime`'s
+  `health(member)` and `generation(member)`.
+
+Designed but not built: a link from each output's descriptor to its
+provider's readiness, and readiness-change events posted to the scheduler;
+see [node readiness](#node-readiness-states).
 
 The device layer does one thing on its own: after a provider recovers, it
 re-applies the **last commanded** state of its deferred pins and analog
@@ -1406,7 +1505,7 @@ never written since boot stays at the hardware reset state.
 
 ### Synthetic signals
 
-Firmware-produced values (a synthetic store) are signals with
+Not built yet (design intent). Firmware-produced values (a synthetic store) are signals with
 `from: synthetic`. Application code writes them through an
 `io::SyntheticRef<T>`. Everything else treats them like hardware inputs:
 telemetry, age reporting and alerts.
@@ -1431,8 +1530,9 @@ in their interrupts or network callbacks; nothing here waits.
 | `write(pieces) -> bool` | Copies every piece before returning, or none: a log line or reply is never split. False when it does not fit (counted as a dropped frame). |
 | `writable() -> size_t` | Bytes that a write would accept now. |
 | `session() -> uint32` | 0 while nothing is connected; a new value on every connection, link reset or line reconfiguration. Buffers are flushed at a change, so a consumer that sees a new session starts afresh (a console resets its line editor). A UART is session 1 from init. |
-| `configure(LineSettings)` | Baud, data bits, parity, stop bits; only where the provider declares `configurable`. |
+| `configure(LineSettings)` | Baud, data bits, parity, stop bits; only where the provider declares `configurable`. Not built yet. |
 | `counters()` | Bytes in and out, dropped input bytes, dropped output frames, line errors (framing, overrun, parity). |
+| `echo() -> bool` | Whether the far end is a terminal that expects device echo (added while building). |
 
 Input overflow drops bytes and counts them; it never blocks the sender.
 There is no flow control at first; RTS/CTS and RS-485 direction control are
@@ -1442,16 +1542,17 @@ capabilities a later UART provider can add.
 
 `stream` is **exclusive**: one consumer per port. Its capabilities are
 `rx_buffer` and `tx_buffer` (information), `max_write` (largest atomic
-write), `sessions` (`fixed` for a UART, `connections` for USB and TCP), and
-for UARTs `baud` and `configurable`. Consumers require buffer sizes, a
-`max_write` and, for devices, a baud.
+write), `sessions` (`fixed` for a UART, `connections` for USB and TCP),
+`echo` (the far end is a terminal expecting device echo), and for UARTs
+`baud`; a `configurable` capability would come with `configure()`.
+Consumers require buffer sizes, a `max_write` and, for devices, a baud.
 
 | Provider | Binding | Notes |
 | --- | --- | --- |
 | STM32 U(S)ART | `st/stm32-usart` gains a driver | RX interrupt per byte into a ring; TX DMA from the existing double buffer. USART3 through the board's hooks; other instances need board traits, as for I2C. |
 | STM32 USB CDC | `st/stm32-usb` gains a driver | Wraps the existing CDC transport; a session starts when the host opens the port. |
 | TCP listener | `daveos/lwip-tcp`, one node per listening port, on the `ip` port of the lwIP node | Wraps `net::TcpServer` (one client; a second is reset). A session per connection. |
-| Host | `daveos/host-stdio`; tests: `test/loopback-stream` | The host console and in-process stream pairs. |
+| Host | None: `host::StdioStream` (`platform/host/stdio_stream.hpp`); tests: `tests/io_streams/fake_stream.hpp` | The host console over stdin/stdout, and in-process test ports. Hand-composed, not described. |
 
 ### Hardware validation without wiring
 
@@ -1470,11 +1571,12 @@ stays the console, so the existing HIL harness keeps working.
   typed over TCP are both accepted, and either session can come and go. It
   is today's `console::Module` behavior over any ports, so the three
   transport-specific consoles collapse into one.
-- **Serial devices**: drivers that consume a port and require a baud, for
-  example a line-oriented device (NMEA GPS) or Modbus RTU later.
+- **Serial devices** (not built yet): drivers that consume a port and
+  require a baud, for example a line-oriented device (NMEA GPS) or Modbus
+  RTU.
 - **Bridges**: `daveos/stream-bridge` copies bytes both ways between two
-  ports (a TCP listener to a UART is ser2net); the remote bus can serve a
-  stream port the same way it serves I2C (serial over the LAN).
+  ports (a TCP listener to a UART is ser2net). Not built yet: the remote bus
+  serving a stream port the same way it serves I2C (serial over the LAN).
 
 ### Composition and lifecycle
 
@@ -1485,14 +1587,14 @@ description still has a `daveos/console` node: it has no driver, so it gets
 no member, but the checker sees it consume its ports (a stream port has one
 consumer) and the graph shows it. For it, `io.hpp` adds a data member,
 `std::array<io::stream::Port, N> console_ports{usart3.stream(), tcp1000.stream()}`,
-listing the present ports, and the composition builds `Console console{platform,
+listing the present ports, and the composition builds `Console terminal{platform,
 io.console_ports}`. Which ports a build has is decided in one place, the
 description (`when:` on the `uart`, `usb` and `tcp` features); the meson
 components shrink to that one console member.
 
 Consoles carry the logs that report IO faults, which collided with the
 runtime's original all-or-nothing initialization: a failing sensor bus must not take
-the console down with it. The proposal is **failure isolation**: a node
+the console down with it. The runtime uses **failure isolation**: a node
 whose init fails is reported and left down, together with the nodes that
 depend on it (transitively, from `kEdges`); every other node initializes,
 and the runtime's own init succeeds. `io tree` shows the failed node and
@@ -1507,27 +1609,28 @@ The generator (`tools/daveos_io/gen_cpp.py`) reads the **checked IR** only, neve
 YAML. It stays inside F5's boundary. It emits exactly what the existing
 `examples/stm32_console/meson.build` composition already emits: includes,
 member declarations with brace initializers (for example
-`I2cBus i2c1{platform};` and `Display display{i2c1, I2cBus::device<1>(i2c1)};`),
-module-list entries, and `constexpr` data. It emits **no constructors, member
+`I2cBus i2c1{platform};` and `Display display{i2c1, I2cBus::device<1>(i2c1)};`)
+and `constexpr` data; the application's feature table adds the one
+module-list entry, `io.runtime`. It emits **no constructors, member
 functions or other function bodies**. A brace initializer that passes
 references and generated constants is selection and wiring, not behavior;
 all logic stays in the hand-written driver and runtime types.
 
 | Output | Contents |
 | --- | --- |
-| `io_config.hpp` | `constexpr` config structs for every node, signal descriptors, the sampling plan, the init-order table, the ID enum and `InputRef`/`OutputRef` constants. |
-| `io_composition.hpp` | The aggregate `gen::Io`: one member per present node in provider-first order, each with a brace initializer, plus the `io::Runtime` member. No constructor. The application holds it as one F5 member (`gen::Io io{platform};`). |
+| `io.hpp` | One header: consumer device indexes, the node table (`kNodes`, init order with lock IDs) and edges (`kEdges`), signal descriptors (`kSignals`) and typed `gen::signals` handles, and the aggregate `gen::Io`: one member per present node that has a driver, in provider-first order, each with a brace initializer, plus the signal state and the `io::Runtime` member. No constructor. The application holds it as one F5 member (`gen::Io io{platform};`). |
 | `io.json` | The [elaborated model](#the-elaborated-model-and-tooling). |
-| `io_report.txt` | Human-readable summary: tree, effective presence, resource map, per-domain budget. |
-| `io.d` | Depfile listing every input YAML, binding and include, for Meson. |
+| `io_report.txt` | Human-readable summary: init order, connections, pin and instance claims, signals, per-bus sampling budget, absent nodes and signals. |
+| `io.dot`, `io.mmd` | The graph for Graphviz and Mermaid. |
+| `io.d` | Depfile for Meson: every input, every scanned header and the checker's own source. |
 
 **Provenance header.** Every generated output records the inputs it was
 generated from:
 - C++ headers and text reports start with a comment block naming the
   generator and listing the repository-relative path of every input. That
   covers each description, include, component and binding, plus
-  `lib/io/units.yaml`, `interfaces.yaml`, `conversions.yaml` and `io.lock`.
-  This is the same list the depfile gives Meson.
+  `lib/io/units.yaml`, `interfaces.yaml`, `conversions.yaml` (when there
+  are signals) and `io.lock`. The depfile lists a superset.
 - `io.json` cannot hold comments, so it carries the same list in
   `_meta.inputs`.
 - Paths are sorted, and the header has no timestamps or absolute paths, so
@@ -1556,6 +1659,11 @@ namespace gen {
 }  // namespace gen
 ```
 
+The generated header as built is shown in the
+[specification](../spec/io.md#generated-code-and-runtime): the runtime takes
+the node table and edges as arguments, and MCU controllers are generic
+templates over board traits.
+
 The application's F5 feature table gets one `io` entry with member
 `gen::Io io{platform};` and module `io.runtime`. `gen::Io` is generated at
 *build* time by a `custom_target`, so a change to a description rebuilds it
@@ -1564,36 +1672,46 @@ without reconfiguring. That is also why it is one aggregate the existing
 `composition.hpp.in`, which is produced at configure time.
 
 IRQ routing for MCU providers stays in per-feature C++ sources selected by
-Meson, as F5 requires. Board wrapper types (`board::I2c1`) stay hand-written,
-because they carry board-validated timing values (TIMINGR) that the
-description only references. The topology tables `io::Runtime` uses (init
-order, edges, policies) are `constexpr` data in `io_config.hpp`; the
-traversal logic lives in hand-written `lib/io` code.
+Meson, as F5 requires. Board traits (`board::io::I2C1Traits` in
+`platform/stm32/nucleo/i2c1.hpp`) stay hand-written, because they carry
+board-validated timing values (TIMINGR) that the description only
+references; the board description lists their header under `headers:`. The
+topology tables `io::Runtime` uses (init order, edges, recovery policies) are
+`constexpr` data in `io.hpp`; the traversal logic lives in hand-written
+`lib/io` code.
 
 ### Meson integration
 
+As built, the STM32 console (`examples/stm32_console/meson.build`) runs the
+checker and generator as one `custom_target` with a depfile:
+
 ```meson
-io = daveos_io.generate(
-  'app.io.yaml',
-  board: get_option('board'),
-  features: get_option('features'),
-)
-executable('app', sources, io.sources, dependencies: [io.dependency, ...])
+io_outputs = custom_target('io-check',
+  input: [io_description, 'io.lock'],
+  output: ['io_report.txt', 'io.dot', 'io.mmd', 'io.hpp', 'io.json'],
+  depfile: 'io.d',
+  command: [python, files('../../tools/io_check.py'), 'check', '@INPUT0@',
+    '--bindings', io_binding_dirs,
+    '--set', 'board=' + board, '--set', 'features=' + ','.join(features),
+    '--lock', '@INPUT1@', ..., '--cpp', '@OUTPUT3@', '--namespace', 'app',
+    '--depfile', '@DEPFILE@'])
+firmware = executable('stm32-console', ['appmain.cpp', io_outputs[3]] + ..., ...)
 ```
 
-- `daveos_io` is a small Meson module-like helper in `meson/io.meson`. It runs
-  the checker and generator as one `custom_target` with a depfile.
-- The resolved feature list already written beside the firmware (F5) is
-  extended with the IO model's hash, so a HIL result records exactly which
-  topology was built.
-- Bindings name their Meson dependencies, so the generator can report "node
-  `bridge0` requires dependency `daveos-drivers`". It does not add
-  dependencies itself, because selection stays in Meson.
+- The binding directories come from `lib/io/bindings.txt` plus the MCU's
+  own `platform/` directory.
+- Not built yet: a reusable Meson helper for other applications, and
+  recording the IO model's hash in the resolved feature list written beside
+  the firmware (F5), so that a HIL result records which topology was built.
+- Bindings name their Meson dependencies, so the generator could report
+  "node `bridge0` requires dependency `daveos-drivers`" (not built). It does
+  not add dependencies itself, because selection stays in Meson.
 
 ## The elaborated model and tooling
 
 `io.json` is the contract for every tool. It has its own JSON Schema
-(`lib/io/schema/model.schema.json`) and a `schema_version`, and contains:
+(`lib/io/schema/model.schema.json`) and a format tag (`_meta.format:
+daveos-io-model/1`). The target contents are:
 
 - nodes: path, compatible, resolved properties with units, consumed and
   provided port edges, effective presence predicate, init index,
@@ -1607,9 +1725,15 @@ executable('app', sources, io.sources, dependencies: [io.dependency, ...])
   report;
 - metadata: git hash, board, features, `io.lock` hash.
 
-A small Python package `daveos_io.model` loads it into typed dataclasses.
+As built, it holds the inputs (`_meta.inputs`), the build (board and
+features), nodes (path, ID, compatible, init index, presence, properties,
+connections), signals (including pipeline, filter, range and views) and the
+per-bus sampling budget. Per-value source locations, the resource map and
+the git and lock hashes are not in it yet.
+
+`tools/daveos_io/elaborated.py` loads it into typed dataclasses.
 Downstream generators (protobuf, telemetry, alerts, schematic comparison,
-signal graph) consume that package and nothing else. Because each binding
+signal graph) consume that module and nothing else. Because each binding
 states which property is the "device" and which is the "channel", schematic
 location keys can be derived generically.
 
@@ -1621,27 +1745,34 @@ location keys can be derived generically.
   `fake/gpio`. Chip drivers and bridges above them are the *real* drivers.
   This means bridge state machines are tested on the host against scripted
   upstream behavior, including injected NACK, timeout, and node-lost-config
-  cases.
-- **Signal injection for SIL** works at the signal layer by ID: inject raw,
-  volts or converted values, with explicit source precedence. One documented
-  rule replaces two competing SIL semantics.
-- **Remote-bus loopback**: the host build can run `RemoteBusServer` against
-  fake providers, and a second process uses `RemoteI2c`. This gives end-to-end
-  tests of the remote protocol without hardware.
+  cases. Not built: host tests use their own descriptions
+  (`tests/io/app.io.yaml`, `tests/io_remote/*.io.yaml`) with `test/...`
+  bindings for fake providers; see
+  [host builds](#host-platform-overlay-and-sil-injection).
+- **Signal injection for SIL** (not built yet) would work at the signal
+  layer by ID: inject raw, volts or converted values, with explicit source
+  precedence. One documented rule would replace two competing SIL
+  semantics. See [host builds](#host-platform-overlay-and-sil-injection).
+- **Remote-bus loopback**: the host tests run `io::RemoteBusServer` against a
+  simulated I2C bus and an `io::RemoteBus` client over an in-process UDP
+  loopback (`tests/io_remote/`). This gives end-to-end tests of the remote
+  protocol without hardware.
 
 ## Worked example
 
-This is the NUCLEO-H563 console with today's MCP3425 and SSD1306 on I2C1, plus
-a SAM2-style sensor board behind an SC18IS604 on SPI1:
+This sketch extends the NUCLEO-H563 console's MCP3425 and SSD1306 on I2C1
+with a sensor board behind an SC18IS604 on SPI1 (a design
+validation case; no SC18IS604 binding exists). The real description is
+`examples/stm32_console/app.io.yaml`.
 
 ```yaml
-# examples/stm32_console/app.io.yaml
+# app.io.yaml (sketch)
 schema: daveos-io/1
-include: [platform/stm32/nucleo/h563/board.io.yaml]   # defines i2c1, spi1, mcu gpio
+include: [../../platform/stm32/nucleo/h563/board.io.yaml]   # defines i2c1, spi1, mcu
 
 devices:
   adc0: {compatible: microchip/mcp3425, bus: i2c1 @ 0x68}
-  oled: {compatible: solomon/ssd1306,   bus: i2c1 @ 0x3c, when: features has display}
+  oled: {compatible: solomon/ssd1306,   bus: i2c1 @ 0x3c, when: features has ssd1306}
 
   bridge0:
     compatible: nxp/sc18is604
@@ -1651,8 +1782,8 @@ devices:
     i2c_rate: 100 kHz
 
 instances:
-  sam:
-    component: components/sam2.io.yaml
+  sensors:
+    component: components/sensor_board.io.yaml
     bus: bridge0.i2c
     irq: bridge0.gpio.0
 
@@ -1663,24 +1794,26 @@ signals:
     sample: {period: 100 ms}
 ```
 
-What the checker reports (`io_report.txt`, abbreviated). The init order is
+What the checker would report (`io_report.txt`, abbreviated and
+illustrative; the real report's layout is in the
+[specification](../spec/io.md#checker-and-outputs)). The init order is
 provider-first: `adc0` and `oled` depend only on `i2c1`, so they keep their
-declaration position ahead of `bridge0`. Every `sam.*` node follows
+declaration position ahead of `bridge0`. Every `sensors.*` node follows
 `bridge0`, which it consumes.
 
 ```
-init order: mcu, i2c1, spi1, adc0, oled, bridge0, sam.exp, sam.adc_a, sam.rh, sam.baro
-domains:
+init order: mcu, i2c1, spi1, adc0, oled, bridge0, sensors.exp, sensors.adc_a, sensors.rh, sensors.baro
+sampling budget (per bus):
   i2c1           2 devices   load 1.2%   (probe_V 10 Hz)
-  bridge0.i2c    4 devices   load 31.0%  (sam.* 52 transactions/s @ ~6 ms)   ok (<50%)
+  bridge0.i2c    4 devices   load 31.0%  (sensors.* 52 transactions/s @ ~6 ms)   ok (<50%)
 resources: PB8 PB9 -> i2c1; PA5 PB5 PG9 -> spi1; PD14 -> bridge0.cs; PF3 PF4 -> bridge0
-presence: oled when features has display
+presence: oled when features has ssd1306
 ```
 
-Moving the SAM board to MCU I2C2 is a one-line change, `bus: i2c2`. Moving it
+Moving the sensor board to MCU I2C2 is a one-line change, `bus: i2c2`. Moving it
 behind a second DaveOS board is `bus: remote0.i2c` plus a `remote0` node. The
 component file, the drivers and the signal names stay the same, and the
-checker recomputes budgets for the new domain.
+checker recomputes the budget for the new bus.
 
 ## Alternatives considered
 
@@ -1744,7 +1877,7 @@ hardware validation stated explicitly per [AGENTS.md](../../AGENTS.md).
      hard-coded `I2cBus` address table (`{0x68, 0x3c}`).
    - Golden-error tests.
 2. **Composition codegen for existing drivers.**
-   - Generate `IoComposition` for the existing I2C wiring.
+   - Generate `gen::Io` for the existing I2C wiring.
    - Replace the hand-written device tables in `examples/stm32_console`.
    - `io::Runtime` with readiness, `io tree` and `io scan`, absorbing
      `hal::I2cModule`.
@@ -1752,23 +1885,223 @@ hardware validation stated explicitly per [AGENTS.md](../../AGENTS.md).
      unchanged.
 3. **GPIO interfaces and the first bridge.**
    - `gpio::Line`/`gpio::Pin`, check 8, `drivers::Nca9555`, and
-     `drivers::BitBangI2c` (needs no new hardware: two Nucleo pins plus the
-     MCP3425).
+     bit-banged I2C (`BitBangI2c`; needs no new hardware: two Nucleo pins plus
+     the MCP3425).
    - Readiness generations and recovery.
    - HIL: the same MCP3425 HIL suite over the bit-banged bus.
 4. **Signal layer.**
    - Units, conversions, pipelines, `Sample<T>`, the sampling plan and check
      11, `io.lock`, and `io.json` with the Python model package.
 5. **Remote bus.**
-   - The DaveOS remote-bus protocol, server and `RemoteI2c`, with the
-     security placeholders only.
+   - The DaveOS remote-bus protocol, server and the `io::RemoteBus` client
+     (I2C and MCU lines), with the security placeholders only.
    - Host loopback tests, then HIL on the local H563 + H755 Ethernet fixture,
      which needs a two-board configuration in the HIL harness.
-   - Then `RemoteGpio`, and `RemoteSpi` if a SPI device is available on the
-     serving board.
+   - Then a served SPI bus, if a SPI device is available on the serving board
+     (not built).
+6. **Byte streams.**
+   - The `stream` interface and `io::stream::Port`; UART, USB CDC and TCP
+     providers; one console over any ports; `daveos/stream-bridge`. See
+     [byte streams](#runtime-byte-streams).
 
 **Not scheduled:** SC18IS604, AD330x E2B and SMC offload. They stay in this
 document only as design-validation cases for the bridge abstractions.
+
+All six phases are built. Items they named that were built differently or
+left out (the readiness states, failure-counting recovery, the sampling
+plan, and phase 5's served SPI bus) are listed in the next section.
+
+## Original design intent not yet built
+
+These parts of the design were not built, or were built in a simpler form.
+They remain reasonable future directions. Each entry says what was planned,
+what exists instead, and what building it would take. The specification's
+[not yet implemented](../spec/io.md#not-yet-implemented) list names the
+same items.
+
+### Node readiness states
+
+- **Planned.** Every node exposes `io::Readiness {health, generation}` with
+  `Health {absent, down, initializing, ready, degraded, faulted}`. A consumer
+  records its providers' generations at init, drops to `down` when a
+  provider leaves `ready` or changes generation, and re-initializes when it
+  is back. Output descriptors link to their provider's readiness, and the
+  runtime posts readiness-change events to the scheduler.
+- **Built instead.** `Health {absent, down, ready, faulted}`, derived by
+  `io::Runtime` from init results and each member's `faulted()`. The runtime
+  keeps the generations and calls `invalidate()` on direct consumers when a
+  provider recovers. `absent` is never produced. Applications can query
+  `health(member)` and `generation(member)`.
+- **Needed.** A use for `initializing` and `degraded` (for example a remote
+  link up but with a mismatched `describe`), transitive invalidation down a
+  bridge chain, a member-to-signal link in `kSignals`, and an event type the
+  runtime posts on health changes.
+
+### Failure-counting recovery policy
+
+- **Planned.** `recovery: {after_failures: 3, backoff: 100 ms..5 s}` per
+  node. Failures are attributed by layer (`nack`, `response_mismatch` to the
+  consumer; `timeout`, `hardware_error`, `unavailable`, `uncertain` to the
+  top provider), counted consecutively, and reset by any success. Recovering
+  a node first drives its consumers to `down`; if a node and an upstream
+  provider both qualify, the upstream one wins. A bridge's `reset()` pulses
+  its reset line and reconfigures the chip.
+- **Built instead.** Recovery is triggered by a provider's own `faulted()`
+  state, not by counting completions. Faulted I2C providers are reset
+  through the leased `io reset` path with a doubling backoff, set per node
+  by `auto_reset: {backoff, max}` or disabled with `auto_reset: off`.
+  Drivers such as the NCA9555 retry on their own.
+- **Needed.** Per-node failure counters fed from completion statuses, the
+  attribution rule in the providers, a consumer drain before `reset()`, and
+  an ordering rule across a chain. It matters once there is a bridge whose
+  failures can be either upstream or downstream.
+
+### Runtime tick rate
+
+- **Planned.** The runtime's tick period is generated from the fastest
+  requirement in the description.
+- **Built instead.** A fixed 1 ms task; nodes that need faster response use
+  their own timers (bit-banged I2C steps on DaveOS timers).
+- **Needed.** A per-binding tick requirement and a generated period, if a
+  build ever needs a slower tick to save power or a faster one for a
+  driver.
+
+### Completion relay interrupt
+
+- **Planned.** One otherwise-unused NVIC vector, at the priority of TIM2 and
+  the bus IRQs, pended with `NVIC_SetPendingIRQ`, with one result slot per
+  task-context bridge.
+- **Built instead.** `io::RemoteBus`, the only task-context bridge, arms a
+  1 µs scheduler timer whose callback runs in the HAL interrupt domain.
+- **Needed.** Nothing unless the timer's latency or its use of a timer slot
+  becomes a problem; a dedicated vector would then need a per-board choice
+  of a free IRQ.
+
+### Transport capability query and transfer splitting
+
+- **Planned.** `Device::capabilities()` returns a `constexpr` struct (max
+  write and read, repeated-start class, latency estimate) for generic tools
+  and for drivers that split transfers. A binding's `chunk: {write: {min:
+  N}}` lets a driver adapt to a provider's limit, so the checker accepts it
+  on any provider with `max_write >= N`.
+- **Built instead.** Capabilities live only in bindings and the checker.
+  Drivers state fixed `max_write`/`max_read` requirements.
+- **Needed.** A capabilities entry in `hal::Device`'s operations table,
+  filled by each provider, and the `chunk` field in the binding schema and
+  check 6.
+
+### Deadline allowance from declared latency
+
+- **Planned.** The top provider adds a static `overhead(actions)`, computed
+  from the action list and the `latency_per_transaction` and
+  `latency_per_byte` capabilities summed down the bridge chain.
+- **Built instead.** A fixed allowance per provider: none for MCU and
+  bit-banged I2C, 50 ms for the remote bus. On the H755 the bit-banged bus
+  is slow enough that the SSD1306's fixed page deadline fails.
+- **Needed.** Latency figures for the built providers, and a generated or
+  runtime per-provider overhead function used at `start()`.
+
+### Serialization domains and leases
+
+- **Planned.** Every provider belongs to a serialization domain computed by
+  the checker. A driver calls `device.lease()` to hold its domain across a
+  sequence of transactions without knowing whether it is bridged, and the
+  sampling budget (check 11) is computed per domain.
+- **Built instead.** Each I2C provider has a task-time `acquire`/`release`
+  lease, used by `io scan`, `io reset` and the remote-bus server. Drivers
+  whose operations are single transactions take no lease. Check 11 sums
+  load per bus.
+- **Needed.** A bridge that multiplexes several downstream transactions over
+  one upstream attachment (an SC18IS604, say), a `lease()` on the device
+  handle that resolves to the right domain, and domain records in the model.
+
+### Sampling plan
+
+- **Planned.** A generated sampling plan, grouped by serialization domain,
+  that spreads requests to balance load. Autonomous providers (an MCU ADC
+  with DMA, SMC offload) push samples into the signal cache instead, and
+  `io stats` reports achieved against declared rate per domain.
+- **Built instead.** Each signal is polled when its period is due, on the
+  runtime's 1 ms tick; `io stats` reports achieved rate per signal.
+- **Needed.** Domains (above), a plan table in `io.hpp`, and a push path
+  from providers into `SignalState`.
+
+### Signal layer additions
+
+- **Planned and not built:** the `enum` kind (and an `EnumValue`
+  alternative in `io::Value`); exclusive groups with `io.select(group,
+  member)` and `configurable` channels (`function:`); `quantity::In` for
+  sensors that report engineering units, and further channel kinds
+  (`counter`, `frequency`, `pwm`); synthetic signals (`from: synthetic`,
+  `io::SyntheticRef<T>`); the `scale:` float view of raw codes;
+  calibration stages; `io.age(id)`; `read_back_raw()` for outputs whose
+  pipeline has no inverse; `inout` signals starting in `out` mode; and a
+  `glitch_free: false` provider capability.
+- **Built instead.** The kinds `level`, `bool`, `uint`, `int` and
+  `quantity`; fixed-direction and `inout` signals starting `in`; views
+  `raw`, `volts`, `floating`, `level` and `readback`; readback requires
+  inverses. Callers read `Sample::last->age` directly.
+- **Needed.** Each item is a checker rule, a descriptor field and a
+  `Signals` method; groups and configurable channels also need a driver for
+  a chip that has them.
+
+### Runtime variants at init
+
+- **Planned.** `io::Runtime` reads each runtime variable once, during
+  `init()` and before any node initializes, and the value holds until
+  reset. Nodes whose predicate is false become `absent`, their handles
+  return `unavailable`, and dependants are `absent` too. A failed read or an
+  undeclared value fails `init()` with a named error; there is no default.
+- **Built instead.** Runtime variables are declared and check 9 enumerates
+  every combination, but residual predicates are not evaluated on the
+  target.
+- **Needed.** A source binding for each variable (a strap read), generated
+  residual predicates per node, and the runtime's `absent` handling.
+
+### DMA and IRQ resource claims
+
+- **Planned.** Check 7 also claims DMA streams and channels and IRQ
+  vectors, so two nodes cannot use the same one.
+- **Built instead.** Only MCU pins, peripheral instances, attachment keys
+  and lines are claimed; DMA and IRQ assignment stays in board code.
+- **Needed.** DMA and IRQ entries in the MCU resource tables and in the
+  bindings of nodes that use them.
+
+### Description language extensions
+
+- **Planned.** Signals inside components, prefixed by the instance name
+  unless the component declares `export_signals: bare`, and signal
+  overlays (`set: {signal: ..., filter: ...}`).
+- **Built instead.** Components hold devices and instances only; overlays
+  act on nodes.
+- **Needed.** Signal scoping in the resolver and an overlay target for
+  signals.
+
+### Host platform overlay and SIL injection
+
+- **Planned.** A host build applies `platform/host/io.yaml` to an
+  application's own description, mapping MCU-root compatibles to fake
+  providers, so the real drivers and bridges run against scripted buses.
+  SIL tests inject raw, volts or converted values by signal ID, with an
+  explicit source precedence.
+- **Built instead.** Host tests use their own descriptions with `test/...`
+  bindings (`tests/io/app.io.yaml`, `tests/io_remote/*.io.yaml`). There is
+  no injection API.
+- **Needed.** Fake-provider bindings that match the MCU providers' ports,
+  the overlay file, and an injection entry point in `io::Signals`.
+
+### Other items
+
+- **GPIO:** a generic `gpio::Group` write that coalesces several pins.
+- **Remote bus:** a served SPI bus (`RemoteSpi`), authenticated frames in
+  the reserved trailer, serving expander pins, and more than one bus per
+  server.
+- **Streams:** `configure(LineSettings)`, flow control, RS-485 direction,
+  UART instances other than USART3, serial-device drivers, and serving a
+  stream over the remote bus.
+- **Tooling:** per-value source locations, the resource map and git and
+  lock hashes in `io.json`; a reusable Meson helper; and the IO model hash
+  in the firmware's resolved feature list.
 
 ## Decisions
 
@@ -1781,7 +2114,7 @@ Recorded from review on 2026-11-26.
 | D3 | Remote protocol security | **Out of scope.** Only placeholders: reserved frame flag and trailer, and a `net::Datagram` consumed port that a future secure transport node could provide. |
 | D4 | Compatibility with earlier configuration | **None.** No converter from other description formats. Bridging is validated on the local H563 + H755 Ethernet fixture. |
 | D5 | Output safety | **Application state machines.** The signal layer has no `safe:` values. The device layer only re-applies the last commanded state after recovery. |
-| D6 | Binding location | **Next to each driver.** Each binding is a YAML block comment inside the header it describes (`lib/drivers/mcp3425.h` embeds `microchip/mcp3425`); MCU pin tables sit in each chip's `platform.h`. Only cross-cutting definitions (interface kinds, units, conversion signatures, schemas) live in `lib/io/`. The checker finds bindings through the selected Meson dependencies' directories, not a global search path; duplicate compatibles are an error. `io-check --list-bindings` prints the full set. |
+| D6 | Binding location | **Next to each driver.** Each binding is a YAML block comment inside the header it describes (`lib/drivers/mcp3425.h` embeds `microchip/mcp3425`); MCU pin tables sit in each chip's `platform.h`. Only cross-cutting definitions (interface kinds, units, conversion signatures, schemas) live in `lib/io/`. The checker finds bindings only in the directories the build passes with `--bindings` (those listed in `lib/io/bindings.txt` plus the MCU's own), not a global search path; duplicate compatibles are an error. `tools/io_check.py list-bindings` prints the full set. |
 | D7 | Freshness | **Expose age, not staleness.** No `stale_after:` or `stale` status. `Sample` carries the last attempt's status and an `std::optional` last good reading with its age. A never-read signal has no reading and no age. See [C++ API](#c-api). |
 | D8 | Signal direction | **One namespace, fixed direction.** Inputs and outputs share one declaration map, ID space and descriptor table. Direction (`in`, `out`, `inout`) is fixed and encoded in the handle type, so writing an input is a compile error. Only `inout` signals have a mutable mode, as a deferred, task-context request that cannot change the native kind. Configurable channels use exclusive groups of fixed-direction signals. Outputs may expose a `readback` view. See [Direction and mode](#direction-and-mode). |
 
@@ -1800,6 +2133,9 @@ commands (`net status`, `help`) over each ST-LINK UART at 1 Mbaud, 8N1.
 | NUCLEO-H563ZI | `0043001A3433510E37363934` | `DaveOS H563 console` (`0064004D3332511138363236`) | 192.168.1.207 | 02:00:3d:14:5b:ab | MCP3425 @ 0x68, I2C1 | `adc` command module present |
 | NUCLEO-H755ZI-Q | `002E002D3234510233353533` | `DaveOS H755 console` (`001C00373233510C33373736`) | 192.168.1.147 | 02:00:44:06:41:41 | SSD1306 @ 0x3c, I2C1; NCA9555 @ 0x20, I2C4 | `display` command module present; user confirmed H755 |
 
+- **Since recording.** The H563's `adc` command module was later replaced
+  by the `io` runtime and the `probe_V` signal (`io read probe_V`), and
+  `i2c scan` by `io scan i2c1`. The table above is kept as recorded.
 - **Network.** Both boards and the host (`enp1s0`, 192.168.1.16) are on one
   switched /24 LAN with gateway 192.168.1.1, at 100M full duplex. There is no
   point-to-point cable. Addresses are DHCP-assigned and may change; the

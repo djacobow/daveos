@@ -1,5 +1,20 @@
 # SPI and I2C
 
+**Who needs this.** An application that describes its hardware in an
+[IO description](05-io.md) never touches this layer: it names buses and chips,
+and reads and writes signals. This document is for two other readers:
+
+- **Driver authors** adding a chip: read
+  [Device driver interface](#device-driver-interface), then
+  [Add a new part](05-io.md#add-a-new-part) for the binding that makes the
+  driver usable from a description.
+- **Platform and board authors**, and applications wired without a
+  description: read [Application wiring](#application-wiring) and
+  [STM32 integration](#stm32-integration).
+
+The fixture sections record how the hardware is set up and what has been
+qualified on it.
+
 The allocation-free `daveos-hal` dependency provides controller/master SPI and
 I2C transactions. It is separate from the scheduler: applications inject bus
 backends, synchronization, and timing. SPI uses eight-bit words; I2C uses
@@ -41,7 +56,7 @@ or descriptors, or access RX data, while pending. The callback receives the
 original references and may reuse them to start another transaction immediately.
 An exchange requires equal-length, nonoverlapping TX/RX buffers.
 
-SPI actions are `write`, `read` (fill byte defaults to 0xff), `exchange`, and
+SPI actions are `write`, `read` (fill byte defaults to 0xff), `exchange`,
 `pause(chrono_duration)`, and `check_response(bytes, expected, mask, idle)`.
 The response check scans at most 32 previously received bytes, skips leading
 idle bytes (default 0xff), and compares the first response under the mask
@@ -84,31 +99,49 @@ its device model.
 
 ## Application wiring
 
-`hal::Controller<Backend, Clock, Critical, DeviceCount>` owns one physical bus's
-state and device configurations. Its constructor is passive. Call `init()`
-before using its handles; with the DaveOS clock, start transfers only after the
-scheduler is running.
+### With an IO description
+
+Most applications describe their buses and chips in an
+[IO description](spec/io.md) ([tutorial](05-io.md)) and get the wiring
+generated:
+
+- `gen::Io` holds one provider object per controller, with the device table
+  taken from the description, and one driver object per chip.
+- `gen::k<Device><Port>` constants give each consumer its handle index.
+- The checker rejects duplicate pins, chip selects and I2C addresses before
+  the build. Separate controllers can use the same I2C address.
+- The `io` runtime module ([`lib/io/runtime.hpp`](../lib/io/runtime.hpp))
+  validates every node before any hardware setup, then initializes providers
+  before the chips that use them. A node that fails, and every node that
+  depends on it, is reported and left faulted; every other node still starts.
+- The runtime resets a faulted I2C bus automatically, with a doubling backoff,
+  including a bus held low at startup. When a bus recovers, the chips on it
+  are told to re-establish their device state.
+
+Board-specific facts stay in board code: the peripheral, IRQ numbers, kernel
+clock, TIMINGR and pin setup are C++ traits such as
+[`platform/stm32/nucleo/i2c1.hpp`](../platform/stm32/nucleo/i2c1.hpp), which the
+board's `board.io.yaml` names through `headers:`. Interrupt handlers are still
+written by hand and call the generated member, for example
+`components.io.i2c1.interrupt()` in `examples/stm32_console/irqs/i2c.cpp`.
+
+### Hand-wired
+
+Without a description, `hal::Controller<Backend, Timing, Critical, N>`
+owns one physical bus's state and device configurations. Its constructor is
+passive. Call `init()` before using its handles; with the DaveOS clock, start
+transfers only after the scheduler is running.
 
 Use `controller.device<0>()` after construction, or the static
 `ControllerType::bind<0>(controller)` when wiring references without accessing
-an unconstructed dependency. A handle remains borrowed: all controllers,
-backends, clocks and callback targets must outlive their operations.
-Quiesce interrupts before destroying any of them.
+an unconstructed dependency, and pass the handles to drivers directly. A handle
+remains borrowed: all controllers, backends, clocks and callback targets must
+outlive their operations. Quiesce interrupts before destroying any of them.
+Initialization and wiring are task-context operations performed before
+transfers are allowed. Initializing attached devices, and resetting a faulted
+controller, are then the application's job.
 
-Applications that use an [IO description](spec/io.md) get this wiring
-generated:
-- `gen::Io` holds one provider object per controller, with the device table
-  taken from the description.
-- `gen::k<Device><Port>` constants give each consumer its handle index.
-- The `io` runtime module validates every controller before any hardware
-  setup, initializes them in dependency order, and on failure rolls back the
-  ones already initialized and reports the failing node.
-
-The checker rejects duplicate pins, chip selects and I2C addresses before the
-build. Separate controllers can use the same I2C address. Hand-wired
-applications construct controllers and pass `device<Index>()` handles
-directly. Initialization and wiring are task-context operations performed
-before transfers are allowed.
+### Common to both
 
 `hal::DaveOsClock` in `lib/hal/adapters/daveos.hpp` adapts scheduler timers. It can be
 constructed with a platform reference alone and bound to a scheduler during
@@ -140,8 +173,7 @@ configuration, and clock configuration. `BusHardware::prepare` sets up clocks
 and pins during task-time initialization. `reset` performs a bounded RCC reset
 pulse, including after partial initialization; it must not poll or invoke
 callbacks. For I2C, `idle` samples SCL and SDA. I2C also requires a board-validated
-TIMINGR value and effective bus rate. Attached I2C device initialization remains
-the application driver's responsibility.
+TIMINGR value and effective bus rate.
 
 SPI selects a prescaler whose actual frequency does not exceed the requested
 maximum. Supply the actual kernel clock frequency. GPIO chip selects are under
@@ -182,10 +214,10 @@ the peripheral and checks idle, as before.
 
 With recovery hooks, a low line at `init()` leaves an initialized but faulted
 controller, so recovery can run after scheduler timers become available.
-`needs_reset()` exposes this backend condition. The I2C command module reserves
-the buses during initialization and queues startup recovery for its first task;
-no transfer or GPIO pulse runs during constructors or module initialization.
-Other users of the HAL must explicitly submit reset when `faulted()` is true.
+`needs_reset()` exposes this backend condition. The `io` runtime gives such a
+bus one deferred startup reset from its first task; no transfer or GPIO pulse
+runs during constructors or module initialization. Hand-wired applications
+must explicitly submit reset when `faulted()` is true.
 I2C remains interrupt-driven. The shared SPI backend accepts an optional injected
 DMA engine; without one it retains the FIFO/interrupt path. H755's `Spi1Dma`
 uses DMA1 stream 1 RX and stream 2 TX (DMAMUX requests 37/38), with FIFO enabled
@@ -237,13 +269,14 @@ Unknown or malformed layouts are reported without attempting to mount them.
 The `sd probe` command remains a read-only diagnostic. No sector
 writes, formatting, mounting, directory traversal or filesystem consistency
 checks occur within the probe. The optional `fatfs` feature adds a separate
-[filesystem worker](storage.md) with `fs mount/ls/read/unmount`. The fixed SPI action-list API keeps CS asserted for the command
+[filesystem worker](storage.md) with `fs mount/ls/read/create/rm/unmount`. The fixed SPI action-list API keeps CS asserted for the command
 and data capture. `lib/storage/sd/read.h` builds a shared sequence that reads R1
 (with an eight-byte response bound), waits for the data token, rejects bad
 responses before payload transfer, then reads only the payload and CRC. The
 module's receive buffer is 516 bytes; the transaction deadline still bounds
-an absent response. Both boards default to DMA for sector payloads; set
-Omit the `sd-dma` feature to compare the interrupt-only path. It applies to both boards.
+an absent response. Both boards use DMA for sector payloads with the
+`sd-dma` feature (on in the `storage` and `full` profiles);
+omit the `sd-dma` feature to compare the interrupt-only path.
 `sd stats` reports SPI/DMA IRQ entries, backend polls, DMA chunks and bytes
 since startup (32-bit counters wrap; compare unsigned deltas). Poll counts are
 not a CPU utilization measurement. A private fixture backend config copy allows speed
@@ -258,39 +291,29 @@ and [Microsoft FAT specification](https://www.scs.stanford.edu/~zyedidia/docs/_o
 `tests/hil/h563/test_spi.py` requires this build option and a connected card.
 Like other HIL cases, it factory-provisions main flash first. The inspection
 and read-only filesystem cases never write the card or real OTP. A separate
-file-creation case requires explicit opt-in; see [storage](storage.md). Five consecutive complete inspections passed on H563:
-60 sector reads with matching CRCs/data at both rates, followed by healthy
-watchdog and empty retained-fault checks. The connected card reports:
+file-creation case requires explicit opt-in; see [storage](storage.md). The
+fixture card is an `SE32G` (manufacturer `0x03`, 30,436 MiB, maximum clock
+25 MHz) with one FAT32 MBR partition.
 
-- Product `SE32G`, manufacturer ID `0x03`, OEM `SD`, revision 8.0, date 2024-10.
-- 30,436 MiB capacity; maximum clock 25 MHz (only 1 MHz tested).
-- One MBR partition, type `0x0c`, starting at LBA 8192, 62,325,760 sectors.
-- FAT32 BPB, 32,768-byte clusters, 973,584 clusters (the inspection itself does not mount).
-
-The expansion passed host 30/30, ASan/UBSan 30/30, formatting, cppcheck
-(including explicit inspection-header checks), an H563 A/B firmware build,
-and the SPI HIL case above. This does not qualify other SPI modes, high-speed signal
-integrity, arbitrary sectors, or filesystem contents. The subsequent H755
-bring-up passed the same five inspections and the read-only filesystem HIL
-case (mount/list/error handling/remount), with zero heap attempts and 3,480
-observed stack bytes. A subsequent H755 opt-in create/readback/remove HIL
-cycle passed with 4,064 observed stack bytes and zero heap attempts; see
-[storage validation](storage.md#validation). Other SPI modes, higher rates,
-media removal and write power-loss behavior remain unqualified.
-H563 I2C has the MCP3425 fixture described below. H755 I2C1 now has
-[SSD1306 scan and page-write coverage](ssd1306.md); repeated START, clock
-stretching and H755 stuck-bus recovery remain unqualified.
+Hardware coverage: repeated complete inspections at 250 kHz and 1 MHz pass on
+both H563 and H755, as do the read-only filesystem case and, on H755, the
+opt-in create/readback/remove cycle ([storage validation](storage.md#validation)).
+Other SPI modes, rates above 1 MHz, signal integrity, media removal and write
+power-loss behavior are unqualified. H755 I2C1 has
+[SSD1306 scan and page-write coverage](ssd1306.md); H755 stuck-bus recovery is
+unqualified.
 
 ## H563 MCP3425 fixture
 
 Select the `i2c-adc` feature with the H563 example. Connect I2C1 PB8 SCL,
 PB9 SDA, common ground and suitable power to the MCP3425; external pull-ups
 must bring both bus lines high. The pins use AF4 open-drain, with no internal
-pull-ups. The fixture selects HSI 64 MHz for I2C1 and conservative Standard-mode
-TIMINGR `0xf0421317` (SCL below 100 kHz; waveform/rise-time qualification is not
-claimed). Do not assign PB8/PB9 or I2C1 to another component simultaneously.
-
-Commands:
+pull-ups. The ADC is `adc0` in `examples/stm32_console/app.io.yaml`, on the
+board's `i2c1` node (`platform/stm32/nucleo/h563/board.io.yaml`). The board
+traits in `platform/stm32/nucleo/i2c1.hpp` select HSI 64 MHz for I2C1 and
+conservative Standard-mode TIMINGR `0xf0421317` (an 80 kHz nominal rate, SCL
+below 100 kHz; waveform/rise-time qualification is not claimed). The checker
+rejects a second claim on PB8/PB9 or I2C1.
 
 Bus commands come from the `io` runtime ([IO specification](spec/io.md)).
 - `io scan [bus]`: address-only probes of `0x08`–`0x77` on every I2C bus, or
@@ -338,56 +361,31 @@ for integer microvolts. See the [Microchip MCP3425 datasheet](https://ww1.microc
 
 `tests/mcp3425/` exercises signed endpoints, repeated conversions, busy
 responses, configuration mismatch, write/read NACKs, transfer and conversion
-timeouts, and buffer lifetime. `tests/hil/h563/test_i2c.py` factory-provisions
-main flash, scans three times and takes 30 conversions, then checks watchdog,
-retained faults, stack and heap diagnostics. It neither writes the SD card nor
-programs OTP. The host recovery suite covers SDA release after 0/1/3/9 clocks, failure after
-nine clocks, delayed/held-low SCL, timer failure, abort at each waveform phase,
-reset reuse, probe/device address isolation, and per-controller counters.
-Repeated START, physical clock stretching, higher bus rates and ADC accuracy
-against a calibrated source still require separate hardware qualification.
+timeouts, and buffer lifetime. The host recovery suite covers SDA release after
+0/1/3/9 clocks, failure after nine clocks, delayed/held-low SCL, timer failure,
+abort at each waveform phase, reset reuse, probe/device address isolation, and
+per-controller counters.
 
-Initial ADC hardware validation, before the GPIO-recovery follow-up, passed three scans (only `0x68` acknowledged) and 30
-conversions around 1.630 V, with zero transaction timeouts, healthy watchdog,
-no retained fault and no heap requests. Stack painting observed 2,968 bytes after separating the modules;
-this is not a worst-case bound. The 333 failed transactions were expected NACKs
-from the 111 absent addresses over three scans. Host ASan/UBSan passed 33/33;
-targeted TSan HAL/ADC tests passed 2/2, followed by a passing ADC/diagnostics
-rerun after the module split. Two-bus host tests cover named output, scanning
-every address, reservation rollback and continuing after an individual bus
-error. H755 was not flashed for this change.
+`tests/hil/h563/test_i2c.py` factory-provisions main flash, then:
+- resets and scans `i2c1` three times, checking that `0x68` acknowledges,
+  and takes ten fresh `probe_V` readings after each scan (30 in all), with a
+  running watchdog, no retained failure, no transaction timeouts and a
+  stack/heap check at the end. Absent addresses count as failed transactions,
+  so `io stats` failures are expected;
+- interrupts an MCP3425 read so the ADC holds SDA low, checks that the MCU
+  outputs are released, and recovers with `io reset`;
+- interrupts a read again and checks that the runtime recovers the bus by
+  itself, with no command.
+
+It neither writes the SD card nor programs OTP. Repeated START,
+physical clock stretching, higher bus rates and ADC accuracy against a
+calibrated source still require separate hardware qualification.
 
 Fake backends in `platform/fake/bus.hpp` accept borrowed scripts and record
 fixed-capacity traces. `BusClock::take_due()` separates timer selection from
 invocation so tests can deliberately deliver a stale alarm. Invoke callbacks in
 the fake platform's interrupt domain. The fake controller lock and publication
 tests also exercise concurrent host threads.
-
-Prior HAL validation, before the SD inspection expansion: host 29/29, ASan/UBSan 29/29, TSan 28/28,
-fake 23/23, logging-disabled 30/30, and networking 30/30 Meson checks passed.
-The HAL executable contains 19 cases; allocation checks also cover the bus path.
-Both ARM configurations build, including explicit SPI/I2C template instantiation.
-GCC 13 consumer compilation, formatting, and cppcheck (including explicit HAL
-header checks) passed. Portable pytest reported 21 passed and five skipped.
-
-The full H563 HIL run reported 27 passed, five OTP skips, and one watchdog-test
-failure: it injected a counter fault into task index zero, which the new SD
-module changed. The test now finds `health.Heartbeat` by module/task name.
-The corrected watchdog case and the SD case both passed on that firmware.
-This is a corrected targeted rerun, not a claim of a second complete HIL run.
-H755's corresponding test uses the same lookup but was not rerun on hardware.
-
-Recovery follow-up validation: host 32/32, ASan/UBSan 33/33, TSan 32/32,
-fake 26/26 and logging-disabled 34/34 passed, plus formatting and cppcheck. Both H563/H755
-A/B builds pass. A new H563 HIL case deliberately interrupts an MCP3425 read,
-checks the ADC is holding SDA low while MCU outputs are released, and exercises
-explicit and startup recovery. Both H563 HIL cases passed: three scans and 30
-conversions with zero transaction timeouts, followed by successful explicit
-and startup recovery of the interrupted read. Subsequent samples and scans
-worked, with a running watchdog and no retained failure. Stack painting in
-the scan/conversion case observed 2,808 bytes and zero heap attempts; this is
-not a worst-case stack bound. No SD or OTP writes were performed. H755 was
-not flashed; physical clock stretching and repeated START remain unqualified.
 
 ## Timeout cleanup and explicit recovery
 

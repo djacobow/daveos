@@ -5,7 +5,7 @@ run-to-completion callbacks, and optional logging, commands, and networking.
 Host and fake-time platforms support development without hardware. The Nucleo
 H563 and H755 ports share reusable UART, USB CDC, and TCP console components.
 
-## Learn in four steps
+## Learn in five steps
 
 Each step builds on the same objects: module, platform, Application, subscriber,
 and command source. Stop at the level your application needs.
@@ -13,7 +13,7 @@ and command source. Stop at the level your application needs.
 1. [Hello and a periodic task](docs/01-hello.md): one module, a platform, and Application.
 2. [Logging and commands](docs/02-logging-and-commands.md): add subscribers and command sources independently.
 3. [A hardware console](docs/03-hardware-console.md): use a device starter and the configured Nucleo support.
-4. [Custom components](docs/04-custom-components.md): add your own transport, board, or application wiring.
+4. [Custom components](docs/04-custom-components.md): add your own console port, board, or application wiring.
 5. [IO descriptions](docs/05-io.md): describe buses and chips, and let the build check and wire them.
 
 ## Build and try

@@ -2,7 +2,7 @@
 
 C++ tests use Catch2 and run through Meson. Python checks use pytest, including
 factory/package tooling, programming plans, host process behavior, consumer
-builds, and H563 hardware-in-the-loop (HIL) tests. Existing unittest assertions
+builds, and H563/H755 hardware-in-the-loop (HIL) tests. Existing unittest assertions
 remain compatible with the pytest runner.
 
 ## Portable tests
@@ -138,7 +138,7 @@ and resets the board, including after a failed assertion. A subsequent test
 always reprograms factory state.
 
 Artifacts live under `build/hil/`: a build log, a manifest with the HIL
-configuration, the build's resolved features and SHA-256 artifact hashes, per-test raw transport transcripts, OpenOCD/GDB logs, retained records,
+configuration, the build's resolved features and SHA-256 artifact hashes, per-test raw port transcripts, OpenOCD/GDB logs, retained records,
 and the requested JUnit report. Fixed artifact paths describe the latest run;
 archive that directory before another run if its evidence needs preserving.
 The unattended fault test disables core debugging while leaving ST-LINK physically
@@ -170,7 +170,7 @@ bootloader major/minor to verify they remain independent of application versions
 ### OTP emulator selection
 
 `tests/hil/h563/test_otp.py` requires the `otp-emulator` feature; it skips when
-that backend is absent. It covers all console transports, exact deduplication,
+that backend is absent. It covers all console ports, exact deduplication,
 confirmation rejection, reset retention, exhaustion, factory clearing, torn-lock
 recovery, bidirectional OTA retention and serial writes during OTA. Emulator
 fault injection is separate from physical OTP and power-interruption validation.
@@ -218,6 +218,25 @@ TOML at it, and run that file. The fixture runs
 sends 16 KiB to TCP 2000 and expects it back intact, and checks a console on
 USART3 and TCP 1000 at once. Other suites assume USB is a console port, so run
 them on a build without `stream-bridge`.
+
+### IO devices and signals
+
+These tests run through the `io` runtime's commands
+([IO specification](spec/io.md)). Each needs its feature in the HIL build and
+its fixture wiring; a test whose feature the build lacks skips and names it.
+Select them by file as for the bridge.
+
+| Test | Board, feature | Fixture | Checks |
+| --- | --- | --- | --- |
+| `h563/test_signals.py`, `h755/test_signals.py` | both, none extra (`i2c-adc` for the probe case) | User button B1 and LD1-LD3 | The button reads low; each LED written with `io write` reads back through its input register; `probe_V` (H563) gives fresh readings in range |
+| `h563/test_i2c.py` | H563, `i2c-adc` | MCP3425 at 0x68 on PB8/PB9 | Three resets and scans of `i2c1` with 30 fresh `probe_V` readings; recovery of a deliberately interrupted read by `io reset` and by the runtime on its own |
+| `h755/test_expander.py` | H755, `nca9555` | NCA9555 at 0x20 on I2C4 (PF14/PF15); P1.0 and P1.3 joined through 500 ohm | Scan and `io tree`; five `exp loopback 8 11` passes; single-step direction and level changes; lines released to inputs |
+| `h755/test_lines.py` | H755, `gpio-loopback` | PA8 and PE11 joined through a resistor | Ten `wire loopback` passes on MCU `io::gpio::Line`s, then both lines read high as inputs |
+| `h755/test_display.py` | H755, `ssd1306` | SSD1306 at 0x3c on I2C1 | Display commands and the bus counters in `io stats` (see [SSD1306](ssd1306.md)); the picture itself needs a person |
+
+`tests/hil/signal_cases.py` holds the button, LED and fresh-probe helpers both
+suites share. Only one of the two joined lines is driven at a time in the
+loopback tests, so the resistor limits any current.
 
 ### H755 reliability and A/B HIL
 

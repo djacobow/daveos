@@ -5,7 +5,7 @@ is the concept/core specification and index to the services, platforms, and
 STM32 integration specifications. The implementation provides real-time Linux
 host and deterministic fake-time platforms, STM32H563/H755 adapters, optional logging and command dispatch, and
 standalone application starter files. One shared STM32 console supports both
-Nucleo boards, with independently selectable UART, USB CDC, and TCP transports
+Nucleo boards, with independently selectable UART, USB CDC, and TCP console ports
 and optional lwIP Ethernet networking.
 
 Run these commands from the DaveOS repository root. For a guided introduction,
@@ -21,7 +21,7 @@ cppcheck 2.19.0. CI builds this pinned version from a checksum-verified upstream
 archive under `build/ci-tools/`; Ubuntu 24.04’s packaged 2.13 cannot expand
 the C++20 `__VA_OPT__` used by our enum macros. The first test-enabled setup
 downloads Catch2 3.16.0 and verifies its SHA-256. It is a test-only dependency. Python helpers use only the standard library;
-there are no Python package dependencies yet.
+the Python tests need pytest (`requirements-test.txt`; see [Testing](testing.md)).
 
 ```sh
 meson setup build/host --native-file meson/clang.ini
@@ -68,7 +68,7 @@ time units, periodic tasks, Application composition, and failure diagnostics.
 ## Build structure
 
 Code is organized by component, with headers and implementations together:
-`lib/core/{schedule,command,event,logging,queue,platform,enum}/` and
+`lib/core/{foundation,schedule,command,event,logging,queue,platform,enum,state_machine}/` and
 `platform/{host,fake,stm32h5,stm32h7,detail}/`. Optional networking lives in
 `lib/net/` and console helpers in `lib/console/`, with shared hardware support in `platform/stm32/ethernet/`.
 Executable bootloaders live in `apps/bootloader/{h563,h755}/`; their portable
@@ -76,8 +76,10 @@ policy and journal library lives in `lib/boot/`. Vendor submodules live under
 `third_party/`, with configuration and adapters kept in their owning components.
 There is no separate `include/` or `src/` tree. Library include paths start at
 `lib/`, for example `#include "core/schedule/scheduler.hpp"`; platform includes
-start at the repository root. Meson supplies these include roots. Namespaces are `daveos::core`,
-`daveos::platform::*`, `daveos::console`, and `daveos::net` (including `daveos::net::stm32`).
+start at the repository root. Meson supplies these include roots. Namespaces follow
+the components: `daveos::core`, `daveos::platform::*`, `daveos::console`,
+`daveos::io`, `daveos::hal`, `daveos::drivers`, `daveos::net` (including
+`daveos::net::stm32`), and likewise for the other `lib/` components.
 
 Headers defining templates use `.hpp`; other headers use `.h`. C++ translation
 units use `.cpp`. Generated and third-party files retain their supplied names.
@@ -199,7 +201,7 @@ board, bootloader, logging and the resolved feature list. The HIL fixtures read
 it, and copy it into `build/hil/manifest.json` with each run.
 
 It also checks its IO description (`examples/stm32_console/app.io.yaml`) on
-every build, generates `io.hpp` (the I2C wiring), and writes `io_report.txt`, `io.dot`, `io.mmd` and, when Graphviz
+every build, generates `io.hpp` (`gen::Io`), and writes `io_report.txt`, `io.dot`, `io.mmd`, `io.json` and, when Graphviz
 is installed, `io.svg` beside the firmware. A description error fails the
 build. See the [IO description specification](spec/io.md).
 
@@ -290,13 +292,13 @@ The internal 64 MHz HSI drives PLL1 (M=16/N=125/P=2), giving nominal 250 MHz CPU
 62.5 MHz PCLK1, and a 125 MHz TIM2 kernel divided down to 1 MHz. No external
 crystal is required. Both console targets retain full newlib; statistics use integer decimal formatting
 to avoid its allocating floating-point formatting path.
-H563 also provides the same independent USB CDC command/log transport on
+H563 also provides the same independent USB CDC console port on
 **CN13 (USB Type-C)**, using PA11/PA12 and the USB DRD FS controller. Keep ST-LINK
 connected for power/debugging and connect CN13 to a USB host with a data cable.
 The Linux device identifies as `usb-DaveOS_DaveOS_H563_console_*-if00`.
 Open with DTR asserted and terminal local echo disabled; USB baud settings are
 ignored. The `uart` and `usb` features select either, both, or neither
-transport, independently of logging.
+port, independently of logging.
 
 USB uses HSI48 with CRS synchronized to USB SOF, IRQ priority 6, and five
 single-buffer endpoint allocations in packet memory (PMA). Transfers are
@@ -329,7 +331,7 @@ components, logger, and Application at file scope and calls
 `application.run()`. Application owns the scheduler and dispatcher.
 Each target supplies `board_config.h` and `console.cpp`
 for its platform, LED/button access, DMA storage/cache handling, and timer clock.
-The modules, logger, scheduler, dispatcher, and transport buffers live at file
+The modules, logger, scheduler, dispatcher, and port buffers live at file
 scope. Their constructors store references and metadata; UART/USB/network setup
 runs in stage1. Application binds command sources after both initialization
 stages succeed; `Board` only provides board commands.
@@ -631,16 +633,17 @@ meson compile -C build/host console-host
 # Try: help, console echo "Hello World", console exit
 ```
 
-The hello, system, and host console examples keep their passive modules at file
-scope; the console input queue also has static storage. Their platform, logger,
-and scheduler remain local to `main()`: constructing the host platform starts
-its timer thread, and local lifetimes keep startup and shutdown explicit.
-The console reader thread joins before scheduler/platform teardown.
+The hello and system examples keep their passive modules at file scope. Their
+platform, logger, and scheduler remain local to `main()`: constructing the host
+platform starts its timer thread, and local lifetimes keep startup and shutdown
+explicit. The host console example keeps its platform, modules and stdin/stdout
+stream (`platform/host/stdio_stream.hpp`) at file scope and builds its logger and
+Application in `main()`; the stream's reader thread starts and joins in `main()`.
 
-Its input thread assembles lines into a bounded queue; a scheduled task dispatches
-them. `console exit` requests shutdown and log flushing. EOF only ends input
-collection and does not stop the scheduler. UART transport integration is left
-to the application and is not part of this example.
+It runs the shared console (`terminal`) over stdin/stdout: the reader thread
+copies stdin into a bounded ring, and the console's scheduled task dispatches
+complete lines. `console exit` requests shutdown and log flushing. EOF only ends
+input collection and does not stop the scheduler.
 
 ## STM32H755 console (M7) and sleeping M4
 
@@ -657,12 +660,12 @@ meson setup build/h755 --cross-file meson/stm32.ini -Dboard=h755 -Dexamples=true
 meson compile -C build/h755
 ```
 
-Outputs under `build/h755/examples/stm32_console/`:
+Outputs under `build/h755/`:
 
 | Core | Image | Flash base |
 | --- | --- | --- |
-| M7 | `stm32-console.elf` | `0x08000000` |
-| M4 | `boards/h755/CM4/stm32h755-sleep-m4.elf` | `0x08100000` |
+| M7 | `examples/stm32_console/stm32-console.elf` | `0x08000000` |
+| M4 | `platform/stm32/nucleo/h755/CM4/stm32h755-sleep-m4.elf` | `0x08100000` |
 
 Each image also has `.hex`, `.bin`, and `.map` outputs in its directory. Program
 both images and use the matching flash boot addresses with both cores enabled.
@@ -701,10 +704,11 @@ discarding pending logs/output. The board module calls `platform.reset()` direct
 the scheduler does not manage reset. Host/fake platforms return `Status::unsupported`.
 
 LEDs are LD1/PB0, LD2/PE1, and LD3/PB14; BTN1 is PC13 and reports its raw level.
-Both H563 and H755 use the shared UART implementation: interrupts collect up to
-16 complete lines; a 1 ms task dispatches one per invocation. The hardware FIFO absorbs short interrupt-masked intervals at
-1 Mb/s. Each command may contain up to 256 bytes before its terminator. Queue
-overflow drops whole new lines and records a warning; sustained input still
+Both H563 and H755 use the shared UART stream: interrupts put received bytes
+into a 1 KiB ring; the console's 1 ms task collects lines from it and dispatches
+one per invocation. The hardware FIFO absorbs short interrupt-masked intervals at
+1 Mb/s. Each command may contain up to 256 bytes before its terminator. A full
+ring drops and counts new bytes (reported by `board stats`); sustained input still
 needs sender pacing. FIFO setup runs during module stage1, after CubeMX setup,
 so regeneration cannot silently disable it. H563 hardware validation passed
 580 unpaced commands, including repeated 16-line, 4,112-byte bursts and
@@ -714,8 +718,8 @@ FIFO/queue, Meson board/component selection, convenience-API, and
 Application-composition changes. H563 hardware smoke tests also passed after the Application-composition
 migration: UART/USB/TCP commands, timers, statistics, LED command acknowledgements,
 button reads, large-packet ping, TCP reconnect, and software-reset recovery.
-Overlength lines are rejected, full queues drop entire lines, and UART errors
-discard input through the next terminator. Dropped input is reported via logging.
+Overlength lines are rejected and UART errors discard input through the next
+terminator. Dropped input is reported via logging.
 Log calls queue records immediately with timestamps, severity, module, and
 handler names. Scheduler idle time delivers them to subscribers, which append
 CRLF. With `-Dlogging=false`, commands still execute but help and log output are silent. There is no exit command on embedded.
@@ -729,7 +733,8 @@ The driver cleans transmitted cache lines if D-cache is enabled. DMA and AXI SRA
 clocks remain enabled during shallow sleep. RX still uses one-byte interrupts.
 Output never waits for space: a complete display/log frame (up to 768 bytes) is
 dropped if it cannot fit. Transfer errors discard queued output with uncertain
-progress. `board stats` reports bytes sent, transfers, dropped frames, and errors.
+progress. `board stats` reports each console port's received and sent bytes,
+dropped input bytes, dropped writes, and line errors.
 Both boards leave HAL's half-transfer interrupt enabled. Do not disable it by
 rewriting the DMA control register after starting a transfer: hardware can clear
 `EN` between the read and write, and the stale write can restart an exhausted
@@ -747,15 +752,16 @@ USB data cable there and keep ST-LINK connected for power/debugging. On Linux,
 select `/dev/serial/by-id/usb-DaveOS_DaveOS_H755_console_*-if00` (typically a
 second `/dev/ttyACM*`). Open it with a serial terminal that asserts DTR; its baud
 setting is ignored. Disable local echo. Commands and log records are shared
-with USART3, but each transport keeps its own partial-line buffer and echo.
+with USART3, but each port keeps its own partial-line buffer and echo.
 Avoid opening multiple readers on the same port: they compete for received bytes.
 
-UART and USB are independent modules (`uart` and `usb`). Each registers its own
-logger subscriber and registers its command source with the shared dispatcher;
-each enabled source polls its line buffer in its own scheduled task. The `board`
-module provides hardware commands and does not forward transport input/output.
+UART, USB and TCP are byte-stream ports of one console module, `terminal`
+(`console::Console`, `lib/console/console.hpp`). It registers one logger
+subscriber and one command source with the shared dispatcher and polls its
+ports round robin in one scheduled task. The `board` module provides hardware
+commands and does not forward port input/output.
 
-Select transports independently with the `uart`, `usb` and `tcp` features
+Select ports independently with the `uart`, `usb` and `tcp` features
 (`uart` and `usb` are in the STM32 default); see [Build features](#build-features).
 
 Application wiring registers modules, subscribers, and sources explicitly.
@@ -763,10 +769,10 @@ The shared example generates these lists for the selected components; the
 corresponding manual setup is:
 
 ```cpp
-auto modules = core::ModuleList{&board, &uart, &usb};
-auto subscribers = core::SubscriberList{uart.subscriber(), usb.subscriber()};
+auto modules = core::ModuleList{&board, &terminal};
+auto subscribers = core::SubscriberList{terminal.subscriber()};
 auto logger = core::make_logger(platform, subscribers);
-auto sources = core::CommandSourceList{uart.command_source(), usb.command_source()};
+auto sources = core::CommandSourceList{terminal.command_source()};
 auto application = core::make_application<Event>(platform, modules, logger, sources);
 // In the entry point, after all borrowed objects have been constructed:
 const auto status = application.run();
@@ -788,7 +794,7 @@ submit from scheduled callbacks, never interrupts. An empty `CommandSourceList{}
 is valid; the existing direct `dispatcher.dispatch(line)` API remains available.
 
 For example, `meson configure build/h755 -Dfeatures=usb,health`, then rebuild.
-Disabled transports have no console module, input polling, or logger subscription.
+Disabled ports are absent from the console's ports and from the build.
 The always-present board commands live in `platform/stm32/console/board.hpp`.
 There are no feature preprocessor branches in the application.
 
@@ -796,12 +802,12 @@ There are no feature preprocessor branches in the application.
 `build/<configuration>/examples/stm32_console/composition.hpp` from
 `composition.hpp.in`. This small header selects component members and creates a
 `stm32::Console` group. The library group supplies module/subscriber/source lists,
-statistics routing, and reverse-order console shutdown. It owns no transports. `appmain.cpp` constructs the resulting `Components`
+statistics routing, and reverse-order console shutdown. It owns no ports. `appmain.cpp` constructs the resulting `Components`
 aggregate; every constructor remains passive. Module initialization still runs
 all stage1 callbacks before any stage2 callback, and Application binds command
-sources after successful completion of stage2. Shutdown stops TCP before its network service. To add a transport, add
-its ordinary source/header and its selection/registration in this Meson file;
-do not edit the generated header. The `logging` option remains independent.
+sources after successful completion of stage2. Shutdown stops TCP before its network service. To add a console port, give
+the `console` node in `app.io.yaml` another port; to add a component, add its
+selection/registration in this Meson file. Do not edit the generated header. The `logging` option remains independent.
 USB middleware is omitted when USB is disabled. CubeMX's existing USART3/DMA
 peripheral initialization remains, but no UART console RX/TX is started when UART
 is disabled. The same options apply to H563 using `build/arm`.
@@ -810,14 +816,15 @@ These options are independent of `-Dlogging=false`.
 USB output reuses the bounded ping-pong buffer helper with two 4 KiB buffers.
 The USB peripheral moves data through its FIFO in interrupts, without DMA or
 heap allocation (H563 uses packet memory rather than a FIFO). `board stats`
-includes USB transfer/drop counters. Output while unconfigured or DTR-low is discarded; backpressure drops whole new frames when
+includes the USB port's byte and drop counters. Output while unconfigured or DTR-low is discarded; backpressure drops whole new frames when
 buffers fill. DTR deassertion, bus reset, and disconnect clear unfinished input
 and queued USB output. UART remains available independently.
 
 `platform/stm32/console/usb/` owns the shared console, CDC glue, and descriptors.
 Both boards use ST's USB Device Library **v2.11.3**, pinned as a shared submodule
 under `third_party/STM32_USB_Device_Library` rather than depending on CubeH7.
-Each example's `usb/` directory supplies its controller-specific setup.
+Each board's `usb/` directory (`platform/stm32/nucleo/h563/usb/`,
+`platform/stm32/nucleo/h755/CM7/usb/`) supplies its controller-specific setup.
 H755 configures USB2 OTG FS, PA9 VBUS sensing,
 PA11/PA12 data pins, IRQ priority 6, and HSI48 with USB2 SOF synchronization via
 CRS. These pins must remain reserved. This setup is application-owned rather
@@ -879,7 +886,7 @@ meson test -C build/tsan --print-errorlogs
 GitHub Actions runs host/fake tests, a host build with logging disabled, sanitizers,
 format/lint checks, and the ARM core, H563 console, and H755 M7/M4 firmware builds.
 It also tests the separate starter as a Meson consumer, invalid API uses at compile
-time, board switching, and independent STM32 transport/logging configurations. Allocation tests
+time, board switching, and independent STM32 console-port/logging configurations. Allocation tests
 instrument C++ `new` during representative core operations in ordinary and ASan builds (TSan owns its own allocator interceptors);
 they do not certify allocator behavior inside every platform libc
 formatting implementation. ARM firmware must validate its chosen libc as well.
@@ -901,7 +908,9 @@ Programming uses ST-LINK over SWD, connects under hardware reset, writes and
 verifies the ELF images, then resets to run. Connect the probe's NRST signal.
 For H755, both core images are built and programmed in one invocation before
 resetting. Flash addresses come from the ELFs. These targets do not change boot
-option bytes or request a whole-chip erase; configure both H755 cores' boot
+option bytes. Standalone builds request no whole-chip erase; with
+`-Dbootloader=true` they erase all main flash (not OTP) before programming the
+factory image (`factory.hex`). Configure both H755 cores' boot
 addresses as described above. Programming targets are explicit actions and never
 run as part of a normal build or test.
 
@@ -953,7 +962,7 @@ The logging-enabled hello, system, host console, and STM32 examples use
 with the context left aligned in 22 columns. Names longer than that are
 ellipsized for display; records retain their full names. Days expand past three
 digits after 999 days. `daveos::core::LogPrefix<Width>` supplies the shared prefix
-formatter; subscribers still choose the transport and line ending.
+formatter; subscribers still choose the output and line ending.
 
 ### Named enums
 
@@ -997,7 +1006,8 @@ and independent of logging,
 UART, and USB. No networking methods are added to the scheduler/platform API.
 Networking supports IPv4 ARP, ping, DHCP/static addressing, and a single-client
 TCP console. IPv6, DNS, TLS, fragmentation/reassembly, and a general connection
-API are not implemented yet. UDP is enabled for DHCP, without an application UDP API.
+API are not implemented yet. Besides DHCP, UDP serves fixed-port sockets
+(`net::UdpSockets`, `lib/net/udp.h`) such as the [remote bus](spec/io.md#remote-bus).
 
 Initialize the additional pinned submodules and build:
 
@@ -1077,8 +1087,8 @@ reconnection, including DHCP recovery after physically unplugging Ethernet.
 Static IPv4 remains to validate on H563 hardware.
 
 
-With networking enabled, both STM32 demos also register an independent TCP log
-subscriber and command source on port **1000**. Connect using the address from
+With the `tcp` feature, both STM32 demos also give the console a TCP port,
+**1000**. Connect using the address from
 `net status`, for example:
 
 ```sh
@@ -1104,8 +1114,10 @@ instead); stop the server before stopping the service. Call both from the
 same serialized context. It uses fixed 4 KiB input and 8 KiB output buffers;
 TCP receive-window flow control handles full input buffers, and slow-client
 output overflow drops whole records (`dropped_output()` counts these drops).
-No logs are saved for disconnected clients. lwIP has fixed pools for three simultaneous listeners (console, OTA, and file
-service), four TCP PCBs (including handshakes), and 24 segments.
+No logs are saved for disconnected clients. lwIP has fixed pools for four simultaneous listeners (console, OTA, file
+service and the stream bridge), five TCP PCBs (one connection per listener plus
+one spare for handshakes), and 24 segments. The IO checker counts the
+listeners in the description against this pool ([byte streams](spec/io.md#byte-streams)).
 
 Earlier H755 hardware checks passed for TCP `help`, `net status`, asynchronous
 timer logs, rejection of a second client, and reconnect after an unfinished command.
@@ -1116,18 +1128,21 @@ USB, Ethernet, and TCP console also pass initial hardware bring-up checks.
 
 
 Shared console helpers live in `lib/console/` under `daveos::console`, with an
-explicit `console_dep` Meson dependency for transports and their tests.
+explicit `console_dep` Meson dependency for console ports and their tests.
 `Input` collects lines; `LineDisplay` handles terminal presentation through a
 borrowed callback context; `BufferedOutput` manages bounded asynchronous output
 for UART DMA and USB. `Module<Derived, Event>` supplies the common 1 ms task,
 dropped-input reporting, command logging/dispatch, and source/subscriber
-registration. Transports retain their own session, echo, and transfer behavior.
+registration. `Console<Event, Platform, N>` (module `terminal`) runs one console
+over up to four byte-stream ports through `PortSet`, with per-port line
+collection and echo; the ports' providers keep their own session and transfer
+behavior.
 
-The application owns the USB transport as well as the UART and TCP objects.
+The application owns the UART, USB and TCP stream providers.
 UART/USB C callbacks keep only routing pointers, detached after hardware is
 quiesced. USB rejects concurrent activation and repeated initialization; failed
 initialization releases the route. lwIP's process-wide stack remains a library
-constraint, not a shared singleton abstraction for the transports.
+constraint, not a shared singleton abstraction for the ports.
 
 TCP input is a ring buffer. The console inspects a contiguous span and consumes
 only through the first completed line, with a 256-byte budget per invocation.

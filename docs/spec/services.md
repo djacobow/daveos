@@ -38,11 +38,12 @@ and a general multi-client connection API are deferred. Future application
 networking uses this separate library rather than extending SchedulerInterface.
 Hardware-init failure leaves the remaining application operational and requires
 reset to retry. Cable and DHCP recovery are automatic. `net status` reports link,
-addressing, and counters. Meson `networking` defaults to false and disabled builds
-need no networking submodules.
+addressing, and counters. The `net` build feature is off by default, and builds
+without it need no networking submodules.
 
-The optional TCP console is an independent log subscriber and command source,
-like UART and USB, and listens on port 1000 by default. A second connection is
+The optional TCP console port (`net::TcpStream`, `lib/net/tcp_stream.h`) is a
+byte stream served by the shared console alongside UART and USB, and listens on
+port 1000 by default. A second connection is
 reset while the first remains active. All commands use the existing dispatcher;
 TCP callbacks only buffer bytes. Disconnect, peer FIN, or link loss discards
 partial input and queued output; half-close is not supported. The next client
@@ -53,17 +54,19 @@ negotiation, authentication, or encryption, and relies on local terminal echo.
 Omitting the `tcp` feature removes the console without disabling networking, UART, or USB.
 
 
-Shared transport-agnostic console helpers belong in `lib/console/`, namespace
+Shared port-agnostic console helpers belong in `lib/console/`, namespace
 `daveos::console`, with an explicit Meson dependency. `BufferedOutput` serves
 asynchronous UART/USB transmission. A common CRTP console module handles task
 scheduling, dropped-line reporting, command logging/dispatch, and independent
-source/subscriber registration; transports retain session, echo, and I/O rules.
+source/subscriber registration. `console::Console<Event, Platform, N>` (module
+name `terminal`) serves any subset of `io::stream::Port` byte streams through
+`console::PortSet`; stream providers retain session, echo, and I/O rules.
 Prefer application ownership and borrowed callback contexts over singleton
 objects. HAL/middleware APIs without user context may use a minimal callback
 routing pointer, with teardown quiescing hardware before detaching it. lwIP's
 global stack constraint does not justify a generic singleton guard.
-TCP processes at most one completed line and 256 input bytes per invocation.
-It consumes spans from a ring buffer without shifting remaining bytes. Bytes
+The console processes at most one completed line per invocation and at most 256
+input bytes per port. It consumes borrowed spans without shifting remaining bytes. Bytes
 after a newline remain for subsequent commands, partial lines persist between
 invocations, and CRLF may cross chunk boundaries. No additional TCP command
 queue is required.
@@ -73,7 +76,7 @@ queue is required.
 Bootloader/OTA integration supports H563 and H755 M7, with host/fake tests.
 H755 keeps the factory-installed M4 image fixed during M7 OTA. Components are optional,
 allocation-free, and use injected platform services. Standalone applications
-remain supported; boot control reports `not_supported` without a bootloader,
+remain supported; boot control reports `unsupported` without a bootloader,
 and OTA is unavailable. See the [STM32 flash layout](stm32.md#flash-layout-and-executable-images)
 and [platform/file flash contract](platforms.md#injected-flash-and-host-file-backend)
 for hardware integration and simulation.
@@ -517,6 +520,6 @@ The reusable `drivers::Ssd1306` driver takes a HAL I2C device and owns a fixed
 callers tick it until completion and retain the driver throughout pending I/O.
 Drawing is rejected during updates. The optional STM32 `ssd1306` feature adds
 automatic 1 Hz status rendering alongside manual initialization, text,
-test-pattern and clear commands, sharing the I2C module's lease and diagnostics.
+test-pattern and clear commands, sharing the I2C controller's lease.
 The status view quietly disables itself if initialization or transfer fails;
 manual commands pause it until `display live on`. See [SSD1306](../ssd1306.md).

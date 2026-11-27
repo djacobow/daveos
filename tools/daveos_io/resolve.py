@@ -15,7 +15,7 @@ Description files (`schema: daveos-io/1`) may contain:
 
 Component files (`component: name`) declare `params:` and may contain
 `devices:` and `instances:`. Labels inside an instance are prefixed with the
-instance name (`sam.exp`); a component sees only its own labels and its
+instance name (`sensors.exp`); a component sees only its own labels and its
 parameters (`$bus`), never the including file's labels.
 
 Device entries other than `compatible` and `when` are kept unclassified here;
@@ -72,7 +72,7 @@ class Param:
 @dataclass
 class Scope:
     """Where references in a node resolve: its instance prefix and parameters."""
-    prefix: str                                   # '' or 'sam.'
+    prefix: str                                   # '' or 'sensors.'
     labels: set[str]                              # local labels (unprefixed)
     params: dict[str, Param] = field(default_factory=dict)
     arguments: dict[str, tuple[Node, "Scope"]] = field(default_factory=dict)

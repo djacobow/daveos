@@ -156,7 +156,7 @@ TX DMA, LEDs/button, timer completion, reset, DHCP, ping, and TCP commands.
 USB works in both USB-C orientations; USB/Ethernet recover after physical
 reconnection. Its Cortex-M33 stack uses all remaining contiguous main SRAM,
 with MSPLIM guarding the aligned end of static data. Long-lived STM32
-application objects (modules, logger, scheduler, dispatcher, and transport
+application objects (modules, logger, scheduler, dispatcher, and port
 buffers) have file-scope storage rooted in `examples/stm32_console/appmain.cpp`.
 Components are selected by the `features` build option (see
 [Build features](../reference.md#build-features)), with no application
@@ -411,8 +411,8 @@ future bootloader/OTA integration.
 ## Test organization and board-specific HIL
 
 Keep Catch2 for C++ tests. Run Python tests through pytest, including Meson-driven
-host process and consumer checks. Hardware tests live in tests/hil/h563 and
-tests/hil/h755 and are excluded from ordinary pytest collection and normal CI.
+host process and consumer checks. Hardware tests live in tests/hil/h563,
+tests/hil/h755 and tests/hil/pair (both boards, `--hil-pair`) and are excluded from ordinary pytest collection and normal CI.
 Explicit --hil selection requires a local configuration and matching firmware:
 H563 bootloader/network/USB/TCP or H755 standalone/network/USB/TCP,
 ST-LINK UART/SWD, USB CDC and reachable DHCP Ethernet.
@@ -423,12 +423,12 @@ RAM fault record as well. There is no
 reuse-installed-image option. A shared fixture
 owns the board, serializes access, builds matching artifacts, captures transcripts
 and controls OpenOCD/GDB. Missing prerequisites and provisioning failures fail
-setup. Tests must be independent of execution order; cleanup closes transports
+setup. Tests must be independent of execution order; cleanup closes its serial and TCP connections
 and resets the board even on failure. Store all generated artifacts under
 build/. Watcher is a pinned test-only dependency for asynchronous text streams;
 OTA binary protocol and byte-level UART stress retain appropriate direct I/O.
 
-Cover all three console transports, reset/reconnect, Ethernet ping, UART bursts,
+Cover all three console ports, reset/reconnect, Ethernet ping, UART bursts,
 CPU fault frames, watchdog failures, startup trial rollback, and bidirectional
 OTA with concurrent command traffic. Also cover PSP and invalid-stack capture,
 interrupt-masked watchdog reset, faults with core debugging disabled, journal

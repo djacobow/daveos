@@ -37,7 +37,7 @@ changes, and link to it rather than duplicating requirements.
 Build a simple, non-preemptive task scheduler suitable for embedded projects.
 
 The shared embedded console runs on NUCLEO-H563ZI and NUCLEO-H755ZI-Q, with
-LED/button commands, UART and USB CDC transports, and optional lwIP Ethernet/TCP.
+LED/button commands, UART and USB CDC console ports, and optional lwIP Ethernet/TCP.
 Host and fake-time examples exercise the same scheduler independently of hardware.
 Longer-term applications may include multiple UARTs, CAN buses, and additional
 network listeners beyond the current single-client TCP console.
@@ -65,12 +65,12 @@ network listeners beyond the current single-client TCP console.
 | `daveos::platform::stm32h5` | STM32H5 platform implementation. |
 | `daveos::platform::stm32h7` | STM32H7 platform implementation (H755 M7). |
 | `daveos::platform::fake` | Fake clock, timer, and sleep implementation. |
-| `daveos::console` | Shared line collection, display, buffered output, and CRTP console module. |
+| `daveos::console` | Shared line collection, display, buffered output, CRTP console module, and the byte-stream `Console`/`PortSet`. |
 | `daveos::storage` / `daveos::storage::sd` | Optional FatFs volume (read-only by default), filesystem module, and the SPI SD initializer, transport and card session; see [storage](docs/storage.md). |
 | `daveos::watchdog` | Watchdog controller, trial-image confirmation and the `HealthModule` scheduler module; see [services](docs/spec/services.md#watchdog-and-application-health). |
-| `daveos::net` | Optional standalone lwIP service, TCP server, and thin module adapter. |
+| `daveos::net` | Optional standalone lwIP service, TCP server and byte stream, UDP datagrams, and thin module adapter. |
 | `daveos::net::stm32` | Shared H5/H7 Ethernet driver and board network configuration. |
-| `daveos::io` | IO runtime module for generated provider aggregates; see [IO descriptions](docs/spec/io.md). |
+| `daveos::io` | IO runtime module for generated provider aggregates, byte streams (`io::stream`) and signals; see [IO descriptions](docs/spec/io.md). |
 
 The core platform contract belongs in `daveos::core`; concrete implementations
 belong under `daveos::platform`. Application modules and event payload types use
@@ -779,19 +779,21 @@ reply callbacks or sessions.
 Add an interactive host console example with buffered stdin input and a
 `console exit` command for orderly shutdown and log flushing. EOF has no command
 meaning and must not stop the scheduler or cause a busy loop. The H563 and H755
-examples share USART3 input with application-owned line buffering.
-The shared H563/H755 STM32 UART console enables the peripheral FIFO in stage1
-and queues up to 16 complete lines (up to 256 command bytes each), dispatching one per 1 ms
-invocation. Queue overflow drops new whole lines and records a warning; this
-is bounded burst buffering, not flow control for unlimited sustained input.
+examples share the USART3 byte stream (`stm32::UartStream`), which enables the
+peripheral FIFO in stage1 and buffers received bytes in a 1024-byte ring. The
+console collects lines (up to 256 command bytes each), dispatching one per 1 ms
+invocation. A full ring drops and counts bytes; this is bounded burst
+buffering, not flow control for unlimited sustained input.
 
 Both examples provide an application-owned USB CDC ACM console on CN13 (Type-C
 on H563, Micro-AB on H755), using a shared pinned ST USB Device Library submodule. UART and USB retain separate
-partial lines and echo while sharing command dispatch and log output. Each
-transport is an independent scheduled module, registers a `CommandSource` with
-the dispatcher through `bind_sources(CommandSourceList{...})` during initialization,
-and registers its own logger subscriber. The `uart` and `usb` build features
-select either, both, or neither on both boards, independently of logging.
+partial lines and echo while sharing command dispatch and log output. UART,
+USB and TCP are byte-stream ports of one console module
+(`console::Console<Event, Platform, N>`, module name `terminal`), which
+registers one `CommandSource` with the dispatcher through
+`bind_sources(CommandSourceList{...})` during initialization and one logger
+subscriber. The `uart`, `usb` and `tcp` build features select its ports on
+both boards, independently of logging.
 Sources submit complete lines from scheduler callbacks; all registered sources
 share one tokenizer and dispatcher. Unregistered sources return `not_running`.
 The dispatcher must outlive submissions; an empty source list is supported.
@@ -907,7 +909,8 @@ Capacity-only calls may use `make_application<Capacities{.events = 64}>(...)`,
 defaulting to NoEvent; an optional Event type may follow the capacity. This is
 a constrained forwarding form of the same factories, preserving service and
 logger validation.
-`Capacities` defaults to `events=32`, `timers=16`, `line=256`, and `arguments=8`.
+`Capacities` defaults to `events=32`, `timers=16`, `line=256`, `arguments=8`,
+and `yield_depth=4`.
 Command capacities apply when command sources are attached. The lower-level
 `make_scheduler` retains its event/timer numeric capacity arguments. Application
 and scheduler logger overloads require the named `LoggerFor<L, P>` concept,
@@ -1008,7 +1011,7 @@ example.
 
 Colocate headers and implementations by component: shared console helpers live
 under `lib/console/`, core facilities live under
-`lib/core/{schedule,command,event,logging,queue,platform,enum}/`, and adapters under
+`lib/core/{foundation,schedule,command,event,logging,queue,platform,enum,state_machine}/`, and adapters under
 `platform/{host,fake,stm32h5,stm32h7}/`, with shared adapter details in
 `platform/detail/`. Optional networking lives in `lib/net/` (`daveos::net`), with
 shared STM32 Ethernet support in `platform/stm32/ethernet/`
@@ -1017,7 +1020,7 @@ bootloaders under `apps/bootloader/`, and vendor submodules under `third_party/`
 Platform adapters, examples, starters and tests remain separate top-level groups.
 Meson exposes both `lib/` and the repository root as include roots: library
 includes retain spellings such as `"core/schedule/scheduler.hpp"`, and platform
-includes retain `"platform/host/platform.hpp"`.
+includes retain `"platform/host/platform.h"`.
 Core/platform namespaces remain `daveos::core` and `daveos::platform::*`. No separate include
 and source trees are needed. Headers defining templates use `.hpp`, other
 headers use `.h`, and C++ translation units use `.cpp`. Vendor and generated

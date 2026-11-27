@@ -68,7 +68,10 @@ Current bindings:
   channel is an `io::analog::In`);
 - `microchip/mcp4728` in `lib/drivers/mcp4728.h` (four `io::analog::Out`
   channels; see [analog outputs](#analog-outputs));
-- `solomon/ssd1306` in `lib/drivers/ssd1306.h`.
+- `solomon/ssd1306` in `lib/drivers/ssd1306.h`;
+- `nxp/nca9555`, `daveos/line-loopback`, `daveos/i2c-bitbang`, and the
+  byte-stream, console, network and remote-bus bindings, in the sections
+  below.
 
 The MCU pin lists are marked unverified in their headers until they are
 checked against the datasheets.
@@ -141,10 +144,12 @@ Each interface in `lib/io/interfaces.yaml` declares:
 | `capabilities` | Property specs a provider may declare |
 | `requirements` | What a consumer may require: `{capability, relation}` with relation `<=`, `>=` or `==` (provider relation required; enums compare by order) |
 | `satisfies` | Other interfaces whose consumers this one can serve; capabilities must match by name and type |
+| `capacity` | An `int` capability that bounds how many consumers one provided port admits (check 7) |
 
 Defined: `i2c` (key `address`, 0x08–0x77), `spi` (key `cs`, a line; `mode`,
 `rate`, `order`), `gpio` (satisfies `gpio-in` and `gpio-out`), `gpio-in`,
-`gpio-out`, and `analog-in`.
+`gpio-out`, `analog-in`, `analog-out`, `stream`, `ip` (capacity `listeners`:
+each consumer is one TCP listener) and `datagram`.
 
 ## Bindings
 
@@ -177,7 +182,7 @@ compatible: microchip/mcp3425
 | `handles` | `true` for a binding without a driver whose module the application builds: the generator adds `<node>_ports`, the handles of its connected consumed ports (byte streams), and the node needs no platform root. |
 | `driver` | `{type, init?, header?, includes?, dependency?}`. `header` defaults to the containing file's include path (relative to `lib/`, otherwise the repository). `type` and `init` are C++ templates for [generated members](#generated-code-and-runtime). |
 | `properties` | Property specs |
-| `consumes` | Ports: `interface`, `optional` (+ `without: [features]`), `shared` (shared_read only), `span` (I2C only, default 1), `attachment` (narrowing `min`/`max`/`enum`/`default` of interface fields), `requires` |
+| `consumes` | Ports: `interface`, `optional` (+ `without: [features]`), `shared` (shared_read only), `span` (I2C only, default 1), `whole` (a multi_drop bus as a whole, see [generated code](#generated-code-and-runtime)), `attachment` (narrowing `min`/`max`/`enum`/`default` of interface fields), `requires` |
 | `provides` | Ports: `interface`, `count` (an int expression that may use `$properties`) or `names` (pin lists such as `PA0-PA15`), `capabilities` (values may use `$properties`) |
 | `resources` | MCU only: `pins` and `instances`. A binding with resources is a platform root. |
 
@@ -227,8 +232,9 @@ parameters (`$bus`), never the including file's labels.
 - Values are checked against the declared values.
 - Build variables come from `--set` and are substituted. A node whose
   predicate is false is absent from the build, with the reason recorded.
-- A runtime variable remains as a residual predicate. Presence checks over
-  runtime variants are not implemented yet.
+- A runtime variable remains as a residual predicate. Check 9 enumerates the
+  runtime variants when checking presence; acting on them at run time (a node
+  whose predicate is false at init becoming `absent`) is not implemented yet.
 
 **Connections** are written as `provider` (or `provider @ key-value`, for
 the interface's attachment key) or `{from: provider, <field>: value...}`.
@@ -257,7 +263,7 @@ are compiler-style (`file:line:column: error:`), with notes.
 | 4 | Typing | Each connection resolves to a provided port whose interface equals or satisfies the consumer's; attachment fields are known, typed and complete; line fields resolve to a line. An optional port whose provider is absent, or whose optional parameter is not supplied, stays unconnected. |
 | 5 | Graph | Edges run from consumer to provider, including MCU pin and instance claims. The graph is acyclic (a cycle is reported with its path), and every node reaches a platform root. Init order is provider-first, ties in declaration order. |
 | 6 | Capabilities | Each consumer requirement holds against the provider's declared capability; an undeclared capability fails |
-| 7 | Resources | Attachment keys are unique per provided port. I2C address spans must not overlap. An exclusive line has one consumer. Shared reads are allowed only when every reader declares `shared`. MCU pins (including chip selects and other line references) and peripheral instances are claimed once, and must exist on the description's single MCU node. Signals take part: an input reads its line or channel (shared only when every reader says `shared: true`), an output or inout signal owns it. |
+| 7 | Resources | Attachment keys are unique per provided port. I2C address spans must not overlap. An exclusive line has one consumer. Shared reads are allowed only when every reader declares `shared`. MCU pins (including chip selects and other line references) and peripheral instances are claimed once, and must exist on the description's single MCU node. Signals take part: an input reads its line or channel (shared only when every reader says `shared: true`), an output or inout signal owns it. A provided port whose interface has a `capacity` admits at most that many consumers (TCP listeners on the lwIP stack, for example). |
 | 8 | Line class | See [GPIO pins](#gpio-pins-and-the-nca9555) |
 | 9 | Presence | A signal whose channel's node is absent is an error, or absent itself when the signal is `optional: true`. Under every combination of runtime variables (at most 4,096, enumerated exhaustively), a present signal's provider is present. |
 | 10 | Units and conversions | Each quantity signal's pipeline types dimensionally from the channel (volts with full-scale metadata, otherwise raw codes) through every stage to its `unit`; arguments are typed against `conversions.yaml` |
@@ -285,7 +291,7 @@ are compiler-style (`file:line:column: error:`), with notes.
 ```sh
 python3 tools/io_check.py check examples/stm32_console/app.io.yaml \
   --bindings platform/stm32/bus platform/stm32h5 lib/drivers \
-    platform/stm32/console platform/stm32/console/usb \
+    platform/stm32/console platform/stm32/console/usb lib/console \
   --set board=h563 --set features=uart,usb,i2c-adc,ssd1306 \
   --lock examples/stm32_console/io.lock \
   --report io_report.txt --dot io.dot --mermaid io.mmd --json io.json \
@@ -328,8 +334,8 @@ python3 tools/io_check.py signatures --out signatures.hpp
 - Outputs are written beside the firmware in
   `<build>/examples/stm32_console/`.
 - The same target writes `io.hpp`, which the firmware compiles.
-- Host builds run the checker's tests in the `io_check` unit suite. The `io`
-  suite generates `tests/io/app.io.yaml` into a header with a fake provider,
+- Host builds run the checker's tests as the `io_check` test of the `unit`
+  suite. The `io` test generates `tests/io/app.io.yaml` into a header with a fake provider,
   then compiles and runs it.
 
 ## Generated code and runtime
@@ -342,12 +348,13 @@ namespace app::gen {
   inline constexpr std::size_t kAdc0Bus = 0;   // i2c1.i2c @ 0x68
   inline constexpr std::size_t kOledBus = 1;   // i2c1.i2c @ 0x3c
   inline constexpr std::array<daveos::io::NodeInfo, 5> kNodes{...};
+  inline constexpr std::array<daveos::io::Edge, 1> kEdges{...};
   struct Io {
     using I2c1 = daveos::platform::stm32::I2cController<Event, Platform,
                                                          board::io::I2C1Traits, 80000, 2>;
     Platform& platform;
     I2c1 i2c1{platform, {{{0x68}, {0x3c}}}};
-    daveos::io::Runtime<Event, Platform, I2c1> runtime{"io", kNodes, platform, i2c1};
+    daveos::io::Runtime<Event, Platform, I2c1> runtime{"io", kNodes, kEdges, platform, i2c1};
   };
 }
 ```
@@ -377,7 +384,7 @@ namespace app::gen {
   `device<Index>()`.
 - **`kNodes`** lists every present node in init order, with its lock ID and
   member index (`NodeInfo::kNoMember` for nodes without a C++ object, such
-  as the MCU).
+  as `console` or `oled`).
 - **The application** holds `gen::Io io{platform};` and registers
   `io.runtime` before any module that uses the providers.
 
@@ -548,6 +555,9 @@ and commands are unchanged.
   | `i2c scan` | 113 ms | 113 ms |
   | `adc sample` (before phase 4) | 63–65 ms | 67–69 ms |
 
+  Those commands have since been replaced by `io scan i2c1` and
+  `io read probe_V`.
+
   The scan is paced by the 1 ms tick, and the sample by the ADC's own
   conversion.
 - **H755.** The M7 runs from the 64 MHz HSI. Timer-paced steps land 20–45 µs
@@ -583,7 +593,16 @@ full ring drops and counts, never blocks.
 
 TCP listeners consume the `ip` port of the lwIP node, `daveos/lwip`
 (`lib/net/udp.h`, node `net`), which also provides UDP sockets; it claims the
-ETH instance once.
+ETH instance once. Its `listeners: 4` capability matches lwIP's
+`MEMP_NUM_TCP_PCB_LISTEN` (`lib/net/port/lwipopts.h`; `tcp_server.cpp` asserts
+the value), so the checker rejects a description with a fifth listener.
+Listeners outside the IO layer are described too, as driverless nodes that only
+consume `ip`: `daveos/ota-tcp` (`lib/net/update.h`, port 1001) and
+`daveos/file-transfer-tcp` (`lib/net/file_transfer.hpp`, port 1002). The
+application still constructs those services itself, on the same port. The
+STM32 example's `tcp1000`, `ota_tcp`, `files_tcp` and `tcp2000` use all four
+when the `tcp`, `ota`, `file-transfer` and `stream-bridge` features are all
+selected.
 
 **The console** (`daveos::console::Console<Event, Platform, N>`,
 `lib/console/console.hpp`) works over any subset of ports: one command
@@ -873,8 +892,9 @@ with 129-byte panel pages average 5.1 ms (max 18 ms).
 
 ## Not yet implemented
 
-The following are designed in [io.md](../design/io.md) but not implemented,
-and no current check enforces them:
+The following are designed in
+[io.md](../design/io.md#original-design-intent-not-yet-built) but not
+implemented, and no current check enforces them:
 - **Generated consumers (partly):** the expander and the MCP3425 are
   generated; the SSD1306 is still constructed by an application module from
   a generated device handle.
@@ -890,5 +910,19 @@ and no current check enforces them:
 - **Byte streams:** UART instances other than the console's USART3, line
   settings (`configure`), flow control, RS-485 direction, serial devices
   (a GPS, Modbus), and serving a stream over the remote bus.
-- **Transfer splitting:** the binding `chunk` field. Drivers state fixed
+- **Transfer splitting and capability queries:** the binding `chunk`
+  field and `Device::capabilities()`. Drivers state fixed
   `max_write`/`max_read` requirements today.
+- **Serialization domains:** `device.lease()` and checker-computed domains.
+  Leases are per I2C provider (`acquire`/`release`), and the sampling
+  budget (check 11) is per bus.
+- **Sampling plan:** signals are polled when due on the 1 ms tick; there is
+  no generated, load-balanced plan, and `io.age(id)` is not provided (use
+  `Sample::last->age`).
+- **Readiness and recovery:** the `initializing` and `degraded` health
+  states and per-node `Readiness` values, readiness-change events,
+  failure-counting recovery (`recovery: {after_failures, ...}`) with
+  failure attribution, and deadline allowances computed from declared
+  `latency` capabilities (the remote bus adds a fixed 50 ms).
+- **Resource claims:** DMA streams and IRQ vectors are not claimed by
+  check 7.

@@ -103,14 +103,14 @@ For unusual syntax, retain a `core::CommandArguments` handler and omit argument
 metadata. It validates its own input. Raw argument views and typed
 `std::string_view` parameters are borrowed only during the callback.
 
-A transport owns a `core::CommandSource`. Pass its source to Application:
+A console owns a `core::CommandSource`. Pass its source to Application:
 
 ```cpp
-auto sources = core::CommandSourceList{console.command_source()};
+auto sources = core::CommandSourceList{terminal.command_source()};
 auto app = core::make_application<Event>(platform, modules, logger, sources);
 ```
 
-Application binds sources after both initialization stages. The transport calls
+Application binds sources after both initialization stages. The console calls
 `source.dispatch(line)` from a scheduled callback; interrupt/reader-thread code
 must buffer incoming bytes first. Removing the logger argument keeps commands
 active but makes log-based responses silent. `-Dlogging=false` removes logging

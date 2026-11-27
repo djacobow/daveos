@@ -30,7 +30,7 @@ initialization stages; no separate dispatcher/connect call is needed.
 To grow the application, add modules to `ModuleList` and test them on the fake
 platform. Keep device access behind injected interfaces so the same module can
 later run on an STM32 platform. The repository's STM32 console demonstrates
-board startup, linker configuration, peripherals, and optional transports;
+board startup, linker configuration, peripherals, and optional console ports;
 this starter intentionally supplies only host/fake build targets.
 
 ## Updating the dependency pin

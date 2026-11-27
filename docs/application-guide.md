@@ -146,13 +146,13 @@ After an initialization failure, `application.initialization_failure()` returns
 `status`, `module`, and `stage`, even with no logger. A null module identifies
 registration validation rather than a module hook. The first failure is retained;
 initialization is never retried. An attached logger also receives an attempted
-error summary before flushing. A failed output transport cannot be relied on to
+error summary before flushing. A failed console port cannot be relied on to
 print it. The STM32 example retains `app::last_status` and
 `app::initialization_failure` for inspection in GDB before halting.
 
 Cleanup after a failure, or after `run()` returns, is application code: modules
 have no stop hook. Modules after a failed one never initialize, and command
-sources stay unbound. Stop transports and services in reverse registration order,
+sources stay unbound. Stop consoles and services in reverse registration order,
 including those that never initialized, so their `stop()` must be safe either way
 (`stm32::Console::stop()` does this for a console group). A failed initialization
 does not cancel hardware work already accepted: let each pending transfer finish
@@ -175,7 +175,7 @@ Custom boards supply their own equivalents.
 For the guided progression, start with [hello](01-hello.md). Use
 [host::stdout_subscriber and host::run](02-logging-and-commands.md) for standard
 host output and exit handling, and [Console](03-hardware-console.md) for reusable
-STM32 transport registration.
+STM32 console registration.
 
 ## Events with payloads
 

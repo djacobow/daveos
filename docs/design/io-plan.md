@@ -470,7 +470,8 @@ Deviations from the steps above:
   groups (and the `configurable` interface they need) are not implemented:
   no provider has configurable channels.
 - **Not implemented:** groups, `enum` kind, synthetic signals, quantity
-  outputs (no `analog-out` provider), the `scale:` float view, calibration,
+  outputs (no `analog-out` provider; added after phase 5 with the MCP4728,
+  see [analog outputs](../spec/io.md#analog-outputs)), the `scale:` float view, calibration,
   signal overlays and signals in components.
 - **The MCP3425** became a generated `gen::Io` member providing
   `io::analog::In`; it holds no bus lease, and a conversion rejected as busy
@@ -649,15 +650,15 @@ Deviations from the steps above:
 | Digital outputs with readback | User LEDs | User LEDs |
 | Ethernet | Same LAN, DHCP | Same LAN, DHCP |
 | Not available | SC18IS604, AD330x, configurable-I/O chip | Same |
-| Planned | An NCA9555 I/O expander will be connected later (board not yet chosen) | |
+| Connected since (phase 3a) | | NCA9555 @ 0x20 on I2C4 (PF14/PF15), P1.0 and P1.3 joined |
 
 Bus scans on 2026-11-26 found only the MCP3425 (0x68) on the H563's I2C1 and
 the SSD1306 (0x3c) on the H755's I2C1. NCA9555 addresses (0x20–0x27) do not
 collide with either.
 
-Until the NCA9555 is connected, deferred expander pins and `inout` mode
-switching on an expander are **host-tested only**. When it is connected,
-[phase 3a](#phase-3a-nca9555-when-connected) brings them onto hardware.
+Since [phase 3a](#phase-3a-nca9555-when-connected), deferred expander pins,
+including direction changes, run on hardware (`exp loopback` on the H755);
+`inout` signal mode switching on an expander is still **host-tested only**.
 Exclusive groups and configurable channels remain host-only, since no
 configurable-I/O chip is planned.
 Mode switching on MCU pins can be exercised on hardware: a spare header pin

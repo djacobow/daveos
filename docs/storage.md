@@ -97,10 +97,9 @@ The initialized-card transport uses CMD17 and verifies each sector's CRC16.
 It reads R1 and the data token incrementally, then clocks only the 512-byte
 payload and CRC. The shared `lib/storage/sd/read.h` sequence needs a 516-byte
 buffer, retains CS across all phases, and rejects a bad response before reading
-the payload. A missing token is bounded by the transaction deadline. H755 uses
+the payload. A missing token is bounded by the transaction deadline. Both boards use
 DMA for sector payloads with the `sd-dma` feature (without it, interrupts);
-H563 also uses DMA by default, through GPDMA1 channels 1/2 and private SRAM
-staging. Both still use 1 MHz, single-block transfers.
+H563 uses GPDMA1 channels 1/2 and private SRAM staging. Both still use 1 MHz, single-block transfers.
 Multiblock transfers and higher-speed qualification remain future work.
 Only SDHC/SDXC cards are supported.
 On a read failure, unmount and run `sd probe` again before remounting.

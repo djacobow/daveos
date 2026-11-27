@@ -239,7 +239,7 @@ Inject dependencies in one of three ways, chosen by what the boundary needs:
   device boundaries (`storage::BlockDevice`, `boot::Flash`, `watchdog::Driver`,
   the SD session's hooks).
 - A template parameter where a per-transfer path must stay static
-  (`hal::Controller<Backend, Clock, Critical, N>`), or where a policy supplies
+  (`hal::Controller<Backend, Timing, Critical, N>`), or where a policy supplies
   static services (`watchdog::HealthModule<..., Hardware>`).
 - CRTP only for the platform.
 
