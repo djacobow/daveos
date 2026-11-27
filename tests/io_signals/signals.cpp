@@ -467,3 +467,115 @@ TEST_CASE("a bool signal's level view applies its polarity") {
   REQUIRE(f.signals.write(led, true) == Status::ok);
   CHECK(f.signals.read_level(led).last->value == Level::low);  // active low
 }
+
+namespace {
+  // One DAC channel: requests land when the test calls apply(); readback
+  // reports what landed.
+  struct FakeDac {
+    std::optional<std::uint32_t> wanted, held;
+    core::Time at = 0;
+
+    io::analog::Out channel(std::size_t index) { return {this, index, &kOps}; }
+
+    void apply(core::Time now) {
+      if (wanted) {
+        held = wanted;
+        at = now;
+      }
+    }
+
+    static hal::Status Write(void* owner, std::size_t, std::uint32_t code) {
+      static_cast<FakeDac*>(owner)->wanted = code;
+      return hal::Status::ok;
+    }
+
+    static bool Pending(void* owner, std::size_t) {
+      const auto& dac = *static_cast<FakeDac*>(owner);
+      return dac.wanted != dac.held;
+    }
+
+    static std::optional<io::analog::Sample> Readback(void* owner,
+                                                      std::size_t) {
+      const auto& dac = *static_cast<FakeDac*>(owner);
+      if (!dac.held) {
+        return std::nullopt;
+      }
+      return io::analog::Sample{hal::Status::ok,
+                                static_cast<std::int32_t>(*dac.held), dac.at};
+    }
+
+    static constexpr io::analog::Out::Operations kOps{Write, Pending, Readback};
+  };
+
+  // percent -> volts: 0 % is 0.4 V, 100 % is 1.7288 V (as in the design).
+  constexpr io::convert::Linear<units::kDimensionless, units::kVoltage> kValve{
+      .gain = 1.3288f, .offset = 0.4f};
+
+  float Valve(float x) { return io::convert::Run<kValve>(x); }
+
+  float ValveBack(float y) { return io::convert::Inverse<kValve>(y); }
+
+  // 0 valve (quantity, percent, readback), 1 code (raw uint).
+  constexpr std::array<io::SignalInfo, 2> kDacInfo{{
+      {.path = "valve",
+       .id = 1,
+       .direction = Direction::out,
+       .kind = Kind::quantity,
+       .period_us = 100000,
+       .views = io::views::readback,
+       .volts_per_code = 0.001f,  // 4.096 V / 4096
+       .convert = Valve,
+       .inverse = ValveBack,
+       .max_code = 4095,
+       .has_range = true,
+       .range_low = 0.0f,
+       .range_high = 1.0f,
+       .unit = "percent",
+       .unit_scale = 0.01f},
+      {.path = "code",
+       .id = 2,
+       .direction = Direction::out,
+       .kind = Kind::uint,
+       .max_code = 4095},
+  }};
+
+  using Percent = units::Quantity<units::kDimensionless>;
+  constexpr io::OutputRef<Percent, io::views::readback> valve{0};
+  constexpr io::OutputRef<std::uint32_t> dac_code{1};
+}  // namespace
+
+TEST_CASE("an analog output writes codes through its pipeline, with readback") {
+  testing::Fake platform;
+  FakeDac dac_a, dac_b;
+  std::array<io::Channel, 2> channels{io::Channel{dac_a.channel(0)},
+                                      io::Channel{dac_b.channel(1)}};
+  std::array<io::SignalState, 2> state{};
+  io::Signals<testing::Fake> signals{kDacInfo, channels, state, platform};
+  signals.init();
+  CHECK_FALSE(signals.read(valve).last);  // never written
+  // 50 % -> 0.4 + 0.6644 = 1.0644 V -> code 1064 (1 mV per code).
+  REQUIRE(signals.write(valve, Percent{0.5f}) == io::Status::ok);
+  CHECK(dac_a.wanted == 1064u);
+  CHECK(signals.pending(valve));
+  CHECK_FALSE(signals.read(valve).last);  // not yet confirmed
+  platform.advance(1000);
+  dac_a.apply(platform.now());
+  signals.tick(platform.now());
+  CHECK_FALSE(signals.pending(valve));
+  REQUIRE(signals.read(valve).last);
+  CHECK(signals.read(valve).last->value.si() == 0.5f);
+  // Readback: the code back through the inverse pipeline (quantized).
+  platform.advance(100000);
+  signals.tick(platform.now());
+  REQUIRE(signals.read_back(valve).last);
+  CHECK(std::abs(signals.read_back(valve).last->value.si() - 0.5f) < 0.001f);
+  // Out of the declared range: rejected, never clamped.
+  CHECK(signals.write(valve, Percent{1.5f}) == io::Status::invalid_argument);
+  CHECK(dac_a.wanted == 1064u);
+  // Raw codes as given, up to the channel's maximum.
+  CHECK(signals.write(dac_code, 4096u) == io::Status::invalid_argument);
+  REQUIRE(signals.write(dac_code, 4095u) == io::Status::ok);
+  CHECK(dac_b.wanted == 4095u);
+  CHECK(signals.write_any(1, io::Value{io::QuantityValue{1.0f}}) ==
+        io::Status::invalid_argument);  // a uint signal
+}

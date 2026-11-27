@@ -147,10 +147,11 @@ namespace daveos::io {
           DAVEOS_COMMAND(Runtime, Read, "read",
                          "Show a signal's last reading, age and status",
                          core::arg("signal")),
-          DAVEOS_COMMAND(Runtime, Write, "write",
-                         "Write an output signal (level: low/high, bool: "
-                         "true/false)",
-                         core::arg("signal"), core::arg("value")),
+          DAVEOS_COMMAND(
+              Runtime, Write, "write",
+              "Write an output signal (low/high, true/false, a code, "
+              "or a value in its unit)",
+              core::arg("signal"), core::arg("value")),
           DAVEOS_COMMAND(Runtime, ModeCommand, "mode",
                          "Show or set an inout signal's mode (out needs a "
                          "value)",
@@ -477,9 +478,61 @@ namespace daveos::io {
             return Value{false};
           }
           return std::nullopt;
+        case Kind::uint: {
+          std::uint64_t value = 0;
+          for (const char c : text) {
+            if (c < '0' || c > '9' || value > 0xffffffffull / 10) {
+              return std::nullopt;
+            }
+            value = value * 10 + static_cast<std::uint64_t>(c - '0');
+          }
+          if (text.empty() || value > 0xffffffffull) {
+            return std::nullopt;
+          }
+          return Value{static_cast<std::uint32_t>(value)};
+        }
+        case Kind::quantity: {
+          // A decimal in the signal's display unit, e.g. 1.25 for V.
+          const auto shown = ParseDecimal(text);
+          if (!shown) {
+            return std::nullopt;
+          }
+          return Value{
+              QuantityValue{*shown * info.unit_scale + info.unit_offset}};
+        }
         default:
-          return std::nullopt;  // no integer or quantity outputs yet
+          return std::nullopt;  // no signed-integer outputs
       }
+    }
+
+    // [-]digits[.digits]: no exponent, no floating-point library parsing.
+    static std::optional<float> ParseDecimal(std::string_view text) {
+      bool negative = false, digits = false, point = false;
+      float value = 0.0f, scale = 1.0f;
+      std::size_t i = 0;
+      if (i < text.size() && (text[i] == '-' || text[i] == '+')) {
+        negative = text[i++] == '-';
+      }
+      for (; i < text.size(); ++i) {
+        const char c = text[i];
+        if (c == '.' && !point) {
+          point = true;
+        } else if (c >= '0' && c <= '9') {
+          digits = true;
+          if (point) {
+            scale /= 10.0f;
+            value += static_cast<float>(c - '0') * scale;
+          } else {
+            value = value * 10.0f + static_cast<float>(c - '0');
+          }
+        } else {
+          return std::nullopt;
+        }
+      }
+      if (!digits) {
+        return std::nullopt;
+      }
+      return negative ? -value : value;
     }
 
     core::Status Report([[maybe_unused]] const char* path, Status status) {

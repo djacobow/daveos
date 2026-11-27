@@ -206,5 +206,101 @@ class Identity(unittest.TestCase):
         self.assertIn("  signals: [2]", text)
 
 
+DAC = """
+    devices:
+      dac0: {compatible: microchip/mcp4728, bus: i2c1 @ 0x60, gain: 2, full_scale: 4.096 V}
+    """
+
+
+class AnalogOutputs(unittest.TestCase):
+    """MCP4728 configurations (no hardware: checked by the checker and host tests)."""
+
+    def test_accepted(self):
+        result = signals("""
+            signals:
+              valve_pct:
+                to: dac0.ch.0
+                unit: percent
+                convert: [{linear: {gain: (1.7288 V - 0.4 V) / 100 percent, offset: 0.4 V}}]
+                range: [0 percent, 100 percent]
+                readback: true
+                sample: {period: 100 ms}
+              bias_V: {to: dac0.ch.1, unit: V}
+              raw: {to: dac0.ch.3}
+            """, devices=DAC)
+        valve, bias, raw = (result.signals[n] for n in ("valve_pct", "bias_V", "raw"))
+        self.assertEqual((valve.direction, valve.kind, valve.interface), ("out", "quantity",
+                                                                          "analog-out"))
+        self.assertEqual(valve.volts_per_code, Fraction(1, 1000))
+        self.assertEqual(valve.max_code, 4095)
+        self.assertEqual(valve.views, ["readback"])
+        self.assertEqual(valve.range, (Fraction(0), Fraction(1)))
+        self.assertEqual(valve.stages[0].output, table().quantity("voltage"))
+        self.assertEqual((bias.kind, bias.stages), ("quantity", []))
+        self.assertEqual((raw.kind, raw.views), ("uint", []))
+        dac = result.devices["dac0"]
+        self.assertEqual(dac.properties["vref"], "internal")
+        self.assertEqual(dac.capabilities["ch"]["full_scale"].value, Fraction(4096, 1000))
+
+    def test_generated_descriptor(self):
+        from daveos_io.gen_cpp import generate
+        result = signals("""
+            signals:
+              valve_pct:
+                to: dac0.ch.0
+                unit: percent
+                convert: [{linear: {gain: 1.3288 V / 100 percent, offset: 0.4 V}}]
+                readback: true
+                sample: {period: 100 ms}
+            """, devices=DAC)
+        text = generate(result, {}, "app", None, {})
+        self.assertIn("using Dac0 = daveos::drivers::Mcp4728<Platform>;", text)
+        self.assertIn("Dac0 dac0{platform, I2c1::device<kDac0Bus>(i2c1), "
+                      "daveos::drivers::Mcp4728Reference::internal, 2};", text)
+        self.assertIn("daveos::io::Channel{dac0.channel(0)}", text)
+        self.assertIn(".volts_per_code = 0.001f", text)
+        self.assertIn(".inverse = &daveos::io::convert::Inverse<", text)
+        self.assertIn(".max_code = 4095", text)
+        self.assertIn("daveos::io::OutputRef<daveos::io::units::Quantity<"
+                      "daveos::io::units::Dimension{0, 0, 0, 0, 0, 0}>, "
+                      "daveos::io::views::readback> valve_pct{0};", text)
+
+    CASES = {
+        "input on an output": ("signals:\n  s: {from: dac0.ch.0, sample: {period: 1 s}}\n",
+                               "is an analog output; use to:"),
+        "pipeline not to volts": ("signals:\n  s: {to: dac0.ch.0, unit: ohm}\n",
+                                  "must end in voltage; from 'ohm' it gives resistance"),
+        "filter on an output": ("signals:\n  s: {to: dac0.ch.0, unit: V, filter: {ewma: {alpha: 1/2}}}\n",
+                                "'filter' does not apply to analog outputs"),
+        "range on raw codes": ("signals:\n  s: {to: dac0.ch.0, range: [0, 10]}\n",
+                               "'range' applies to quantity signals"),
+        "kind mismatch": ("signals:\n  s: {to: dac0.ch.0, kind: quantity}\n",
+                          "this channel takes uint"),
+        "two writers": ("signals:\n  a: {to: dac0.ch.0}\n  b: {to: dac0.ch.0}\n",
+                        "'dac0.ch.0' is already used by 'signal a'"),
+        "channel out of range": ("signals:\n  s: {to: dac0.ch.4}\n", "index 4 is out of range"),
+        "readback without period": ("signals:\n  s: {to: dac0.ch.0, readback: true}\n",
+                                    "needs sample: {period"),
+    }
+
+    def test_rejected(self):
+        for name, (text, message) in self.CASES.items():
+            with self.subTest(name):
+                self.assertIn(message, problem(text, DAC))
+
+    def test_device_properties(self):
+        for line, message in (
+                ("dac0: {compatible: microchip/mcp4728, bus: i2c1 @ 0x60}",
+                 "missing required property 'full_scale'"),
+                ("dac0: {compatible: microchip/mcp4728, bus: i2c1 @ 0x60, gain: 3, full_scale: 2 V}",
+                 "3 is not one of: 1, 2"),
+                ("dac0: {compatible: microchip/mcp4728, bus: i2c1 @ 0x50, full_scale: 2 V}",
+                 "below the minimum"),
+                ("dac0: {compatible: microchip/mcp4728, bus: i2c1 @ 0x60, vref: external, full_scale: 2 V}",
+                 "'external' is not one of: vdd, internal")):
+            with self.subTest(message):
+                self.assertIn(message, problem("", f"devices:\n  {line}\n"))
+
+
 if __name__ == "__main__":
     unittest.main()

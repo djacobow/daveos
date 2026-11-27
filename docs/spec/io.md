@@ -65,6 +65,8 @@ Current bindings:
   `platform/stm32h7/platform.h`;
 - `microchip/mcp3425` in `lib/drivers/mcp3425.h` (a generated member whose
   channel is an `io::analog::In`);
+- `microchip/mcp4728` in `lib/drivers/mcp4728.h` (four `io::analog::Out`
+  channels; see [analog outputs](#analog-outputs));
 - `solomon/ssd1306` in `lib/drivers/ssd1306.h`.
 
 The MCU pin lists are marked unverified in their headers until they are
@@ -683,6 +685,55 @@ inout initial modes) and `signals.tick(now)` after the providers each 1 ms.
 - `io mode <signal> [in | out <value>]` shows or sets an inout mode.
 - `io stats` adds each input's achieved sample rate against its declared one.
 
+### Analog outputs
+
+An `analog-out` channel (interface capabilities `bits`, `full_scale`,
+`readback`; exclusive) takes `to:` signals only:
+- without `unit:` the kind is `uint`: raw codes, rejected above
+  `2^bits − 1`;
+- with `unit:` it is a quantity. The pipeline runs from the signal's unit to
+  the channel's volts (the reverse of an input), and must end in voltage. A
+  written value outside `range:` is rejected, as is one whose code would be
+  negative or above the maximum: values are never clamped. The code is
+  `round(volts / (full_scale / 2^bits))`.
+- `readback: true` (with `sample: {period}`) reads the code back through the
+  inverse pipeline, so every stage must declare `inverse` in
+  `conversions.yaml`. `read()` keeps the last confirmed commanded value;
+  `read_back()` shows the quantized observed one.
+
+```yaml
+devices:
+  dac0: {compatible: microchip/mcp4728, bus: i2c1 @ 0x60, gain: 2, full_scale: 4.096 V}
+signals:
+  valve_pct:
+    to: dac0.ch.0
+    unit: percent
+    convert: [{linear: {gain: (1.7288 V - 0.4 V) / 100 percent, offset: 0.4 V}}]
+    range: [0 percent, 100 percent]
+    readback: true
+    sample: {period: 100 ms}
+```
+
+`io::analog::Out` (`lib/io/analog.hpp`) is a deferred handle: `write(code)`
+records a request, `pending()` is true until hardware holds it, and
+`readback()` is the code last read back. `io write <signal> <value>` takes a
+code for `uint` signals and a decimal in the display unit for quantities.
+
+**`drivers::Mcp4728<Platform>`** (`microchip/mcp4728`, ported from g2):
+properties `vref` (`internal` or `vdd`), `gain` (1 or 2) and `full_scale`
+(2.048 V × gain with the internal reference, VDD otherwise; the checker
+does not cross-check it against `vref` and `gain`). Its tick reads the
+24-byte register stream and checks every header (channel, register select,
+address bits) before trusting the device, sends one multi-write of every
+channel whose commanded code differs from hardware (reference and gain bits,
+power-down off, immediate update), and reads back every 100 ms. A failure
+faults it, forgets what hardware holds and retries after 100 ms; recovery
+(or `invalidate()`) re-applies the commanded codes. A channel never written
+keeps its power-on value. EEPROM writes, address programming (which needs
+LDAC timing) and power-down are not implemented; LDAC must be held low.
+There is no MCP4728 on the fixtures: it is covered by the checker and host
+tests only.
+
 **The STM32 console's signals:** both board descriptions declare `button`
 (B1 on PC13, `level`, every 20 ms) and `led1`–`led3` (LD1–LD3, `bool`, active
 high, readback every 100 ms); `board button` and `board led` still drive the
@@ -791,10 +842,9 @@ and no current check enforces them:
 - **Runtime variables at runtime:** check 9 enumerates them, but nothing yet
   latches a runtime variable's value at init or makes nodes absent from it.
 - **Signals:** exclusive groups and configurable channels, the `enum` kind,
-  synthetic signals, analog and quantity outputs (no `analog-out` provider
-  exists), the `scale:` float view of raw codes, calibration stages, signal
-  overlays, signals inside components, and autonomous (provider-pushed)
-  sampling.
+  synthetic signals, the `scale:` float view of raw codes, calibration
+  stages, signal overlays, signals inside components, and autonomous
+  (provider-pushed) sampling.
 - **Serial ports as providers (phase 6):** console selection from the
   description and a `uart` stream interface for devices.
 - **Transfer splitting:** the binding `chunk` field. Drivers state fixed

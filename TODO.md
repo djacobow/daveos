@@ -124,7 +124,10 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
   loader), `io::Signals` with never-read semantics, polarity, deferred confirmation, inout modes, views and untyped
   access; `io signals/read/write/mode` and achieved rates in `io stats`. Board signals: button and LD1-LD3 on both
   boards, `probe_V` (MCP3425, generated member) on H563; `adc sample` removed after matching `probe_V`.
-  Open: groups, enum kind, synthetic signals, quantity outputs, `scale:` view, runtime-variable latching.
+  Open: groups, enum kind, synthetic signals, `scale:` view, runtime-variable latching.
+- [x] Analog outputs: `io::analog::Out`, quantity and raw-code output signals with range checks and inverse-pipeline
+  readback; `drivers::Mcp4728` ported from g2 (`microchip/mcp4728`). No MCP4728 on the fixtures: checker and host
+  tests only (configuration, generated code, driver against a simulated device).
 - [x] Phase 5: remote bus over UDP; HIL on the H563 + H755 fixture.
   `net::Datagram` and lwIP UDP sockets; wire format v1 with a Python reference and shared vectors;
   `RemoteBusServer` and the `RemoteBus` provider (discovery, describe, retransmission without replay, `uncertain`,

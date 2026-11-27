@@ -10,9 +10,10 @@
 namespace daveos::io::analog {
 
 
-  // One finished conversion: the raw code and when it was captured
-  // (monotonic microseconds). Conversion to volts uses the channel's
-  // metadata (bits, signedness, full scale), which the signal layer holds.
+  // One finished conversion (or readback): the raw code and when it was
+  // captured (monotonic microseconds). Conversion to volts uses the
+  // channel's metadata (bits, signedness, full scale), which the signal
+  // layer holds.
   struct Sample {
     hal::Status status = hal::Status::not_initialized;
     std::int32_t code = 0;
@@ -46,6 +47,52 @@ namespace daveos::io::analog {
 
     std::optional<Sample> result() const {
       return operations_ ? operations_->result(owner_, index_) : std::nullopt;
+    }
+
+    explicit constexpr operator bool() const { return operations_ != nullptr; }
+
+   private:
+    void* owner_ = nullptr;
+    std::size_t index_ = 0;
+    const Operations* operations_ = nullptr;
+  };
+
+  // A deferred analog output channel (design: analog::Out), such as one of an
+  // MCP4728's four DAC channels.
+  //
+  // Admission: task context only. write(code) records the requested code
+  //   (0 to the channel's maximum, from its bits) and returns at once; the
+  //   provider's tick sends it. pending() is true until hardware holds it.
+  // Readback: readback() is the code last read back from the device, with
+  //   its capture time, or empty before the first read.
+  // Recovery: after a provider failure, the provider re-applies the last
+  //   commanded code; it never picks one of its own. A channel never written
+  //   stays at the device's power-on value.
+  // Lifetime: a copyable, non-owning handle; the provider outlives it.
+  class Out {
+   public:
+    struct Operations {
+      hal::Status (*write)(void*, std::size_t, std::uint32_t);
+      bool (*pending)(void*, std::size_t);
+      std::optional<Sample> (*readback)(void*, std::size_t);
+    };
+
+    constexpr Out() = default;
+
+    constexpr Out(void* owner, std::size_t index, const Operations* operations)
+        : owner_(owner), index_(index), operations_(operations) {}
+
+    hal::Status write(std::uint32_t code) const {
+      return operations_ ? operations_->write(owner_, index_, code)
+                         : hal::Status::not_initialized;
+    }
+
+    bool pending() const {
+      return operations_ && operations_->pending(owner_, index_);
+    }
+
+    std::optional<Sample> readback() const {
+      return operations_ ? operations_->readback(owner_, index_) : std::nullopt;
     }
 
     explicit constexpr operator bool() const { return operations_ != nullptr; }

@@ -62,11 +62,16 @@ class Signal:
     shared: bool = False
     line_mode: str | None = None
     volts_per_code: Fraction | None = None
+    max_code: int | None = None          # analog outputs
     bits: int | None = None
     signed: bool = False
     domain: str | None = None            # serialization domain (a bus provider)
     cost: Fraction = Fraction(0)         # bus seconds per sample
     location: Location | None = None
+
+    @property
+    def invertible(self) -> bool:
+        return all(stage.signature.inverse for stage in self.stages)
 
     @property
     def views(self) -> list[str]:
@@ -75,7 +80,7 @@ class Signal:
             result.append("raw")
             if self.volts_per_code is not None:
                 result.append("volts")
-        if self.kind == "quantity":
+        if self.kind == "quantity" and self.interface == "analog-in":
             result.append("float")
         if self.kind == "bool":
             result.append("level")
@@ -138,9 +143,9 @@ def _signal(model, path: str, node: SignalNode, resolve_reference) -> Signal | N
     port = provider.binding.provides[channel.port]
     interface = model.interfaces[port.interface]
     family = "gpio" if port.interface in GPIO or "gpio" in interface.satisfies else port.interface
-    if family not in ("gpio", "analog-in"):
+    if family not in ("gpio", "analog-in", "analog-out"):
         raise error(reference.location, f"'{channel}' is {port.interface}; signals use gpio "
-                    "lines and analog-in channels")
+                    "lines and analog channels")
     if channel.index is None and channel.line is None and (port.count or port.names):
         raise error(reference.location, f"choose one channel of '{channel.node}."
                     f"{channel.port}' (for example {channel.node}.{channel.port}.0)")
@@ -148,6 +153,8 @@ def _signal(model, path: str, node: SignalNode, resolve_reference) -> Signal | N
     capabilities = provider.capabilities.get(channel.port, {})
     if family == "gpio":
         _gpio(signal, node, capabilities)
+    elif family == "analog-out":
+        _analog_out(signal, node, capabilities)
     else:
         _analog(signal, node, capabilities)
     if "shared" in node.entries:
@@ -180,15 +187,20 @@ def _signal(model, path: str, node: SignalNode, resolve_reference) -> Signal | N
 
 
 def _channel(model, scope, reference, probe, resolve_reference):
-    try:
-        return resolve_reference(model, scope, reference, probe, "")
-    except IoError as problem:
-        # Analog channels are not lines: retry as an analog-in consumer.
-        probe.interface = "analog-in"
+    """Resolve as a line first, then as an analog input or output channel."""
+    problems = []
+    for interface in (probe.interface, "analog-in", "analog-out"):
+        probe.interface = interface
         try:
             return resolve_reference(model, scope, reference, probe, "")
-        except IoError:
-            raise problem from None
+        except IoError as problem:
+            problems.append(problem)
+    # Report the attempt that matched the port's interface (an index out of
+    # range, say) rather than an interface mismatch, when there is one.
+    for problem in problems:
+        if not any(" needs " in d.message for d in problem.diagnostics):
+            raise problem
+    raise problems[0]
 
 
 def _quantity(node: Node, kind: str) -> Quantity:
@@ -322,6 +334,83 @@ def _analog(signal: Signal, node: SignalNode, capabilities: dict) -> None:
     filter_node = _entry(node, "filter")
     if filter_node is not None:
         signal.filter = library().stage(filter_node, dimension, "filter")
+    range_node = _entry(node, "range")
+    if range_node is not None:
+        items = sequence(range_node, "range [low, high]").items
+        if len(items) != 2:
+            raise error(range_node.location, "range is [low, high]")
+        bounds = []
+        for item in items:
+            value = evaluate(scalar(item).value, item.location, None)
+            if value.dimension != unit.dimension:
+                raise error(item.location, f"range must be {table().describe(unit.dimension)}")
+            bounds.append(value.value)
+        if bounds[0] >= bounds[1]:
+            raise error(range_node.location, "range low must be below high")
+        signal.range = (bounds[0], bounds[1])
+
+
+def _analog_out(signal: Signal, node: SignalNode, capabilities: dict) -> None:
+    """A DAC channel: raw codes (uint), or a quantity typed to volts.
+
+    For outputs the pipeline runs from the signal's unit to the channel's
+    volts, the reverse of an input; readback goes back through the inverse.
+    """
+    if signal.direction != "out":
+        raise error(node.location, f"'{signal.channel.node}.{signal.channel.port}' is an analog "
+                    "output; use to:")
+    for key in ("active", "modes", "initial", "mode", "filter", "shared"):
+        if key in node.entries:
+            raise error(node.entries[key].defined, f"'{key}' does not apply to analog outputs")
+    signal.bits = capabilities.get("bits")
+    full_scale = capabilities.get("full_scale")
+    if signal.bits:
+        signal.max_code = 2 ** signal.bits - 1
+        if full_scale is not None:
+            signal.volts_per_code = full_scale.value / 2 ** signal.bits
+    if "readback" in node.entries:
+        signal.readback = boolean(_entry(node, "readback"))
+        if signal.readback and capabilities.get("readback") is not True:
+            raise error(node.entries["readback"].defined, f"'{signal.channel.node}."
+                        f"{signal.channel.port}' does not declare the readback capability")
+    quantity = "unit" in node.entries or "convert" in node.entries
+    kind = scalar(_entry(node, "kind")).value if "kind" in node.entries else None
+    inferred = "quantity" if quantity else "uint"
+    if kind is not None and kind != inferred:
+        raise error(_entry(node, "kind").location, f"this channel takes {inferred} "
+                    + ("(it has a unit or conversion)" if quantity else
+                       "(raw codes; give a unit: for a quantity)"))
+    signal.kind = inferred
+    if not quantity:
+        if "range" in node.entries:
+            raise error(node.entries["range"].defined, "'range' applies to quantity signals")
+        return
+    unit_node = _entry(node, "unit")
+    if unit_node is None:
+        raise error(node.location, f"quantity signal '{signal.path}' needs unit:")
+    unit = table().unit(scalar(unit_node).value)
+    if unit is None:
+        raise error(unit_node.location, f"unknown unit '{scalar(unit_node).value}'")
+    if signal.volts_per_code is None:
+        raise error(node.location, f"'{signal.channel.node}.{signal.channel.port}' declares no "
+                    "bits and full_scale, so it takes only raw codes")
+    signal.unit, signal.unit_name = unit, scalar(unit_node).value
+    dimension = unit.dimension
+    signal.input_dimension = dimension
+    convert = _entry(node, "convert")
+    for item in sequence(convert, "list of conversions").items if convert is not None else []:
+        stage = library().stage(item, dimension)
+        signal.stages.append(stage)
+        dimension = stage.output
+    if dimension != table().quantity("voltage"):
+        raise error(unit_node.location, f"an analog output's pipeline must end in voltage; "
+                    f"from '{signal.unit_name}' it gives {table().describe(dimension)}",
+                    *([Note(signal.stages[-1].location, "last conversion here")]
+                      if signal.stages else []))
+    if signal.readback and not signal.invertible:
+        stage = next(s for s in signal.stages if not s.signature.inverse)
+        raise error(stage.location, f"readback of '{signal.path}' needs every conversion to "
+                    f"invert; '{stage.signature.name}' does not")
     range_node = _entry(node, "range")
     if range_node is not None:
         items = sequence(range_node, "range [low, high]").items

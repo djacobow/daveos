@@ -378,7 +378,7 @@ TEST_CASE("generated gen::Io wires providers and device indexes") {
   STATIC_REQUIRE(testing_io::gen::kAdc0Bus == 0);
   STATIC_REQUIRE(testing_io::gen::kOledBus == 1);
   STATIC_REQUIRE(Io::Bus::kRateHz == 400000);  // 400 kHz from the description
-  STATIC_REQUIRE(testing_io::gen::kNodes.size() == 5);
+  STATIC_REQUIRE(testing_io::gen::kNodes.size() == 6);
   STATIC_REQUIRE(testing_io::gen::kNodes[0].member == 0);  // fake MCU lines
   STATIC_REQUIRE(testing_io::gen::kNodes[1].member == 1);
 
@@ -418,7 +418,7 @@ TEST_CASE("generated gen::Io wires providers and device indexes") {
                          return record.message.find(text) != std::string::npos;
                        });
   };
-  CHECK(logged("5 IO nodes in init order"));
+  CHECK(logged("6 IO nodes in init order"));
   CHECK(logged("#0 id 0 mcu test/fake-mcu ready"));
   CHECK(logged("#1 id 0 bus test/fake-i2c ready"));
   CHECK(logged("bus: reads=0 writes=0 completed=7"));
@@ -429,7 +429,8 @@ TEST_CASE("generated signals sample, write and answer the console") {
   using Io = testing_io::gen::Io;
   namespace signals = testing_io::gen::signals;
   namespace gpio = io::gpio;
-  STATIC_REQUIRE(testing_io::gen::kSignals.size() == 6);
+  STATIC_REQUIRE(testing_io::gen::kSignals.size() == 7);
+  STATIC_REQUIRE(testing_io::gen::kSignals[6].max_code == 4095);
   STATIC_REQUIRE(std::is_same_v<decltype(signals::supply_V)::value_type,
                                 io::units::Volts>);
   STATIC_REQUIRE(std::is_same_v<decltype(signals::board_temp)::value_type,
@@ -492,6 +493,14 @@ TEST_CASE("generated signals sample, write and answer the console") {
   CHECK(generated.runtime.Read("lamp") == core::Status::ok);
   CHECK(generated.runtime.Read("probe") == core::Status::ok);
   CHECK(generated.runtime.Read("nope") == core::Status::invalid_argument);
+  // A DAC output from the console, in its display unit (mV): 1.5 V is code
+  // 1500 at 1 mV per code; outside its range it is rejected.
+  CHECK(generated.runtime.Write("bias_mV", "1500") == core::Status::ok);
+  CHECK(generated.signals.pending(signals::bias_mV));
+  CHECK(generated.runtime.Write("bias_mV", "3500.5") ==
+        core::Status::invalid_argument);
+  CHECK(generated.runtime.Write("bias_mV", "1.5e3") ==
+        core::Status::invalid_argument);
   CHECK(generated.runtime.List() == core::Status::ok);
   // Eleven button samples 10 ms apart: 100 Hz achieved and declared.
   for (int i = 0; i < 10; ++i) {

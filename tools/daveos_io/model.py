@@ -717,7 +717,11 @@ def _resources(model: Model, stage: _Stage) -> None:
             continue
         if all(shared for _, _, shared, _ in users):
             continue
-        what = f"{key[1]}.{key[3]}" if key[0] == "line" and len(key) == 4 else str(key[-1])
+        if key[0] == "line" and len(key) == 4:  # MCU pins by name, others by port.index
+            what = f"{key[1]}.{key[3]}" if isinstance(key[3], str) else \
+                f"{key[1]}.{key[2]}.{key[3]}"
+        else:
+            what = str(key[-1])
         first_name, first_location, _, _ = users[0]
         for name, location, shared, multiplicity in users[1:]:
             hint = " (every reader of a shared input must declare shared: true)" \

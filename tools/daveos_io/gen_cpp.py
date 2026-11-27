@@ -292,15 +292,19 @@ def _signal_table(model: Model, signal_ids: dict[str, int]) -> str:
         if signal.active_low:
             fields.append(".active_low = true")
         mode = signal.line_mode
-        if mode is None and signal.direction == "out":
+        if mode is None and signal.direction == "out" and signal.interface == "gpio":
             mode = "output"
         if mode is not None:
             fields += [".configure_line = true", f".line_mode = daveos::io::gpio::Mode::{mode}"]
-        if signal.volts_per_code is not None and signal.interface == "analog-in":
+        if signal.volts_per_code is not None and signal.interface != "gpio":
             fields.append(f".volts_per_code = {_float(signal.volts_per_code)}")
         if signal.stages:
             stages = ", ".join(stage.cpp() for stage in signal.stages)
             fields.append(f".convert = &daveos::io::convert::Run<{stages}>")
+            if signal.interface == "analog-out" and signal.readback:
+                fields.append(f".inverse = &daveos::io::convert::Inverse<{stages}>")
+        if signal.max_code is not None:
+            fields.append(f".max_code = {signal.max_code}")
         if signal.filter is not None:
             values = signal.filter.values
             fields += [".filtered = true", f".alpha = {_float(values['alpha'] or 0)}",
@@ -333,5 +337,5 @@ def _channel(model: Model, signal) -> str:
                     "generated C++ object to take a channel from")
     if target.line is not None:
         return f"{camel(provider)}::line<'{target.line[1]}', {int(target.line[2:])}>()"
-    method = "channel" if signal.interface == "analog-in" else "pin"
+    method = "pin" if signal.interface == "gpio" else "channel"
     return f"{identifier(provider)}.{method}({target.index or 0})"

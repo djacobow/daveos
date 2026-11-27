@@ -331,7 +331,7 @@ class RepositoryBindings(unittest.TestCase):
         self.assertEqual(sorted(found), ["daveos/i2c-bitbang", "daveos/line-loopback",
                                          "daveos/lwip-udp", "daveos/remote-bus",
                                          "daveos/remote-bus-server",
-                                         "microchip/mcp3425", "nxp/nca9555", "solomon/ssd1306",
+                                         "microchip/mcp3425", "microchip/mcp4728", "nxp/nca9555", "solomon/ssd1306",
                                          "st/stm32-i2c", "st/stm32-spi", "st/stm32-usart",
                                          "st/stm32-usb", "st/stm32h563zi",
                                          "st/stm32h755zi"])

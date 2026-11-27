@@ -142,7 +142,7 @@ namespace daveos::io {
       std::same_as<Ref, InoutRef<typename Ref::value_type, Ref::kViews>>;
 
   // A signal's provider channel, built from a generated provider member.
-  using Channel = std::variant<gpio::Line, gpio::Pin, analog::In>;
+  using Channel = std::variant<gpio::Line, gpio::Pin, analog::In, analog::Out>;
 
   // Generated, constant description of one signal.
   struct SignalInfo {
@@ -155,8 +155,12 @@ namespace daveos::io {
     bool active_low = false;      // bool kind: true drives/reads low
     bool configure_line = false;  // apply line_mode (MCU lines)
     gpio::Mode line_mode = gpio::Mode::input;
-    float volts_per_code = 0.0f;        // analog with full-scale metadata
-    float (*convert)(float) = nullptr;  // pipeline, SI in and out
+    float volts_per_code = 0.0f;  // analog with full-scale metadata
+    // Pipeline, SI in and out: channel to signal for inputs, signal to
+    // channel for outputs; `inverse` maps an output's readback back.
+    float (*convert)(float) = nullptr;
+    float (*inverse)(float) = nullptr;
+    std::uint32_t max_code = 0;  // analog outputs: largest code
     bool filtered = false;
     float alpha = 1.0f, max_step = 0.0f;  // ewma
     bool has_range = false;
@@ -547,7 +551,44 @@ namespace daveos::io {
         state.pending = true;
         return Status::ok;
       }
-      return Status::invalid_argument;  // no analog outputs yet
+      if (const auto* out = std::get_if<analog::Out>(&channels_[index])) {
+        const auto code = Code(index, value);
+        if (!code) {
+          return Status::invalid_argument;
+        }
+        if (out->write(*code) != hal::Status::ok) {
+          return Status::unavailable;
+        }
+        state.commanded = value;
+        state.pending = true;
+        return Status::ok;
+      }
+      return Status::invalid_argument;
+    }
+
+    // An output value as a DAC code: raw codes as given, quantities through
+    // the declared range, the pipeline and the channel's volts per code.
+    // Out-of-range values are rejected, never clamped.
+    std::optional<std::uint32_t> Code(std::size_t index,
+                                      const Value& value) const {
+      const auto& info = info_[index];
+      if (const auto* raw = std::get_if<std::uint32_t>(&value)) {
+        return *raw <= info.max_code ? std::optional{*raw} : std::nullopt;
+      }
+      const auto* quantity = std::get_if<QuantityValue>(&value);
+      if (!quantity || info.volts_per_code <= 0.0f ||
+          (info.has_range &&
+           (quantity->si < info.range_low || quantity->si > info.range_high))) {
+        return std::nullopt;
+      }
+      const float volts =
+          info.convert ? info.convert(quantity->si) : quantity->si;
+      const float code = std::round(volts / info.volts_per_code);
+      if (!std::isfinite(code) || code < 0.0f ||
+          code > static_cast<float>(info.max_code)) {
+        return std::nullopt;
+      }
+      return static_cast<std::uint32_t>(code);
     }
 
     Status RequestMode(std::size_t index, Mode mode,
@@ -626,6 +667,13 @@ namespace daveos::io {
     // has applied it.
     void Confirm(std::size_t index, core::Time now) {
       auto& state = state_[index];
+      if (const auto* out = std::get_if<analog::Out>(&channels_[index])) {
+        if (state.pending && !out->pending()) {
+          state.pending = false;
+          Commit(state, state.commanded, now);
+        }
+        return;
+      }
       const auto* pin = std::get_if<gpio::Pin>(&channels_[index]);
       if (!pin || (!state.pending && !state.mode_pending) || pin->pending()) {
         return;
@@ -773,6 +821,32 @@ namespace daveos::io {
         x = state.filter;
       }
       Deliver(index, Value{QuantityValue{x}}, result->captured_at, true);
+    }
+
+    // Readback of an analog output: the code the device reports, through
+    // the inverse pipeline for quantities.
+    void Acquire(std::size_t index, const analog::Out& out, core::Time now,
+                 bool) {
+      const auto& info = info_[index];
+      Schedule(state_[index], info.period_us, now);
+      const auto sample = out.readback();
+      if (!sample) {
+        return;
+      }
+      if (sample->status != hal::Status::ok) {
+        Fail(index, false, SampleStatus::device_error);
+        return;
+      }
+      if (info.kind == Kind::uint) {
+        Deliver(index, Value{static_cast<std::uint32_t>(sample->code)},
+                sample->captured_at, false);
+        return;
+      }
+      float x = static_cast<float>(sample->code) * info.volts_per_code;
+      if (info.inverse) {
+        x = info.inverse(x);
+      }
+      Deliver(index, Value{QuantityValue{x}}, sample->captured_at, false);
     }
 
     void Deliver(std::size_t index, const Value& value, core::Time captured,
