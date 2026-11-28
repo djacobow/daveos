@@ -61,7 +61,7 @@ if 'ota' in features and 'net' in features
   app_deps += network_update_dep
 endif
 app_sources = [] + (('health' in features and platform == 'stm32h5')
-  ? files('../../platform/stm32h5/iwdg_handler.S') : [])
+  ? files('../../platform/stm32/families/stm32h5/iwdg_handler.S') : [])
 # With the bootloader, the image runs from slot A; slot B is linked from the
 # same objects at its own address, and both go into the update package.
 app_linker = board_linker_script

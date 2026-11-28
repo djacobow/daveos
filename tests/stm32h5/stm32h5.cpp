@@ -1,5 +1,5 @@
 #include "catch_amalgamated.hpp"
-#include "platform/stm32h5/platform.h"
+#include "platform/stm32/families/stm32h5/platform.h"
 #include "stm32h563xx.h"
 
 using daveos::core::Status;

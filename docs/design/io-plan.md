@@ -115,7 +115,7 @@ tests/io_check/               # pytest: good/bad description pairs, golden error
      describe.
    - `platform/stm32/bus/driver.h` embeds `st/stm32-i2c` and `st/stm32-spi`.
    - `lib/drivers/mcp3425.h` and `lib/drivers/ssd1306.h` embed their parts.
-   - `platform/stm32h5/platform.h` and `platform/stm32h7/platform.h` embed
+   - `platform/stm32/families/stm32h5/platform.h` and `platform/stm32/families/stm32h7/platform.h` embed
      `st/stm32h563zi` and `st/stm32h755zi`: valid pin names and peripheral
      instances only (decision D1). These moved to the chip descriptions in
      `targets/chips/` later (docs/design/targets.md).

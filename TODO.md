@@ -302,9 +302,13 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
   takes a platform root already; Meson's sandbox keeps DaveOS from compiling
   board code outside it, so the board's sources would travel as a dependency,
   as an app's do).
-- [ ] Layout consistency: move the family adapters under their vendor
+- [x] Layout consistency: the family adapters sit under their vendor
   (`platform/stm32h5` -> `platform/stm32/families/stm32h5`, likewise h7 and g0),
-  so vendor, family and board code sit in one tree; many include paths change.
+  so vendor, family and board code are one tree; `platform/stm32/meson.build`
+  builds it. The STM32 TIM2 helpers moved from `platform/detail/stm32_tim2*.hpp`
+  to `platform/stm32/detail/tim2*.hpp` (`platform/detail` keeps only the
+  host/fake `synchronized.hpp`), and the USB device library's Meson file to
+  `platform/stm32/usb/`.
 - [ ] Move the console example's composition helpers out of the platform layer:
   `platform/stm32/console/board.hpp`, `health.hpp` and `sd_card.hpp` compose
   the example's modules rather than adapt the hardware.

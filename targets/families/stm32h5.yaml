@@ -1,6 +1,6 @@
 # STM32H5: Cortex-M33 parts on STM32CubeH5 (docs/design/targets.md).
 schema: daveos-family/1
 family: stm32h5
-platform: platform/stm32h5      # platform adapter, CMSIS and HAL Meson files
+platform: platform/stm32/families/stm32h5  # platform adapter, CMSIS and HAL Meson files
 vendor: third_party/STM32CubeH5
 programmer: stm32h5             # tools/flash.py --family

@@ -3,10 +3,10 @@
 #include <array>
 
 #include "main.h"
-#include "platform/stm32h7/crc32.h"
-#include "platform/stm32h7/flash.h"
-#include "platform/stm32h7/platform.h"
-#include "platform/stm32h7/reliability.h"
+#include "platform/stm32/families/stm32h7/crc32.h"
+#include "platform/stm32/families/stm32h7/flash.h"
+#include "platform/stm32/families/stm32h7/platform.h"
+#include "platform/stm32/families/stm32h7/reliability.h"
 #include "target.hpp"
 
 extern "C" UART_HandleTypeDef huart3;

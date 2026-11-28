@@ -6,8 +6,8 @@
 #include "core/logging/logger.hpp"
 #include "core/platform/platform.hpp"
 #include "layout.h"
-#include "platform/stm32h5/crc32.h"
-#include "platform/stm32h5/reliability.h"
+#include "platform/stm32/families/stm32h5/crc32.h"
+#include "platform/stm32/families/stm32h5/reliability.h"
 #include "stm32h563xx.h"
 #include "util/boot_version_stamp.h"
 

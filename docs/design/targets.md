@@ -66,11 +66,11 @@ Adding the H503 edited or added all of these:
 | Board list | `meson.options` `board` choices | the name |
 | Family and CPU | `meson.build` | `board -> platform`, `-mcpu`, `-mfpu` |
 | Feature support | `meson.build` `feature_rules` | per-feature board lists, default features, bootloader allowed |
-| Device define | `platform/stm32h5/cmsis/meson.build`, `platform/stm32h5/device.h` | `STM32H503xx` and its header |
+| Device define | `platform/stm32/families/stm32h5/cmsis/meson.build`, `platform/stm32/families/stm32h5/device.h` | `STM32H503xx` and its header |
 | Missing peripherals | `platform/stm32/bus/driver.h`, `gpio.hpp`, `stm32h5/reliability.cpp` | `#if defined(GPIOE / I2C3 / SPI4 / FLASH_SR_OBKERR)` |
 | Board files | `platform/stm32/boards/<board>/` | startup, linker script (memory, minimum stack), clocks, MPU region, HAL modules, IRQ handlers, USB glue |
 | Board constants | `board_config.h` | name, LED count, USB output size, I2C1 pins |
-| IO | `platform/stm32h5/stm32h503.h`, `board.io.yaml`, `app.io.yaml` overlay | MCU pins and instances, buses, console ports |
+| IO | `platform/stm32/families/stm32h5/stm32h503.h`, `board.io.yaml`, `app.io.yaml` overlay | MCU pins and instances, buses, console ports |
 | Example build | `examples/stm32_console/meson.build` | `io_chip` map, IWDG handler boards, M4 image |
 | Tools | `tools/programming`, `tools/boot_layout.py`, starters, `tests/io_check/test_cli.py` `CHIPS` | flash family, layout, chip maps |
 | Hygiene | `tools/check.py`, `.st_config.py` | vendor-file exclusions |
@@ -83,7 +83,7 @@ Each layer refines the one above it, and each names only what it adds:
 | Layer | Examples | Owns |
 | --- | --- | --- |
 | **Architecture** | `armv8m.main`, `armv7e-m`, `armv6-m` | Instruction-set capabilities the code depends on: lock-free atomics, `BASEPRI`, `MSPLIM`, CFSR fault status, DWT, unaligned access |
-| **Family** | `stm32h5`, `stm32h7`, `stm32g0` | Vendor package (STM32CubeH5/H7/G0), HAL component names, platform adapter (`platform/stm32h5`...), peripheral IP versions (I2C v2, SPI v1/v2, GPDMA or DMA+DMAMUX), flash programming unit and page size, reliability adapter |
+| **Family** | `stm32h5`, `stm32h7`, `stm32g0` | Vendor package (STM32CubeH5/H7/G0), HAL component names, platform adapter (`platform/stm32/families/stm32h5`...), peripheral IP versions (I2C v2, SPI v1/v2, GPDMA or DMA+DMAMUX), flash programming unit and page size, reliability adapter |
 | **Chip** | `stm32h503rb`, `stm32h533re`, `stm32h563zi`, `stm32h755zi`, `stm32g0b1re` | Core and FPU, maximum clock, flash and RAM regions, CMSIS define and startup file, peripheral instances, pins (today's MCU binding) |
 | **Board** | `nucleo-h503rb`, `nucleo-g0b1re` | Chip, board directory (CubeMX code), LEDs and button, console ports, clock source, debug probe and programmer, default features, the board's IO description, bootloader layout if any |
 | **Fixture** | `bench-h563`, `bench-h755` | A board plus what is wired to it: attached devices and their buses, loopback wires, network and host connections. The HIL suites run against fixtures |
@@ -206,7 +206,7 @@ code that it breaks, found by searching the tree:
 | Lock-free read-modify-write atomics | `fetch_add`, `exchange`, `compare_exchange` in `lib/hal/detail/counters.hpp`, `lib/hal/transaction.hpp`, `lib/io/stream.hpp`, `lib/io/remote/client.hpp`, `platform/stm32/console/{uart,usb}.cpp` | No LDREX/STREX; GCC emits `__atomic_*` calls | A small `core::atomic` helper that uses the platform's PRIMASK critical section on ARMv6-M and `std::atomic` elsewhere; a `static_assert` that every `std::atomic` used in interrupt paths is lock-free on the target |
 | Stack limit register | `msr MSPLIM` in the startup files; `SCB_CFSR_STKOF` in `stm32h5/reliability.cpp` | No MSPLIM, no STKOF | A no-access MPU region below the stack as the guard (the G0B1 has an MPU; its region count is in the Cortex-M0+ programming manual, *verify*); stack painting stays |
 | Configurable fault status | `CFSR/HFSR/BFAR` in `stm32h5/reliability.cpp`, printed by `lib/watchdog/health.hpp` | HardFault only, no status registers | Family-specific fault record fields; the health report prints what the family captured |
-| Critical sections | `platform/detail/stm32_tim2*.hpp` (PRIMASK) | Supported | No change |
+| Critical sections | `platform/stm32/detail/tim2*.hpp` (PRIMASK) | Supported | No change |
 | FPU | `-mfpu=fpv5-*`, hard-float ABI | None | `-mfloat-abi=soft`; check that log formatting stays integer-only on hot paths |
 | Unaligned access | wire encoders and packed records | Faults | Audit `lib/util/wire.h` and protocol code for `memcpy`-only access |
 | Flash programming unit | `boot::Flash` `write_size = 16` default, journal records | 8-byte double-words, 2 KiB pages (RM0444 3.3) | Already a parameter; a G0 layout sets 8 |
@@ -214,7 +214,7 @@ code that it breaks, found by searching the tree:
 
 **Done in phase 5** (build only): the console builds for the G0B1RE with
 the `uart` feature. Read-modify-write atomics are GCC's `__atomic_*` library
-calls, supplied by `platform/stm32g0/atomic.c` with PRIMASK critical
+calls, supplied by `platform/stm32/families/stm32g0/atomic.c` with PRIMASK critical
 sections, instead of a `core::atomic` wrapper: no shared code changed, and a
 64-bit atomic would fail to link rather than tear. Plain atomic loads and
 stores stay inline. The float ABI is soft (from the chip's `fpu: none`); the
@@ -432,7 +432,7 @@ feature, on the I2C1 pins the board file gives.
    Done for the USB console and the SSD1306 (the UART console waits for UART
    board code, as on the H503). The H533 needed these shared edits, each now
    fixed so the next board does not:
-   1. `platform/stm32h5/device.h` mapped chip defines to CMSIS headers; the
+   1. `platform/stm32/families/stm32h5/device.h` mapped chip defines to CMSIS headers; the
       build now passes the header named by the chip's define.
    2. The console's ports named the H563's UART node (`usart3`) and the
       board-level `tcp1000`; every board now names its ST-LINK UART `vcp`,
@@ -476,7 +476,7 @@ feature, on the I2C1 pins the board file gives.
    resident updater is deferred until a part needs it. See
    [boot options for small parts](#boot-options-for-small-parts).
 5. **G0 family, build only.** Done: the STM32CubeG0 submodule,
-   `platform/stm32g0`, the G0B1RE descriptions and CubeMX-generated board
+   `platform/stm32/families/stm32g0`, the G0B1RE descriptions and CubeMX-generated board
    directory (with its `cubemx.txt`), and the USART2 console,
    built in CI. Not done: USB (the board has no connector), I2C, health and
    the remaining ARMv6-M items above. Nothing has run on G0 hardware.

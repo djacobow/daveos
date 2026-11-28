@@ -7,7 +7,7 @@
 
 #include "core/command/command.hpp"
 #include "otp/module.hpp"
-#include "platform/stm32h5/otp_ecc.h"
+#include "platform/stm32/families/stm32h5/otp_ecc.h"
 #include "support.hpp"
 
 namespace otp = daveos::otp;

@@ -2,6 +2,6 @@
 # "The Cortex-M0+ family layer"). Build-validated only: no G0 board attached.
 schema: daveos-family/1
 family: stm32g0
-platform: platform/stm32g0      # platform adapter, CMSIS and HAL Meson files
+platform: platform/stm32/families/stm32g0  # platform adapter, CMSIS and HAL Meson files
 vendor: third_party/STM32CubeG0
 programmer: stm32g0             # tools/flash.py --family

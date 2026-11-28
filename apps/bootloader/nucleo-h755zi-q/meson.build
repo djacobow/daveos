@@ -5,7 +5,7 @@ boot_layout = custom_target('boot-layout',
     '--source-linker', board_linker_path, '--directory', meson.current_build_dir()],
   depend_files: board_linker_script)
 boot_firmware = executable('bootloader', 'main.cpp', boot_layout[0],
-  '../../../platform/stm32h7/fault_handlers.S',
+  '../../../platform/stm32/families/stm32h7/fault_handlers.S',
   '../../../platform/stm32/boards/nucleo-h755zi-q/CM7/Core/Startup/startup_stm32h755xx_CM7.s',
   '../../../platform/stm32/boards/nucleo-h755zi-q/Common/Src/system_stm32h7xx_dualcore_boot_cm4_cm7.c',
   dependencies: [stm32_memory_dep, boot_dep, stm32h7_dep, boot_version_dep],

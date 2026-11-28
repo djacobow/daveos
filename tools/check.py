@@ -74,8 +74,8 @@ def main():
         hal_headers += [str(ROOT / name) for name in (
             "platform/fake/bus.hpp", "platform/stm32/bus/driver.h",
             "platform/stm32/bus/i2c_controller.hpp",
-            "platform/stm32/bus/spi_dma.h", "platform/stm32h7/spi_dma.h",
-            "platform/stm32h5/spi_dma.h",
+            "platform/stm32/bus/spi_dma.h", "platform/stm32/families/stm32h7/spi_dma.h",
+            "platform/stm32/families/stm32h5/spi_dma.h",
             "lib/storage/module.hpp", "lib/storage/read_file.h", "lib/update/file.h", "lib/storage/sd/initializer.h", "lib/storage/sd/read.h", "lib/storage/sd/transport.h",
             "lib/storage/sd/session.h", "lib/watchdog/health.hpp",
             "lib/net/file_transfer.hpp")]

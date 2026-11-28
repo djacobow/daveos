@@ -90,7 +90,7 @@ the components: `daveos::core`, `daveos::platform::*`, `daveos::console`,
 Headers defining templates use `.hpp`; other headers use `.h`. C++ translation
 units use `.cpp`. Generated and third-party files retain their supplied names.
 The shared STM32 template declarations and CMSIS-dependent definitions live
-side by side in `platform/detail/stm32_tim2.hpp` and `stm32_tim2_impl.hpp`.
+side by side in `platform/stm32/detail/tim2.hpp` and `tim2_impl.hpp`.
 
 Build definitions follow the dependency and target directories:
 
@@ -327,7 +327,7 @@ and nothing else yet: no USB connector, I2C, health or bootloader. No G0 board
 has been attached, so it is checked by building only. Its vendor package is
 the `third_party/STM32CubeG0` submodule (initialize `Drivers/CMSIS/Device/ST/STM32G0xx`
 and `Drivers/STM32G0xx_HAL_Driver` inside it). Read-modify-write atomics, which
-the M0+ cannot do in hardware, come from `platform/stm32g0/atomic.c` (PRIMASK
+the M0+ cannot do in hardware, come from `platform/stm32/families/stm32g0/atomic.c` (PRIMASK
 critical sections).
 
 ```sh

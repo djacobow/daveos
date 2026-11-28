@@ -7,7 +7,7 @@ CompileFlags:
 If:
   PathMatch:
     - examples/stm32_console/.*
-    - platform/stm32h5/.*
+    - platform/stm32/families/stm32h5/.*
     - platform/stm32/boards/nucleo-h563zi/.*
     - apps/bootloader/nucleo-h563zi/.*
 CompileFlags:
@@ -17,7 +17,7 @@ CompileFlags:
 If:
   PathMatch:
     - platform/stm32/boards/nucleo-h755zi-q/.*
-    - platform/stm32h7/.*
+    - platform/stm32/families/stm32h7/.*
     - apps/bootloader/nucleo-h755zi-q/.*
 CompileFlags:
   CompilationDatabase: build/h755

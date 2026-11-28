@@ -4,7 +4,7 @@
 #include "layout.h"
 #include "otp/flash.h"
 #include "otp/module.hpp"
-#include "platform/stm32h5/reliability.h"
+#include "platform/stm32/families/stm32h5/reliability.h"
 
 namespace app {
 

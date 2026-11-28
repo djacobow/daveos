@@ -1,8 +1,8 @@
 #if defined(DAVEOS_FAMILY_STM32H5)
-#include "platform/stm32h5/bus.h"
+#include "platform/stm32/families/stm32h5/bus.h"
 namespace target = daveos::platform::stm32h5;
 #else
-#include "platform/stm32h7/bus.h"
+#include "platform/stm32/families/stm32h7/bus.h"
 namespace target = daveos::platform::stm32h7;
 #endif
 #include "core/schedule/scheduler.hpp"

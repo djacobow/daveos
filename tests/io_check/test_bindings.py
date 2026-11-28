@@ -321,7 +321,7 @@ class Embedding(unittest.TestCase):
 
 
 REPOSITORY_BINDINGS = [str(path.relative_to(ROOT)) for path in repository_dirs()] + [
-    "platform/stm32h5", "platform/stm32h7"]
+    "platform/stm32/families/stm32h5", "platform/stm32/families/stm32h7"]
 
 
 class RepositoryBindings(unittest.TestCase):

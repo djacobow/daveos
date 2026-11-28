@@ -4,7 +4,7 @@
 
 #include "application.h"
 #include "otp/module.hpp"
-#include "platform/stm32h5/otp.h"
+#include "platform/stm32/families/stm32h5/otp.h"
 
 namespace app {
 

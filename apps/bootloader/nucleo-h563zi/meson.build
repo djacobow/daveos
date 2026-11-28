@@ -1,4 +1,4 @@
-boot_sources = files('main.cpp', '../../../platform/stm32h5/fault_handlers.S',
+boot_sources = files('main.cpp', '../../../platform/stm32/families/stm32h5/fault_handlers.S',
   '../../../platform/stm32/boards/nucleo-h563zi/startup_stm32h563xx.s')
 # The board's CubeMX system file, patched for the vector table (platform/stm32/boards).
 boot_dependencies = [stm32_memory_dep, boot_dep, stm32h5_dep, stm32h5_cmsis_dep, boot_version_dep,

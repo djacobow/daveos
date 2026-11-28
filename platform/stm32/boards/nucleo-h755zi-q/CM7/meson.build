@@ -20,7 +20,7 @@ board_sources = files(
   'Core/Src/main.c', 'Core/Src/stm32h7xx_it.c',
   'Core/Src/stm32h7xx_hal_msp.c', 'Core/Src/syscalls.c',
   '../Common/Src/system_stm32h7xx_dualcore_boot_cm4_cm7.c',
-  'Core/Startup/startup_stm32h755xx_CM7.s', 'console.cpp', '../../../../stm32h7/fault_handlers.S')
+  'Core/Startup/startup_stm32h755xx_CM7.s', 'console.cpp', '../../../families/stm32h7/fault_handlers.S')
 # CubeMX writes `#define ETH_RX_DESC_CNT 4U` into hal_conf.h unconditionally
 # (it is an Ethernet IP setting, and DaveOS, not CubeMX, sets up the MAC); the
 # Ethernet driver needs 8 (platform/stm32/ethernet/driver.cpp asserts it). The

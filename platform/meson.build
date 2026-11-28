@@ -1,16 +1,5 @@
 if is_stm32
-  subdir('stm32/memory')
-  if stm32_board_support and 'usb' in features
-    subdir('stm32')
-  endif
-  if 'net' in features
-    subdir('stm32/ethernet')
-  endif
-  subdir(platform)
-  if stm32_board_support
-    subdir('stm32/console')
-    subdir('stm32/boards')
-  endif
+  subdir('stm32')
 else
   threads = dependency('threads')
   # File storage works with either the real host clock or an injected fake clock.

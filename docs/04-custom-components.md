@@ -69,7 +69,7 @@ they carry the stack-paint call and DaveOS's memory layout, and generation
 never overwrites them; nor does it touch the H755's shared `Common/` system
 file. `system_stm32h5xx.c` stays exactly as CubeMX
 writes it: the build replaces its one `SCB->VTOR = FLASH_BASE | ...` line with
-a call to `daveos_set_vector_table()` (`platform/stm32h5/vector_table.cpp`),
+a call to `daveos_set_vector_table()` (`platform/stm32/families/stm32h5/vector_table.cpp`),
 which uses the image's own vector table, so standalone images, both A/B slots
 and the bootloader work unchanged after regenerating. Configure fails if that
 line ever changes. Set `CUBEMX` if STM32CubeMX is not in

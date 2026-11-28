@@ -10,7 +10,7 @@ subdir(board)
 # A board's CubeMX system_stm32h5xx.c points VTOR at the flash base, but
 # DaveOS images also run from A/B slots. The generated file stays as CubeMX
 # wrote it; the build replaces that one line with a call to
-# daveos_set_vector_table() (platform/stm32h5/vector_table.cpp), which uses
+# daveos_set_vector_table() (platform/stm32/families/stm32h5/vector_table.cpp), which uses
 # the image's own vector table. A board names its file in board_system_source.
 # The patched file is a static library, not a source: slot B is linked from
 # slot A's extracted objects, where a generated source would move and break
@@ -35,7 +35,7 @@ if board_system_source != ''
   # copying .data, which is where a PIC library's GOT lives, so a GOT load
   # there reads zero. Absolute literals sit in flash.
   stm32_system_lib = static_library('daveos-board-system', stm32_system_c,
-    meson.project_source_root() / 'platform/stm32h5/vector_table.cpp',
+    meson.project_source_root() / 'platform/stm32/families/stm32h5/vector_table.cpp',
     include_directories: include_directories('../../..'),
     dependencies: stm32h5_cmsis_dep, pic: false)
 endif

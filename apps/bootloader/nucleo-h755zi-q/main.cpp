@@ -6,9 +6,9 @@
 #include "core/logging/logger.hpp"
 #include "core/platform/platform.hpp"
 #include "layout.h"
-#include "platform/stm32h7/crc32.h"
-#include "platform/stm32h7/flash.h"
-#include "platform/stm32h7/reliability.h"
+#include "platform/stm32/families/stm32h7/crc32.h"
+#include "platform/stm32/families/stm32h7/flash.h"
+#include "platform/stm32/families/stm32h7/reliability.h"
 #include "stm32h755xx.h"
 #include "util/boot_version_stamp.h"
 

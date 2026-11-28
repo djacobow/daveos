@@ -163,7 +163,7 @@ controller's `faulted()` flag and cleanup/reset counters expose this condition.
 
 ## STM32 integration
 
-Include `platform/stm32h5/bus.h` or `platform/stm32h7/bus.h`. These supply
+Include `platform/stm32/families/stm32h5/bus.h` or `platform/stm32/families/stm32h7/bus.h`. These supply
 `SpiBus`, `I2cBus`, `SpiConfig`, `I2cConfig`, `BusHardware`, and `BusCritical`.
 The backends use CMSIS register definitions and bounded interrupt handlers;
 they do not require the vendor SPI/I2C HAL source files.

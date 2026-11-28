@@ -63,10 +63,10 @@ CONFIG = {
             },
             "stm32": {
                 "default": False,
-                "include": ["platform/stm32h5", "platform/detail"],
+                "include": ["platform/stm32/families/stm32h5", "platform/stm32/detail"],
                 "exclude": EXCLUDE,
             },
-            "stm32h7": {"default": False, "include": ["platform/stm32h7", "platform/detail"], "exclude": EXCLUDE},
+            "stm32h7": {"default": False, "include": ["platform/stm32/families/stm32h7", "platform/stm32/detail"], "exclude": EXCLUDE},
             "examples": {"default": False, "include": ["examples"], "exclude": EXCLUDE},
             "tests": {"default": False, "include": ["tests"]},
             "tools": {"default": False, "include": ["tools"], "exclude": EXCLUDE},

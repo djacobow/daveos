@@ -5,7 +5,7 @@
 #include <cstdint>
 
 #include "main.h"
-#include "platform/stm32g0/platform.h"
+#include "platform/stm32/families/stm32g0/platform.h"
 #include "target.hpp"
 
 extern "C" UART_HandleTypeDef huart2;

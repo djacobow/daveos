@@ -1,6 +1,6 @@
 # STM32H7: Cortex-M7 (and dual-core M7+M4) parts on STM32CubeH7.
 schema: daveos-family/1
 family: stm32h7
-platform: platform/stm32h7
+platform: platform/stm32/families/stm32h7
 vendor: third_party/STM32CubeH7
 programmer: stm32h7

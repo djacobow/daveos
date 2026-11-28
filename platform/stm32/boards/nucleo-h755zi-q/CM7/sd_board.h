@@ -1,7 +1,7 @@
 #pragma once
 
 #include "board_config.h"
-#include "platform/stm32h7/spi_dma.h"
+#include "platform/stm32/families/stm32h7/spi_dma.h"
 
 namespace board {
 
