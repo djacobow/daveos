@@ -259,12 +259,21 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
 
 - [x] Bring up the NUCLEO-H503RB (`-Dboard=nucleo-h503rb`): USB CDC console and the
   SSD1306 on I2C1 PB6/PB7, checked by hand on hardware.
-- [ ] H503 follow-ups: health/IWDG (watchdog and fault capture); run the HIL
-  suite (tests/hil/nucleo-h503rb, USB console and SSD1306) on the board. Done
-  since: the USART3 ST-LINK console (PA4 TX / PA3 RX) and the suite itself; no
-  bootloader by decision (target design, boot options; the resident updater
-  item covers small-part updates). The `st/stm32h503rb` pin list follows
-  DS14053 (no PB9 or PB11).
+- [ ] H503 follow-up: run the HIL suite (tests/hil/nucleo-h503rb: USB console,
+  health and SSD1306) on the board; the H533 runs the same suite. Done since:
+  the USART3 ST-LINK console (PA4 TX / PA3 RX), the suite itself, and health
+  (IWDG, retained faults, hardware CRC; on by default, about 4 KiB of RAM left
+  for the stack); no bootloader by decision (target design, boot options; the
+  resident updater item covers small-part updates). The `st/stm32h503rb` pin
+  list follows DS14053 (no PB9 or PB11).
+- [x] Health on the H533 and H503: the boards use the H5 reliability adapter
+  (`board::reliability`) and enable `health` by default. The small-board HIL
+  suite checks watchdog status, hardware CRC, and a usage fault and an IWDG
+  early-warning capture retained across reset (H533: 8/8, twice).
+- [ ] The H5 flash driver (`platform/stm32/families/stm32h5/reliability.cpp`
+  `Flash`) hard-codes the H563's 2 MiB range and 1 MiB bank boundary; take
+  them from the chip description before a smaller H5 part uses it (a
+  bootloader, OTA or the OTP emulator on the H533).
 - [x] Bring up the NUCLEO-H533RE (`-Dboard=nucleo-h533re`, `-Dfixture=bench-h533`)
   from target files and a board directory: USB CDC console and the SSD1306 on
   I2C1 PB6/PB7, checked by hand on hardware.

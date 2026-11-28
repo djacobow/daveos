@@ -129,13 +129,18 @@ build/hil-venv/bin/python -B -m pytest --hil --hil-config local/hil/nucleo-h563z
 
 The small boards have a USB-only suite (`tests/hil/small_cases.py`, run from
 `tests/hil/nucleo-h503rb/test_h503.py` or `tests/hil/nucleo-h533re/test_h533.py`):
-console commands and
-the timer, the button and LED signals, a USB command burst, software reset with
-USB re-enumeration, and the bench SSD1306's I2C transfer counts (what the panel
-shows still needs a person to look). The build needs the USB console and the
-bench fixture; no bootloader, UART, network or GDB is used. Each test
-mass-erases main flash and installs the console ELF. The UART console is
-present in the image but untested here.
+console commands and the timer, the button and LED signals, health (watchdog
+status, hardware CRC, and a fault and a watchdog hang each captured and
+retained across the reset they cause), a USB command burst, software reset
+with USB re-enumeration, and the bench SSD1306's I2C transfer counts (what the
+panel shows still needs a person to look). The build needs the USB console,
+health and the bench fixture; no bootloader, UART, network or GDB is used. The
+health checks provoke their fault through OpenOCD: stop at the health
+heartbeat (an ordinary task, so interrupts are enabled), plant an instruction
+in RAM (`udf`, or a branch to itself) and resume there; the capture code's
+`bkpt` is stepped over so the reset follows. Each test mass-erases main flash
+and installs the console ELF. The UART console is present in the image but
+untested here.
 
 ```sh
 python3 tools/app.py setup build/hil-h533 --app examples/stm32_console \

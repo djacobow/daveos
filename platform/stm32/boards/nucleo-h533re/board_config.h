@@ -5,17 +5,22 @@
 #include <cstdint>
 
 #include "main.h"
+#include "platform/stm32/families/stm32h5/crc32.h"
 #include "platform/stm32/families/stm32h5/platform.h"
+#include "platform/stm32/families/stm32h5/reliability.h"
 #include "target.hpp"
 
 extern "C" UART_HandleTypeDef huart2;
 
-// NUCLEO-H533RE (272 KiB RAM): UART and USB CDC consoles and I2C1. No SD,
-// health or bootloader support yet (the chip has no Ethernet).
+// NUCLEO-H533RE (272 KiB RAM): UART and USB CDC consoles, I2C1 and health
+// (IWDG, retained faults, hardware CRC). No SD or bootloader support yet (the
+// chip has no Ethernet).
 namespace board {
 
 
   using Platform = daveos::platform::stm32h5::Platform;
+  // Health hardware (platform/stm32/boards/health.hpp), shared with the H563.
+  namespace reliability = daveos::platform::stm32h5;
   inline constexpr const char* kName = "STM32H533";
   // The console USART on the ST-LINK virtual COM port
   // (platform/stm32/console/uart.cpp): CubeMX's handle, its interrupt and its

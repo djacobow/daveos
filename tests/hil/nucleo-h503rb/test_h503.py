@@ -14,6 +14,18 @@ def test_signals(board):
     small_cases.check_signals(board)
 
 
+def test_health(board):
+    small_cases.check_health(board)
+
+
+def test_fault_capture(board):
+    small_cases.check_fault_capture(board)
+
+
+def test_watchdog_capture(board):
+    small_cases.check_watchdog_capture(board)
+
+
 def test_burst(board):
     small_cases.check_burst(board)
 

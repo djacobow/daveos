@@ -61,7 +61,9 @@ class Resolution(unittest.TestCase):
     def test_board_defaults(self):
         self.assertEqual(resolve("stm32", "nucleo-h563zi", ["default"]).features,
                          ["uart", "usb", "health"])
-        self.assertEqual(resolve("stm32", "nucleo-h503rb", ["default"]).features, ["uart", "usb"])
+        self.assertEqual(resolve("stm32", "nucleo-h503rb", ["default"]).features,
+                         ["uart", "usb", "health"])
+        self.assertEqual(resolve("stm32", "nucleo-g0b1re", ["default"]).features, ["uart"])
         self.assertEqual(resolve("host", None, ["default"]).features, [])
 
     def test_resolved_order_ignores_request_order(self):
@@ -86,7 +88,8 @@ class Resolution(unittest.TestCase):
              "otp-emulator and otp-h563 are mutually exclusive"),
             (("stm32", "nucleo-h503rb", ["net"]), "Feature net needs ETH; stm32h503rb has none"),
             (("stm32", "nucleo-h503rb", ["uart", "usb", "ssd1306"]), None),
-            (("stm32", "nucleo-h503rb", ["health"]), "not supported on nucleo-h503rb: watchdog"),
+            (("stm32", "nucleo-h503rb", ["health"]), None),
+            (("stm32", "nucleo-h503rb", ["sd"]), "not supported on nucleo-h503rb: no SD fixture"),
             (("stm32", "nucleo-h503rb", ["usb"], True), "nucleo-h503rb has no bootloader"),
             (("stm32", "nucleo-g0b1re", ["usb"]), "not supported on nucleo-g0b1re: no user USB"),
             (("stm32", "nucleo-g0b1re", ["net"]), "Feature net needs ETH; stm32g0b1re has none"),
@@ -101,8 +104,8 @@ class Resolution(unittest.TestCase):
                     self.assertIn(expected, problems(*request))
 
     def test_every_problem_is_reported(self):
-        text = problems("stm32", "nucleo-h503rb", ["health", "net"], True)
-        for part in ("no bootloader", "health is not supported", "needs ETH"):
+        text = problems("stm32", "nucleo-h503rb", ["sd", "net"], True)
+        for part in ("no bootloader", "sd is not supported", "needs ETH"):
             self.assertIn(part, text)
 
 
@@ -368,7 +371,7 @@ class Listing(unittest.TestCase):
         lines = target.describe(LOADED, LOADED.boards["nucleo-h533re"])
         self.assertEqual(lines[0], "nucleo-h533re: stm32h533re (stm32h5, third_party/STM32CubeH5)")
         self.assertIn("    console ports: vcp USART2 (PA2 TX / PA3 RX), usb USB_DRD_FS", lines)
-        self.assertIn("    default features: uart, usb; bootloader: none", lines)
+        self.assertIn("    default features: uart, usb, health; bootloader: none", lines)
         self.assertIn("    fixtures: bench-h533", lines)
         h563 = target.describe(LOADED, LOADED.boards["nucleo-h563zi"])
         self.assertIn("bootloader: A/B, 32 KiB bootloader", h563[3])
