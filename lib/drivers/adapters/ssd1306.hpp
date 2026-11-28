@@ -45,7 +45,7 @@ namespace daveos::drivers {
 
     core::Status Live(bool enabled) {
       live_ = enabled;
-      I_("Live display %s", enabled ? "on" : "off");
+      I_("Live display {}", enabled ? "on" : "off");
       return core::Status::ok;
     }
 
@@ -139,7 +139,7 @@ namespace daveos::drivers {
         } else {
           live_ = false;
           if (!quiet_) {
-            E_("SSD1306: %s", enum_name(*panel_.result()));
+            E_("SSD1306: {}", enum_name(*panel_.result()));
           }
         }
       }

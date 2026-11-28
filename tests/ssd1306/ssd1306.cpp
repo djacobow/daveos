@@ -189,7 +189,7 @@ TEST_CASE("debug display renders bounded eight-row status at one Hz") {
            out[1] = static_cast<char>(0xff);
          }
          if (row == 5) {
-           std::snprintf(out.data(), out.size(), "ABC 123");
+           (void)daveos::core::format_to(out, "ABC 123");
          }
        }});
   CHECK(calls.empty());

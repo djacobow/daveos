@@ -18,7 +18,6 @@ consumes:
 // clang-format on
 
 #include <array>
-#include <cinttypes>
 #include <utility>
 
 #include "core/logging/log_format.hpp"
@@ -98,13 +97,11 @@ namespace daveos::console {
       for (std::size_t index = 0; index < N; ++index) {
         [[maybe_unused]] const auto c = ports_[index].port.counters();
         DAVEOS_LOG(scheduler, core::Level::info,
-                   "console port%u: rx %s tx %s bytes, %" PRIu32
-                   " dropped input bytes, %" PRIu32 " dropped writes, %" PRIu32
+                   "console port{}: rx {} tx {} bytes, {}"
+                   " dropped input bytes, {} dropped writes, {}"
                    " line errors",
-                   static_cast<unsigned>(index),
-                   core::LogUnsigned(c.rx_bytes).c_str(),
-                   core::LogUnsigned(c.tx_bytes).c_str(), c.rx_dropped,
-                   c.tx_dropped, c.line_errors);
+                   static_cast<unsigned>(index), c.rx_bytes, c.tx_bytes,
+                   c.rx_dropped, c.tx_dropped, c.line_errors);
       }
     }
 

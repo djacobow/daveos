@@ -12,11 +12,11 @@ namespace app {
     const auto& version = daveos::build::kApplicationVersion;
     switch (row) {
       case 0:
-        std::snprintf(output.data(), output.size(), "DaveOS %s", board::kName);
+        ::daveos::core::format_to(output, "DaveOS {}", board::kName);
         break;
       case 1:
-        std::snprintf(output.data(), output.size(), "Git %.8s%s",
-                      version.commit, version.dirty ? " dirty" : "");
+        ::daveos::core::format_to(output, "Git {.8}{}", version.commit,
+                                  version.dirty ? " dirty" : "");
         break;
       default:
         break;

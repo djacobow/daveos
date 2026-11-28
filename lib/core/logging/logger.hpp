@@ -2,8 +2,6 @@
 
 #include "core/logging/log.hpp"
 #if DAVEOS_LOGGING
-#include <cstdio>
-
 #include "core/queue/queue.hpp"
 #endif
 
@@ -13,11 +11,10 @@ namespace daveos::core {
   // Application-owned bounded log buffer. MessageSize includes the terminating
   // NUL. Producers may run in interrupt context; delivery has one scheduler
   // consumer. Formatting happens at the call site, so arguments need not
-  // survive delivery. The application must choose a printf implementation
-  // suitable for its ISR and allocation constraints; buffering alone does not
-  // make libc formatting ISR-safe. Attach with make_scheduler(..., logger), and
-  // keep this object and subscriber contexts alive through shutdown. The
-  // scheduler only borrows this service.
+  // survive delivery; core::format_to is bounded and allocation-free, with no
+  // C library formatting, so it is safe in interrupts. Attach with
+  // make_scheduler(..., logger), and keep this object and subscriber contexts
+  // alive through shutdown. The scheduler only borrows this service.
   template <std::size_t Capacity, std::size_t MessageSize,
             std::size_t Subscribers, typename P>
   class Logger {
@@ -47,13 +44,9 @@ namespace daveos::core {
     }
 
     // Filtered/no-subscriber calls return ok without queuing. full drops the
-    // new record; truncated queues shortened text. Invalid formatting returns
-    // an error.
-    Status write(Level level, SourceLocation location, const char* format,
-                 std::va_list args) {
-      if (!format) {
-        return Status::invalid_argument;
-      }
+    // new record; truncated queues shortened text.
+    Status write(Level level, SourceLocation location,
+                 const FormatArgs& message) {
       Stored record;
       record.timestamp = platform_.now();
       record.context = platform_.in_interrupt() ? Context{"core", "interrupt"}
@@ -66,14 +59,9 @@ namespace daveos::core {
           return Status::ok;
         }
       }
-      int length =
-          std::vsnprintf(record.text.data(), MessageSize, format, args);
-      if (length < 0) {
-        return Status::invalid_argument;
-      }
-      bool truncated = static_cast<std::size_t>(length) >= MessageSize;
-      record.length =
-          truncated ? MessageSize - 1 : static_cast<std::size_t>(length);
+      const auto formatted = format_to(record.text, message);
+      const bool truncated = formatted.truncated;
+      record.length = formatted.length;
       Guard guard(platform_);
       if (records_.full()) {
         ++counters_.dropped;
@@ -155,7 +143,7 @@ namespace daveos::core {
    public:
     Logger(P&, SubscriberList<Subscribers>) {}
 
-    Status write(Level, SourceLocation, const char*, std::va_list) {
+    Status write(Level, SourceLocation, const FormatArgs&) {
       return Status::ok;
     }
 

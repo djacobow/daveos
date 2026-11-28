@@ -514,17 +514,31 @@ Run returns only after timer activity has stopped and queued logs have been flus
 External producer threads must finish before destroying the platform. Log record
 views are valid during the subscriber call; copy data needed for later output.
 Subscribers append line endings themselves, as shown in the examples.
-On GCC and Clang, `SchedulerInterface::log()` checks literal printf format strings
-against their arguments at compile time. Test configuration verifies that valid
-arguments compile and mismatched types fail with `-Werror=format`.
+`SchedulerInterface::log()` takes a `core::Format` string
+(`lib/core/format/format.hpp`), checked against its arguments at compile time:
+the number of `{}` placeholders, the spec syntax, and hex only for integers. The
+build verifies that a valid format compiles and bad ones do not
+(`tests/format/meson.build`).
 
 Module member functions can use `D_`, `I_`, `W_`, `E_`, and `F_` from
 `lib/core/logging/log.hpp` for debug, info, warning, error, and fatal messages:
 
 ```cpp
 I_("started");
-W_("retry %u", retry_count);
+W_("retry {} of {}", attempt, limit);
+I_("status 0x{08x} on {}", status, name);
 ```
+
+A placeholder is `{spec}`, with `{{` and `}}` for literal braces; the spec is
+`[-][0][width][.precision][x|X]` (left-align, zero-pad, minimum width, maximum
+string length, hexadecimal). Arguments may be integers of any width (64-bit
+values print in full), `bool`, `char`, strings (`const char*`, arrays,
+`std::string_view`), enums with an `enum_name()` (`lib/core/enum`), and types
+with a `void format(core::FormatSink&) const` member, such as
+`core::LogAverage`. Formatting is DaveOS's own (`core::format_to`): bounded,
+allocation-free and safe in interrupts, without C varargs or the C formatted
+I/O library (MISRA C++:2023 rules 21.10.1 and 30.0.1); no image links a
+printf. Floating-point values are not supported; scale them to integers.
 
 With logging enabled, these macros call `this->scheduler().log(...)` and return
 its `Status`. They preserve format checking, evaluate arguments once, and use
@@ -610,7 +624,7 @@ class Motor : public core::Module<Motor, Event> {
   }
 
   core::Status SetSpeed(std::uint32_t speed) {
-    I_("requested speed: %" PRIu32, speed);
+    I_("requested speed: {}", speed);
     return core::Status::ok;
   }
 };
@@ -1071,12 +1085,9 @@ clear and redraw unfinished input. This is a single-line editor: use an ANSI
 terminal and keep input within the terminal width. Echo remains available without
 logging; the submitted-command record follows normal logging/filtering rules.
 
-Integer logging uses fixed-width types and the `PRI*` macros from `<inttypes.h>`.
-Embedded output avoids 64-bit integer printf conversions: `LogUnsigned` renders
-values through `PRIu32`, showing `4294967295+` above that limit. Statistics
-snapshots retain their full 64-bit values. Timestamp fields fit in 32 bits.
-If 64-bit hex output is needed, format its upper and lower 32-bit halves
-separately (padding the lower half to eight hex digits).
+Log arguments print 64-bit integers in full, in decimal or hex, so statistics
+counters need no special handling; `core::LogAverage(total, count)` shows a
+one-decimal average with integer arithmetic.
 
 ## Optional Ethernet networking
 
@@ -1287,7 +1298,7 @@ struct Controller : core::Module<Controller, Event> {
   }
 
   void OnButton(const ButtonPressed& event) {
-    I_("button %" PRIu32, static_cast<std::uint32_t>(event.button));
+    I_("button {}", event.button);
   }
 };
 

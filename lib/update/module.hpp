@@ -1,6 +1,5 @@
 #pragma once
 
-#include <cinttypes>
 
 #include "core/schedule/module.hpp"
 #include "file.h"
@@ -114,9 +113,8 @@ namespace daveos::update {
           return core::Status::ok;
         }
       }
-      I_("OTA %s: %s; received %" PRIu32 "/%" PRIu32 "; source TCP",
-         state_name(engine_.state()), enum_name(engine_.status()),
-         engine_.next_offset(), engine_.total());
+      I_("OTA {}: {}; received {}/{}; source TCP", state_name(engine_.state()),
+         enum_name(engine_.status()), engine_.next_offset(), engine_.total());
       return core::Status::ok;
     }
 
@@ -138,7 +136,7 @@ namespace daveos::update {
       }
       if (result == core::Status::ok) {
         network_since_file_ = false;
-        I_("OTA SD validating: %s", file_.path());
+        I_("OTA SD validating: {}", file_.path());
       }
       return result;
     }
@@ -149,9 +147,8 @@ namespace daveos::update {
     }
 
     void FileReport() {
-      I_("OTA SD %s: %s; %" PRIu32 "/%" PRIu32 "; %s", file_.phase(),
-         enum_name(file_.status()), file_.progress(), file_.total(),
-         file_.path());
+      I_("OTA SD {}: {}; {}/{}; {}", file_.phase(), enum_name(file_.status()),
+         file_.progress(), file_.total(), file_.path());
     }
 
     void FilePoll() {
@@ -164,12 +161,12 @@ namespace daveos::update {
         if (file_.state() != previous &&
             file_.state() == FileUpdate::State::prepared) {
           const auto& h = file_.header();
-          I_("OTA SD prepared: version %" PRIu32 ".%" PRIu32 ".%" PRIu32
-             " product %" PRIu32 " layout %" PRIu32 " image %" PRIu32
-             " package %" PRIu32 " slot %c",
+          I_("OTA SD prepared: version {}.{}.{}"
+             " product {} layout {} image {}"
+             " package {} slot {}",
              h.version.major, h.version.minor, h.version.build, h.product,
              h.revision, h.image_size, h.package_size,
-             'A' + static_cast<int>(file_.destination()));
+             static_cast<char>('A' + static_cast<int>(file_.destination())));
         }
         // Bounded progress output, including verification/commit phases.
         if (!file_.busy() || ++report_ticks_ >= kReportTicks) {
@@ -181,7 +178,7 @@ namespace daveos::update {
               std::chrono::milliseconds{1});
           if (result != core::Status::ok) {
             file_.cancel();
-            E_("OTA SD worker: %s", enum_name(result));
+            E_("OTA SD worker: {}", enum_name(result));
           }
         }
       }

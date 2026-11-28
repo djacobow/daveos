@@ -23,8 +23,11 @@ The CubeMX heap setting is zero. Meson excludes generated `sysmem.c` and links
 `_sbrk` always returns failure with `ENOMEM`, including for a zero-size query.
 There is no growing runtime heap. Debugger-visible `daveos_heap_attempts` and
 `daveos_heap_last_request` record rejected calls without logging recursively.
-These symbols can be garbage-collected in an image that never references them,
-such as the sleeping M4.
+These symbols are garbage-collected in an image that never references them:
+since DaveOS formats text itself (no newlib printf), that is every DaveOS image,
+not only the sleeping M4. The HIL memory check then records "no allocator
+linked" instead of a zero count (`tests/hil/memory_cases.py`); an application
+that links an allocating libc function brings the trap, and the check, back.
 
 ## What the binary audit found
 
@@ -39,17 +42,20 @@ The console now uses nonthrowing view operations after checking bounds.
 STM32 compilation disables libstdc++'s optional assertion reporter in libraries
 as well as application sources; DaveOS's explicit validation and the existing
 C-assert policy remain unchanged. Statistics print a one-decimal average using
-integer arithmetic, rounded half up, with the same 32-bit display cap as other
-counters. The underlying counters and `average()` accessor retain their precision.
+integer arithmetic, rounded half up. The underlying counters and `average()`
+accessor retain their precision.
 
 **Linked allocation functions are not proof that allocation happens.** Full
-newlib still includes possible allocating paths within formatted I/O, including
-floating-point conversion. Conversely, `snprintf` writing to a caller-owned
-buffer does not guarantee allocation-free execution. Do not assume floating-point,
-locale/wide-character, or buffered stream formatting works under the no-heap
-policy. Built-in STM32 log formats avoid those paths; application formats need
-the same audit. A general allocation-free formatter remains separate work.
-The networking module uses statically reserved lwIP pools, not the libc heap.
+newlib includes possible allocating paths within formatted I/O, including
+floating-point conversion. DaveOS no longer uses it: logs and every other text
+(signal values, displays) go through `core::format_to`
+(`lib/core/format/format.hpp`), which is bounded and allocation-free, so no
+image links a printf. Replacing `vsnprintf` saved 22 to 36 KiB of flash per
+image (newlib's printf, its floating-point conversion and locale data) and
+about 390 bytes of RAM. Keep it that way: an application calling `snprintf`
+links all of it back. The formatter avoids `std::string_view::substr`, whose
+range check would link exception support (above). The networking module uses
+statically reserved lwIP pools, not the libc heap.
 
 ## Initialized data and placement
 

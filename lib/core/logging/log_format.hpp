@@ -1,47 +1,23 @@
 #pragma once
 
-#include <inttypes.h>
+#include <array>
+#include <cstdint>
+#include <string_view>
 
-#include <cstdio>
-#include <limits>
-
+#include "core/format/format.hpp"
 #include "core/logging/log.hpp"
 
 namespace daveos::core {
 
 
-  // Display unsigned statistics without relying on embedded libc's 64-bit
-  // printf support. Values beyond uint32_t are shown as "4294967295+"; the
-  // underlying counter is unchanged. Storage remains valid for this object's
-  // life.
-  class LogUnsigned {
-   public:
-    explicit LogUnsigned(std::uint64_t value) {
-      constexpr auto limit = std::numeric_limits<std::uint32_t>::max();
-      std::snprintf(bytes_.data(), bytes_.size(), "%" PRIu32 "%s",
-                    value > limit ? limit : static_cast<std::uint32_t>(value),
-                    value > limit ? "+" : "");
-    }
-
-    const char* c_str() const { return bytes_.data(); }
-
-   private:
-    std::array<char, 12> bytes_{};
-  };
-
-  // One decimal place, rounded half up, without floating-point printf or
-  // overflowing total * 10. Wide values use the same cap as LogUnsigned.
+  // An average with one decimal place, rounded half up, for log arguments
+  // (`I_("{} us", LogAverage(total, count))`), using bounded integer
+  // arithmetic: no floating point, and no overflow of total * 10.
   class LogAverage {
    public:
     LogAverage(std::uint64_t total, std::uint64_t count) {
-      constexpr auto limit = std::numeric_limits<std::uint32_t>::max();
-      auto whole = count ? total / count : 0;
+      whole_ = count ? total / count : 0;
       const auto remainder = count ? total % count : 0;
-      if (whole > limit || (whole == limit && remainder)) {
-        std::snprintf(bytes_.data(), bytes_.size(), "%" PRIu32 "+", limit);
-        return;
-      }
-      std::uint32_t digit = 0;
       std::uint64_t fraction = 0;
       if (count) {
         // Compute (10 * remainder) / count and its remainder by bounded
@@ -49,27 +25,30 @@ namespace daveos::core {
         for (std::uint32_t i = 0; i < 10; ++i) {
           if (fraction >= count - remainder) {
             fraction -= count - remainder;
-            ++digit;
+            ++digit_;
           } else {
             fraction += remainder;
           }
         }
         if (fraction >= count / 2 + count % 2) {
-          ++digit;
+          ++digit_;
         }
-        if (digit == 10) {
-          digit = 0;
-          ++whole;
+        if (digit_ == 10) {
+          digit_ = 0;
+          ++whole_;
         }
       }
-      std::snprintf(bytes_.data(), bytes_.size(), "%" PRIu32 ".%" PRIu32,
-                    static_cast<std::uint32_t>(whole), digit);
     }
 
-    const char* c_str() const { return bytes_.data(); }
+    void format(FormatSink& sink) const {
+      std::array<char, 24> text{};
+      const auto result = format_to(text, "{}.{}", whole_, digit_);
+      sink.put(std::string_view(text.data(), result.length));
+    }
 
    private:
-    std::array<char, 13> bytes_{};
+    std::uint64_t whole_ = 0;
+    std::uint32_t digit_ = 0;
   };
 
   // Optional subscriber-side presentation of a record's source location, as
@@ -78,16 +57,10 @@ namespace daveos::core {
   class LogLocation {
    public:
     explicit LogLocation(const LogRecord& record) {
-      if (!record.location.file) {
-        return;
-      }
-      const auto written =
-          std::snprintf(bytes_.data(), bytes_.size(), " (%s:%" PRIu32 ")",
-                        record.location.file, record.location.line);
-      if (written > 0) {
-        size_ = static_cast<std::size_t>(written) < bytes_.size()
-                    ? static_cast<std::size_t>(written)
-                    : bytes_.size() - 1;
+      if (record.location.file) {
+        size_ = format_to(bytes_, " ({}:{})", record.location.file,
+                          record.location.line)
+                    .length;
       }
     }
 
@@ -110,32 +83,37 @@ namespace daveos::core {
    public:
     explicit LogPrefix(const LogRecord& record) {
       std::array<char, ContextWidth + 1> context{};
-      auto length = std::snprintf(context.data(), context.size(), "%s.%s",
-                                  record.module, record.task);
-      if (length > static_cast<int>(ContextWidth)) {
+      const auto named =
+          format_to(context, "{}.{}", record.module, record.task);
+      if (named.truncated) {
         for (auto i = ContextWidth - 3; i < ContextWidth; ++i) {
           context[i] = '.';
         }
       }
-      auto milliseconds = record.timestamp / 1000;
-      auto seconds = milliseconds / 1000;
-      auto minutes = seconds / 60;
-      auto hours = minutes / 60;
+      const std::string_view name(
+          context.data(), named.truncated ? ContextWidth : named.length);
+      const auto milliseconds = record.timestamp / 1000;
+      const auto seconds = milliseconds / 1000;
+      const auto minutes = seconds / 60;
+      const auto hours = minutes / 60;
       // Even the largest uint64 microsecond timestamp fits in 32-bit days.
-      auto written =
-          std::snprintf(bytes_.data(), bytes_.size(),
-                        "[%03" PRIu32 ":%02" PRIu32 ":%02" PRIu32 ":%02" PRIu32
-                        ".%03" PRIu32 "] %c %-*s: ",
+      size_ = format_to(bytes_, "[{03}:{02}:{02}:{02}.{03}] {} ",
                         static_cast<std::uint32_t>(hours / 24),
                         static_cast<std::uint32_t>(hours % 24),
                         static_cast<std::uint32_t>(minutes % 60),
                         static_cast<std::uint32_t>(seconds % 60),
                         static_cast<std::uint32_t>(milliseconds % 1000),
-                        "DIWEF"[static_cast<std::size_t>(record.severity)],
-                        static_cast<int>(ContextWidth), context.data());
-      if (written > 0) {
-        size_ = static_cast<std::size_t>(written);
+                        "DIWEF"[static_cast<std::size_t>(record.severity)])
+                  .length;
+      // The context, left aligned in ContextWidth columns, then ": ".
+      for (const char c : name) {
+        bytes_[size_++] = c;
       }
+      for (auto i = name.size(); i < ContextWidth; ++i) {
+        bytes_[size_++] = ' ';
+      }
+      bytes_[size_++] = ':';
+      bytes_[size_++] = ' ';
     }
 
     std::string_view view() const { return {bytes_.data(), size_}; }

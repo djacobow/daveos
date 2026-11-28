@@ -1,6 +1,5 @@
 #pragma once
 
-#include <inttypes.h>
 
 #include "core/schedule/module.hpp"
 #include "service.h"
@@ -61,23 +60,22 @@ namespace daveos::net {
     }
 
     void Report([[maybe_unused]] const Snapshot& s) {
-      I_("%s, link %s, IP %" PRIu32 ".%" PRIu32 ".%" PRIu32 ".%" PRIu32,
-         state_name(s.state), link_name(s.link), std::uint32_t(s.address[0]),
-         std::uint32_t(s.address[1]), std::uint32_t(s.address[2]),
-         std::uint32_t(s.address[3]));
-      I_("Mask %" PRIu32 ".%" PRIu32 ".%" PRIu32 ".%" PRIu32 " gateway %" PRIu32
-         ".%" PRIu32 ".%" PRIu32 ".%" PRIu32,
+      I_("{}, link {}, IP {}.{}.{}.{}", state_name(s.state), link_name(s.link),
+         std::uint32_t(s.address[0]), std::uint32_t(s.address[1]),
+         std::uint32_t(s.address[2]), std::uint32_t(s.address[3]));
+      I_("Mask {}.{}.{}.{} gateway {}"
+         ".{}.{}.{}",
          std::uint32_t(s.netmask[0]), std::uint32_t(s.netmask[1]),
          std::uint32_t(s.netmask[2]), std::uint32_t(s.netmask[3]),
          std::uint32_t(s.gateway[0]), std::uint32_t(s.gateway[1]),
          std::uint32_t(s.gateway[2]), std::uint32_t(s.gateway[3]));
-      I_("MAC %02" PRIx32 ":%02" PRIx32 ":%02" PRIx32 ":%02" PRIx32
-         ":%02" PRIx32 ":%02" PRIx32,
+      I_("MAC {02x}:{02x}:{02x}:{02x}"
+         ":{02x}:{02x}",
          std::uint32_t(s.mac[0]), std::uint32_t(s.mac[1]),
          std::uint32_t(s.mac[2]), std::uint32_t(s.mac[3]),
          std::uint32_t(s.mac[4]), std::uint32_t(s.mac[5]));
-      I_("RX %" PRIu32 " TX %" PRIu32 " dropped RX/TX %" PRIu32 "/%" PRIu32
-         " errors %" PRIu32,
+      I_("RX {} TX {} dropped RX/TX {}/{}"
+         " errors {}",
          s.rx, s.tx, s.dropped_rx, s.dropped_tx, s.errors);
     }
 

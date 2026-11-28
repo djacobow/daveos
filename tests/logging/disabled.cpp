@@ -6,17 +6,17 @@ namespace test = testing;
 TEST_CASE("disabled macros do not evaluate or require their arguments") {
   static_assert(!DAVEOS_LOGGING);
   int calls = 0;
-  CHECK(D_("%d", ++calls) == core::Status::ok);
-  CHECK(I_("%d", ++calls) == core::Status::ok);
-  CHECK(W_("%d", ++calls) == core::Status::ok);
-  CHECK(E_("%d", ++calls) == core::Status::ok);
-  CHECK(F_("%d", ++calls) == core::Status::ok);
+  CHECK(D_("{}", ++calls) == core::Status::ok);
+  CHECK(I_("{}", ++calls) == core::Status::ok);
+  CHECK(W_("{}", ++calls) == core::Status::ok);
+  CHECK(E_("{}", ++calls) == core::Status::ok);
+  CHECK(F_("{}", ++calls) == core::Status::ok);
   // Even an unavailable target/function must disappear at preprocessing time.
-  CHECK(DAVEOS_LOG(unavailable_target(), core::Level::info, "%d", missing()) ==
+  CHECK(DAVEOS_LOG(unavailable_target(), core::Level::info, "{}", missing()) ==
         core::Status::ok);
   CHECK(calls == 0);
   core::SchedulerInterface<test::Event> interface;
-  CHECK(interface.log(core::Level::info, "%d", ++calls) == core::Status::ok);
+  CHECK(interface.log(core::Level::info, "{}", ++calls) == core::Status::ok);
   CHECK(calls == 1);  // ordinary direct-call argument evaluation still applies
 }
 

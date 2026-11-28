@@ -1,6 +1,5 @@
 #pragma once
 
-#include <inttypes.h>
 
 #include "application.h"
 #include "otp/module.hpp"
@@ -44,8 +43,8 @@ namespace app {
         return status;
       }
       [[maybe_unused]] const auto& a = backend_.audit()[index];
-      I_("block %" PRIu32 ": virgin %" PRIu32 " programmed %" PRIu32
-         " unreadable %" PRIu32 " locked %s crc %08" PRIx32,
+      I_("block {}: virgin {} programmed {}"
+         " unreadable {} locked {} crc {08x}",
          index, a.virgin, a.programmed, a.unreadable, a.locked ? "yes" : "no",
          a.fingerprint);
       return core::Status::ok;

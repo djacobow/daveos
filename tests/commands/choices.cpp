@@ -28,7 +28,7 @@ namespace {
       ++calls;
       selected = value;
       fallback = other;
-      I_("selected %s", enum_name(value));
+      I_("selected {}", enum_name(value));
       return core::Status::ok;
     }
 

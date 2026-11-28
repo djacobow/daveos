@@ -1,10 +1,8 @@
 #pragma once
 
 #include <array>
-#include <cinttypes>
 #include <cmath>
 #include <cstdint>
-#include <cstdio>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -12,6 +10,7 @@
 #include <variant>
 
 #include "core/enum/enum.h"
+#include "core/format/format.hpp"
 #include "core/foundation/types.hpp"
 #include "io/analog.hpp"
 #include "io/gpio.hpp"
@@ -200,13 +199,15 @@ namespace daveos::io {
   inline void FormatValue(char* out, std::size_t size, const SignalInfo& info,
                           const Value& value) {
     if (const auto* level = std::get_if<gpio::Level>(&value)) {
-      std::snprintf(out, size, "%s", enum_name(*level));
+      ::daveos::core::format_to(std::span<char>(out, size), "{}",
+                                enum_name(*level));
     } else if (const auto* flag = std::get_if<bool>(&value)) {
-      std::snprintf(out, size, "%s", *flag ? "true" : "false");
+      ::daveos::core::format_to(std::span<char>(out, size), "{}",
+                                *flag ? "true" : "false");
     } else if (const auto* u = std::get_if<std::uint32_t>(&value)) {
-      std::snprintf(out, size, "%" PRIu32, *u);
+      ::daveos::core::format_to(std::span<char>(out, size), "{}", *u);
     } else if (const auto* s = std::get_if<std::int32_t>(&value)) {
-      std::snprintf(out, size, "%" PRId32, *s);
+      ::daveos::core::format_to(std::span<char>(out, size), "{}", *s);
     } else if (const auto* q = std::get_if<QuantityValue>(&value)) {
       const float shown = (q->si - info.unit_offset) / info.unit_scale;
       const char* sign = shown < 0 ? "-" : "";
@@ -217,17 +218,26 @@ namespace daveos::io {
         power /= 10;
       }
       if (magnitude >= 4e9f) {
-        std::snprintf(out, size, "%s>4e9 %s", sign, info.unit);
+        ::daveos::core::format_to(std::span<char>(out, size), "{}>4e9 {}", sign,
+                                  info.unit);
         return;
       }
       const auto scaled = static_cast<std::uint32_t>(
           std::lround(magnitude * static_cast<float>(power)));
       if (digits == 0) {
-        std::snprintf(out, size, "%s%" PRIu32 " %s", sign, scaled, info.unit);
+        ::daveos::core::format_to(std::span<char>(out, size), "{}{} {}", sign,
+                                  scaled, info.unit);
       } else {
-        std::snprintf(out, size, "%s%" PRIu32 ".%0*" PRIu32 " %s", sign,
-                      scaled / power, static_cast<int>(digits), scaled % power,
-                      info.unit);
+        // The fraction, zero-padded to `digits` places (at most six).
+        std::array<char, 8> fraction{};
+        std::uint32_t rest = scaled % power;
+        for (auto i = digits; i > 0; --i) {
+          fraction[i - 1] = static_cast<char>('0' + rest % 10);
+          rest /= 10;
+        }
+        ::daveos::core::format_to(
+            std::span<char>(out, size), "{}{}.{} {}", sign, scaled / power,
+            std::string_view(fraction.data(), digits), info.unit);
       }
     }
   }

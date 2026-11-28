@@ -1,5 +1,3 @@
-#include <cinttypes>
-#include <cstdarg>
 
 #include "boot/control.h"
 #include "core/logging/log_format.hpp"
@@ -76,14 +74,11 @@ namespace {
                   }};
   daveos::util::crc32::Service crc{h7::crc32_backend()};
 
-  void Log(core::Level level, const char* format, ...)
-      __attribute__((format(printf, 2, 3)));
-
-  void Log(core::Level level, const char* format, ...) {
-    std::va_list args;
-    va_start(args, format);
-    logger.write(level, {}, format, args);
-    va_end(args);
+  template <typename... Args>
+  void Log(core::Level level, core::Format<Args...> format,
+           const Args&... args) {
+    logger.write(level, {},
+                 core::make_format_args<Args...>(format, args...).view());
     logger.flush();
   }
 
@@ -151,14 +146,14 @@ int main() {  // never mangled; the startup file calls it as main
   Initialize();
   const auto& version = daveos::build::kBootloaderVersion;
   h7::set_fault_identity(version, 0);
-  Log(core::Level::info, "DaveOS bootloader %" PRIu32 ".%" PRIu32,
-      version.major, version.minor);
+  Log(core::Level::info, "DaveOS bootloader {}.{}", version.major,
+      version.minor);
   if (version.build == daveos::util::Version::kLocal) {
-    Log(core::Level::info, "Build local; Git %s%s", version.commit,
+    Log(core::Level::info, "Build local; Git {}{}", version.commit,
         version.dirty ? " dirty" : "");
   } else {
-    Log(core::Level::info, "Build %" PRIu32 "; Git %s%s", version.build,
-        version.commit, version.dirty ? " dirty" : "");
+    Log(core::Level::info, "Build {}; Git {}{}", version.build, version.commit,
+        version.dirty ? " dirty" : "");
   }
   boot::Control control(flash.driver(), boot::kLayout, crc);
   auto selection = control.select();
@@ -169,8 +164,8 @@ int main() {  // never mangled; the startup file calls it as main
         !(vectors[0] & 7) && (vectors[1] & 1) &&
         (vectors[1] & ~1u) >= address &&
         (vectors[1] & ~1u) - address < selection.image.size) {
-      Log(core::Level::info, "Boot slot %c (%s), CRC verified",
-          'A' + static_cast<int>(selection.slot),
+      Log(core::Level::info, "Boot slot {} ({}), CRC verified",
+          static_cast<char>('A' + static_cast<int>(selection.slot)),
           selection.trial ? "trial" : "confirmed");
       boot::Journal journal(flash.driver(), boot::kLayout);
       // Prepare checkpoint space while long erases cannot stall app tasks.
@@ -183,7 +178,7 @@ int main() {  // never mangled; the startup file calls it as main
     }
     selection.status = core::Status::incompatible;
   }
-  Log(core::Level::error, "No bootable image: %s; resetting",
+  Log(core::Level::error, "No bootable image: {}; resetting",
       enum_name(selection.status));
   // Preserve any application failure record across fallback/no-image boots.
   daveos::util::fault::Data previous;

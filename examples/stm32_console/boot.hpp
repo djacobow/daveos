@@ -64,7 +64,7 @@ namespace app {
           return core::Status::unsupported;
         }
         [[maybe_unused]] const auto state = snapshot.images[slot].state;
-        I_("Slot %c: %s", 'A' + static_cast<int>(slot),
+        I_("Slot {}: {}", static_cast<char>('A' + static_cast<int>(slot)),
            state == daveos::boot::ImageState::confirmed ? "confirmed"
            : state == daveos::boot::ImageState::trial   ? "trial"
                                                         : "not eligible");

@@ -265,7 +265,7 @@ namespace daveos::core {
           const auto failure = initialization_failure();
           // Subscriber delivery remains outside scheduler locks. Failed
           // transports may not deliver this; the snapshot is always retained.
-          this->log(Level::error, "Initialization failed: %s (%s, stage %u)",
+          this->log(Level::error, "Initialization failed: {} ({}, stage {})",
                     enum_name(status),
                     failure.module ? failure.module : "registration",
                     failure.module
@@ -583,22 +583,16 @@ namespace daveos::core {
                 "Module/task | calls late | lateness min max avg | self-total "
                 "nested-total (us)");
       for (const auto& task : stats.tasks) {
-        this->log(Level::info, "%s/%s | %s %s | %s %s %s %s | %s %s",
-                  task.module, task.task, LogUnsigned(task.executions).c_str(),
-                  LogUnsigned(task.late_starts).c_str(),
-                  LogUnsigned(task.max_lateness).c_str(),
-                  LogUnsigned(task.min_duration).c_str(),
-                  LogUnsigned(task.max_duration).c_str(),
-                  LogAverage(task.total_duration, task.executions).c_str(),
-                  LogUnsigned(task.total_self_duration).c_str(),
-                  LogUnsigned(task.total_nested_duration).c_str());
+        this->log(Level::info, "{}/{} | {} {} | {} {} {} {} | {} {}",
+                  task.module, task.task, task.executions, task.late_starts,
+                  task.max_lateness, task.min_duration, task.max_duration,
+                  LogAverage(task.total_duration, task.executions),
+                  task.total_self_duration, task.total_nested_duration);
       }
       this->log(Level::info,
-                "Overflow events=%s timers=%s; yield context=%s depth=%s",
-                LogUnsigned(stats.event_overflows).c_str(),
-                LogUnsigned(stats.timer_overflows).c_str(),
-                LogUnsigned(stats.invalid_yields).c_str(),
-                LogUnsigned(stats.yield_depth_errors).c_str());
+                "Overflow events={} timers={}; yield context={} depth={}",
+                stats.event_overflows, stats.timer_overflows,
+                stats.invalid_yields, stats.yield_depth_errors);
 #endif
     }
 
@@ -875,9 +869,9 @@ namespace daveos::core {
       return callback(argument);
     }
 
-    Status LogArgs(Level level, SourceLocation location, const char* format,
-                   std::va_list args) {
-      return logging_.write(level, location, format, args);
+    Status LogArgs(Level level, SourceLocation location,
+                   const FormatArgs& message) {
+      return logging_.write(level, location, message);
     }
 
     // Called under the platform guard; the final slot is the scheduler's own

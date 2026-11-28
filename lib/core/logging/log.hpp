@@ -2,9 +2,9 @@
 
 #include <array>
 #include <concepts>
-#include <cstdarg>
 #include <string_view>
 
+#include "core/format/format.hpp"
 #include "core/foundation/types.hpp"
 
 // Non-Meson consumers default to logging enabled. This setting must agree
@@ -24,10 +24,11 @@
 
 // General shorthand and module severity aliases. Disabled macros evaluate
 // neither the target nor any arguments; their result remains Status::ok.
-// Enabled macros preserve printf checking and evaluate arguments once, even
-// when filtered at runtime. F_ sets severity only; it never halts. W_, E_ and
-// F_ also record where they were called (LogRecord::location), which output
-// may show; D_ and I_ narrate and do not.
+// Enabled macros check the format string against the arguments at compile
+// time (core::Format, lib/core/format/format.hpp: `I_("rate {} Hz", rate)`)
+// and evaluate arguments once, even when filtered at runtime. F_ sets severity
+// only; it never halts. W_, E_ and F_ also record where they were called
+// (LogRecord::location), which output may show; D_ and I_ narrate and do not.
 #if DAVEOS_LOGGING
 #define DAVEOS_LOG(target, level, ...) ((target).log(level, __VA_ARGS__))
 #define DAVEOS_LOG_AT(target, level, ...) \
@@ -109,7 +110,7 @@ namespace daveos::core {
 
   // Empty scheduler policy: no storage, formatting, idle work or shutdown work.
   struct NoLogging {
-    static Status write(Level, SourceLocation, const char*, std::va_list) {
+    static Status write(Level, SourceLocation, const FormatArgs&) {
       return Status::ok;
     }
 
@@ -124,11 +125,11 @@ namespace daveos::core {
   template <typename L, typename P>
   concept LoggerFor =
       requires(L& logger, const P& platform, Level level,
-               SourceLocation location, const char* format, std::va_list args) {
+               SourceLocation location, const FormatArgs& message) {
 #if DAVEOS_LOGGING
         { logger.uses_platform(platform) } -> std::same_as<bool>;
 #endif
-        { logger.write(level, location, format, args) } -> std::same_as<Status>;
+        { logger.write(level, location, message) } -> std::same_as<Status>;
         { logger.dispatch() } -> std::same_as<bool>;
         { logger.flush() } -> std::same_as<void>;
         { logger.empty() } -> std::same_as<bool>;
@@ -146,9 +147,9 @@ namespace daveos::core {
       return logger_.uses_platform(platform);
     }
 
-    Status write(Level level, SourceLocation location, const char* format,
-                 std::va_list args) {
-      return logger_.write(level, location, format, args);
+    Status write(Level level, SourceLocation location,
+                 const FormatArgs& message) {
+      return logger_.write(level, location, message);
     }
 
     bool dispatch() { return logger_.dispatch(); }

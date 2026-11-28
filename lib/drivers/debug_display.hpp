@@ -1,10 +1,9 @@
 #pragma once
 
 #include <array>
-#include <cinttypes>
-#include <cstdio>
 #include <span>
 
+#include "core/format/format.hpp"
 #include "core/schedule/module.hpp"
 #include "util/version.h"
 
@@ -56,27 +55,25 @@ namespace daveos::drivers {
       }
       DisplayLines frame{};
       const auto seconds = platform_.now() / 1000000;
-      std::snprintf(frame[0].data(), frame[0].size(),
-                    "Up:%" PRIu32 "d %02" PRIu32 ":%02" PRIu32 ":%02" PRIu32,
-                    static_cast<std::uint32_t>(seconds / 86400),
-                    static_cast<std::uint32_t>((seconds / 3600) % 24),
-                    static_cast<std::uint32_t>((seconds / 60) % 60),
-                    static_cast<std::uint32_t>(seconds % 60));
+      ::daveos::core::format_to(
+          frame[0], "Up:{}d {02}:{02}:{02}",
+          static_cast<std::uint32_t>(seconds / 86400),
+          static_cast<std::uint32_t>((seconds / 3600) % 24),
+          static_cast<std::uint32_t>((seconds / 60) % 60),
+          static_cast<std::uint32_t>(seconds % 60));
       for (std::size_t row = 0; row < 5; ++row) {
         Fill(row, frame[row + 1]);
       }
       DisplayLine serial{};
       Fill(5, serial);
-      std::snprintf(frame[6].data(), frame[6].size(), "SN:%.18s",
-                    serial[0] ? serial.data() : "(none)");
+      ::daveos::core::format_to(frame[6], "SN:{.18}",
+                                serial[0] ? serial.data() : "(none)");
       if (version_.build == util::Version::kLocal) {
-        std::snprintf(frame[7].data(), frame[7].size(),
-                      "FW:%" PRIu32 ".%" PRIu32 " local", version_.major,
-                      version_.minor);
+        ::daveos::core::format_to(frame[7], "FW:{}.{} local", version_.major,
+                                  version_.minor);
       } else {
-        std::snprintf(frame[7].data(), frame[7].size(),
-                      "FW:%" PRIu32 ".%" PRIu32 ".%" PRIu32, version_.major,
-                      version_.minor, version_.build);
+        ::daveos::core::format_to(frame[7], "FW:{}.{}.{}", version_.major,
+                                  version_.minor, version_.build);
       }
       (void)target_.show(frame);
     }

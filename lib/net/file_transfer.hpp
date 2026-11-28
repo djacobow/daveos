@@ -13,7 +13,6 @@ consumes:
 */
 // clang-format on
 
-#include <cinttypes>
 
 #include "core/schedule/module.hpp"
 #include "storage/transfer.h"
@@ -86,9 +85,9 @@ namespace daveos::net {
       Session();
       if (transfer_.failures() != failures_) {
         failures_ = transfer_.failures();
-        E_("File transfer: %s", enum_name(transfer_.status()));
+        E_("File transfer: {}", enum_name(transfer_.status()));
         if (transfer_.status() == storage::TransferStatus::cleanup_failed) {
-          E_("Inspect/remove incomplete file: %s", transfer_.path());
+          E_("Inspect/remove incomplete file: {}", transfer_.path());
         }
       }
       if (!stopping_ && server_.connected() && !transfer_.reply().empty()) {

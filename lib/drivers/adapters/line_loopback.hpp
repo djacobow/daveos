@@ -43,7 +43,7 @@ namespace daveos::drivers {
     }
 
     core::Status Read() {
-      I_("wire a=%s b=%s", enum_name(loopback_.a()), enum_name(loopback_.b()));
+      I_("wire a={} b={}", enum_name(loopback_.a()), enum_name(loopback_.b()));
       return core::Status::ok;
     }
 
@@ -55,7 +55,7 @@ namespace daveos::drivers {
       if (const auto result = loopback_.result(); result && result->passed) {
         I_("wire loopback: pass");
       } else if (result) {
-        I_("wire loopback: fail at step %u (drive %s, expected %s, read %s)",
+        I_("wire loopback: fail at step {} (drive {}, expected {}, read {})",
            static_cast<unsigned>(result->step), result->step < 3 ? "a" : "b",
            enum_name(result->expected), enum_name(result->observed));
       }

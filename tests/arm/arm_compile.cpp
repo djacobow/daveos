@@ -98,7 +98,7 @@ void InstantiateLogging(CompilePlatform& platform) {
                     nullptr, [](void*, const core::LogRecord&) {}}});
   auto scheduler =
       core::make_scheduler<Event>(platform, core::ModuleList{&module}, logger);
-  scheduler.log(core::Level::info, "ARM log %d", 1);
+  scheduler.log(core::Level::info, "ARM log {}", 1);
   scheduler.log_statistics();
   logger.minimum(core::Level::debug);
   logger.counters();

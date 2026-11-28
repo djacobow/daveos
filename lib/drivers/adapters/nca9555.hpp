@@ -65,7 +65,7 @@ namespace daveos::drivers {
     }
 
     core::Status Status() {
-      I_("expander %s, generation %" PRIu32,
+      I_("expander {}, generation {}",
          expander_.faulted() ? "faulted"
          : expander_.ready() ? "ready"
                              : "starting",
@@ -83,7 +83,7 @@ namespace daveos::drivers {
                         : sample.last->level == Level::high ? '1'
                                                             : '0';
         }
-        I_("P%u.7-0 direction %s level %s", static_cast<unsigned>(port),
+        I_("P{}.7-0 direction {} level {}", static_cast<unsigned>(port),
            directions.data(), levels.data());
       }
       return core::Status::ok;
@@ -107,12 +107,12 @@ namespace daveos::drivers {
     core::Status Read(std::uint8_t line) {
       const auto sample = expander_.pin(line).read();
       if (!sample.last) {
-        I_("P%u.%u never sampled (%s)", line / 8u, line % 8u,
+        I_("P{}.{} never sampled ({})", line / 8u, line % 8u,
            enum_name(sample.status));
         return core::Status::ok;
       }
-      I_("P%u.%u %s, %" PRIu32 " us old (last attempt %s)", line / 8u,
-         line % 8u, enum_name(sample.last->level),
+      I_("P{}.{} {}, {} us old (last attempt {})", line / 8u, line % 8u,
+         enum_name(sample.last->level),
          static_cast<std::uint32_t>(sample.last->age),
          enum_name(sample.status));
       return core::Status::ok;
@@ -205,7 +205,7 @@ namespace daveos::drivers {
     }
 
     void Fail([[maybe_unused]] const char* why) {
-      I_("loopback P%u.%u->P%u.%u step %u: fail (%s)", DriverLine() / 8u,
+      I_("loopback P{}.{}->P{}.{} step {}: fail ({})", DriverLine() / 8u,
          DriverLine() % 8u, SensorLine() / 8u, SensorLine() % 8u,
          static_cast<unsigned>(step_), why);
       failed_ = true;
@@ -215,7 +215,7 @@ namespace daveos::drivers {
     void Finish() {
       (void)expander_.pin(out_).set_direction(Direction::input);
       (void)expander_.pin(in_).set_direction(Direction::input);
-      I_("exp loopback %u<->%u: %s", static_cast<unsigned>(out_),
+      I_("exp loopback {}<->{}: {}", static_cast<unsigned>(out_),
          static_cast<unsigned>(in_), failed_ ? "fail" : "pass");
     }
 

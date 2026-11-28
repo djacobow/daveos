@@ -1,7 +1,6 @@
 #pragma once
 
 #include <array>
-#include <cinttypes>
 #include <limits>
 
 #include "core/schedule/module.hpp"
@@ -268,21 +267,21 @@ namespace daveos::core {
     template <typename M>
     void Help([[maybe_unused]] const M& module) {
 #if DAVEOS_LOGGING
-      scheduler_.log(Level::info, "%s:", module.command_route());
+      scheduler_.log(Level::info, "{}:", module.command_route());
       scheduler_.log(Level::info, "  help - list module commands");
       static constexpr const auto& commands =
           detail::CommandTable<M>::descriptors;
       for (const auto& command : commands) {
-        scheduler_.log(Level::info, "  %s - %s", command.name, command.help);
+        scheduler_.log(Level::info, "  {} - {}", command.name, command.help);
         for (std::size_t i = 0; i < command.count; ++i) {
           const auto& argument = command.arguments[i];
-          scheduler_.log(Level::info, "    %c%s%c: %s",
+          scheduler_.log(Level::info, "    {}{}{}: {}",
                          argument.optional ? '[' : '<', argument.name,
                          argument.optional ? ']' : '>', argument.type);
           if (const auto* choices =
                   std::get_if<detail::ChoicePolicy>(&argument.policy)) {
             for (std::size_t choice = 0; choice < choices->count; ++choice) {
-              scheduler_.log(Level::info, "      %s", choices->name(choice));
+              scheduler_.log(Level::info, "      {}", choices->name(choice));
             }
           }
         }
@@ -334,22 +333,22 @@ namespace daveos::core {
         if (call.error.argument) {
           if (std::holds_alternative<detail::ChoicePolicy>(
                   call.error.argument->policy)) {
-            scheduler_.log(Level::error, "%s %s: argument '%s': %s (status %s)",
+            scheduler_.log(Level::error, "{} {}: argument '{}': {} (status {})",
                            module.command_route(), call.descriptor.name,
                            call.error.argument->name, call.error.reason,
                            enum_name(status));
           } else {
             scheduler_.log(Level::error,
-                           "%s %s: argument '%s' must be %s and within its "
-                           "bounds (status %s)",
+                           "{} {}: argument '{}' must be {} and within its "
+                           "bounds (status {})",
                            module.command_route(), call.descriptor.name,
                            call.error.argument->name, call.error.argument->type,
                            enum_name(status));
           }
         } else {
           scheduler_.log(Level::error,
-                         "%s %s: expected %" PRIu32 " to %" PRIu32
-                         " arguments, received %" PRIu32 " (status %s)",
+                         "{} {}: expected {} to {}"
+                         " arguments, received {} (status {})",
                          module.command_route(), call.descriptor.name,
                          static_cast<std::uint32_t>(call.descriptor.required),
                          static_cast<std::uint32_t>(call.descriptor.count),
@@ -389,7 +388,7 @@ namespace daveos::core {
         default:
           break;
       }
-      scheduler_.log(Level::error, "%s (status %s)", message,
+      scheduler_.log(Level::error, "{} (status {})", message,
                      enum_name(status));
 #endif
     }

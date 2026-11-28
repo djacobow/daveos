@@ -17,7 +17,7 @@ TEST_CASE("severity macros preserve arguments status and deferred delivery") {
     }
 
     void emit() {
-      CHECK(D_("value=%d", ++calls) == core::Status::ok);
+      CHECK(D_("value={}", ++calls) == core::Status::ok);
       CHECK(I_("info") == core::Status::ok);
       warning_line = __LINE__ + 1;
       CHECK(W_("warning") == core::Status::ok);
@@ -74,7 +74,7 @@ TEST_CASE(
       platform, core::ModuleList{&module}, logger);
   module.first_action = [&] {
     int value = 7;
-    scheduler.log(core::Level::info, "value=%d", value);
+    scheduler.log(core::Level::info, "value={}", value);
     value = 9;
     CHECK(sink.records.empty());
     platform.advance(5);
@@ -336,19 +336,22 @@ TEST_CASE("a record's source location is shown after the message, if any") {
   CHECK(core::LogLocation(record).view().size() == 63);
 }
 
-TEST_CASE("integer log display avoids 64-bit printf and marks capped values") {
-  CHECK(std::string_view(core::LogUnsigned(0).c_str()) == "0");
-  CHECK(std::string_view(core::LogUnsigned(4294967295ULL).c_str()) ==
-        "4294967295");
-  CHECK(std::string_view(core::LogUnsigned(4294967296ULL).c_str()) ==
-        "4294967295+");
-  CHECK(std::string_view(core::LogUnsigned(core::kForever).c_str()) ==
-        "4294967295+");
+TEST_CASE("log arguments show 64-bit counters in full") {
+  char text[32];
+  const auto shown = [&](std::uint64_t value) {
+    return std::string(text, core::format_to(text, "{}", value).length);
+  };
+  CHECK(shown(0) == "0");
+  CHECK(shown(4294967296ULL) == "4294967296");
+  CHECK(shown(core::kForever) == "18446744073709551615");
 }
 
 TEST_CASE("average log display uses bounded integer arithmetic") {
   const auto display = [](std::uint64_t total, std::uint64_t count) {
-    return std::string(core::LogAverage(total, count).c_str());
+    char text[32];
+    const auto result =
+        core::format_to(text, "{}", core::LogAverage(total, count));
+    return std::string(text, result.length);
   };
   CHECK(display(0, 0) == "0.0");
   CHECK(display(1, 3) == "0.3");
@@ -358,9 +361,9 @@ TEST_CASE("average log display uses bounded integer arithmetic") {
   CHECK(display(UINT64_MAX, UINT64_MAX) == "1.0");
   CHECK(display(UINT64_MAX - 1, UINT64_MAX) == "1.0");
   CHECK(display(UINT64_MAX / 2, UINT64_MAX) == "0.5");
-  CHECK(display(UINT64_MAX, 1) == "4294967295+");
+  CHECK(display(UINT64_MAX, 1) == "18446744073709551615.0");
   CHECK(display(UINT32_MAX, 1) == "4294967295.0");
-  CHECK(display(UINT64_C(42949672959), 10) == "4294967295+");
+  CHECK(display(UINT64_C(42949672959), 10) == "4294967295.9");
   for (std::uint64_t count = 1; count <= 101; ++count) {
     for (std::uint64_t total = 0; total <= 303; ++total) {
       const auto tenths = (total * 20 + count) / (count * 2);

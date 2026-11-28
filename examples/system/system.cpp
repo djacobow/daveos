@@ -43,7 +43,7 @@ namespace app {
 
     void pulse() {
       ++count_;
-      I_("pulse %u", count_);
+      I_("pulse {}", count_);
       scheduler().post(Pulse{count_}, this);
       if (count_ == 3) {
         // The bound timer fires in interrupt context and hands completion back
@@ -91,7 +91,7 @@ namespace app {
       }
     }
 
-    void report() { I_("received pulse %" PRIu32, sequence_); }
+    void report() { I_("received pulse {}", sequence_); }
 
    private:
     std::uint32_t sequence_ = 0;

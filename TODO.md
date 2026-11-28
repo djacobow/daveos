@@ -172,7 +172,14 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
 - [x] Implement the STM32H563 platform, CubeMX startup/linker integration, and DaveOS LED example.
 - [x] Bring H563 to H755 console parity with shared commands, UART echo, TX DMA, and reset.
 - [x] Validate H563 HSI boot, physical LEDs/button, UART commands, TX DMA, software reset, and 200 ms timer completion on NUCLEO-H563ZI.
-- [ ] Explore a MISRA-friendly alternative to printf-style log formatting.
+- [x] MISRA-friendly log formatting: `core::format_to`
+  (`lib/core/format/format.hpp`) replaces C varargs and `vsnprintf` in logging
+  and every `snprintf` in the libraries and examples. Format strings use `{}`
+  placeholders checked at compile time (count, spec, hex only for integers);
+  formatting is bounded, allocation-free and interrupt-safe; no image links a
+  printf. Flash fell 22 to 36 KiB per image. Records still carry text,
+  formatted at the call site; deferred formatting (arguments stored, text made
+  at dispatch) was set aside because records with many arguments would grow.
 - [x] Add STM32 UART command input using application-owned line buffering (H755 M7).
 - [x] Add STM32H755 support with pinned CubeH7 HAL, M7 console, and sleeping M4 image.
 - [x] Confirm H755 dual-core startup, M4 sleep, M7 scheduler idle, and approximate TIM2 rate through OpenOCD/GDB.

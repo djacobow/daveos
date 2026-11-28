@@ -1,7 +1,6 @@
 #pragma once
 
 #include <algorithm>
-#include <cinttypes>
 
 #include "application.h"
 #include "platform/stm32/boards/sd_card.hpp"
@@ -71,11 +70,11 @@ namespace app {
 
     core::Status Stats() {
       [[maybe_unused]] const auto counters = hardware_.counters();
-      I_("SPI1 IRQs=%" PRIu32 " polls=%" PRIu32 " DMA chunks=%" PRIu32
-         " bytes=%" PRIu32,
+      I_("SPI1 IRQs={} polls={} DMA chunks={}"
+         " bytes={}",
          counters.interrupts, counters.polls, counters.dma_chunks,
          counters.dma_bytes);
-      I_("SPI1 faulted=%s; SD ready=%s; last error=%s",
+      I_("SPI1 faulted={}; SD ready={}; last error={}",
          hardware_.faulted() ? "yes" : "no",
          CardSession().ready() ? "yes" : "no", CardSession().error());
       return core::Status::ok;
@@ -114,16 +113,16 @@ namespace app {
     }
 
     void ReadFailure(std::uint32_t sector) {
-      E_("SD read LBA %" PRIu32 ": %s; reinitialization required", sector,
+      E_("SD read LBA {}: {}; reinitialization required", sector,
          CardSession().error());
     }
 
     void WriteFailure(
         std::uint32_t sector,
         const daveos::storage::sd::Transport::WriteDiagnostics& d) {
-      E_("SD write LBA %" PRIu32 " CMD%" PRIu32 ": %s after %" PRIu32
-         " actions; R1 %02" PRIx32 " %02" PRIx32 " token %02" PRIx32
-         " ready %02" PRIx32 " status %02" PRIx32 " %02" PRIx32,
+      E_("SD write LBA {} CMD{}: {} after {}"
+         " actions; R1 {02x} {02x} token {02x}"
+         " ready {02x} status {02x} {02x}",
          sector, d.command, enum_name(d.status),
          static_cast<std::uint32_t>(d.completed_actions),
          static_cast<std::uint32_t>(d.response[0]),
@@ -141,27 +140,27 @@ namespace app {
     }
 
     void ResetReport(hal::Status status) {
-      I_("SPI1 reset: %s; SD requires sd probe", enum_name(status));
+      I_("SPI1 reset: {}; SD requires sd probe", enum_name(status));
     }
 
     void Report(bool success) {
       if (success) {
         I_("SD inspection complete: CRC verified, repeated reads match "
            "(read-only)");
-        I_("SD ready: SPI1 %" PRIu32 " Hz, OCR 0x%08" PRIx32
+        I_("SD ready: SPI1 {} Hz, OCR 0x{08x}"
            " (read-only probe)",
            hardware_.rate(), CardSession().ocr());
       } else {
         if (const auto init = CardSession().initialization();
             init && init->status != hal::Status::ok) {
-          E_("SD initialization failed at CMD%" PRIu32 ": %s", init->command,
+          E_("SD initialization failed at CMD{}: {}", init->command,
              enum_name(init->status));
           return;
         }
         const auto result = CardSession().last_transfer();
         const auto rx = CardSession().wire();
-        E_("SD probe failed at CMD%" PRIu32 ": %s (%s); first bytes %02" PRIx32
-           " %02" PRIx32 " %02" PRIx32 " %02" PRIx32,
+        E_("SD probe failed at CMD{}: {} ({}); first bytes {02x}"
+           " {02x} {02x} {02x}",
            CardSession().command(), CardSession().error(),
            result ? enum_name(result->status) : "no completion",
            static_cast<std::uint32_t>(rx[0]), static_cast<std::uint32_t>(rx[1]),
@@ -177,8 +176,8 @@ namespace app {
       using Kind = Session::Step::Kind;
       if (command == 9) {
         card_ = CardSession().card();
-        I_("SD capacity: %" PRIu32 " MiB, sectors 0x%08" PRIx32 "%08" PRIx32
-           ", maximum clock %" PRIu32 " Hz",
+        I_("SD capacity: {} MiB, sectors 0x{08x}{08x}"
+           ", maximum clock {} Hz",
            static_cast<std::uint32_t>(card_.sectors / 2048),
            static_cast<std::uint32_t>(card_.sectors >> 32),
            static_cast<std::uint32_t>(card_.sectors), card_.maximum_hz);
@@ -197,9 +196,9 @@ namespace app {
         const auto serial = (std::uint32_t{cid[9]} << 24) |
                             (std::uint32_t{cid[10]} << 16) |
                             (std::uint32_t{cid[11]} << 8) | cid[12];
-        I_("SD CID: manufacturer 0x%02" PRIx32
-           ", OEM %s, product %s, revision %" PRIu32 ".%" PRIu32
-           ", serial %08" PRIx32 ", date %" PRIu32 "-%02" PRIu32,
+        I_("SD CID: manufacturer 0x{02x}"
+           ", OEM {}, product {}, revision {}.{}"
+           ", serial {08x}, date {}-{02}",
            static_cast<std::uint32_t>(cid[0]), oem.data(), product.data(),
            static_cast<std::uint32_t>(cid[8] >> 4),
            static_cast<std::uint32_t>(cid[8] & 15), serial,
@@ -214,12 +213,12 @@ namespace app {
       }
       ++reads_;
       if (reads_ == kReadRepeats) {
-        I_("SD LBA %" PRIu32 ": %" PRIu32 " CRC-checked reads at %" PRIu32
+        I_("SD LBA {}: {} CRC-checked reads at {}"
            " Hz match",
            lba_, kReadRepeats, hardware_.rate());
         hardware_.speed(std::min(kReadHz, card_.maximum_hz));
       } else if (reads_ == 2 * kReadRepeats) {
-        I_("SD LBA %" PRIu32 ": %" PRIu32 " CRC-checked reads at %" PRIu32
+        I_("SD LBA {}: {} CRC-checked reads at {}"
            " Hz match slow baseline",
            lba_, kReadRepeats, hardware_.rate());
         if (Inspect()) {
@@ -235,15 +234,13 @@ namespace app {
 
     void ReportVolume(std::uint64_t available) {
       if (auto fs = sd::fat(sector_, available)) {
-        I_("SD LBA %" PRIu32 ": %s BPB, %" PRIu32 " sectors, %" PRIu32
-           " bytes/cluster, %" PRIu32 " clusters (not mounted)",
+        I_("SD LBA {}: {} BPB, {} sectors, {}"
+           " bytes/cluster, {} clusters (not mounted)",
            lba_, fs->name, fs->sectors, fs->cluster_bytes, fs->clusters);
       } else if (sd::exfat(sector_)) {
-        I_("SD LBA %" PRIu32 ": exFAT signature (not validated or mounted)",
-           lba_);
+        I_("SD LBA {}: exFAT signature (not validated or mounted)", lba_);
       } else {
-        I_("SD LBA %" PRIu32 ": unknown/unsupported filesystem or invalid BPB",
-           lba_);
+        I_("SD LBA {}: unknown/unsupported filesystem or invalid BPB", lba_);
       }
     }
 
@@ -266,8 +263,8 @@ namespace app {
         for (std::size_t i = 0; i < partitions_.size(); ++i) {
           const auto& part = partitions_[i];
           if (part.type) {
-            I_("SD partition %" PRIu32 ": type 0x%02" PRIx32 ", LBA %" PRIu32
-               ", %" PRIu32 " sectors",
+            I_("SD partition {}: type 0x{02x}, LBA {}"
+               ", {} sectors",
                static_cast<std::uint32_t>(i + 1),
                static_cast<std::uint32_t>(part.type), part.start, part.sectors);
           }

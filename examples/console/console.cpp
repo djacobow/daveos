@@ -37,7 +37,7 @@ namespace app {
     // Echo deliberately accepts any number of tokens.
     core::Status Echo(core::CommandArguments args) {
       for ([[maybe_unused]] auto arg : args) {
-        I_("%.*s", static_cast<int>(arg.size()), arg.data());
+        I_("{}", arg);
       }
       return core::Status::ok;
     }

@@ -3,7 +3,6 @@
 // loopback UDP network. The client runs the real MCP3425 driver and signals
 // against the server's simulated MCP3425. Also checks the protocol codec
 // against tests/io_remote/vectors.txt (shared with tools/daveos_io/remote.py).
-#include <cstdio>
 #include <fstream>
 #include <functional>
 #include <map>

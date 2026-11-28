@@ -389,7 +389,7 @@ namespace daveos::storage {
           c = '?';
         }
       }
-      I_("%c %" PRIu32 " %s", entry.fattrib & AM_DIR ? 'd' : 'f',
+      I_("{} {} {}", entry.fattrib & AM_DIR ? 'd' : 'f',
          static_cast<std::uint32_t>(entry.fsize), entry.fname);
     }
 
@@ -404,18 +404,18 @@ namespace daveos::storage {
                        ? static_cast<char>(bytes[i])
                        : '.';
       }
-      I_("%08" PRIx32 "  %s  %s", offset_, hex.data(), ascii.data());
+      I_("{08x}  {}  {}", offset_, hex.data(), ascii.data());
     }
 
     void Limit() {
-      W_("Directory listing limited to %" PRIu32 " entries", kMaximumEntries);
+      W_("Directory listing limited to {} entries", kMaximumEntries);
     }
 
     void Finish() {
       if (result_ != FR_OK) {
-        E_("Filesystem: %s", result_name(result_));
+        E_("Filesystem: {}", result_name(result_));
       } else if (operation_ == Operation::mount) {
-        I_("Filesystem mounted %s", write_access_ ? "read-write" : "read-only");
+        I_("Filesystem mounted {}", write_access_ ? "read-write" : "read-only");
       } else if (operation_ == Operation::unmount) {
         I_("Filesystem unmounted");
       } else {

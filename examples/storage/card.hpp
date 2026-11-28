@@ -1,6 +1,5 @@
 #pragma once
 
-#include <cinttypes>
 
 #include "platform/stm32/app_types.hpp"
 #include "platform/stm32/boards/sd_card.hpp"
@@ -53,10 +52,10 @@ namespace app {
       if (!reported_ && !session.running()) {
         reported_ = true;
         if (session.ready()) {
-          I_("SD card ready: %" PRIu32 " MiB",
+          I_("SD card ready: {} MiB",
              static_cast<std::uint32_t>(session.card().sectors / 2048));
         } else {
-          E_("SD card not ready: %s (CMD%" PRIu32 ")", session.error(),
+          E_("SD card not ready: {} (CMD{})", session.error(),
              session.command());
         }
       }

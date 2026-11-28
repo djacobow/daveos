@@ -2,7 +2,6 @@
 
 #include <array>
 #include <chrono>
-#include <cinttypes>
 #include <span>
 #include <string_view>
 
@@ -178,7 +177,7 @@ namespace daveos::watchdog {
       if (controller_.state() != Controller::State::running) {
         if (!reported_) {
           reported_ = true;
-          E_("Watchdog latched: %s %s.%s", controller_.failure().check,
+          E_("Watchdog latched: {} {}.{}", controller_.failure().check,
              controller_.failure().module, controller_.failure().task);
         }
         return;
@@ -211,7 +210,7 @@ namespace daveos::watchdog {
     }
 
     core::Status Status() {
-      I_("Watchdog %s; confirmation %s",
+      I_("Watchdog {}; confirmation {}",
          controller_.state() == Controller::State::running ? "running"
                                                            : "latched",
          !confirms_image_ ? "not configured"
@@ -223,13 +222,12 @@ namespace daveos::watchdog {
     core::Status Fault() {
       util::fault::Data data;
       if (util::fault::read(Hardware::retained_fault(), data)) {
-        W_("Retained failure: %s %s.%s status %s", data.check, data.module,
+        W_("Retained failure: {} {}.{} status {}", data.check, data.module,
            data.task, enum_name(static_cast<core::Status>(data.status)));
-        W_("CFSR=%08" PRIx32 " HFSR=%08" PRIx32 " SP=%08" PRIx32, data.cfsr,
-           data.hfsr, data.stack);
+        W_("CFSR={08x} HFSR={08x} SP={08x}", data.cfsr, data.hfsr, data.stack);
         if (data.frame_valid) {
-          W_("Frame PC=%08" PRIx32 " LR=%08" PRIx32 " xPSR=%08" PRIx32,
-             data.frame[6], data.frame[5], data.frame[7]);
+          W_("Frame PC={08x} LR={08x} xPSR={08x}", data.frame[6], data.frame[5],
+             data.frame[7]);
         } else {
           W_("Exception frame unavailable");
         }
@@ -249,7 +247,7 @@ namespace daveos::watchdog {
       if (value != util::crc32::calculate(bytes) || value != incremental) {
         return core::Status::checksum_error;
       }
-      I_("CRC32 %08" PRIx32 " (hardware/software/incremental agree)", value);
+      I_("CRC32 {08x} (hardware/software/incremental agree)", value);
       return core::Status::ok;
     }
 

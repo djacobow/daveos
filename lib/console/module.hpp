@@ -1,6 +1,5 @@
 #pragma once
 
-#include <inttypes.h>
 
 #include "core/command/source.hpp"
 #include "core/schedule/module.hpp"
@@ -42,14 +41,14 @@ namespace daveos::console {
       auto& transport = static_cast<Derived&>(*this);
       [[maybe_unused]] const auto dropped = transport.take_dropped();
       if (dropped) {
-        W_("Dropped %" PRIu32 " input lines/errors", dropped);
+        W_("Dropped {} input lines/errors", dropped);
       }
       Line line;
       if (!transport.poll_line(line)) {
         return;
       }
       if (line.size) {
-        I_("> %.*s", static_cast<int>(line.size), line.bytes.data());
+        I_("> {}", std::string_view(line.bytes.data(), line.size));
       }
       source_.dispatch(line.view());
     }

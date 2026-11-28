@@ -1,6 +1,5 @@
 #pragma once
 
-#include <cinttypes>
 
 #include "board_config.h"
 #include "core/schedule/module.hpp"
@@ -43,7 +42,7 @@ namespace daveos::platform::stm32 {
 
     core::Status init(core::InitStage stage) {
       if (stage == core::InitStage::stage1) {
-        I_("DaveOS %s; type help", board::kName);
+        I_("DaveOS {}; type help", board::kName);
       }
       return core::Status::ok;
     }
@@ -52,12 +51,11 @@ namespace daveos::platform::stm32 {
     core::Status Version() {
       const auto& version = daveos::build::kApplicationVersion;
       if (version.build == daveos::util::Version::kLocal) {
-        I_("Application %" PRIu32 ".%" PRIu32 ".local; Git %s%s", version.major,
-           version.minor, version.commit, version.dirty ? " dirty" : "");
+        I_("Application {}.{}.local; Git {}{}", version.major, version.minor,
+           version.commit, version.dirty ? " dirty" : "");
       } else {
-        I_("Application %" PRIu32 ".%" PRIu32 ".%" PRIu32 "; Git %s%s",
-           version.major, version.minor, version.build, version.commit,
-           version.dirty ? " dirty" : "");
+        I_("Application {}.{}.{}; Git {}{}", version.major, version.minor,
+           version.build, version.commit, version.dirty ? " dirty" : "");
       }
       return core::Status::ok;
     }
@@ -78,14 +76,13 @@ namespace daveos::platform::stm32 {
       } else {
         board::SetLed(index, action == LedAction::on);
       }
-      I_("LED %" PRIu32 " %s", static_cast<std::uint32_t>(led),
-         enum_name(action));
+      I_("LED {} {}", static_cast<std::uint32_t>(led), enum_name(action));
       return core::Status::ok;
     }
 
     core::Status Button() {
       [[maybe_unused]] auto state = board::ReadButton();
-      I_("BTN1: %s", state ? "high" : "low");
+      I_("BTN1: {}", state ? "high" : "low");
       return core::Status::ok;
     }
 

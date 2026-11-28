@@ -56,7 +56,7 @@ TEST_CASE(
   auto scheduler = core::make_scheduler<test::Event>(
       platform, core::ModuleList{&module}, logger);
   module.first_action = [&] {
-    scheduler.log(core::Level::info, "value=%d", 42);
+    scheduler.log(core::Level::info, "value={}", 42);
     scheduler.post(test::First{});
   };
   module.receiver = [&](test::Event) { scheduler.stop(); };

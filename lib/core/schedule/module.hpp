@@ -2,7 +2,6 @@
 
 #include <array>
 #include <concepts>
-#include <cstdarg>
 #include <cstdlib>
 #include <span>
 #include <string_view>
@@ -101,7 +100,7 @@ namespace daveos::core {
       void (*reset)(void*);
       void (*log_statistics)(void*);
 #if DAVEOS_LOGGING
-      Status (*log)(void*, Level, SourceLocation, const char*, std::va_list);
+      Status (*log)(void*, Level, SourceLocation, const FormatArgs&);
 #endif
       Status (*invoke)(void*, Context, Status (*)(void*), void*);
     };
@@ -134,9 +133,9 @@ namespace daveos::core {
             [](void* self) { static_cast<Impl*>(self)->log_statistics(); },
 #if DAVEOS_LOGGING
             [](void* self, Level level, SourceLocation location,
-               const char* format, std::va_list args) {
-              return static_cast<Impl*>(self)->LogArgs(level, location, format,
-                                                       args);
+               const FormatArgs& message) {
+              return static_cast<Impl*>(self)->LogArgs(level, location,
+                                                       message);
             },
 #endif
             [](void* self, Context context, Status (*callback)(void*),
@@ -240,46 +239,30 @@ namespace daveos::core {
     // Queue an info-level table; normal filtering and log-buffer limits apply.
     void log_statistics() { operations_->log_statistics(object_); }
 
-    // printf-style buffered logging, permitted from interrupts and during init.
-    // Captures timestamp, context and formatted arguments now; delivers later.
-    // Returns truncated for accepted shortened text, full for a dropped record.
-    // Without a logger, or with logging compiled out, returns ok. Direct calls
-    // still evaluate arguments; use severity macros to elide that evaluation.
-#if defined(__GNUC__) || defined(__clang__)
-    // The implicit this parameter counts as argument 1.
-    __attribute__((format(printf, 3, 4)))
-#endif
-    Status
-    log(Level level, const char* format, ...) {
-#if DAVEOS_LOGGING
-      std::va_list args;
-      va_start(args, format);
-      Status status = operations_->log(object_, level, {}, format, args);
-      va_end(args);
-      return status;
-#else
-      (void)level;
-      (void)format;
-      return Status::ok;
-#endif
+    // Buffered logging, permitted from interrupts and during init. The format
+    // string is checked against the arguments at compile time (core::Format:
+    // `log(Level::info, "rate {} Hz", rate)`). Captures timestamp, context and
+    // formatted text now; delivers later. Returns truncated for accepted
+    // shortened text, full for a dropped record. Without a logger, or with
+    // logging compiled out, returns ok. Direct calls still evaluate arguments;
+    // use severity macros to elide that evaluation.
+    template <typename... Args>
+    Status log(Level level, Format<Args...> format, const Args&... args) {
+      return log(level, SourceLocation{}, format, args...);
     }
 
     // As above, recording where the call was made (DAVEOS_HERE; W_, E_, F_).
-#if defined(__GNUC__) || defined(__clang__)
-    __attribute__((format(printf, 4, 5)))
-#endif
-    Status
-    log(Level level, SourceLocation location, const char* format, ...) {
+    template <typename... Args>
+    Status log(Level level, SourceLocation location, Format<Args...> format,
+               const Args&... args) {
 #if DAVEOS_LOGGING
-      std::va_list args;
-      va_start(args, format);
-      Status status = operations_->log(object_, level, location, format, args);
-      va_end(args);
-      return status;
+      const auto message = make_format_args<Args...>(format, args...);
+      return operations_->log(object_, level, location, message.view());
 #else
       (void)level;
       (void)location;
       (void)format;
+      ((void)args, ...);
       return Status::ok;
 #endif
     }

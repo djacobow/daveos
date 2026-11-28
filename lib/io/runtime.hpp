@@ -4,7 +4,6 @@
 #include <array>
 #include <atomic>
 #include <chrono>
-#include <cinttypes>
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -12,6 +11,7 @@
 #include <tuple>
 
 #include "core/enum/enum.h"
+#include "core/format/format.hpp"
 #include "core/schedule/module.hpp"
 #include "core/state_machine/state_machine.hpp"
 #include "hal/i2c/action.hpp"
@@ -182,7 +182,7 @@ namespace daveos::io {
         }
         if (const auto provider = DownProvider(index)) {
           blocked_[index] = true;
-          E_("%s is down: it needs %s", Path(index), Path(*provider));
+          E_("{} is down: it needs {}", Path(index), Path(*provider));
           continue;
         }
         Visit(index, [&](auto& node) {
@@ -240,14 +240,14 @@ namespace daveos::io {
     }
 
     core::Status Tree() {
-      I_("%u IO nodes in init order", static_cast<unsigned>(table_.size()));
+      I_("{} IO nodes in init order", static_cast<unsigned>(table_.size()));
       for (std::size_t index = 0; index < table_.size(); ++index) {
         const auto& row = table_[index];
         if (row.member == NodeInfo::kNoMember) {
-          I_("#%u id %u %s %s -", static_cast<unsigned>(index),
+          I_("#{} id {} {} {} -", static_cast<unsigned>(index),
              static_cast<unsigned>(row.id), row.path, row.compatible);
         } else {
-          I_("#%u id %u %s %s %s gen %" PRIu32, static_cast<unsigned>(index),
+          I_("#{} id {} {} {} {} gen {}", static_cast<unsigned>(index),
              static_cast<unsigned>(row.id), row.path, row.compatible,
              enum_name(health(row.member)), generation_[row.member]);
         }
@@ -262,8 +262,8 @@ namespace daveos::io {
           if constexpr (requires { node.statistics(); }) {
             any = true;
             [[maybe_unused]] const hal::Statistics s = node.statistics();
-            I_("%s: reads=%" PRIu32 "%s writes=%" PRIu32 "%s completed=%" PRIu32
-               "%s failed=%" PRIu32 "%s timeouts=%" PRIu32 "%s",
+            I_("{}: reads={}{} writes={}{} completed={}"
+               "{} failed={}{} timeouts={}{}",
                Path(index), Display(s.read_attempts), Over(s.read_attempts),
                Display(s.write_attempts), Over(s.write_attempts),
                Display(s.completed), Over(s.completed), Display(s.failed),
@@ -272,7 +272,7 @@ namespace daveos::io {
           if constexpr (requires { node.round_trips(); }) {
             any = true;
             [[maybe_unused]] const auto& r = node.round_trips();
-            I_("%s: round trips=%" PRIu32 " average=%" PRIu32 " us max=%" PRIu32
+            I_("{}: round trips={} average={} us max={}"
                " us",
                Path(index), r.count,
                Display(r.count ? r.total_us / r.count : 0), r.max_us);
@@ -297,8 +297,8 @@ namespace daveos::io {
                                       : 0;
         [[maybe_unused]] const std::uint64_t declared =
             10000000ull / info.period_us;
-        I_("%s: %" PRIu32 ".%" PRIu32 "/s of %" PRIu32 ".%" PRIu32
-           "/s declared, samples=%" PRIu32 " failures=%" PRIu32,
+        I_("{}: {}.{}/s of {}.{}"
+           "/s declared, samples={} failures={}",
            info.path, Display(achieved / 10), Display(achieved % 10),
            Display(declared / 10), Display(declared % 10), state.samples,
            state.failures);
@@ -349,7 +349,7 @@ namespace daveos::io {
         [[maybe_unused]] const auto& info = signals_->info(index);
         std::array<char, 32> value{};
         Show(index, signals_->read_any(index), value);
-        I_("%s id %u %s %s %s", info.path, static_cast<unsigned>(info.id),
+        I_("{} id {} {} {} {}", info.path, static_cast<unsigned>(info.id),
            enum_name(info.direction), enum_name(info.kind), value.data());
       }
       return core::Status::ok;
@@ -363,28 +363,28 @@ namespace daveos::io {
       const auto& info = signals_->info(*index);
       const auto sample = signals_->read_any(*index);
       if (!sample.last) {
-        I_("%s: never read (%s)", info.path, enum_name(sample.status));
+        I_("{}: never read ({})", info.path, enum_name(sample.status));
       } else {
         std::array<char, 32> value{};
         FormatValue(value.data(), value.size(), info, sample.last->value);
-        I_("%s: %s, %" PRIu32 " us old (last attempt %s)", info.path,
-           value.data(), Display(sample.last->age), enum_name(sample.status));
+        I_("{}: {}, {} us old (last attempt {})", info.path, value.data(),
+           Display(sample.last->age), enum_name(sample.status));
       }
       if (info.views & views::readback) {
         const auto observed = signals_->read_back_any(*index);
         std::array<char, 32> value{};
         Show(*index, observed, value);
         if (observed.last) {
-          I_("%s readback: %s, %" PRIu32 " us old (last attempt %s)", info.path,
+          I_("{} readback: {}, {} us old (last attempt {})", info.path,
              value.data(), Display(observed.last->age),
              enum_name(observed.status));
         } else {
-          I_("%s readback: %s", info.path, value.data());
+          I_("{} readback: {}", info.path, value.data());
         }
       }
       if (info.direction == Direction::inout) {
         [[maybe_unused]] const auto mode = signals_->mode_any(*index);
-        I_("%s mode: commanded %s, confirmed %s", info.path,
+        I_("{} mode: commanded {}, confirmed {}", info.path,
            enum_name(mode.commanded),
            mode.confirmed ? enum_name(*mode.confirmed) : "unknown");
       }
@@ -398,8 +398,7 @@ namespace daveos::io {
       }
       const auto value = Parse(signals_->info(*index), text);
       if (!value) {
-        E_("%s: cannot parse '%.*s' as %s", signals_->info(*index).path,
-           static_cast<int>(text.size()), text.data(),
+        E_("{}: cannot parse '{}' as {}", signals_->info(*index).path, text,
            enum_name(signals_->info(*index).kind));
         return core::Status::invalid_argument;
       }
@@ -417,7 +416,7 @@ namespace daveos::io {
       const auto& info = signals_->info(*index);
       if (!mode) {
         [[maybe_unused]] const auto state = signals_->mode_any(*index);
-        I_("%s mode: commanded %s, confirmed %s", info.path,
+        I_("{} mode: commanded {}, confirmed {}", info.path,
            enum_name(state.commanded),
            state.confirmed ? enum_name(*state.confirmed) : "unknown");
         return core::Status::ok;
@@ -455,7 +454,7 @@ namespace daveos::io {
       if (!failure_) {
         failure_ = InitFailure{index, status};
       }
-      E_("%s failed to initialize: %s", Path(index), enum_name(status));
+      E_("{} failed to initialize: {}", Path(index), enum_name(status));
       return true;
     }
 
@@ -473,7 +472,7 @@ namespace daveos::io {
     std::optional<std::size_t> Find(std::string_view path) {
       const auto index = signals_ ? signals_->find(path) : std::nullopt;
       if (!index) {
-        E_("no signal %.*s", static_cast<int>(path.size()), path.data());
+        E_("no signal {}", path);
       }
       return index;
     }
@@ -485,8 +484,7 @@ namespace daveos::io {
         FormatValue(out.data(), out.size(), signals_->info(index),
                     sample.last->value);
       } else {
-        std::snprintf(out.data(), out.size(), "- (%s)",
-                      enum_name(sample.status));
+        ::daveos::core::format_to(out, "- ({})", enum_name(sample.status));
       }
     }
 
@@ -570,7 +568,7 @@ namespace daveos::io {
       if (status == Status::ok) {
         return core::Status::ok;
       }
-      E_("%s: %s", path, enum_name(status));
+      E_("{}: {}", path, enum_name(status));
       return status == Status::busy ? core::Status::busy
                                     : core::Status::invalid_argument;
     }
@@ -610,7 +608,7 @@ namespace daveos::io {
                                      ? std::min(backoff_us_[index] * 2, cap)
                                      : first;
             retry_at_[index] = now + backoff_us_[index];
-            I_("%s faulted: automatic reset", BusName(index));
+            I_("{} faulted: automatic reset", BusName(index));
           }
         }
       }
@@ -650,8 +648,7 @@ namespace daveos::io {
         }
       }
       if (!any) {
-        E_("no I2C bus %.*s", bus ? static_cast<int>(bus->size()) : 0,
-           bus ? bus->data() : "");
+        E_("no I2C bus {}", bus ? *bus : std::string_view{});
         return core::Status::invalid_argument;
       }
       return Request(selected, reset);
@@ -827,9 +824,9 @@ namespace daveos::io {
 
     void ReportReset() {
       if (completion_ == hal::Status::ok) {
-        I_("%s reset: ok", BusName(bus_));
+        I_("{} reset: ok", BusName(bus_));
       } else {
-        E_("%s reset: %s", BusName(bus_), enum_name(completion_));
+        E_("{} reset: {}", BusName(bus_), enum_name(completion_));
       }
     }
 
@@ -840,16 +837,16 @@ namespace daveos::io {
         }
       }
       requested_ = false;
-      I_("I2C %s complete", reset_requested_ ? "reset" : "scan");
+      I_("I2C {} complete", reset_requested_ ? "reset" : "scan");
     }
 
     void ScanError([[maybe_unused]] hal::Status status) {
-      E_("%s scan aborted at 0x%02" PRIx32 ": %s", BusName(bus_),
+      E_("{} scan aborted at 0x{02x}: {}", BusName(bus_),
          static_cast<std::uint32_t>(address_), enum_name(status));
     }
 
     void PrintMap() {
-      I_("%s ACK map (7-bit; reserved addresses not probed)", BusName(bus_));
+      I_("{} ACK map (7-bit; reserved addresses not probed)", BusName(bus_));
       I_("   0 1 2 3 4 5 6 7 8 9 a b c d e f");
       for (std::uint32_t row = 0; row < 8; ++row) {
         std::array<char, 31> cells;
@@ -857,7 +854,7 @@ namespace daveos::io {
         for (std::size_t column = 0; column < 16; ++column) {
           cells[column * 2] = map_[row * 16 + column];
         }
-        I_("%02" PRIx32 " %.*s", row * 16, 31, cells.data());
+        I_("{02x} {}", row * 16, std::string_view(cells.data(), 31));
       }
     }
 

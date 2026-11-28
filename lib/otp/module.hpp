@@ -1,6 +1,5 @@
 #pragma once
 
-#include <inttypes.h>
 
 #include "core/schedule/module.hpp"
 #include "store.h"
@@ -38,7 +37,7 @@ namespace daveos::otp {
           return core::Status::not_running;
         }
         if (const auto value = store_.serial()) {
-          I_("serial: %.*s", int(value->size()), value->data());
+          I_("serial: {}", *value);
         } else {
           I_("serial: unset");
         }
@@ -52,23 +51,23 @@ namespace daveos::otp {
 
     core::Status Report() {
       [[maybe_unused]] const auto s = store_.snapshot();
-      I_("backend %s, ready %s, used %" PRIu32 ", free %" PRIu32
-         ", gaps %" PRIu32,
+      I_("backend {}, ready {}, used {}, free {}"
+         ", gaps {}",
          s.backend ? s.backend : "unset", s.ready ? "yes" : "no", s.consumed,
          s.remaining, s.gaps);
-      I_("invalid %" PRIu32 ", unknown %" PRIu32 ", unreadable %" PRIu32
-         ", errors %" PRIu32,
+      I_("invalid {}, unknown {}, unreadable {}"
+         ", errors {}",
          s.invalid, s.unknown, s.unreadable, s.errors);
       if (s.serial_block) {
-        I_("serial block %" PRIu32 ", locked %s", *s.serial_block,
+        I_("serial block {}, locked {}", *s.serial_block,
            s.serial_locked ? "yes" : "no");
       }
       if (s.errors) {
         if (s.error_block) {
-          I_("last error %s during %s at block %" PRIu32, enum_name(s.error),
+          I_("last error {} during {} at block {}", enum_name(s.error),
              enum_name(s.phase), *s.error_block);
         } else {
-          I_("last error %s during %s", enum_name(s.error), enum_name(s.phase));
+          I_("last error {} during {}", enum_name(s.error), enum_name(s.phase));
         }
       }
       return store_.ready() ? core::Status::ok : core::Status::not_running;
