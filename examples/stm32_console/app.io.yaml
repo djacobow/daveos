@@ -1,7 +1,10 @@
 # STM32 console IO. The build generates io.hpp (gen::Io) from this file; the
 # I2C1 controller and its device table come from here.
 schema: daveos-io/1
-include: [../../platform/stm32/nucleo/$board/board.io.yaml]
+# The board's description and the fixture's join from DaveOS. Features are
+# listed (default: the board's own set; tools/app.py --features replaces it)
+# rather than derived: nodes below are selected by `when:` conditions.
+target: {board: nucleo-h563zi, features: [default], derive_features: false}
 headers: [application.h]   # app::Event and app::Platform for generated code
 devices:
   # Bench hardware (the MCP3425, NCA9555, loopback wire) comes from the

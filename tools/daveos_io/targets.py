@@ -561,16 +561,23 @@ class AppRequest:
     fixture: str | None
     features: list[str]
     bootloader: bool
+    derive: bool = True        # features also follow from the devices
 
 
 def app_request(path: Path) -> AppRequest:
-    """Read `target:` from an app description (app.io.yaml)."""
+    """Read `target:` from an app description (app.io.yaml), or from a
+    description it includes (a variant that overlays the app's own)."""
     root = mapping(load_file(path, _display(path)), "app description")
     if "target" not in root:
+        for item in sequence(root.get("include")).items if "include" in root else []:
+            included = path.parent / _text(item)
+            if included.is_file():
+                return app_request(included)
         raise error(root.location, "an app description needs a 'target:' section "
                     "(board, or platform: host)")
     body = mapping(root.get("target"), "target")
-    known_keys(body, ("board", "platform", "fixture", "features", "bootloader"), "target")
+    known_keys(body, ("board", "platform", "fixture", "features", "bootloader",
+                      "derive_features"), "target")
     board = _name(body.get("board"), "board") if "board" in body else None
     platform = _text(body.get("platform")) if "platform" in body else None
     if board and platform and platform != "stm32":
@@ -583,7 +590,9 @@ def app_request(path: Path) -> AppRequest:
                 if "features" in body else [])
     return AppRequest(platform, board, _name(body.get("fixture"), "fixture")
                       if "fixture" in body else None, features,
-                      boolean(body.get("bootloader")) if "bootloader" in body else False)
+                      boolean(body.get("bootloader")) if "bootloader" in body else False,
+                      boolean(body.get("derive_features")) if "derive_features" in body
+                      else True)
 
 
 def _devices(path: Path | None) -> dict[str, dict]:

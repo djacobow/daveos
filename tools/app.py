@@ -2,6 +2,7 @@
 """Configure a DaveOS application's build (docs/design/apps.md).
 
     app.py setup BUILD [--app DIRECTORY] [--board BOARD] [--fixture FIXTURE]
+                       [--features A,B] [--bootloader] [--profile NAME]
                        [-- MESON-SETUP-ARGUMENTS...]
 
 Reads `target:` from the app's app.io.yaml (DIRECTORY defaults to the current
@@ -13,9 +14,17 @@ DaveOS's toolchain cross file and that one, or reconfigures an existing build.
 Meson keeps the flags a build was first configured with, so a board change
 deletes BUILD and configures it afresh (pass any -D options again).
 
---board and --fixture override the description (and are passed on to DaveOS,
-which checks that its board matches the cross file's). Further arguments after
-`--` go to meson setup, for example `-Ddaveos:probe_serial=...`.
+--board and --fixture override the description, --features replaces its
+feature list (`default` is the board's own set) and --bootloader builds an
+A/B image. --profile takes both from meson/profiles/NAME.ini (hil, network,
+console, storage, full); --features and --bootloader still win. The script resolves the target as
+DaveOS will (tools/target.py), passes the result to DaveOS (-Ddaveos:...), and
+writes it to BUILD/daveos-target.ini as machine-file properties
+(daveos_platform, daveos_target_board, daveos_fixture, daveos_fixture_has,
+daveos_features, daveos_bootloader), for an app whose own meson.build composes
+itself from the features: meson.get_external_property('daveos_features').
+Meson re-reads the file on reconfigure. Further arguments after `--` go to meson
+setup, for example `-Ddaveos:probe_serial=...`.
 
 In your own project, run it from DaveOS once DaveOS is in subprojects/:
 
@@ -24,6 +33,8 @@ In your own project, run it from DaveOS once DaveOS is in subprojects/:
     meson compile -C build
 """
 import argparse
+import ast
+import configparser
 from pathlib import Path
 import shlex
 import shutil
@@ -35,6 +46,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 
 from daveos_io import targets  # noqa: E402
 from daveos_io.diagnostics import IoError  # noqa: E402
+import target as target_tool  # noqa: E402  (tools/target.py)
 
 TOOLCHAIN = ROOT / "meson/arm-none-eabi.ini"
 
@@ -59,7 +71,24 @@ def cross_file(board_name: str, loaded) -> str:
             f"daveos_board = '{board.name}'\n")
 
 
+def profile(name: str) -> tuple[list[str], bool]:
+    """Features and bootloader from meson/profiles/NAME.ini."""
+    path = ROOT / "meson/profiles" / f"{name}.ini"
+    if not path.is_file():
+        available = ", ".join(sorted(item.stem for item in path.parent.glob("*.ini")))
+        raise SystemExit(f"unknown profile '{name}' (one of: {available})")
+    parser = configparser.ConfigParser()
+    parser.read(path)
+    options = parser["project options"]
+    return (ast.literal_eval(options.get("features", "[]")),
+            options.get("bootloader", "false").strip() == "true")
+
+
 def setup(args) -> int:
+    if args.profile:
+        features, bootloader = profile(args.profile)
+        args.features = args.features or ",".join(features)
+        args.bootloader = args.bootloader or bootloader
     app = Path(args.app).resolve()
     description = app / "app.io.yaml"
     if not description.is_file():
@@ -67,6 +96,25 @@ def setup(args) -> int:
     loaded = targets.load()
     request = targets.app_request(description)
     board = args.board or request.board
+    resolution = target_tool.app_lines(loaded, argparse.Namespace(
+        app=description, board=args.board, fixture=args.fixture,
+        features=args.features or "default", bootloader=args.bootloader))
+    facts = [line for line in resolution
+             if line.split(" ", 1)[0] in ("platform", "board", "fixture", "fixture_has",
+                                          "feature")]
+    bootloader = args.bootloader or request.bootloader
+    features = [line.split(" ", 1)[1] for line in facts if line.startswith("feature ")]
+    fixture = next((line.split(" ", 1)[1] for line in facts if line.startswith("fixture ")), "")
+    value = {line.split(" ", 1)[0]: line.split(" ", 1)[1] for line in facts
+             if line.split(" ", 1)[0] in ("platform", "board")}
+    properties = ("# Written by tools/app.py: the resolved target, for the app's meson.build.\n"
+                  "[properties]\n"
+                  f"daveos_platform = '{value['platform']}'\n"
+                  f"daveos_target_board = '{value.get('board', '')}'\n"
+                  f"daveos_fixture = '{fixture}'\n"
+                  f"daveos_fixture_has = {quoted([line.split(' ', 1)[1] for line in facts if line.startswith('fixture_has ')])}\n"
+                  f"daveos_features = {quoted(features)}\n"
+                  f"daveos_bootloader = {'true' if bootloader else 'false'}\n")
     build = Path(args.build).resolve()
     existing = (build / "meson-private/coredata.dat").exists()
     command = ["meson", "setup"]
@@ -76,21 +124,27 @@ def setup(args) -> int:
         if board not in loaded.boards:
             raise SystemExit(f"unknown board '{board}' (one of: {', '.join(sorted(loaded.boards))})")
         text = cross_file(board, loaded)
-    if existing and text is not None and (not cross.is_file() or cross.read_text() != text):
+    resolved = build / "daveos-target.ini"
+    if existing and ((text is not None and (not cross.is_file() or cross.read_text() != text))
+                     or not resolved.is_file()):
         print(f"board changed: deleting {build} to configure it afresh", flush=True)
         shutil.rmtree(build)
         existing = False
     if existing:
         command.append("--reconfigure")
     command += [str(build), str(app)]
+    build.mkdir(parents=True, exist_ok=True)
+    resolved.write_text(properties)
     if text is not None:
-        build.mkdir(parents=True, exist_ok=True)
         cross.write_text(text)
         if not existing:
-            command += ["--cross-file", str(TOOLCHAIN), "--cross-file", str(cross)]
+            command += ["--cross-file", str(TOOLCHAIN), "--cross-file", str(cross),
+                        "--cross-file", str(resolved)]
         command.append(f"-Ddaveos:board={board}")
-    if args.fixture:
-        command.append(f"-Ddaveos:fixture={args.fixture}")
+    elif not existing:
+        command += ["--native-file", str(resolved)]
+    command += [f"-Ddaveos:fixture={fixture}", f"-Ddaveos:features={','.join(features)}",
+                f"-Ddaveos:bootloader={'true' if bootloader else 'false'}"]
     command += args.meson
     print(shlex.join(command), flush=True)
     return subprocess.run(command, check=False).returncode
@@ -104,6 +158,12 @@ def main(argv=None) -> int:
     configure.add_argument("--app", default=".", help="the app's directory (default: .)")
     configure.add_argument("--board", default="", help="override the description's board")
     configure.add_argument("--fixture", default="", help="override the description's fixture")
+    configure.add_argument("--features", default="",
+                           help="features to add to the description's, comma-separated")
+    configure.add_argument("--bootloader", action="store_true",
+                           help="build an A/B image with the bootloader")
+    configure.add_argument("--profile", default="",
+                           help="features and bootloader from meson/profiles/NAME.ini")
     argv = list(sys.argv[1:] if argv is None else argv)
     meson = argv[argv.index("--") + 1:] if "--" in argv else []
     args = parser.parse_args(argv[:argv.index("--")] if "--" in argv else argv)

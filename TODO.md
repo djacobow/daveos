@@ -287,11 +287,12 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
 - [x] H503 and H533: USB console and SSD1306 HIL suite (tests/hil/small_cases.py);
   run on the H533 (5/5, three times). The H503 suite is the same code, not yet
   run on its board.
-- [ ] Apps (docs/design/apps.md): steps 1-4 done (tools/app.py, the app build;
-  blinky, counter, storage and the host examples as apps; starters/ removed).
-  Next: the full console example and HIL paths (step 5); STM32 app builds
-  support uart, usb, sd and fatfs so far, no bootloader. An SD card IO binding
-  would let storage use generated IO for the card too.
+- [ ] Apps (docs/design/apps.md): steps 1-5 done: every example is an app
+  (blinky, counter, storage, the host examples and the full console example,
+  with the bootloader), tools/app.py configures them, and HIL and CI use the
+  app layout. Left: step 6 cleanup (the `examples` option now only means board
+  support), and an SD card IO binding so storage can use generated IO for the
+  card.
 - [ ] HIL: `pytest tests/hil` cannot collect both big-board suites at once
   (nucleo-h563zi and nucleo-h755zi-q share test file names such as
   test_console.py, with no packages); select one board directory per run or

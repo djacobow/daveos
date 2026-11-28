@@ -94,17 +94,14 @@ memory_audit_images = []
 # consumers and app builds.
 stm32_board_support = get_option('examples') or get_option('stm32_support') or app_mode
 subdir('platform')
-if app_mode
-  subdir('apps/app')
-endif
 if get_option('bootloader')
-  if app_mode
-    error('App builds do not support the bootloader yet (docs/design/apps.md, migration step 5)')
-  endif
-  if not is_stm32 or not get_option('examples')
-    error('Bootloader requires STM32 and examples=true')
+  if not is_stm32 or not (get_option('examples') or app_mode)
+    error('Bootloader requires STM32 and examples=true or an app build')
   endif
   subdir('apps/bootloader' / board)
+endif
+if app_mode
+  subdir('apps/app')
 endif
 # Stable dependency names for applications using DaveOS as a Meson subproject.
 meson.override_dependency('daveos-core', core_dep)
@@ -120,9 +117,8 @@ if platform in ['host', 'fake']
 else
   meson.override_dependency('daveos-' + platform, get_variable(platform + '_dep'))
 endif
-if get_option('examples') and not app_mode
-  subdir('examples')
-endif
+# Examples are apps with their own Meson projects (docs/design/apps.md);
+# tests/examples compiles the host ones' sources as smoke tests.
 if (get_option('examples') or app_mode) and firmware_images.length() > 0
   subdir('tools/programming')
 endif

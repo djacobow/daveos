@@ -147,16 +147,20 @@ formatting and linting; regeneration preserves ST's formatting.
 
 ## Build features
 
-One array option selects libraries, board fixtures and console components:
+Features select libraries and components. An app's features come from its
+description (its devices, and `target.features`); `tools/app.py setup
+--features` replaces the description's list, for example for the full console
+example ([apps design](design/apps.md)):
 
 ```sh
-meson setup build/h563-storage --cross-file meson/stm32.ini \
-  -Dexamples=true -Dfeatures=uart,usb,health,sd,sd-dma,fatfs
+python3 tools/app.py setup build/h563-storage --app examples/stm32_console \
+  --features uart,usb,health,sd,sd-dma,fatfs
 ```
 
 `default` expands to the board's defaults (`uart,usb,health` on the H563 and
-H755, `usb` on the H503) and to nothing on host/fake, so
-`-Dfeatures=default,net,tcp` adds to it; `-Dfeatures=` selects nothing.
+H755, `uart,usb` on the H503 and H533) and to nothing on host/fake, so
+`--features default,net,tcp` adds to it. DaveOS's own builds take the same
+list as `-Dfeatures=`.
 
 Features are resolved by `tools/target.py` from the target descriptions in
 `targets/` ([target design](design/targets.md)): `targets/features.yaml` says
@@ -186,7 +190,8 @@ stm32h503rb has none`. `python3 tools/target.py list` shows the boards, and
 | `otp-emulator` | OTP commands on the bank-B flash emulator | H563, `-Dbootloader=true` |
 | `otp-h563` | OTP commands on real H563 OTP (read-only unless `otp_programming`) | H563, `-Dbootloader=true` |
 
-Hardware wired to a test bench is not a feature: `-Dfixture=` names a fixture
+Hardware wired to a test bench is not a feature: a fixture (`target.fixture`,
+`tools/app.py --fixture`, or `-Dfixture=` for DaveOS's own builds) names one
 in `targets/fixtures/` (`bench-h563`: the MCP3425 at 0x68 on I2C1 and its
 `probe_V` signal; `bench-h755`: the NCA9555 on I2C4 and the PA8–PE11
 `wire loopback` resistor; `bench-h503`: the SSD1306). Its devices join the IO
@@ -198,8 +203,10 @@ fixture must be on the selected board.
 layout, linking or attached hardware, not just which components are built. `otp_programming` also stays
 separate, as an explicit switch for permanent writes.
 
-Named profiles in `meson/profiles/` are machine files layered after the board
-cross file; `-Dfeatures=` on the command line still overrides them:
+Named profiles in `meson/profiles/` give a feature list and the bootloader
+switch; `tools/app.py setup --profile NAME` uses one for an app (its
+`--features` and `--bootloader` still win), and DaveOS's own builds can layer
+them after the board cross file:
 
 | Profile | Features |
 | --- | --- |
@@ -210,12 +217,12 @@ cross file; `-Dfeatures=` on the command line still overrides them:
 | `full.ini` | A/B, console plus `net,tcp,sd,sd-dma,fatfs,file-transfer,ota` |
 
 ```sh
-meson setup build/hil-h563 --cross-file meson/stm32.ini \
-  --cross-file meson/profiles/hil.ini -Dexamples=true
+python3 tools/app.py setup build/hil-h563 --app examples/stm32_console --profile hil
 ```
 
-The STM32 console writes `build-config.json` beside its firmware, recording
-board, bootloader, logging and the resolved feature list. The HIL fixtures read
+An STM32 app build writes `build-config.json` beside its firmware
+(`subprojects/daveos/apps/app/`), recording the app, board, bootloader,
+logging and the resolved feature list. The HIL fixtures read
 it, and copy it into `build/hil/manifest.json` with each run.
 
 It also checks its IO description (`examples/stm32_console/app.io.yaml`) on
@@ -268,35 +275,24 @@ single precision), `nucleo-h503rb` and `nucleo-h533re` (the same core),
 list` shows them. The H755 sleeping M4 has its own Cortex-M4/FPv4 flags.
 Board selection applies to the platform libraries as well as the application.
 
-To also build the DaveOS board console firmware:
+The board console firmware is the full console example, an app with its own
+Meson project ([apps design](design/apps.md)); `tools/app.py` configures it for
+a board and DaveOS builds it as a subproject:
 
 ```sh
 git submodule update --init third_party/STM32_USB_Device_Library
-# Enable firmware in the build configured above.
-meson configure build/arm -Dexamples=true
-meson compile -C build/arm
+python3 tools/app.py setup build/console --app examples/stm32_console    # --board ..., --features ...
+meson compile -C build/console
 ```
 
-For an existing build made with the old board-specific cross files, reset its
-saved compiler/linker options when migrating (Meson preserves them across a wipe):
-
-```sh
-meson setup --wipe build/arm --cross-file meson/stm32.ini \
-  -Dplatform=stm32 -Dboard=nucleo-h563zi -Dexamples=true \
-  -Dc_args= -Dcpp_args= -Dc_link_args= -Dcpp_link_args=
-```
-
-For a fresh firmware build, use
-`meson setup build/arm --cross-file meson/stm32.ini -Dexamples=true`.
-Both boards build the same `stm32-console` target. ELF, HEX, BIN, and map files
-are written under `build/arm/examples/stm32_console/` as `stm32-console.*`.
-The board-specific CubeMX files and peripheral glue live in
-`platform/stm32/nucleo/<board>/`; their Meson files contribute
-sources, dependencies, compiler definitions, and a linker script to the shared
-target. Use `-Dboard=nucleo-h755zi-q` with the same cross file for the other board.
-Separate build directories are convenient, but `meson configure build/arm
--Dboard=nucleo-h755zi-q` followed by a rebuild also switches the board (initialize its
-vendor submodules first).
+Every board builds the same `stm32-console` target. ELF, HEX, BIN, and map
+files are written under `build/console/subprojects/daveos/apps/app/` as
+`stm32-console.*`. The board-specific CubeMX files and peripheral glue live in
+`platform/stm32/nucleo/<board>/`; their Meson files contribute sources,
+dependencies, compiler definitions, and a linker script to the firmware.
+`tools/app.py setup` with another `--board` switches a build directory's board
+(it configures the directory afresh; initialize the board's vendor submodules
+first).
 
 The NUCLEO-H503RB (`-Dboard=nucleo-h503rb`, `platform/stm32/nucleo/nucleo-h503rb/`) has 128 KiB
 of flash and 32 KiB of RAM. It supports the `uart` and `usb` features (its
@@ -308,8 +304,8 @@ have 1 KiB output buffers to fit the RAM (`kTxCapacity`, and `kUsbTxCapacity`
 matched by the `usb` node's `tx_buffer` in its `board.io.yaml`).
 
 ```sh
-meson setup build/h503 --cross-file meson/stm32.ini -Dboard=nucleo-h503rb \
-  -Dexamples=true -Dfeatures=default,ssd1306 -Dprobe_serial=<ST-LINK-serial>
+python3 tools/app.py setup build/h503 --app examples/stm32_console --board nucleo-h503rb \
+  --features default,ssd1306 -- -Ddaveos:probe_serial=<ST-LINK-serial>
 meson compile -C build/h503 flash-openocd
 ```
 
@@ -334,7 +330,7 @@ the M0+ cannot do in hardware, come from `platform/stm32g0/atomic.c` (PRIMASK
 critical sections).
 
 ```sh
-meson setup build/g0 --cross-file meson/stm32.ini -Dboard=nucleo-g0b1re -Dexamples=true
+python3 tools/app.py setup build/g0 --app examples/stm32_console --board nucleo-g0b1re
 meson compile -C build/g0
 ```
 Both boards run the same console commands: `help`,
@@ -727,15 +723,16 @@ git -C third_party/STM32CubeH7 submodule update --init --recursive \
   Drivers/CMSIS/Device/ST/STM32H7xx Drivers/STM32H7xx_HAL_Driver
 git submodule update --init third_party/STM32_USB_Device_Library
 export PATH="$PWD/tools/external/arm-gnu-toolchain-15.2.rel1-x86_64-arm-none-eabi/bin:$PATH"
-meson setup build/h755 --cross-file meson/stm32.ini -Dboard=nucleo-h755zi-q -Dexamples=true
+python3 tools/app.py setup build/h755 --app examples/stm32_console --board nucleo-h755zi-q
 meson compile -C build/h755
 ```
 
-Outputs under `build/h755/`:
+Outputs under `build/h755/subprojects/daveos/` (the console example is an app;
+DaveOS builds it as a subproject):
 
 | Core | Image | Flash base |
 | --- | --- | --- |
-| M7 | `examples/stm32_console/stm32-console.elf` | `0x08000000` |
+| M7 | `apps/app/stm32-console.elf` | `0x08000000` |
 | M4 | `platform/stm32/nucleo/nucleo-h755zi-q/CM4/stm32h755-sleep-m4.elf` | `0x08100000` |
 
 Each image also has `.hex`, `.bin`, and `.map` outputs in its directory. Program
@@ -869,8 +866,8 @@ Disabled ports are absent from the console's ports and from the build.
 The always-present board commands live in `platform/stm32/console/board.hpp`.
 There are no feature preprocessor branches in the application.
 
-`examples/stm32_console/meson.build` generates
-`build/<configuration>/examples/stm32_console/composition.hpp` from
+`examples/stm32_console/meson.build` (the app's own project) generates
+`build/<configuration>/composition.hpp` from
 `composition.hpp.in`. This small header selects component members and creates a
 `stm32::Console` group. The library group supplies module/subscriber/source lists,
 statistics routing, and reverse-order console shutdown. It owns no ports. `appmain.cpp` constructs the resulting `Components`
@@ -1013,7 +1010,7 @@ Start OpenOCD with both cores and hardware reset configured:
   -f interface/stlink-dap.cfg -c 'transport select dapdirect_swd' \
   -c 'set DUAL_BANK 1; set DUAL_CORE 1' -f target/stm32h7x.cfg \
   -c 'reset_config srst_only srst_nogate connect_assert_srst'
-arm-none-eabi-gdb build/h755/examples/stm32_console/stm32-console.elf
+arm-none-eabi-gdb build/h755/subprojects/daveos/apps/app/stm32-console.elf
 ```
 
 In GDB, use `target extended-remote localhost:3333`, `bt`, and `continue`.
@@ -1084,9 +1081,9 @@ Initialize the additional pinned submodules and build:
 
 ```sh
 git submodule update --init third_party/lwip third_party/lan8742
-meson setup build/net-h755 --cross-file meson/stm32.ini --cross-file meson/profiles/network.ini -Dboard=nucleo-h755zi-q -Dexamples=true
+python3 tools/app.py setup build/net-h755 --app examples/stm32_console --board nucleo-h755zi-q --profile network
 meson compile -C build/net-h755
-# H563: use build/net-h563 and omit -Dboard=nucleo-h755zi-q (or set -Dboard=nucleo-h563zi).
+# H563: use build/net-h563 and omit --board (or pass --board nucleo-h563zi).
 ```
 
 Keep the regular HAL/CMSIS/USB dependency setup from the board sections above.
@@ -1244,7 +1241,7 @@ H755 A/B builds, which include the fixed M4 in one factory HEX file.
 For the full H563 console matching the H755 configuration:
 
 ```sh
-meson setup build/net-h563 --cross-file meson/stm32.ini --cross-file meson/profiles/network.ini -Dexamples=true
+python3 tools/app.py setup build/net-h563 --app examples/stm32_console --profile network
 meson compile -C build/net-h563
 meson compile -C build/net-h563 flash-openocd
 ```

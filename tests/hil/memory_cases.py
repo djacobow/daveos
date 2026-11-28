@@ -58,7 +58,7 @@ def check_memory_policy(board):
 
     family = build_config.family(board.config)
     if board.config.get('bootloader', family == 'stm32h5'):
-        boot = (Path(board.config['build']).resolve() / 'apps/bootloader'
+        boot = (build_config.daveos(board.config['build']) / 'apps/bootloader'
                 / build_config.board_name(board.config) / 'bootloader.elf')
         resume_m4 = ('monitor targets stm32h7x.cpu1\nmonitor resume\n'
                      'monitor targets stm32h7x.cpu0') if family == 'stm32h7' else ''

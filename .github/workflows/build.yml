@@ -61,104 +61,79 @@ jobs:
       - run: python -m pip install meson==1.10.1 ninja==1.13.0 uv==0.9.28
       - run: uv pip install --system -r requirements-test.txt
       - run: sudo apt-get update && sudo apt-get install -y gcc-arm-none-eabi libstdc++-arm-none-eabi-dev libstdc++-arm-none-eabi-newlib
-      - run: |
-          git submodule update --init third_party/STM32CubeH5 third_party/STM32_USB_Device_Library third_party/fatfs
+      - name: Vendor packages for every family
+        run: |
+          git submodule update --init third_party/STM32CubeH5 third_party/STM32CubeH7 third_party/STM32CubeG0 third_party/STM32_USB_Device_Library third_party/fatfs third_party/lwip third_party/lan8742
           git -C third_party/STM32CubeH5 submodule update --init --recursive Drivers/CMSIS/Device/ST/STM32H5xx Drivers/STM32H5xx_HAL_Driver
-      - run: meson setup build/arm --cross-file meson/stm32.ini -Dexamples=true -Dversion_build="$GITHUB_RUN_NUMBER"
-      - run: meson compile -C build/arm
-      - name: Build optional H563 SD filesystem and file updater
-        run: |
-          meson configure build/arm -Dbootloader=true -Dfixture=bench-h563 -Dfeatures=default,sd,sd-dma,fatfs,ota
-          meson compile -C build/arm
-          meson configure build/arm -Dfixture= -Dfeatures=default,sd,fatfs,ota
-          meson compile -C build/arm
-          meson configure build/arm -Dbootloader=false -Dfeatures=default
-      - run: |
-          git submodule update --init third_party/STM32CubeH7
           git -C third_party/STM32CubeH7 submodule update --init --recursive Drivers/CMSIS/Device/ST/STM32H7xx Drivers/STM32H7xx_HAL_Driver
-      - run: meson setup build/h755 --cross-file meson/stm32.ini -Dboard=nucleo-h755zi-q -Dexamples=true -Dversion_build="$GITHUB_RUN_NUMBER"
-      - run: meson compile -C build/h755
-      - name: Build optional H755 SD filesystem and file updater
-        run: |
-          meson configure build/h755 -Dbootloader=true -Dfeatures=default,sd,sd-dma,fatfs,ota
-          meson compile -C build/h755
-          meson configure build/h755 -Dbootloader=false -Dfeatures=default
-      - name: Build the NUCLEO-H503RB UART and USB consoles and SSD1306
-        run: |
-          meson setup build/h503 --cross-file meson/stm32.ini -Dboard=nucleo-h503rb -Dexamples=true -Dfeatures=default,ssd1306
-          meson compile -C build/h503
-          meson compile -C build/h503 flash-plan
-      - name: Build the NUCLEO-H533RE bench (UART and USB consoles, SSD1306)
-        run: |
-          meson setup build/h533 --cross-file meson/stm32.ini -Dboard=nucleo-h533re -Dexamples=true -Dfixture=bench-h533 -Dfeatures=default,ssd1306
-          meson compile -C build/h533
-          meson compile -C build/h533 flash-plan
-      - name: Build the NUCLEO-G0B1RE UART console (Cortex-M0+, build only)
-        run: |
-          git submodule update --init third_party/STM32CubeG0
           git -C third_party/STM32CubeG0 submodule update --init Drivers/CMSIS/Device/ST/STM32G0xx Drivers/STM32G0xx_HAL_Driver
-          meson setup build/g0 --cross-file meson/stm32.ini -Dboard=nucleo-g0b1re -Dexamples=true
-          meson compile -C build/g0
-          meson compile -C build/g0 flash-plan
-          meson configure build/g0 -Dlogging=false
-          meson compile -C build/g0
+      - name: DaveOS's own STM32 build (libraries and ARM compile checks) on each family
+        run: |
+          meson setup build/arm --cross-file meson/stm32.ini
+          meson compile -C build/arm
+          for board in nucleo-h755zi-q nucleo-g0b1re; do
+            meson configure build/arm -Dboard="$board"
+            meson compile -C build/arm
+          done
+      # The console example is an app (docs/design/apps.md): tools/app.py
+      # configures it, with --features replacing the board's default set.
+      # One build directory per board; a reconfigure changes features.
+      - name: Build the console example on every board
+        run: |
+          console() {  # board, then tools/app.py options
+            board=$1; shift
+            python tools/app.py setup "build/console-$board" --app examples/stm32_console --board "$board" "$@"
+            meson compile -C "build/console-$board" -j 2
+          }
+          console nucleo-h563zi
+          console nucleo-h755zi-q
+          console nucleo-h503rb --features default,ssd1306
+          meson compile -C build/console-nucleo-h503rb flash-plan
+          console nucleo-h533re --fixture bench-h533 --features default,ssd1306
+          meson compile -C build/console-nucleo-h533re flash-plan
+          console nucleo-g0b1re
+          meson compile -C build/console-nucleo-g0b1re flash-plan
+          console nucleo-g0b1re -- -Ddaveos:logging=false
+      - name: Build console feature combinations on both STM32 families
+        run: |
+          console() {
+            board=$1; shift
+            python tools/app.py setup "build/console-$board" --app examples/stm32_console --board "$board" "$@"
+            meson compile -C "build/console-$board" -j 2
+          }
+          for board in nucleo-h563zi nucleo-h755zi-q; do
+            for features in uart,health usb,health health default,net,tcp default,net health,net,tcp; do
+              console "$board" --features "$features" -- -Ddaveos:logging=true
+            done
+            console "$board" --features health,net,tcp -- -Ddaveos:logging=false
+            console "$board" --features default,sd,sd-dma,fatfs,ota --bootloader -- -Ddaveos:logging=true
+            # Each board's bench: the H563's MCP3425, the H755's expander and wire.
+            fixture=bench-h755
+            if [ "$board" = nucleo-h563zi ]; then fixture=bench-h563; fi
+            console "$board" --fixture "$fixture" --bootloader \
+              --features default,net,tcp,sd,sd-dma,fatfs,file-transfer,ota,ssd1306
+            meson compile -C "build/console-$board" flash-plan
+          done
+          python tools/app.py setup build/console-nucleo-h563zi --app examples/stm32_console --board nucleo-h563zi --features default,sd,fatfs,ota --bootloader
+          meson compile -C build/console-nucleo-h563zi -j 2
+      - name: Build the HIL images and verify CI version propagation
+        run: |
+          for board in nucleo-h563zi nucleo-h755zi-q; do
+            python tools/app.py setup "build/hil-$board" --app examples/stm32_console --board "$board" \
+              --features uart,usb,health,net,tcp,ota --bootloader -- -Ddaveos:version_build="$GITHUB_RUN_NUMBER"
+            meson compile -C "build/hil-$board" -j 2
+            meson compile -C "build/hil-$board" flash-plan
+            python tools/verify_version.py --build "build/hil-$board" --number "$GITHUB_RUN_NUMBER"
+            # The bootloader and application without logging (silent, but built).
+            meson configure "build/hil-$board" -Ddaveos:logging=false
+            meson compile -C "build/hil-$board" -j 2
+          done
       - name: Build the blinky app on every board (docs/design/apps.md)
         run: |
           for board in nucleo-h563zi nucleo-h755zi-q nucleo-h533re nucleo-h503rb nucleo-g0b1re; do
             python tools/app.py setup build/blinky --app examples/blinky --board "$board"
             meson compile -C build/blinky
             meson compile -C build/blinky flash-plan
-          done
-      - name: Switch boards without replacing the cross file
-        run: |
-          meson configure build/arm -Dboard=nucleo-h755zi-q
-          meson compile -C build/arm flash-plan
-          meson configure build/arm -Dboard=nucleo-h563zi
-          meson compile -C build/arm flash-plan
-      - name: Build independent console combinations
-        run: |
-          for features in uart,health usb,health health; do
-            for target in arm h755; do
-              meson configure build/$target -Dfeatures=$features
-              meson compile -C build/$target
-            done
-          done
-      - name: Build optional networking on both STM32 families
-        run: |
-          git submodule update --init third_party/lwip third_party/lan8742
-          for target in arm h755; do
-            meson configure build/$target -Dfeatures=default,net,tcp
-            meson compile -C build/$target
-            meson configure build/$target -Dfeatures=health,net,tcp -Dlogging=false
-            meson compile -C build/$target
-            meson configure build/$target -Dfeatures=default,net -Dlogging=true
-            meson compile -C build/$target
-            meson configure build/$target -Dfeatures=health,net,tcp
-            meson compile -C build/$target
-          done
-      - name: Build file service and displays on both boards
-        run: |
-          for target in arm h755; do
-            features=default,net,tcp,sd,sd-dma,fatfs,file-transfer,ota,ssd1306
-            # Each board's bench: the H563's MCP3425, the H755's expander and wire.
-            fixture=bench-h755
-            if [ "$target" = arm ]; then fixture=bench-h563; fi
-            meson configure build/$target -Dbootloader=true -Dlogging=true -Dfixture=$fixture -Dfeatures="$features"
-            meson compile -C build/$target -j 2
-            meson compile -C build/$target flash-plan
-            meson configure build/$target -Dfixture=
-          done
-      - name: Build A/B bootloader and verify CI version propagation
-        run: |
-          for board in nucleo-h563zi nucleo-h755zi-q; do
-            meson setup build/boot-$board --cross-file meson/stm32.ini --cross-file meson/profiles/hil.ini -Dboard="$board" -Dexamples=true -Dversion_build="$GITHUB_RUN_NUMBER"
-            meson compile -C build/boot-$board -j 2
-            meson compile -C build/boot-$board flash-plan
-            python tools/verify_version.py --build build/boot-$board --number "$GITHUB_RUN_NUMBER"
-            # The bootloader and application without logging (silent, but built).
-            meson configure build/boot-$board -Dlogging=false
-            meson compile -C build/boot-$board -j 2
-            meson configure build/boot-$board -Dlogging=true
           done
       - name: Build the storage app on the boards with SD support
         run: |
@@ -168,11 +143,12 @@ jobs:
             meson compile -C build/storage flash-plan
           done
       # Each ARM build directory's memory summary (its last configuration),
-      # in the job summary, and every image's JSON report as an artifact.
+      # in the job summary, and every image's JSON report as an artifact. App
+      # builds keep DaveOS's outputs under subprojects/daveos.
       - name: Publish memory reports
         if: always()
         run: |
-          for summary in build/*/tools/memory/memory-summary.md; do
+          for summary in build/*/tools/memory/memory-summary.md build/*/subprojects/daveos/tools/memory/memory-summary.md; do
             if [ -f "$summary" ]; then
               { cat "$summary"; echo; } >> "$GITHUB_STEP_SUMMARY"
             fi
@@ -181,5 +157,7 @@ jobs:
         if: always()
         with:
           name: memory-reports
-          path: build/*/tools/memory/
+          path: |
+            build/*/tools/memory/
+            build/*/subprojects/daveos/tools/memory/
           if-no-files-found: ignore

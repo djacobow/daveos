@@ -85,7 +85,8 @@ and the last error's phase, block and status. An earlier gap is never reused.
 Enable it explicitly on an H563 A/B build:
 
 ```sh
-meson configure build/boot-h563 -Dfeatures=default,net,tcp,ota,otp-emulator
+python3 tools/app.py setup build/boot-h563 --app examples/stm32_console --bootloader \
+  --features default,net,tcp,ota,otp-emulator
 meson compile -C build/boot-h563
 build/hil-venv/bin/python -B -m pytest tests/hil/nucleo-h563zi/test_otp.py \
   --hil --hil-config build/hil.toml -v

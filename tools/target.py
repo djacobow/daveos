@@ -48,8 +48,10 @@ def describe(loaded, board):
 def app_lines(loaded, args):
     """Resolve an application: its description, then any option overrides.
 
-    The `default` feature (the option's default value) means nothing extra
-    here: an app's features come from its devices and `target.features`."""
+    Features are `target.features` (or, when the option names any, the
+    option's list instead: `default` alone means "the description's"), plus
+    those the devices imply unless `target.derive_features` is false (a
+    description that picks nodes with `when:` conditions)."""
     request = targets.app_request(args.app)
     board_name = args.board or request.board
     if request.platform == "stm32" and not board_name:
@@ -57,9 +59,11 @@ def app_lines(loaded, args):
     fixture_name = args.fixture or request.fixture
     board = loaded.boards.get(board_name) if request.platform == "stm32" else None
     fixture = loaded.fixtures.get(fixture_name) if fixture_name else None
-    implied = targets.implied_features(loaded, args.app, board, fixture)
-    extra = [name for name in args.features.split(",") if name and name != "default"]
-    wanted = request.features + implied + extra
+    implied = (targets.implied_features(loaded, args.app, board, fixture)
+               if request.derive else [])
+    chosen = [name for name in args.features.split(",") if name]
+    base = request.features if chosen in ([], ["default"]) else chosen
+    wanted = base + implied
     # A feature brings the features it requires (tcp needs net).
     pending = list(wanted)
     while pending:

@@ -18,9 +18,9 @@ fs mount rw
 Upload a new file, then download it for an independent comparison:
 
 ```sh
-python3 tools/files.py 192.168.1.207 put build/boot-h563/examples/stm32_console/application.ota /test-image.ota
+python3 tools/files.py 192.168.1.207 put build/boot-h563/subprojects/daveos/apps/app/application.ota /test-image.ota
 python3 tools/files.py 192.168.1.207 get /test-image.ota build/readback.ota
-cmp build/boot-h563/examples/stm32_console/application.ota build/readback.ota
+cmp build/boot-h563/subprojects/daveos/apps/app/application.ota build/readback.ota
 ```
 
 Uploads require a read-write mount and never overwrite an existing path.

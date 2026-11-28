@@ -1,6 +1,6 @@
 # Applications: one shape for every DaveOS app
 
-**Status: steps 1 to 4 done.** `examples/blinky` builds on all five boards
+**Status: steps 1 to 5 done.** `examples/blinky` builds on all five boards
 (and runs on the NUCLEO-H533RE), configured by `tools/app.py`, and has
 replaced `starters/stm32`; the host examples and `examples/counter` (which
 replaced `starters/application`) and `examples/storage` (which replaced the
@@ -293,7 +293,29 @@ Each step leaves everything building; the old path is removed last.
    this repository any more).
 5. **The full console example**, the largest and most tested: move its
    component table into DaveOS, build it as an app, repoint HIL and CI, and
-   run the full H563, H755 and small-board HIL suites.
+   run the full H563, H755 and small-board HIL suites. Done, with these
+   decisions:
+   - The table's *library* column moved into DaveOS (`apps/app/meson.build`
+     maps each feature to the libraries it needs); the *composition* (module
+     members, interrupt-route sources) stayed in the example's own
+     `meson.build`, since it is the app's.
+   - To compose itself, the example reads the target `tools/app.py`
+     resolved: the script writes `BUILD/daveos-target.ini`, machine-file
+     properties (`daveos_features`, `daveos_fixture_has`,
+     `daveos_bootloader`...) layered as a cross (or native) file, which Meson
+     re-reads on reconfigure. A `fs.read()` of the build directory is not
+     allowed.
+   - `target.derive_features: false` turns off feature derivation for a
+     description that picks nodes with `when:` (the example's console names
+     every port). `--features` (and `-Ddaveos:features`) replace the
+     description's list; `default` stands for the board's set.
+   - `tools/app.py --profile NAME` takes features and the bootloader from
+     `meson/profiles/NAME.ini`.
+   - App builds support the bootloader: slot B, the update package and the
+     factory image (with the H755's M4). The explicit `otp_programming`
+     option reaches app code as `DAVEOS_OTP_PROGRAMMING`.
+   - DaveOS's own build no longer builds examples. The HIL harness, the
+     version check and CI use the app layout (`subprojects/daveos/apps/app`).
 6. **Remove** the old example build in DaveOS's top-level `meson.build`, the
    `starters/` directory and its tests, and update the docs and guides.
 

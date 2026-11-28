@@ -71,15 +71,17 @@ uv pip install --python build/hil-venv/bin/python --reinstall-package watcher \
   -r requirements-hil.txt
 
 export PATH="$PWD/tools/external/arm-gnu-toolchain-15.2.rel1-x86_64-arm-none-eabi/bin:$PATH"
-meson setup build/boot-h563 --cross-file meson/stm32.ini \
-  --cross-file meson/profiles/hil.ini -Dexamples=true
+python3 tools/app.py setup build/boot-h563 --app examples/stm32_console --profile hil \
+  -- -Ddaveos:probe_serial=<ST-LINK-serial>
 cp tests/hil/nucleo-h563zi.toml.example build/hil.toml
 ```
 
 Edit `build/hil.toml` with the ST-LINK UART and DaveOS USB paths from
 `/dev/serial/by-id/`, the build directory, and GDB path. Keep the ARM toolchain's
 `bin/` directory on `PATH` for Meson. The HIL fixtures require the features the
-`hil` profile selects (they read the build's `build-config.json`); add others,
+`hil` profile selects (they read the build's `build-config.json`, under
+`subprojects/daveos/apps/app/`, since the console example is an app built by
+`tools/app.py`); add others,
 such as `sd` for the SD cases, with `-Dfeatures=`. The suite recompiles the selected build
 before programming, so the factory HEX, both slot ELFs and OTA package match.
 
@@ -128,9 +130,9 @@ mass-erases main flash and installs the console ELF. The UART console is
 present in the image but untested here.
 
 ```sh
-meson setup build/hil-h533 --cross-file meson/stm32.ini -Dboard=nucleo-h533re \
-  -Dexamples=true -Dfeatures=default,ssd1306 -Dfixture=bench-h533 \
-  -Dprobe_serial=<ST-LINK-serial>
+python3 tools/app.py setup build/hil-h533 --app examples/stm32_console \
+  --board nucleo-h533re --fixture bench-h533 --features default,ssd1306 \
+  -- -Ddaveos:probe_serial=<ST-LINK-serial>
 cp tests/hil/nucleo-h533re.toml.example build/hil-h533.toml   # then edit
 ~/install/stmicro/openocd/bin/openocd -f interface/stlink-dap.cfg \
   -c 'transport select dapdirect_swd' -c 'adapter serial <ST-LINK-serial>' \
@@ -278,16 +280,15 @@ loopback tests, so the resistor limits any current.
 
 The H755 suite covers the M7 console and sleeping M4, with networking, UART and
 USB enabled. It has its own A/B tests and does not run H563 OTP tests. For a
-standalone build, set up
-`build/net-h755` with `board=nucleo-h755zi-q`, `bootloader=false` and the network profile
-(features `uart,usb,health,net,tcp`). Set
-`probe_serial` to the H755 ST-LINK serial, and copy
+standalone build, set up `build/net-h755` with
+`python3 tools/app.py setup build/net-h755 --app examples/stm32_console --board nucleo-h755zi-q --profile network -- -Ddaveos:probe_serial=<H755-ST-LINK-serial>`
+(features `uart,usb,health,net,tcp`, no bootloader), and copy
 [`nucleo-h755zi-q.toml.example`](../tests/hil/nucleo-h755zi-q.toml.example) to `build/hil-h755.toml`.
 Fill in that board's stable serial paths and toolchain path. The fixture verifies
 that the Meson board/options and probe selection match its configuration.
 
-For A/B coverage, configure `build/boot-h755` with the same options except
-`bootloader=true`; set `build = "build/boot-h755"` and `bootloader = true` in the
+For A/B coverage, configure `build/boot-h755` the same way with `--profile hil`
+(which adds `ota` and the bootloader); set `build = "build/boot-h755"` and `bootloader = true` in the
 local HIL TOML. The suite then provisions `factory.hex`, including the fixed M4,
 and records the bootloader, both M7 ELFs, package, and factory image in its
 artifact manifest. A/B cases skip for a standalone configuration.

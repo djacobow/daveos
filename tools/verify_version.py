@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Verify that a CI build number reaches both stamps and the OTA header."""
+"""Verify that a CI build number reaches both stamps and the OTA header.
+
+--build is an app build directory (tools/app.py setup) for the console
+example with the bootloader; DaveOS's outputs are under its
+subprojects/daveos (docs/design/apps.md).
+"""
 import argparse
 import json
 from pathlib import Path
@@ -7,6 +12,7 @@ import struct
 
 
 def verify(build, number):
+    build = build / 'subprojects/daveos'
     identities = [json.loads((build / 'lib/util' / name).read_text())
                   for name in ('version.json', 'boot_version.json')]
     for identity in identities:
@@ -16,7 +22,7 @@ def verify(build, number):
             raise ValueError('missing Git commit identity')
     if identities[0]['commit'] != identities[1]['commit']:
         raise ValueError('application and bootloader built from different commits')
-    package = build / 'examples/stm32_console/application.ota'
+    package = build / 'apps/app/application.ota'
     data = package.read_bytes()
     app = identities[0]
     if struct.unpack_from('<3I', data, 48) != (app['major'], app['minor'], number):

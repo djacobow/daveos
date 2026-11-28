@@ -3,6 +3,7 @@ import hashlib
 import pytest
 from flash import tcl_word
 from update_cases import check_rejection_and_bidirectional_update
+import build_config
 
 pytestmark = [pytest.mark.hil, pytest.mark.slow]
 
@@ -30,8 +31,8 @@ def install_confirmed(board, slot, full_metadata=False):
     import factory
 
     build = Path(board.config['build'])
-    layout = json.loads((build / 'apps/bootloader/nucleo-h755zi-q/layout.json').read_text())
-    version = json.loads((build / 'lib/util/version.json').read_text())
+    layout = json.loads((build_config.daveos(build) / 'apps/bootloader/nucleo-h755zi-q/layout.json').read_text())
+    version = json.loads((build_config.daveos(build) / 'lib/util/version.json').read_text())
     application = (board.firmware / ('stm32-console-b.bin' if slot else 'stm32-console.bin')).read_bytes()
     record = bytearray(factory.metadata(application, layout, version))
     if slot:
@@ -171,7 +172,7 @@ def test_bootloader_watchdog(board):
     from pathlib import Path
     if not board.config.get('bootloader', False):
         pytest.skip('requires H755 bootloader build')
-    boot = Path(board.config['build']).resolve() / 'apps/bootloader/nucleo-h755zi-q/bootloader.elf'
+    boot = build_config.daveos(board.config['build']) / 'apps/bootloader/nucleo-h755zi-q/bootloader.elf'
     board.uart.drain()
     board.prepare_execution(f'''file {boot}
 monitor reset halt

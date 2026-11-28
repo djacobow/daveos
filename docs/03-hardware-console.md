@@ -109,17 +109,20 @@ precise hardware validation coverage; a successful cross-build is not a hardware
 
 ## Factory boot images
 
-The H563 example can boot through the small CRC-verifying bootloader. With the
-ARM toolchain on `PATH`, build a factory image with:
+The full console example ([`examples/stm32_console`](../examples/stm32_console/appmain.cpp),
+an app like blinky that composes itself from its features) can boot through
+the small CRC-verifying bootloader. With the ARM toolchain on `PATH`, build a
+factory image with the `hil` profile (`meson/profiles/hil.ini`: the consoles,
+health, networking and OTA, with the bootloader):
 
 ```sh
-meson setup build/boot-h563 --cross-file meson/stm32.ini --cross-file meson/profiles/hil.ini -Dboard=nucleo-h563zi -Dexamples=true
+python3 tools/app.py setup build/boot-h563 --app examples/stm32_console --profile hil
 meson compile -C build/boot-h563
 meson compile -C build/boot-h563 flash-plan
 meson compile -C build/boot-h563 flash
 ```
 
-`examples/stm32_console/factory.hex` under that build directory contains the
+`subprojects/daveos/apps/app/factory.hex` under that build directory contains the
 bootloader, two copies of initial metadata, and confirmed application A linked
 at `0x0800A000`. The bootloader reservation is fixed at 32 KiB; each application
 slot has 984 KiB. The factory programming targets erase **all main flash** before
@@ -149,10 +152,10 @@ smoke scripts.
 
 ## H755 factory boot image
 
-Use the same options with `-Dboard=nucleo-h755zi-q` and a separate build directory:
+Use the same options with `--board nucleo-h755zi-q` and a separate build directory:
 
 ```sh
-meson setup build/boot-h755 --cross-file meson/stm32.ini --cross-file meson/profiles/hil.ini -Dboard=nucleo-h755zi-q -Dexamples=true
+python3 tools/app.py setup build/boot-h755 --app examples/stm32_console --board nucleo-h755zi-q --profile hil
 meson compile -C build/boot-h755
 meson compile -C build/boot-h755 flash-plan
 ```
@@ -187,7 +190,7 @@ binary OTA listener on **TCP port 1001**. The text console remains on port 1000.
 On any console, run `ota enable`, then upload from the host:
 
 ```sh
-python3 tools/ota.py 192.168.1.207 build/boot-h563/examples/stm32_console/application.ota --reboot
+python3 tools/ota.py 192.168.1.207 build/boot-h563/subprojects/daveos/apps/app/application.ota --reboot
 ```
 
 Use the board's current DHCP address from `net status`. The running image must

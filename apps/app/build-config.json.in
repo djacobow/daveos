@@ -1,4 +1,5 @@
 {
+  "app": "@APP@",
   "board": "@BOARD@",
   "bootloader": @BOOTLOADER@,
   "logging": @LOGGING@,

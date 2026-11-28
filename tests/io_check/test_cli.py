@@ -33,6 +33,16 @@ def bindings_for(board):
     return repository_dirs(CHIPS[board])
 
 
+def board_io(board):
+    """The board's own description, which DaveOS adds to an app's
+    (docs/design/apps.md); the console example no longer includes it."""
+    return ROOT / "platform/stm32/nucleo" / board / "board.io.yaml"
+
+
+def resolve_app(assignment, extra=()):
+    return resolve(APP, assignment, [board_io(assignment["board"])] + list(extra))
+
+
 def with_device(text, line):
     """The description with one more device, placed first under devices:."""
     assert "\ndevices:\n" in text
@@ -40,6 +50,12 @@ def with_device(text, line):
 
 
 def run(*args):
+    # As DaveOS's app build does: a check that names a board includes the
+    # board's description first.
+    args = list(args)
+    boards = [str(arg).split("=", 1)[1] for arg in args if str(arg).startswith("board=")]
+    if args[:1] == ["check"] and boards:
+        args[2:2] = ["--include", board_io(boards[0])]
     stdout, stderr = io.StringIO(), io.StringIO()
     with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
         code = main([str(arg) for arg in args])
@@ -54,7 +70,7 @@ class ConsoleDescriptions(unittest.TestCase):
             for bench in (False, True):
                 for features in ([], ["ssd1306"]):
                     with self.subTest(board=board, bench=bench, features=features):
-                        model = build(resolve(APP, {"board": board, "features": features},
+                        model = build(resolve_app({"board": board, "features": features},
                                               [BENCH[board]] if bench else []),
                                       found, interfaces)
                         self.assertEqual("oled" in model.devices, "ssd1306" in features)
@@ -81,14 +97,14 @@ class ConsoleDescriptions(unittest.TestCase):
 
     def test_i2c1_only_with_an_i2c_feature(self):
         interfaces = load_interfaces()
-        model = build(resolve(APP, {"board": "nucleo-h563zi", "features": ["uart"]}),
+        model = build(resolve_app({"board": "nucleo-h563zi", "features": ["uart"]}),
                       discover(bindings_for("nucleo-h563zi"), interfaces), interfaces)
         self.assertNotIn("i2c1", model.devices)
         self.assertEqual(model.description.removed["i2c1"].reason, "optional and unused")
 
     def test_h755_expander_on_i2c4(self):
         interfaces = load_interfaces()
-        model = build(resolve(APP, {"board": "nucleo-h755zi-q", "features": []},
+        model = build(resolve_app({"board": "nucleo-h755zi-q", "features": []},
                               [BENCH["nucleo-h755zi-q"]]),
                       discover(bindings_for("nucleo-h755zi-q"), interfaces), interfaces)
         self.assertEqual(model.order, ["mcu", "i2c4", "exp0", "wire0", "console"])
@@ -99,7 +115,7 @@ class ConsoleDescriptions(unittest.TestCase):
     def test_h503_usb_console_and_display(self):
         """NUCLEO-H503RB: SSD1306 on I2C1 PB6/PB7, USB as the only console port."""
         interfaces = load_interfaces()
-        model = build(resolve(APP, {"board": "nucleo-h503rb", "features": ["usb", "ssd1306"]}),
+        model = build(resolve_app({"board": "nucleo-h503rb", "features": ["usb", "ssd1306"]}),
                       discover(repository_dirs("stm32h5"), interfaces), interfaces)
         self.assertEqual(model.order, ["mcu", "i2c1", "usb", "oled", "console"])
         self.assertEqual(model.devices["mcu"].binding.compatible, "st/stm32h503rb")
@@ -126,7 +142,7 @@ class ConsoleDescriptions(unittest.TestCase):
         for board in CHIPS:
             found = discover(bindings_for(board), interfaces)
             with self.subTest(board):
-                model = build(resolve(APP, {"board": board, "features": ["uart", "usb"]}),
+                model = build(resolve_app({"board": board, "features": ["uart", "usb"]}),
                               found, interfaces)
                 self.assertEqual(model.order, ["mcu", "vcp", "usb", "console"])
                 pins = {claim.key[-1] for path in ("vcp", "usb")
@@ -134,7 +150,7 @@ class ConsoleDescriptions(unittest.TestCase):
                 self.assertEqual(pins, claims[board])
                 self.assertEqual(format_quantity(model.devices["vcp"].properties["baud"]),
                                  "1 MHz")
-                model = build(resolve(APP, {"board": board, "features": []}), found, interfaces)
+                model = build(resolve_app({"board": board, "features": []}), found, interfaces)
                 self.assertNotIn("vcp", model.devices)
                 self.assertNotIn("usb", model.devices)
 
@@ -248,7 +264,11 @@ class CommandLine(unittest.TestCase):
         self.assertIn("st/stm32h563zi", stdout)
 
     def test_missing_variable_in_include(self):
-        code, _, stderr = run("check", APP, "--bindings", *bindings_for("nucleo-h563zi"))
+        WORK.mkdir(parents=True, exist_ok=True)
+        description = WORK / "variable_include.io.yaml"
+        description.write_text("schema: daveos-io/1\n"
+                               f"include: [{ROOT}/platform/stm32/nucleo/$board/board.io.yaml]\n")
+        code, _, stderr = run("check", description, "--bindings", *bindings_for("nucleo-h563zi"))
         self.assertEqual(code, 1)
         self.assertIn("include path uses $board", stderr)
 

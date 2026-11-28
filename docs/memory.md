@@ -54,11 +54,9 @@ The networking module uses statically reserved lwIP pools, not the libc heap.
 ## Build reports
 
 ARM board builds automatically produce reports under `tools/memory/` in their
-build directory. To refresh them explicitly:
-
-```sh
-meson compile -C build/boot-h755 memory-report
-```
+build directory; in an app build (docs/design/apps.md) that is DaveOS's part,
+`subprojects/daveos/tools/memory/`. DaveOS's own builds can refresh them
+explicitly with `meson compile -C build/arm memory-report`.
 
 There is one JSON report per executable: standalone/A/B application, bootloader,
 and sleeping M4 as applicable. Reports include each linker memory region's use

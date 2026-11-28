@@ -341,8 +341,8 @@ python3 tools/io_check.py signatures --out signatures.hpp
   feature list. A bad description fails `meson compile`, and edits to any
   listed input rerun it.
 - `io.svg` is rendered from `io.dot` when Graphviz's `dot` is installed.
-- Outputs are written beside the firmware in
-  `<build>/examples/stm32_console/`.
+- Outputs are written beside the firmware, in an app build's
+  `<build>/subprojects/daveos/apps/app/`.
 - The same target writes `io.hpp`, which the firmware compiles.
 - Host builds run the checker's tests as the `io_check` test of the `unit`
   suite. The `io` test generates `tests/io/app.io.yaml` into a header with a fake provider,
