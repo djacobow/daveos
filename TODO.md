@@ -68,7 +68,6 @@ hardware testing still requires a card; SD DMA timeout injection was deferred.
 - [x] Add injected H7 flash operations with 32-byte programming, version-2 journal encoding, file-backed geometry tests and torn-write/checkpoint/erase simulations. Runtime reclamation checkpoints in the executing bank and erases only the inactive bank; checkpoint exhaustion returns `full` without resetting. Boot maintenance restores checkpoint space. Preserve H563's version-1 encoding and the 100 ms task-progress allowance.
 - [x] Full H755 A/B HIL: 23/23 passed in one run. Covers UART/USB/TCP, CRC, network/reset recovery, retained CPU faults, startup/runtime/bootloader watchdog hangs, failed-trial rollback, corrupt-confirmed fallback, both-images-invalid reset/factory recovery, confirmed B startup, bidirectional OTA and runtime journal reclamation in both slots. Both fixed-image sectors retain their hashes through OTA. UART stress delivered 1,160/1,160 replies without drops or DMA errors. OTA had 207 concurrent timers with maximum 26 ms host round-trip; journal rollover had 265 timers with maxima 7 ms (A) and 5 ms (B). These are host-observed times, not direct scheduler latency measurements; task-health checks remained active with the unchanged 100 ms allowance. The final rebuilt firmware/package/factory bytes match those tested. Bootloader is 20,896 of its 32,768-byte code limit. Left H755 running confirmed A.
 - [x] H755 A/B software regression: host 27/27, ASan/UBSan 27/27, fake 21/21, logging-disabled 28/28, TSan 26/26, GCC 13 28/28; portable Python 19 passed (5 opt-in skips), all three standalone starter builds, format/lint, H563 OTP/boot build, H755 standalone transport combinations, and both programming plans passed. A fresh H755 A/B build verified application/bootloader/package CI build-number propagation. H563 was not reflashed and real OTP was untouched.
-- [ ] Qualify H755 physical power cuts, actual flash ECC injection, and cache-enabled flash operations. Runtime checkpoint exhaustion/recovery has host-model coverage; hardware currently exercises reclamation in both directions.
 - [ ] Plan H755 OTP separately; its existing H563 backend/emulator must not be selected on H755.
 
 ### Remaining qualification and follow-ups
@@ -77,7 +76,6 @@ hardware testing still requires a card; SD DMA timeout injection was deferred.
 - [x] Verify version propagation on GitHub: run 35531195219 passed all four jobs, including application/bootloader/OTA build 26 identity checks.
 - [x] Fix CI blockers: use an explicit constexpr intermediate for GCC 13 command macros in templated modules, and declare the host I/O helper as a Meson test dependency so test-only builds produce it.
 - [x] H563 journal rollover/reclamation, both-images-invalid reset loop/factory recovery, and OTA timeout/disable/reset/PHY-link-loss/replacement tests. All 26 HIL cases passed across the main run and focused completion runs after fixing a GDB file-local-symbol lookup in the PHY test helper. Includes 1,160 UART burst replies without drops/errors, bidirectional OTA with concurrent timers, and startup trial rollback. Host tests also cover abort/disable during every flash phase, including an outstanding journal commit-marker write.
-- [ ] Deferred by user: physical power-interruption qualification. Reset injection and host flash models do not replace power-cut tests.
 - [x] Qualification matrix: host 26/26, ASan/UBSan 26/26, fake 20/20, logging-disabled 27/27, TSan 25/25, formatting/lint, H563/H755 firmware and both standalone starters pass. H755 bootloader integration and hardware testing remain deferred.
 - [x] Specify append-only OTP records, RAM cache, serial validation/confirmation commands, permanent locking and lock-only retry. Record backend contracts, file format, bank-B emulator layout and phased tests in PROJECT.md.
 - [x] Implement OTP Store/module and persistent host FileOtp with halfword/commit/lock failure injection and reopen tests. Includes confirmation commands, RAM-cache/lock-only behavior, corruption/unknown/ECC handling, and all 99 simulated interruption boundaries. Validation: 13 OTP cases / 1,620 assertions; full host 27/27, ASan/UBSan 27/27, fake 21/21, logging-disabled 28/28, TSan 26/26, GCC 13 28/28; formatting/lint and H563/H755 ARM builds passed. That phase used host models only; no hardware was flashed or tested and real OTP was untouched.
@@ -171,28 +169,23 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
 - [x] Implement the STM32H563 platform, CubeMX startup/linker integration, and DaveOS LED example.
 - [x] Bring H563 to H755 console parity with shared commands, UART echo, TX DMA, and reset.
 - [x] Validate H563 HSI boot, physical LEDs/button, UART commands, TX DMA, software reset, and 200 ms timer completion on NUCLEO-H563ZI.
-- [ ] Stress injected H563 UART errors and DMA overflow/recovery, precision timing, and extended sleep/wake behavior; burst and overlength recovery checks already pass.
 - [ ] Explore a MISRA-friendly alternative to printf-style log formatting.
 - [x] Add STM32 UART command input using application-owned line buffering (H755 M7).
 - [x] Add STM32H755 support with pinned CubeH7 HAL, M7 console, and sleeping M4 image.
 - [x] Confirm H755 dual-core startup, M4 sleep, M7 scheduler idle, and approximate TIM2 rate through OpenOCD/GDB.
-- [ ] Complete H755 injected USART3/DMA error recovery, physical LED/button confirmation, timing-accuracy, and extended sleep/wake hardware validation. Current command and burst checks do not cover those physical/fault-injection cases.
 - [x] Diagnose H755 newlib-nano `%llu` log-formatting HardFault; use toolchain full newlib for M7.
 - [x] Audit STM32 ELF allocation paths and embedded formatting: H755 statistics previously grew the heap by 744 bytes. Remove floating-point statistics formatting and exception-pool startup dependencies; reject `_sbrk`, report allocation call sites at build time, and check zero heap requests on both boards. See [memory policy and audit](docs/memory.md).
 - [x] Diagnose H755 clock mismatch (25 MHz assumed, 8 MHz measured); confirm 8 MHz ST-LINK rate, then select internal HSI and correct PLL settings as requested.
 - [x] Add H755 USB CDC command/log console; verify enumeration, commands, and DTR session reset on hardware.
 - [x] Validate H755 USB cable unplug/replug and command recovery (user hardware check).
-- [ ] Validate H755 USB sustained backpressure recovery on hardware.
 - [x] Add shared board timer command and verify 200 ms completion on H755 hardware.
 - [x] Bring H563 USB console to H755 feature parity using shared CDC middleware and transport code.
 - [x] Validate H563 USB enumeration, commands/logging, DTR reopen, and recovery after software reset.
 - [x] Validate H563 USB-C attachment in both orientations and command recovery after physical reconnect.
-- [ ] Stress H563 USB backpressure and host suspend/resume on hardware.
 - [x] Add standalone lwIP IPv4 service, STM32 Ethernet drivers, and optional net module.
 - [x] Validate H755 DHCP/static addressing, ping, cable reconnect, and USB console responsiveness on hardware.
 - [x] Validate H563 DHCP, large-packet ping, and single-client TCP console on hardware.
 - [x] Validate H563 DHCP/TCP recovery after Ethernet cable reconnection.
-- [ ] Validate H563 static IPv4 on hardware.
 - [x] Add a single-client TCP console on port 1000 with independent command/log registration.
 - [ ] Generalize the standalone TCP API for multiple application listeners/connections.
 
@@ -231,8 +224,6 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
   after remount passed. Only the uniquely named test file was created/removed;
   zero heap attempts, 4,064 observed stack bytes, healthy watchdog/no retained
   fault. No OTP writes; power-loss/media-removal qualification remains open.
-- [ ] Extend H755 I2C qualification beyond SSD1306 writes (repeated START,
-  stretching, bus clear), and qualify additional SPI modes/speeds.
 - [x] Replace fixed-window SD reads with bounded incremental response/token
   handling and exact payload reads; shared probe/transport buffer is 516 bytes.
 - [x] Add optional H755 SPI1 RX/TX DMA for SD payloads without changing the
@@ -261,10 +252,6 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
   injection 1/1: both DMA streams disabled, SPI requests/IRQs off, CS high,
   unchanged idle counters, explicit reset successful; the single subsequent
   CMD0 probe failed and the card needs a power cycle on this board too.
-- [ ] Qualify SPI DMA with D-cache enabled, injected timeout/error cleanup, card removal and recovery
-  from an interrupted data block. An aborted DMA read during bring-up left this
-  card sending the remainder of its block; repeated probes eventually restored
-  it, but one-shot reinitialization after that fault is not guaranteed.
 - [ ] Capture file and line number for errors and warnings, so that the logger
   can (optionally) choose to display them
 
@@ -412,8 +399,6 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
   command paths, metadata sync and open-handle/reentry protection. ASan/UBSan
   and logging-disabled storage tests passed; H563 create/remove/remount HIL
   passed with only its newly created temporary file removed.
-- [ ] Qualify write power-loss/media-removal behavior; add
-  multiblock writes and further file operations separately.
 - [x] Add timer-driven I2C GPIO bus clear, explicit `i2c reset`, deferred
   startup recovery, immutable controller-level address probing, and visible
   counter overflow. Move MCP3425 into `daveos-drivers`.
@@ -421,8 +406,6 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
   interrupted MCP3425 read recovered through both `i2c reset` and MCU startup.
   The injection verified SDA held low with MCU outputs released. No transaction
   timeouts, retained fault or heap attempts; observed stack use was 2,808 bytes.
-- [ ] Qualify physical I2C clock stretching and repeated START with suitable
-  fixtures; H755 SSD1306 writes do not exercise these cases.
 - [x] Add an asynchronous SSD1306 128x64 driver with injected I2C, fixed
   framebuffer, 6x8 text, and an optional display module. H755 PB8/PB9 scan
   finds 0x3c; initialization/page-write commands exercised on hardware.
@@ -434,7 +417,6 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
   absent/failed display initialization. H755 HIL verified automatic startup,
   paused counters, resumed full frames and zero new bus errors/timeouts.
   Silent absent-panel behavior is host-tested, not physical-disconnect tested.
-- [ ] Visually inspect SSD1306 test-pattern pixels and screen-edge coverage.
 
 - [x] Add task-only nested `yield()`, one eligible callback per call, bounded depth, context diagnostics and elapsed/self/nested accounting.
 - [x] Integrate FatFs through a serialized filesystem worker and asynchronous SD reader that yields while waiting. Same-volume nested calls and competing requests fail immediately. See [storage](docs/storage.md).
@@ -447,8 +429,6 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
   subdirectories, long filename, 512-byte sector and 32 KiB cluster boundaries,
   4 KiB previews, EOF and past-EOF handling; repeated/overlapping reads agree.
   Watchdog/fault checks passed. Host tests retain fragmented-file coverage.
-- [ ] Validate card-removal recovery, fragmented files on hardware, independent
-  source-file comparisons and larger directory workloads.
 
 - [x] Replace the fixed SD write delay with bounded SPI response polling,
   preserving CS, the original deadline, normal cleanup and per-window counters.
@@ -461,3 +441,34 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
   pumping until peripheral-buffer ownership returns; add scheduler/watchdog
   integration coverage for suspended-task counters and progress grace.
   See [cooperative waiting](docs/yield.md#waiting-for-buffer-release).
+
+## Hardware qualification
+
+Work that needs hands, fixtures or fault-injection hardware rather than code:
+cutting power, pulling cables or cards, looking at a display, or a bench part
+that is not wired yet. Software follow-ups stay in their sections above.
+
+- [ ] Physical power-interruption qualification (needs someone to cut power):
+  H755 and H563 A/B updates, the boot journal and OTP writes. Reset injection
+  and the host flash models do not replace power-cut tests.
+- [ ] Qualify H755 actual flash ECC injection and cache-enabled flash operations.
+  Runtime checkpoint exhaustion/recovery has host-model coverage; hardware
+  currently exercises reclamation in both directions.
+- [ ] Stress injected H563 UART errors and DMA overflow/recovery, precision timing, and extended sleep/wake behavior; burst and overlength recovery checks already pass.
+- [ ] Complete H755 injected USART3/DMA error recovery, physical LED/button confirmation, timing-accuracy, and extended sleep/wake hardware validation. Current command and burst checks do not cover those physical/fault-injection cases.
+- [ ] Validate H755 USB sustained backpressure recovery on hardware.
+- [ ] Stress H563 USB backpressure and host suspend/resume on hardware.
+- [ ] Validate H563 static IPv4 on hardware.
+- [ ] Extend H755 I2C qualification beyond SSD1306 writes (repeated START,
+  stretching, bus clear), and qualify additional SPI modes/speeds.
+- [ ] Qualify SPI DMA with D-cache enabled, injected timeout/error cleanup, card removal and recovery
+  from an interrupted data block. An aborted DMA read during bring-up left this
+  card sending the remainder of its block; repeated probes eventually restored
+  it, but one-shot reinitialization after that fault is not guaranteed.
+- [ ] Qualify write power-loss/media-removal behavior; add
+  multiblock writes and further file operations separately.
+- [ ] Qualify physical I2C clock stretching and repeated START with suitable
+  fixtures; H755 SSD1306 writes do not exercise these cases.
+- [ ] Visually inspect SSD1306 test-pattern pixels and screen-edge coverage.
+- [ ] Validate card-removal recovery, fragmented files on hardware, independent
+  source-file comparisons and larger directory workloads.
