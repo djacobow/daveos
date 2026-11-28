@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from daveos_io import lock as io_lock  # noqa: E402
 from daveos_io.diagnostics import IoError  # noqa: E402
-from test_model import WORK, model  # noqa: E402
+from model_cases import WORK, model  # noqa: E402
 
 APP = """
     devices:

@@ -2,36 +2,17 @@
 from fractions import Fraction
 from pathlib import Path
 import sys
-import textwrap
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from daveos_io import lock as io_lock  # noqa: E402
 from daveos_io.conversions import library  # noqa: E402
 from daveos_io.diagnostics import IoError  # noqa: E402
 from daveos_io.units import table  # noqa: E402
-from test_model import failure, model  # noqa: E402
-
-DEVICES = """
-    devices:
-      adc0: {compatible: microchip/mcp3425, bus: i2c1 @ 0x68}
-      exp0: {compatible: nxp/nca9555, bus: i2c1 @ 0x20}
-    """
-
-
-def _join(devices, text):
-    return textwrap.dedent(devices).lstrip("\n") + textwrap.dedent(text).lstrip("\n")
-
-
-def signals(text, assignment=None, devices=DEVICES):
-    return model(_join(devices, text), assignment)
-
-
-def problem(text, devices=DEVICES, assignment=None):
-    return str(failure(_join(devices, text), assignment))
-
+from model_cases import problem, signals  # noqa: E402
 
 class Typing(unittest.TestCase):
     def test_kinds_directions_and_views(self):

@@ -36,7 +36,10 @@ on every board that supports them; build one locally the same way
 ([blinky](../examples/blinky/README.md)).
 
 Use `python -B` to keep Python bytecode out of the source tree. pytest's cache
-lives under `build/pytest-cache/`.
+lives under `build/pytest-cache/`. pytest imports test files in importlib mode
+(`pytest.ini`), so test files in different directories may share a name; a
+test file never imports another test file, and helpers shared between them
+live in `*_cases.py` modules that the directory puts on `sys.path`.
 
 ## H563 HIL prerequisites
 
@@ -120,8 +123,8 @@ build/hil-venv/bin/python -B -m pytest --hil --hil-config build/hil.toml \
 ### NUCLEO-H503RB and NUCLEO-H533RE
 
 The small boards have a USB-only suite (`tests/hil/small_cases.py`, run from
-`tests/hil/nucleo-h503rb/test_h503.py` or `tests/hil/nucleo-h533re/test_h533.py`;
-board-named files, since same-named test files in two directories collide): console commands and
+`tests/hil/nucleo-h503rb/test_h503.py` or `tests/hil/nucleo-h533re/test_h533.py`):
+console commands and
 the timer, the button and LED signals, a USB command burst, software reset with
 USB re-enumeration, and the bench SSD1306's I2C transfer counts (what the panel
 shows still needs a person to look). The build needs the USB console and the

@@ -5,12 +5,17 @@ import hashlib
 from pathlib import Path
 import re
 import subprocess
+import sys
 import tomllib
 
 import pytest
 
-import build_config
-from board import Board, ROOT
+# pytest's importlib mode leaves sys.path alone: put this directory's helpers
+# (build_config, board, *_cases) on it for the board directories' tests.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import build_config  # noqa: E402
+from board import Board, ROOT  # noqa: E402
 
 
 @pytest.fixture(scope='session')

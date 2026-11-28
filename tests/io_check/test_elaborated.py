@@ -6,9 +6,10 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from daveos_io.elaborated import ModelFormatError, dumps, loads  # noqa: E402
-from test_signals import signals  # noqa: E402
+from model_cases import signals  # noqa: E402
 
 try:
     import jsonschema

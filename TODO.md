@@ -316,10 +316,11 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
   `console/` keeps the console group and the UART and USB streams.
   `sd_card.hpp` still hard-wires the bench's SPI1 and PD14 (see the SD
   binding item).
-- [ ] HIL: `pytest tests/hil` cannot collect both big-board suites at once
-  (nucleo-h563zi and nucleo-h755zi-q share test file names such as
-  test_console.py, with no packages); select one board directory per run or
-  rename the files.
+- [x] HIL: `pytest tests/hil` collects every board directory at once. pytest
+  runs in importlib mode (pytest.ini), so test files in different directories
+  may share a name; helpers shared between test files live in `*_cases.py`
+  modules (`tests/io_check/model_cases.py` took the io_check tests' helpers,
+  which had been imported from other test files).
 - [ ] USB CDC console: input beyond the 512-byte ring is dropped rather than
   held off with NAKs; consider not re-arming the OUT endpoint until there is
   room, so a fast host is flow-controlled instead of losing bytes.
