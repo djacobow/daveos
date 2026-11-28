@@ -105,6 +105,24 @@ class BootPolicy:
 
 
 @dataclass
+class BuildPart:
+    """Board code for the build, paths relative to the board directory."""
+    hal: list[str] = field(default_factory=list)       # family HAL components
+    sources: list[str] = field(default_factory=list)
+    includes: list[str] = field(default_factory=list)
+    defines: list[str] = field(default_factory=list)
+
+
+@dataclass
+class BoardBuild:
+    """How DaveOS builds a board (docs/design/targets.md, "Board builds")."""
+    base: BuildPart
+    linker_script: str
+    system_source: str | None            # CubeMX system file, vector-table patched
+    features: dict[str, BuildPart]       # added when the feature is selected
+
+
+@dataclass
 class Led:
     name: str
     pin: str
@@ -123,6 +141,7 @@ class Board:
     default_features: list[str]
     unsupported: dict[str, str]
     bootloader: BootPolicy | None
+    build: BoardBuild
     location: Location
 
 
@@ -334,7 +353,7 @@ def _boot_policy(node: Node) -> BootPolicy | None:
 def _board(path: Path) -> Board:
     root = _document(path, "daveos-board/1", "board", named_by_directory=True)
     known_keys(root, ("schema", "board", "chip", "leds", "button", "console",
-                      "features", "bootloader"), "board")
+                      "features", "bootloader", "build"), "board")
     directory = path.parent
     if not (directory / "board.io.yaml").is_file():
         raise error(root.location, f"board directory '{_display(directory)}' has no board.io.yaml")
@@ -352,11 +371,46 @@ def _board(path: Path) -> Board:
     unsupported = {key.value: _text(value) for key, value in
                    mapping(features.get("unsupported") or Mapping(features.location),
                            "unsupported features").entries}
+    build = _board_build(_need(root, "build", "board"), path.parent)
     return Board(path.parent.name, _name(_need(root, "chip", "board"), "chip"),
                  str(directory), str(directory / "board.io.yaml"),
                  [_led(item, "LED") for item in sequence(_need(root, "leds", "board")).items],
                  _led(_need(root, "button", "board"), "button"), console, default, unsupported,
-                 _boot_policy(_need(root, "bootloader", "board")), root.location)
+                 _boot_policy(_need(root, "bootloader", "board")), build, root.location)
+
+
+def _build_part(node: Node, what: str, directory: Path, extra=()) -> BuildPart:
+    body = mapping(node, what)
+    known_keys(body, ("hal", "sources", "includes", "defines") + tuple(extra), what)
+
+    def items(key: str) -> list[str]:
+        if key not in body:
+            return []
+        return [_text(item) for item in sequence(body.get(key), f"{what} {key}").items]
+
+    part = BuildPart(items("hal"), items("sources"), items("includes"), items("defines"))
+    for key, kind in (("sources", "is_file"), ("includes", "is_dir")):
+        for relative in getattr(part, key):
+            if not getattr(directory / relative, kind)():
+                raise error(body.get(key).location, f"{what}: '{relative}' does not exist in "
+                            f"{_display(directory)}")
+    return part
+
+
+def _board_build(node: Node, directory: Path) -> BoardBuild:
+    body = mapping(node, "board build")
+    base = _build_part(body, "board build", directory,
+                       ("linker_script", "system_source", "features"))
+    linker = _text(_need(body, "linker_script", "board build"))
+    system = _text(body.get("system_source")) if "system_source" in body else None
+    for relative, key in ((linker, "linker_script"), (system, "system_source")):
+        if relative is not None and not (directory / relative).is_file():
+            raise error(body.get(key).location, f"board build: '{relative}' does not exist in "
+                        f"{_display(directory)}")
+    features = {key.value: _build_part(value, f"board build feature '{key.value}'", directory)
+                for key, value in mapping(body.get("features") or Mapping(body.location),
+                                          "board build features").entries}
+    return BoardBuild(base, linker, system, features)
 
 
 def _fixture(path: Path) -> Fixture:
@@ -475,7 +529,7 @@ def load(root: Path = TARGETS, platform: Path = PLATFORM) -> Targets:
         if board.chip not in chips and board.chip not in failed:
             problems.append(error(board.location, f"board '{board.name}' names unknown chip "
                                   f"'{board.chip}'").diagnostics[0])
-        for name in board.default_features + list(board.unsupported):
+        for name in board.default_features + list(board.unsupported) + list(board.build.features):
             if features and name not in features:
                 problems.append(error(board.location, f"board '{board.name}' names unknown "
                                       f"feature '{name}'").diagnostics[0])
@@ -674,11 +728,27 @@ def meson_lines(targets: Targets, resolved: Resolved) -> list[str]:
         lines += [f"board {board.name}", f"board_io {ROOT / board.io}",
                   f"cmsis_define {chip.cmsis_define}", f"board_directory {board.directory}",
                   f"chip {chip.name}", f"programmer {resolved.family.programmer}"]
+        lines += _build_lines(board.build, resolved.features)
     if resolved.fixture is not None:
         lines.append(f"fixture {resolved.fixture.name}")
         if resolved.fixture.io is not None:
             lines.append(f"fixture_io {resolved.fixture.io}")
         lines += [f"fixture_has {fact}" for fact in resolved.fixture.has]
+    return lines
+
+
+def _build_lines(build: BoardBuild, features: list[str]) -> list[str]:
+    """The board's build (board_* lines, paths relative to its directory): the
+    base part, then each selected feature's part in feature order."""
+    parts = [build.base] + [build.features[name] for name in features if name in build.features]
+    lines = [f"board_linker_script {build.linker_script}"]
+    if build.system_source is not None:
+        lines.append(f"board_system_source {build.system_source}")
+    for key in ("hal", "sources", "includes", "defines"):
+        seen: list[str] = []
+        for part in parts:
+            seen += [item for item in getattr(part, key) if item not in seen]
+        lines += [f"board_{key} {item}" for item in seen]
     return lines
 
 

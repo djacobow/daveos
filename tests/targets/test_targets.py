@@ -15,6 +15,8 @@ from daveos_io.diagnostics import IoError  # noqa: E402
 WORK = ROOT / "build" / "targets_test"
 LOADED = targets.load()
 BOARD_FILES = sorted((ROOT / "platform").glob("*/boards/*/board.yaml"))
+BUILD_KEYS = ("board_linker_script ", "board_system_source ", "board_hal ", "board_sources ",
+              "board_includes ", "board_defines ")
 
 
 def resolve(platform, board, features, bootloader=False):
@@ -140,7 +142,12 @@ class MesonOutput(unittest.TestCase):
     def lines(self, board, features=("default",)):
         resolved = resolve("stm32", board, list(features))
         return [line for line in targets.meson_lines(LOADED, resolved)
-                if not line.startswith(("input ", "board_io "))]
+                if not line.startswith(("input ", "board_io ") + BUILD_KEYS)]
+
+    def build(self, board, features):
+        resolved = resolve("stm32", board, list(features))
+        return [line for line in targets.meson_lines(LOADED, resolved)
+                if line.startswith(BUILD_KEYS)]
 
     def test_h563(self):
         self.assertEqual(self.lines("nucleo-h563zi"), [
@@ -148,6 +155,24 @@ class MesonOutput(unittest.TestCase):
             "cpu_flag -mcpu=cortex-m33", "cpu_flag -mfpu=fpv5-sp-d16", "float_abi hard",
             "board nucleo-h563zi", "cmsis_define STM32H563xx", "board_directory platform/stm32/boards/nucleo-h563zi",
             "chip stm32h563zi", "programmer stm32h5"])
+
+    def test_board_build(self):
+        # The base part, then each selected feature's part; nothing for others.
+        lines = self.build("nucleo-h563zi", ("uart", "net"))
+        self.assertEqual([line for line in lines if not line.startswith("board_hal ")], [
+            "board_linker_script STM32H563xx_FLASH.ld",
+            "board_system_source Core/Src/system_stm32h5xx.c",
+            "board_sources Core/Src/main.c", "board_sources Core/Src/stm32h5xx_it.c",
+            "board_sources Core/Src/stm32h5xx_hal_msp.c", "board_sources Core/Src/syscalls.c",
+            "board_sources startup_stm32h563xx.s", "board_sources console.cpp",
+            "board_sources ethernet/ethernet_board.cpp",
+            "board_includes .", "board_includes Core/Inc", "board_includes ethernet",
+            "board_defines ETH_RX_DESC_CNT=8"])
+        self.assertEqual(lines.count("board_hal eth"), 1)
+        self.assertNotIn("board_sources usb/usb_device.c", lines)
+        h755 = self.build("nucleo-h755zi-q", ("uart",))
+        self.assertIn("board_defines CORE_CM7", h755)
+        self.assertFalse(any(line.startswith("board_system_source") for line in h755))
 
     def test_h755_and_h503(self):
         self.assertIn("cpu_flag -mcpu=cortex-m7", self.lines("nucleo-h755zi-q"))
@@ -251,16 +276,14 @@ class ChipBindings(unittest.TestCase):
 
 class InvalidDescriptions(unittest.TestCase):
     def tree(self, replace):
-        """A copy of targets/ and the board descriptions, with some files
+        """A copy of targets/ and the board directories, with some files
         replaced ({'targets/chips/x.yaml': text}) or removed (None)."""
         root = WORK / "tree"
         shutil.rmtree(root, ignore_errors=True)
         shutil.copytree(ROOT / "targets", root / "targets")
-        for path in BOARD_FILES:
-            copy = root / path.parent.relative_to(ROOT)
-            copy.mkdir(parents=True)
-            for name in ("board.yaml", "board.io.yaml"):
-                shutil.copy(path.parent / name, copy / name)
+        for path in BOARD_FILES:   # whole directories: descriptions name their files
+            shutil.copytree(path.parent, root / path.parent.relative_to(ROOT),
+                            ignore=shutil.ignore_patterns("Drivers", "cmake"))
         for name, text in replace.items():
             path = root / name
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -316,6 +339,17 @@ class InvalidDescriptions(unittest.TestCase):
         board = "platform/stm32/boards/nucleo-h503rb/board.yaml"
         text = (ROOT / board).read_text().replace("bootloader: false", "bootloader: true")
         self.assertIn("needs a policy mapping", self.failure(board, text))
+
+    def test_board_build(self):
+        board = "platform/stm32/boards/nucleo-h503rb/board.yaml"
+        text = (ROOT / board).read_text()
+        self.assertIn("'Core/Src/missing.c' does not exist", self.failure(
+            board, text.replace("Core/Src/syscalls.c", "Core/Src/missing.c")))
+        self.assertIn("'NOWHERE.ld' does not exist", self.failure(
+            board, text.replace("linker_script: STM32H503xx_FLASH.ld", "linker_script: NOWHERE.ld")))
+        self.assertIn("names unknown feature 'usb2'", self.failure(
+            board, text.replace("    usb: {hal:", "    usb2: {hal:")))
+        self.assertIn("board needs 'build'", self.failure(board, text[:text.index("\nbuild:")] + "\n"))
 
     def test_flash_geometry(self):
         text = (ROOT / "targets/chips/stm32h503rb.yaml").read_text().replace(

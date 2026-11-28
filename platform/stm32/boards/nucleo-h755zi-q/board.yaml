@@ -17,3 +17,20 @@ bootloader:
   reservation: 32 KiB          # bootloader code-size limit
   product: 0x755
   second_core: m4              # the M4 image takes bank B's first sector
+# The Cortex-M7's code for the build (paths relative to this directory);
+# DaveOS adds the family's HAL driver and fault handlers (docs/design/targets.md,
+# "Board builds"). meson.build here adds what this cannot say: the sleeping
+# M4 image and the patched hal_conf.h, which `.` puts ahead of CM7/Core/Inc.
+build:
+  hal: [cortex, hsem, rcc, rcc_ex, flash, flash_ex, gpio, dma, dma_ex, pwr, pwr_ex, exti,
+        uart, uart_ex]
+  sources: [CM7/Core/Src/main.c, CM7/Core/Src/stm32h7xx_it.c, CM7/Core/Src/stm32h7xx_hal_msp.c,
+            CM7/Core/Src/syscalls.c, Common/Src/system_stm32h7xx_dualcore_boot_cm4_cm7.c,
+            CM7/Core/Startup/startup_stm32h755xx_CM7.s, CM7/console.cpp]
+  includes: [., CM7, CM7/Core/Inc]
+  defines: [CORE_CM7, USE_PWR_DIRECT_SMPS_SUPPLY, USER_VECT_TAB_ADDRESS]
+  linker_script: CM7/stm32h755xx_flash_CM7.ld
+  features:
+    usb: {hal: [pcd, pcd_ex, ll_usb], sources: [CM7/usb/usb_device.c], includes: [CM7/usb]}
+    net: {hal: [eth, eth_ex], sources: [CM7/ethernet/ethernet_board.cpp],
+          includes: [CM7/ethernet]}

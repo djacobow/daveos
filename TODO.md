@@ -298,6 +298,12 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
   `targets/boards/<board>.yaml`, now without `directory:`/`io:`), `board.io.yaml`,
   the CubeMX script `cubemx.txt` (was `tools/cubemx/<board>.txt`) and its code.
   The Meson dependency is `daveos-board` (was `daveos-nucleo`).
+- [x] Boards are built from their descriptions: `board.yaml`'s `build:` section
+  (HAL components, sources, includes, defines, linker script, the CubeMX system
+  file to patch, and per-feature parts) and one recipe in
+  `platform/stm32/boards/meson.build`; the per-board meson.build files are gone
+  except the H755's, which builds the M4 image and patches hal_conf.h
+  (docs/design/targets.md, "Board builds").
 - [ ] Out-of-tree boards: let an app supply its own board directory (the loader
   takes a platform root already; Meson's sandbox keeps DaveOS from compiling
   board code outside it, so the board's sources would travel as a dependency,

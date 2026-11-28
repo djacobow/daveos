@@ -1,4 +1,7 @@
 subdir('cmsis')
+# Compiled into every board's firmware (platform/stm32/boards/meson.build);
+# the G0 has no fault handlers of its own yet (TODO.md).
+stm32g0_board_sources = []
 if stm32_board_support
   subdir('hal')
 endif

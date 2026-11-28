@@ -5,8 +5,52 @@ objcopy = find_program('objcopy')
 configure_file(output: 'target.hpp',
   command: [python, meson.project_source_root() / 'tools/target.py', 'header',
             '--board', board, '--output', '@OUTPUT@'])
+# A board is described by its board.yaml `build:` section (docs/design/targets.md,
+# "Board builds"): tools/target.py resolves it for the selected features into
+# board_* lines, paths relative to the board directory. Each board gets the
+# family's platform library, HAL driver and fault handlers, and the console;
+# selected features add their DaveOS dependencies.
+family_hal = get_variable(platform + '_hal_components')
+firmware_deps = [stm32_console_dep, get_variable(platform + '_dep'),
+                 get_variable(platform + '_hal_dep'), util_dep]
+foreach component : target.get('board_hal', [])
+  if not family_hal.has_key(component)
+    error(board + '/board.yaml names HAL component \'' + component + '\', which '
+          + platform + '/hal/meson.build does not provide')
+  endif
+  firmware_deps += family_hal[component]
+endforeach
+if 'usb' in features
+  firmware_deps += stm32_usb_console_dep
+endif
+if 'net' in features
+  firmware_deps += stm32_ethernet_dep
+endif
+board_sources = get_variable(platform + '_board_sources')
+foreach source : target.get('board_sources', [])
+  board_sources += files(board / source)
+endforeach
+board_include_paths = []
+foreach path : target.get('board_includes', [])
+  board_include_paths += board / path
+endforeach
+board_args = []
+foreach define : target.get('board_defines', [])
+  board_args += '-D' + define
+endforeach
+board_linker_script = files(board / target['board_linker_script'][0])
+board_linker_path = meson.current_source_dir() / board / target['board_linker_script'][0]
 board_system_source = ''
-subdir(board)
+if target.has_key('board_system_source')
+  board_system_source = meson.current_source_dir() / board / target['board_system_source'][0]
+endif
+# What the description cannot say (the H755's sleeping M4 image and patched
+# hal_conf.h) lives in an optional meson.build in the board directory, which
+# may add to board_sources, firmware_deps and firmware_images.
+if fs.is_file(board / 'meson.build')
+  subdir(board)
+endif
+board_includes = include_directories(board_include_paths)
 # A board's CubeMX system_stm32h5xx.c points VTOR at the flash base, but
 # DaveOS images also run from A/B slots. The generated file stays as CubeMX
 # wrote it; the build replaces that one line with a call to

@@ -385,7 +385,7 @@ assigns its pins and peripherals to the Cortex-M7, and `cubemx.py` regenerates
 both `CM7/Core` and `CM4/Core`. Its `Common/Src` system file and each core's
 startup file and linker script carry DaveOS changes and are not regenerated;
 its `stm32h7xx_hal_conf.h` is compiled through a copy with `ETH_RX_DESC_CNT`
-set to 8 (`CM7/meson.build`). Keep generated
+set to 8 (the board directory's `meson.build`). Keep generated
 Core sources, the startup assembly, and the FLASH linker script in Git. Copied drivers and generated CMake files are ignored;
 Meson owns the build. After CubeMX regeneration, update the example's HAL dependency
 selection if enabled peripherals change. Run builds through Meson to keep all outputs

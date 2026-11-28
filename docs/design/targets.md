@@ -29,12 +29,14 @@ Rev 6 (NUCLEO-H503RB and NUCLEO-H533RE, board MB1814). Facts still marked
 - [Description files](#description-files)
 - [Features as requirements](#features-as-requirements)
 - [How the build and code consume a target](#how-the-build-and-code-consume-a-target)
+- [Board builds](#board-builds)
 - [The Cortex-M0+ family layer](#the-cortex-m0-family-layer)
 - [Flash layouts](#flash-layouts)
 - [Boot options for small parts](#boot-options-for-small-parts)
 - [Test fixtures](#test-fixtures)
 - [Worked targets](#worked-targets)
 - [Phasing](#phasing)
+- [Decisions](#decisions)
 - [Open questions](#open-questions)
 
 ## Goals
@@ -195,6 +197,47 @@ needs no generated flags. Architecture capabilities become
 
 **Tools and tests.** Programming, boot layout, starters and the checker tests
 read the chip and board files instead of their own `h563`/`h755` maps.
+
+## Board builds
+
+A board's code is built from its description, not from a `meson.build` of
+its own. The `build:` section of `board.yaml` lists, relative to the board
+directory:
+
+```yaml
+build:
+  hal: [cortex, icache, rcc, rcc_ex, flash, flash_ex, gpio, dma, dma_ex, pwr, pwr_ex, exti,
+        uart, uart_ex]                 # the family's HAL components main.c needs
+  sources: [Core/Src/main.c, Core/Src/stm32h5xx_it.c, Core/Src/stm32h5xx_hal_msp.c,
+            Core/Src/syscalls.c, startup_stm32h563xx.s, console.cpp]
+  includes: [., Core/Inc]
+  linker_script: STM32H563xx_FLASH.ld
+  system_source: Core/Src/system_stm32h5xx.c   # CubeMX's, vector-table patched
+  features:                            # parts added when a feature is selected
+    usb: {hal: [pcd, pcd_ex, ll_usb], sources: [usb/usb_device.c], includes: [usb]}
+    net: {hal: [eth, eth_ex], sources: [ethernet/ethernet_board.cpp], includes: [ethernet],
+          defines: [ETH_RX_DESC_CNT=8]}
+```
+
+`tools/target.py` checks that every file exists and every feature is known,
+and resolves the section for the selected features into `board_*` lines:
+the base part, then each selected feature's part. `platform/stm32/boards/meson.build`
+is the one recipe for every board. It adds what every board of a family gets:
+the family's platform library, HAL driver and fault handlers
+(`<family>_board_sources`), the console, and the DaveOS dependency of each
+selected feature (the USB console, the Ethernet driver). Defines apply to the
+whole firmware, as a dependency's compile arguments do.
+
+What a description cannot say goes in an optional `meson.build` in the board
+directory, which the recipe runs after resolving the description and which
+may add to `board_sources`, `firmware_deps` and `firmware_images`. Only the
+NUCLEO-H755ZI-Q has one: it builds the sleeping Cortex-M4 image and patches
+CubeMX's `hal_conf.h` (Ethernet descriptor count).
+
+This is also the contract an application's own board would meet; that
+boards outside the repository are not supported yet is a TODO.md item (Meson's
+sandbox keeps DaveOS from compiling an app's files, so the board's sources
+would be handed over as a dependency, as an app's are).
 
 ## The Cortex-M0+ family layer
 

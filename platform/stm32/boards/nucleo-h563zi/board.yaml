@@ -18,3 +18,19 @@ bootloader:
   reservation: 32 KiB          # bootloader code-size limit
   product: 0x563               # package product ID (a product property)
   otp_emulator: 8 KiB          # bank-B OTP emulator sector, at bank B's start
+# The board's code for the build (paths relative to this directory); DaveOS
+# adds the family's HAL driver and fault handlers (docs/design/targets.md,
+# "Board builds"). Keep `hal` aligned with the peripherals CubeMX's main.c
+# sets up.
+build:
+  hal: [cortex, icache, rcc, rcc_ex, flash, flash_ex, gpio, dma, dma_ex, pwr, pwr_ex, exti,
+        uart, uart_ex]
+  sources: [Core/Src/main.c, Core/Src/stm32h5xx_it.c, Core/Src/stm32h5xx_hal_msp.c,
+            Core/Src/syscalls.c, startup_stm32h563xx.s, console.cpp]
+  includes: [., Core/Inc]
+  linker_script: STM32H563xx_FLASH.ld
+  system_source: Core/Src/system_stm32h5xx.c   # vector-table patched
+  features:
+    usb: {hal: [pcd, pcd_ex, ll_usb], sources: [usb/usb_device.c], includes: [usb]}
+    net: {hal: [eth, eth_ex], sources: [ethernet/ethernet_board.cpp], includes: [ethernet],
+          defines: [ETH_RX_DESC_CNT=8]}

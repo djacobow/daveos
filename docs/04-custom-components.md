@@ -96,8 +96,11 @@ The NUCLEO-H533RE was added this way, mostly from files:
    to give the new `Core/` DaveOS's USER CODE hooks.
 4. **Complete the board directory**: the startup file and linker script
    (copied from a similar board, keeping the stack-paint call and memory
-   layout), `board_config.h`, `console.cpp`, `board.io.yaml` and
-   `meson.build` (HAL components, sources and, on the H5, `board_system_source`).
+   layout), `board_config.h`, `console.cpp`, `board.io.yaml`, and the
+   `build:` section of `board.yaml` (HAL components, sources, includes,
+   linker script and, on the H5, `system_source`; see
+   [board builds](design/targets.md#board-builds)). A board needs no
+   `meson.build` of its own.
 5. **Optionally describe a bench** in `targets/fixtures/`, then build, add the
    board to CI and the docs, and test it on hardware.
 

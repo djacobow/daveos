@@ -1,4 +1,6 @@
 subdir('cmsis')
+# Compiled into every board's firmware (platform/stm32/boards/meson.build).
+stm32h7_board_sources = files('fault_handlers.S')
 if stm32_board_support
   subdir('hal')
 endif
