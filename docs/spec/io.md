@@ -598,9 +598,9 @@ full ring drops and counts, never blocks.
 
 | Provider | Binding (header) | Node | Notes |
 | --- | --- | --- | --- |
-| `stm32::UartStream` | `st/stm32-usart` (`platform/stm32/console/uart.hpp`) | `usart3`, feature `uart` | USART3 only (board hooks); RX interrupt into a 1 KiB ring, TX DMA double buffer; session 1 from init; echo |
+| `stm32::UartStream` | `st/stm32-usart` (`platform/stm32/console/uart.hpp`) | `vcp` (each board's ST-LINK UART), feature `uart` | USART3 only so far (board hooks); RX interrupt into a 1 KiB ring, TX DMA double buffer; session 1 from init; echo |
 | `stm32::UsbStream` | `st/stm32-usb` (`platform/stm32/console/usb/usb.hpp`) | `usb`, feature `usb` | CDC-ACM; a session per host open or reset; echo |
-| `net::TcpStream` | `daveos/lwip-tcp` (`lib/net/tcp_stream.h`) | `tcp1000`, feature `tcp` | One listener, one client; a session per connection; no echo (clients echo locally) |
+| `net::TcpStream` | `daveos/lwip-tcp` (`lib/net/tcp_stream.h`) | `tcp1000` (in `app.io.yaml`), feature `tcp` | One listener, one client; a session per connection; no echo (clients echo locally) |
 
 TCP listeners consume the `ip` port of the lwIP node, `daveos/lwip`
 (`lib/net/udp.h`, node `net`), which also provides UDP sockets; it claims the
@@ -624,8 +624,9 @@ session; input polled round robin, one line per tick. The description's
 driver but `handles: true`, so the checker reserves its ports and the
 generator adds `std::array<io::stream::Port, N> console_ports` (the connected
 ports, in port order) to `gen::Io`; the composition builds `Console terminal{platform,
-io.console_ports}`. The STM32 console's `console` takes `usart3`, `usb` and
-`tcp1000`, each present with its feature. `stm32::UartConsole<Event>` remains
+io.console_ports}`. The STM32 console's `console` takes `vcp` (each board
+file's ST-LINK UART, named by role whatever its instance), `usb` and
+`tcp1000` (the application's TCP port), each present with its feature. `stm32::UartConsole<Event>` remains
 a standalone UART console for programs without a description (the starters).
 
 **`io::StreamBridge`** (`daveos/stream-bridge`, `lib/io/stream_bridge.hpp`)
@@ -633,7 +634,7 @@ copies bytes both ways between ports `a` and `b`, in atomic writes of up to
 512 bytes that fit the destination; bytes wait in the source while the
 destination is full or disconnected. The console's `stream-bridge` feature
 bridges `tcp2000` (TCP 2000) to `usb`, and a build-time overlay
-(`when: features has stream-bridge`) gives the console only `usart3` and
+(`when: features has stream-bridge`) gives the console only `vcp` and
 `tcp1000`. On the fixture the host echoes the USB serial device with `socat
 <device>,raw,echo=0 PIPE`, so TCP bytes return through both providers and the
 bridge.

@@ -1,13 +1,15 @@
 # Target configuration: CPUs, families, chips and boards
 
-**Status: phase 1 done; phase 2 (the H533) next.** All five steps are implemented: `targets/`
+**Status: phases 1 and 2 done.** Phase 1's five steps are implemented: `targets/`
 holds family, chip and board descriptions and the feature requirements;
 `tools/target.py` (module `tools/daveos_io/targets.py`, in the IO checker's
 package) checks them and resolves each build for Meson; the chip files are
 the MCU bindings the IO checker reads; the generated `target.hpp` gives
 board code its LEDs, button and names; test fixtures add bench hardware
-(`-Dfixture=`); and boot layouts follow from the chip's flash geometry. Phases
-2 to 6 are still a proposal. It follows the
+(`-Dfixture=`); and boot layouts follow from the chip's flash geometry. Phase
+2 added the NUCLEO-H533RE, mostly by files, and fixed the shared places it
+still needed (listed under phase 2 below). Phases 3 to 7 are still a
+proposal. It follows the
 NUCLEO-H503RB bring-up (commit `b3afc64`), which showed how much
 board knowledge is scattered, and plans for the NUCLEO-H533RE and the
 NUCLEO-G0B1RE. An H533 board is available, so phase 2 is tested on hardware.
@@ -162,7 +164,7 @@ the H563's MCP3425 is not a feature at all: it comes from the selected
 with a reason instead.
 
 **Budgets.** The linker already rejects too little stack. Adding RAM and flash
-estimates before linking is phase 5: components and bindings declare their
+estimates before linking is phase 6: components and bindings declare their
 large buffers (the USB stream's `tx_buffer` already does), and the tool sums
 them against the chip's RAM with a margin. Until then, a per-board memory
 report from the existing `memory-report` target stays the check.
@@ -376,18 +378,41 @@ feature, on the I2C1 pins the board file gives.
    board directory; no shared Meson, C++ or test-table edits. Anything that
    still needs one is a phase 1 gap. Bring it up on the attached board (USB
    console and the UART console at least) and give it a HIL configuration.
-3. **Boot options for small parts.** Measure a stripped bootloader (no
+   Done for the USB console and the SSD1306 (the UART console waits for UART
+   board code, as on the H503). The H533 needed these shared edits, each now
+   fixed so the next board does not:
+   1. `platform/stm32h5/device.h` mapped chip defines to CMSIS headers; the
+      build now passes the header named by the chip's define.
+   2. The console's ports named the H563's UART node (`usart3`) and the
+      board-level `tcp1000`; every board now names its ST-LINK UART `vcp`,
+      `tcp1000` moved to the application, and the H503's console overlay
+      went.
+   3. `tests/arm/bus.cpp` chose its bus header from a list of chip defines;
+      it now uses the family.
+   4. The bus driver guarded SPI4-SPI6 together; the H533 has SPI4 only.
+   5. Format and search exclusions listed each board's generated directories;
+      they now match any board directory.
+   6. Target and binding tests listed every board, chip and fixture; they now
+      check that every description file loads.
+3. **CubeMX projects for the small boards.** The H503 and H533 board
+   directories were adapted by hand from the H563's CubeMX output and ST's
+   templates, so they have no `.ioc` and CubeMX cannot regenerate them.
+   Create `.ioc` projects for both, regenerate `Core/`, and keep DaveOS's
+   additions (the startup stack paint, the read-only-area MPU region, the
+   fault and NMI hooks) where regeneration preserves them. Settle the open
+   question of where CubeMX output lives at the same time.
+4. **Boot options for small parts.** Measure a stripped bootloader (no
    logging, no journal); prototype the resident updater on the H503 over its
    UART; decide per board between no bootloader, resident updater, bank swap
    and A/B; express the choice in the board's bootloader policy and make
    `ota` and related features require the update path they need. See
    [boot options for small parts](#boot-options-for-small-parts).
-4. **G0 family, build only.** Vendor submodule (STM32CubeG0), `platform/stm32g0`,
+5. **G0 family, build only.** Vendor submodule (STM32CubeG0), `platform/stm32g0`,
    the ARMv6-M items above, the G0B1RE board directory and descriptions with
    the USART2 console first, then USB. CI builds it.
-5. **Budgets.** Declared buffer sizes checked against RAM; per-board memory
+6. **Budgets.** Declared buffer sizes checked against RAM; per-board memory
    reports in CI.
-6. **G0 hardware bring-up** when a board is available.
+7. **G0 hardware bring-up** when a board is available.
 
 ## Decisions
 

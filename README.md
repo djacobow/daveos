@@ -4,7 +4,8 @@ A C++20 cooperative scheduler for embedded applications, with fixed storage,
 run-to-completion callbacks, and optional logging, commands, and networking.
 Host and fake-time platforms support development without hardware. The Nucleo
 H563 and H755 ports share reusable UART, USB CDC, and TCP console components.
-A smaller NUCLEO-H503RB port runs the USB console and an SSD1306 display.
+Smaller NUCLEO-H503RB and NUCLEO-H533RE ports run the USB console and an
+SSD1306 display.
 
 ## Learn in five steps
 

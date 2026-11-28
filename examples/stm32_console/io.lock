@@ -10,7 +10,7 @@ nodes:
   i2c4: 6
   exp0: 7
   wire0: 8
-  usart3: 9
+  vcp: 9
   usb: 10
   net: 11
   serve563: 12

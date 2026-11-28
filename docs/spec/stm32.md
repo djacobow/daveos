@@ -104,6 +104,11 @@ The portable API contract is in the
 | SSD1306 and automatic status display | Adapter and ADC/display composition build; no attached-display hardware qualification | ACK scan and page writes tested; static text visually confirmed. Automatic startup, 1 Hz updates and manual pause/resume tested by HIL; full live-view appearance remains unconfirmed. See [display record](../ssd1306.md). |
 | Real OTP and bank-B emulator | Implemented; emulator HIL, one authorized real write/lock, then read-only hardware checks | Not implemented; do not assume H563 OTP geometry or register semantics. |
 
+**NUCLEO-H533RE** (STM32H533RE: 512 KiB flash, 272 KiB RAM) runs the same
+USB console and SSD1306 support as the H503 below, checked by hand on
+hardware; it was added from target description files and a board directory
+copied from the H503's. Neither small board has a CubeMX `.ioc` project yet.
+
 **NUCLEO-H503RB** (Cortex-M33, 128 KiB flash, 32 KiB RAM) shares the H5
 platform. Its USB CDC console, board commands, I2C1 (PB6/PB7) scan and the
 SSD1306 status display and text were checked by hand on hardware (the panel

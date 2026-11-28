@@ -179,10 +179,15 @@ namespace daveos::platform::stm32::detail {
       const bool instance = (registers_ == SPI1 && irq_ == SPI1_IRQn) ||
                             (registers_ == SPI2 && irq_ == SPI2_IRQn) ||
                             (registers_ == SPI3 && irq_ == SPI3_IRQn)
+      // Instances differ by device (the H533 has SPI4 but no SPI5 or SPI6).
 #if defined(SPI4)
-                            || (registers_ == SPI4 && irq_ == SPI4_IRQn) ||
-                            (registers_ == SPI5 && irq_ == SPI5_IRQn) ||
-                            (registers_ == SPI6 && irq_ == SPI6_IRQn)
+                            || (registers_ == SPI4 && irq_ == SPI4_IRQn)
+#endif
+#if defined(SPI5)
+                            || (registers_ == SPI5 && irq_ == SPI5_IRQn)
+#endif
+#if defined(SPI6)
+                            || (registers_ == SPI6 && irq_ == SPI6_IRQn)
 #endif
           ;
       if (!instance || !kernel_hz_ || !hardware_.prepare || !hardware_.reset ||

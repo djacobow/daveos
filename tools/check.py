@@ -7,13 +7,28 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-GENERATED = ("third_party",
-             "platform/stm32/nucleo/nucleo-h563zi/Core", "platform/stm32/nucleo/nucleo-h563zi/Drivers",
-             "platform/stm32/nucleo/nucleo-h503rb/Core",
-             "platform/stm32/nucleo/nucleo-h755zi-q/CM7/Core",
-             "platform/stm32/nucleo/nucleo-h755zi-q/CM4/Core",
-             "platform/stm32/nucleo/nucleo-h755zi-q/Common",
-             "platform/stm32/nucleo/nucleo-h755zi-q/Drivers")
+GENERATED = ("third_party",)
+# ST-generated board code (CubeMX Core/, Drivers/ and the H755's Common/)
+# under any board directory, so a new board needs no edit here.
+GENERATED_BOARD_DIRS = ("Core", "Drivers", "Common")
+
+
+def generated_dirs() -> list[str]:
+    """Repository-relative generated directories, for cppcheck's -i."""
+    boards = ROOT / "platform/stm32/nucleo"
+    found = [str(path.relative_to(ROOT)) for path in boards.glob("*/**/")
+             if path.name in GENERATED_BOARD_DIRS
+             and not any(part in GENERATED_BOARD_DIRS
+                         for part in path.relative_to(boards).parts[:-1])]
+    return list(GENERATED) + sorted(found)
+
+
+def generated(path: Path) -> bool:
+    if any(path.is_relative_to(ROOT / folder) for folder in GENERATED):
+        return True
+    boards = ROOT / "platform/stm32/nucleo"
+    return path.is_relative_to(boards) and any(
+        part in GENERATED_BOARD_DIRS for part in path.relative_to(boards).parts[:-1])
 
 
 def main():
@@ -23,7 +38,7 @@ def main():
     sources = sorted(
         str(path) for directory in ("lib", "apps", "platform", "examples", "starters", "tests")
         for path in (ROOT / directory).rglob("*") if path.suffix in (".h", ".hpp", ".c", ".cpp")
-        and not any(path.is_relative_to(ROOT / folder) for folder in GENERATED)
+        and not generated(path)
     )
     if args.check.startswith("format"):
         executable = shutil.which("clang-format-15") or shutil.which("clang-format")
@@ -42,7 +57,7 @@ def main():
             "--error-exitcode=1", "--inline-suppr", "--template=gcc",
             # CRTP deliberately replaces inherited defaults without virtual methods.
             "--suppress=duplInheritedMember",
-            *[f"-i{folder}" for folder in GENERATED],
+            *[f"-i{folder}" for folder in generated_dirs()],
             f"--cppcheck-build-dir={cache}", "-I.", "-Ilib",
         ]
         subprocess.run(command + [name for name in

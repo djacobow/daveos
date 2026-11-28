@@ -1,0 +1,21 @@
+# NUCLEO-H533RE (MB1814, UM3121 Rev 6): the NUCLEO-H503RB's board with a
+# larger chip and USART2 as the default ST-LINK virtual COM port.
+schema: daveos-board/1
+board: nucleo-h533re
+chip: stm32h533re
+directory: platform/stm32/nucleo/nucleo-h533re
+io: platform/stm32/nucleo/nucleo-h533re/board.io.yaml
+leds:
+  - {name: LD2, pin: PA5, active: high}
+button: {name: B1, pin: PC13, active: high}
+console:
+  vcp: {instance: USART2, tx: PA2, rx: PA3}       # board default (UM3121 Table 13)
+  usb: {instance: USB_DRD_FS}
+features:
+  default: [usb]
+  unsupported:
+    uart: UART console board code not brought up yet
+    health: watchdog and fault capture not brought up yet
+    sd: no SD fixture or board code
+    i2c-bitbang: no bit-banged I2C description for PB6/PB7
+bootloader: false

@@ -119,7 +119,7 @@ class ConsoleDescriptions(unittest.TestCase):
         self.assertIn("UsbStreamFor<1024>", output.read_text())
 
     def test_console_transports_claim_their_pins(self):
-        """usart3 and usb are stream providers present with their console features."""
+        """vcp (the ST-LINK UART) and usb are stream providers present with their features."""
         interfaces = load_interfaces()
         claims = {"nucleo-h563zi": {"PD8", "PD9", "PA11", "PA12"},
                   "nucleo-h755zi-q": {"PD8", "PD9", "PA11", "PA12", "PA9"}}
@@ -128,14 +128,14 @@ class ConsoleDescriptions(unittest.TestCase):
             with self.subTest(board):
                 model = build(resolve(APP, {"board": board, "features": ["uart", "usb"]}),
                               found, interfaces)
-                self.assertEqual(model.order, ["mcu", "usart3", "usb", "console"])
-                pins = {claim.key[-1] for path in ("usart3", "usb")
+                self.assertEqual(model.order, ["mcu", "vcp", "usb", "console"])
+                pins = {claim.key[-1] for path in ("vcp", "usb")
                         for claim in model.devices[path].claims if claim.kind == "pin"}
                 self.assertEqual(pins, claims[board])
-                self.assertEqual(format_quantity(model.devices["usart3"].properties["baud"]),
+                self.assertEqual(format_quantity(model.devices["vcp"].properties["baud"]),
                                  "1 MHz")
                 model = build(resolve(APP, {"board": board, "features": []}), found, interfaces)
-                self.assertNotIn("usart3", model.devices)
+                self.assertNotIn("vcp", model.devices)
                 self.assertNotIn("usb", model.devices)
 
     def test_console_pins_are_not_free(self):
@@ -148,7 +148,7 @@ class ConsoleDescriptions(unittest.TestCase):
             build(resolve(description, {"board": "nucleo-h563zi", "features": ["uart", "usb"]}),
                   discover(bindings_for("nucleo-h563zi"), interfaces), interfaces)
         problem = str(raised.exception)
-        self.assertIn("usart3", problem)
+        self.assertIn("vcp", problem)
         self.assertIn("usb", problem)
 
     def test_lock_covers_both_boards(self):

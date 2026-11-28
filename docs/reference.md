@@ -163,7 +163,7 @@ stm32h503rb has none`. `python3 tools/target.py list` shows the boards, and
 
 | Feature | Provides | Needs |
 | --- | --- | --- |
-| `uart` | USART3 as a console port (`usart3` stream) | STM32 |
+| `uart` | The ST-LINK UART as a console port (`vcp` stream; USART3 on the H563 and H755) | STM32 |
 | `usb` | USB CDC as a console port (`usb` stream) and USB middleware | STM32 |
 | `net` | lwIP service and library; Ethernet on STM32 | |
 | `tcp` | TCP 1000 as a console port (`tcp1000` stream) | `net` |
@@ -256,8 +256,9 @@ Neither static library is a firmware image.
 The shared `meson/stm32.ini` cross file selects the ARM toolchain and
 `platform=stm32`. Meson selects CPU and hard-float flags from `board`, which
 takes ST's Nucleo board names: `nucleo-h563zi` (the default, Cortex-M33/FPv5
-single precision), `nucleo-h503rb` (the same core) or `nucleo-h755zi-q`
-(Cortex-M7/FPv5 double precision). The H755 sleeping M4 has its own Cortex-M4/FPv4 flags.
+single precision), `nucleo-h503rb` and `nucleo-h533re` (the same core) or
+`nucleo-h755zi-q` (Cortex-M7/FPv5 double precision). `python3 tools/target.py
+list` shows them. The H755 sleeping M4 has its own Cortex-M4/FPv4 flags.
 Board selection applies to the platform libraries as well as the application.
 
 To also build the DaveOS board console firmware:
@@ -302,6 +303,14 @@ meson setup build/h503 --cross-file meson/stm32.ini -Dboard=nucleo-h503rb \
   -Dexamples=true -Dfeatures=usb,ssd1306 -Dprobe_serial=<ST-LINK-serial>
 meson compile -C build/h503 flash-openocd
 ```
+
+The NUCLEO-H533RE (`-Dboard=nucleo-h533re`, the same MB1814 board with an
+STM32H533RE: 512 KiB flash, 272 KiB RAM) is set up the same way, with the
+same `usb` and `ssd1306` support and 4 KiB USB output buffers; its ST-LINK
+virtual COM port is USART2 (PA2/PA3), not yet a console. Each bench's SSD1306
+is described by a fixture (`-Dfixture=bench-h503` or `bench-h533`). The H533's
+ST-LINK reports USB product ID `0483:3754`, which needs its own udev rule
+next to the `374e` one the other boards use.
 Both boards run the same console commands: `help`,
 `board led <1|2|3> <on|off|toggle>`, `board button`, `board stats`,
 `board timer <microseconds>`, `board version`, and `board reset`.

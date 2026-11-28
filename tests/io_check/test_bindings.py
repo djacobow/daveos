@@ -327,16 +327,15 @@ REPOSITORY_BINDINGS = [str(path.relative_to(ROOT)) for path in repository_dirs()
 class RepositoryBindings(unittest.TestCase):
     def test_all_load(self):
         found = discover([ROOT / path for path in REPOSITORY_BINDINGS], INTERFACES)
-        self.assertEqual(sorted(found), ["daveos/console", "daveos/file-transfer-tcp",
-                                         "daveos/i2c-bitbang",
-                                         "daveos/line-loopback", "daveos/lwip",
-                                         "daveos/lwip-tcp", "daveos/ota-tcp",
-                                         "daveos/remote-bus",
-                                         "daveos/remote-bus-server", "daveos/stream-bridge",
-                                         "microchip/mcp3425", "microchip/mcp4728", "nxp/nca9555", "solomon/ssd1306",
-                                         "st/stm32-i2c", "st/stm32-spi", "st/stm32-usart",
-                                         "st/stm32-usb", "st/stm32h503rb", "st/stm32h563zi",
-                                         "st/stm32h755zi"])
+        # MCU bindings come from targets/chips, one per chip description.
+        chips = {f"st/{path.stem}" for path in (ROOT / "targets/chips").glob("*.yaml")}
+        self.assertLessEqual(chips, set(found))
+        self.assertEqual(sorted(name for name in found if name not in chips), [
+            "daveos/console", "daveos/file-transfer-tcp", "daveos/i2c-bitbang",
+            "daveos/line-loopback", "daveos/lwip", "daveos/lwip-tcp", "daveos/ota-tcp",
+            "daveos/remote-bus", "daveos/remote-bus-server", "daveos/stream-bridge",
+            "microchip/mcp3425", "microchip/mcp4728", "nxp/nca9555", "solomon/ssd1306",
+            "st/stm32-i2c", "st/stm32-spi", "st/stm32-usart", "st/stm32-usb"])
         self.assertEqual(len(found["st/stm32h563zi"].pins), 114)
         self.assertIn("PB8", found["st/stm32h755zi"].provides["gpio"].names)
         self.assertEqual(found["solomon/ssd1306"].consumes["bus"].requires["max_write"].value, 129)

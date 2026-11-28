@@ -277,10 +277,15 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
   A/B layout (two 64 KiB banks: with a 32 KiB bootloader area the slot is
   24 KiB, against today's 94 KiB image). The `st/stm32h503rb` pin list now follows DS14053 (no PB9
   or PB11).
-- [ ] Design first-class target configuration (chip and board descriptions,
-  features as requirements on them, RAM/flash budgets) before adding more
-  boards such as the H533 or G0 parts; the H503 bring-up lists the places a
-  board currently touches.
+- [x] Bring up the NUCLEO-H533RE (`-Dboard=nucleo-h533re`, `-Dfixture=bench-h533`)
+  from target files and a board directory: USB CDC console and the SSD1306 on
+  I2C1 PB6/PB7, checked by hand on hardware.
+- [ ] H503 and H533: CubeMX `.ioc` projects and regenerated `Core/` (target
+  design, phase 3); the UART consoles (USART3 / USART2); HIL configurations.
+- [x] Target configuration, phases 1-2 (docs/design/targets.md): chip, board
+  and fixture descriptions in targets/, resolved by tools/target.py; the H533
+  added mostly by files. Next phases: CubeMX projects for the small boards,
+  boot options for small parts, the G0 family, RAM/flash budgets.
 
 - [x] Add optional TCP file upload/download on port 1002, with a Python client,
   create-only rw uploads, ro/rw downloads, filesystem reservation, bounded

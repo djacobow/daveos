@@ -3,9 +3,10 @@
 # allowing these headers does not imply allocating or using hosted facilities.
 static_library('daveos-arm-core-check', 'arm_compile.cpp', dependencies: core_dep,
   cpp_args: ['-fno-freestanding'])
+# The family selects the bus header, not a list of chips.
 if platform == 'stm32h5'
   bus_cmsis = stm32h5_cmsis_dep
-  bus_defines = []
+  bus_defines = ['-DDAVEOS_FAMILY_STM32H5']
 else
   bus_cmsis = stm32h7_cmsis_dep
   bus_defines = ['-DCORE_CM7']

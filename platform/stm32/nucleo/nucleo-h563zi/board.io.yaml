@@ -14,14 +14,12 @@ devices:
   # Byte-stream ports (docs/spec/io.md, "Byte streams"); the application's
   # console takes them (app.io.yaml). USART3 PD8 TX / PD9 RX (AF7) is wired
   # to the ST-LINK virtual COM port.
-  usart3: {compatible: st/stm32-usart, instance: USART3, tx: PD8, rx: PD9, baud: 1 MBd, when: features has uart}
+  vcp: {compatible: st/stm32-usart, instance: USART3, tx: PD8, rx: PD9, baud: 1 MBd, when: features has uart}
   # USB-C user port; PA11/PA12 are the dedicated USB_DRD_FS pins.
   usb: {compatible: st/stm32-usb, instance: USB_DRD_FS, dm: PA11, dp: PA12, when: features has usb}
   # The lwIP stack over the Ethernet MAC: UDP sockets (the remote bus) and
   # TCP listeners.
   net: {compatible: daveos/lwip, instance: ETH, optional: true, when: features has net}
-  # The TCP console port.
-  tcp1000: {compatible: daveos/lwip-tcp, port: 1000, net: net, optional: true, when: features has tcp}
 signals:
   # B1 USER (PC13): high while pressed (external pull-down). `board button`
   # reads the same pin directly.

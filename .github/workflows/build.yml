@@ -88,6 +88,11 @@ jobs:
           meson setup build/h503 --cross-file meson/stm32.ini -Dboard=nucleo-h503rb -Dexamples=true -Dfeatures=usb,ssd1306
           meson compile -C build/h503
           meson compile -C build/h503 flash-plan
+      - name: Build the NUCLEO-H533RE bench (USB console and SSD1306)
+        run: |
+          meson setup build/h533 --cross-file meson/stm32.ini -Dboard=nucleo-h533re -Dexamples=true -Dfixture=bench-h533 -Dfeatures=usb,ssd1306
+          meson compile -C build/h533
+          meson compile -C build/h533 flash-plan
       - name: Switch boards without replacing the cross file
         run: |
           meson configure build/arm -Dboard=nucleo-h755zi-q

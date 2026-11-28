@@ -9,7 +9,9 @@ devices:
   oled: {compatible: solomon/ssd1306, bus: i2c1 @ 0x3c, when: features has ssd1306}
   # The console: commands and logs on every byte-stream port this build has
   # (each port is present with its feature: uart, usb, tcp).
-  console: {compatible: daveos/console, port0: usart3, port1: usb, port2: tcp1000}
+  console: {compatible: daveos/console, port0: vcp, port1: usb, port2: tcp1000}
+  # The TCP console port, on the board's lwIP stack.
+  tcp1000: {compatible: daveos/lwip-tcp, port: 1000, net: net, when: features has tcp}
   # TCP listeners outside the IO layer, counted against the stack's pool.
   ota_tcp: {compatible: daveos/ota-tcp, net: net, when: features has ota and features has net}
   files_tcp: {compatible: daveos/file-transfer-tcp, net: net, when: features has file-transfer}
@@ -32,8 +34,5 @@ signals:
   remote_led: {to: h563.gpio.0, active: high, readback: true, sample: {period: 100 ms}, when: features has remote-bus and board == nucleo-h755zi-q}
   remote_led755: {to: h755.gpio.0, active: high, readback: true, sample: {period: 100 ms}, when: features has remote-bus and board == nucleo-h563zi}
 overlays:
-  - replace: {node: console, with: {compatible: daveos/console, port0: usart3, port2: tcp1000}}
+  - replace: {node: console, with: {compatible: daveos/console, port0: vcp, port2: tcp1000}}
     when: features has stream-bridge
-  # NUCLEO-H503RB: USB is the only console port so far.
-  - replace: {node: console, with: {compatible: daveos/console, port1: usb}}
-    when: board == nucleo-h503rb

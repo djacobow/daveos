@@ -30,9 +30,13 @@ def problems(platform, board, features, bootloader=False):
 
 class Descriptions(unittest.TestCase):
     def test_repository_descriptions(self):
-        self.assertEqual(sorted(LOADED.boards), ["nucleo-h503rb", "nucleo-h563zi",
-                                                 "nucleo-h755zi-q"])
-        self.assertEqual(sorted(LOADED.families), ["stm32h5", "stm32h7"])
+        # Every description file loads; adding a board adds files, not test edits.
+        for kind, loaded in (("boards", LOADED.boards), ("chips", LOADED.chips),
+                             ("families", LOADED.families)):
+            files = {path.stem for path in (ROOT / "targets" / kind).glob("*.yaml")}
+            self.assertEqual(set(loaded), files)
+        self.assertLessEqual({"nucleo-h503rb", "nucleo-h563zi", "nucleo-h755zi-q"},
+                             set(LOADED.boards))
         h755 = LOADED.chips["stm32h755zi"]
         self.assertEqual(h755.flash.sector, 128 * 1024)
         self.assertEqual(h755.flash.program_unit, 32)
@@ -93,7 +97,10 @@ class Resolution(unittest.TestCase):
 
 class Fixtures(unittest.TestCase):
     def test_repository_fixtures(self):
-        self.assertEqual(sorted(LOADED.fixtures), ["bench-h503", "bench-h563", "bench-h755"])
+        files = {path.stem for path in (ROOT / "targets/fixtures").glob("*.yaml")
+                 if not path.name.endswith(".io.yaml")}
+        self.assertEqual(set(LOADED.fixtures), files)
+        self.assertLessEqual({"bench-h503", "bench-h563", "bench-h755"}, set(LOADED.fixtures))
         h755 = LOADED.fixtures["bench-h755"]
         self.assertEqual(h755.board, "nucleo-h755zi-q")
         self.assertIn("nca9555", h755.has)
@@ -141,7 +148,9 @@ class MesonOutput(unittest.TestCase):
         resolved = resolve("host", None, [])
         inputs = [line for line in targets.meson_lines(LOADED, resolved)
                   if line.startswith("input ")]
-        self.assertEqual(len(inputs), 2 + 3 + 3 + 5 + 1)  # fixtures: 3 files + 2 IO files
+        expected = [f"input {path}" for directory in ("families", "chips", "boards", "fixtures")
+                    for path in sorted((ROOT / "targets" / directory).glob("*.yaml"))]
+        self.assertEqual(sorted(inputs), sorted(expected + [f"input {ROOT / 'targets/features.yaml'}"]))
 
 
 class Header(unittest.TestCase):
@@ -203,7 +212,8 @@ class ChipBindings(unittest.TestCase):
     def test_discovered_from_targets_chips(self):
         interfaces = load_interfaces()
         found = discover([ROOT / "targets/chips"], interfaces)
-        self.assertEqual(sorted(found), ["st/stm32h503rb", "st/stm32h563zi", "st/stm32h755zi"])
+        chips = {f"st/{path.stem}" for path in (ROOT / "targets/chips").glob("*.yaml")}
+        self.assertEqual(set(found), chips)
         h503 = found["st/stm32h503rb"]
         self.assertEqual(len(h503.pins), 49)
         self.assertNotIn("PB9", h503.pins)

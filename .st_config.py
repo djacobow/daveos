@@ -9,14 +9,10 @@ EXCLUDE = (
     r"/(?:build|\.git)/"
     r"|/tools/external/"
     r"|/third_party/"
-    r"|/platform/stm32/nucleo/nucleo-h755zi-q/(?:Drivers|Common|EWARM)/"
-    r"|/platform/stm32/nucleo/nucleo-h755zi-q/CM[47]/Core/"
-    r"|/platform/stm32/nucleo/nucleo-h755zi-q/.*\.(?:cmake|ioc|ld)$"
-    r"|/platform/stm32/nucleo/nucleo-h563zi/(?:Core|Drivers|cmake)/"
-    r"|/platform/stm32/nucleo/nucleo-h503rb/Core/"
-    r"|/platform/stm32/nucleo/nucleo-h503rb/startup_stm32h503xx\.s$"
-    r"|/platform/stm32/nucleo/nucleo-h563zi/(?:CMakeLists\.txt|CMakePresets\.json|"
-    r"startup_stm32h563xx\.s|STM32H563xx_(?:FLASH|RAM)\.ld|blinky_demo\.ioc)$"
+    # ST-generated board code, for every board directory.
+    r"|/platform/stm32/nucleo/[^/]+/(?:CM[47]/)?(?:Core|Drivers|Common|EWARM|cmake)/"
+    r"|/platform/stm32/nucleo/[^/]+/(?:CM[47]/)?(?:startup_stm32\w+\.s|\w+\.(?:cmake|ioc|ld)"
+    r"|CMakeLists\.txt|CMakePresets\.json)$"
 )
 
 CONFIG = {
