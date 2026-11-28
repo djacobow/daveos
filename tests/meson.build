@@ -38,6 +38,7 @@ endif
 if platform == 'host'
   subdir('host')
 endif
+subdir('examples')
 subdir('programming')
 subdir('io_check')
 subdir('targets')
@@ -50,7 +51,8 @@ subdir('usability')
 subdir('application')
 subdir('console_library')
 if platform == 'host' and get_option('b_sanitize') == 'none'
-  subdir('starter')
+  # The host example apps, built as their own projects (docs/design/apps.md).
+  subdir('apps')
 endif
 
 if 'fatfs' in features

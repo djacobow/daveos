@@ -1,8 +1,9 @@
 # Applications: one shape for every DaveOS app
 
-**Status: steps 1 and 2 done.** `examples/blinky` builds on all five boards
+**Status: steps 1 to 3 done.** `examples/blinky` builds on all five boards
 (and runs on the NUCLEO-H533RE), configured by `tools/app.py`, and has
-replaced `starters/stm32`;
+replaced `starters/stm32`; the host examples and `examples/counter` (which
+replaced `starters/application`) are apps too;
 [what the prototype changed](#what-the-prototype-changed) lists where it
 departs from the proposal below. It follows the target
 configuration work ([targets.md](targets.md)), which moved board and chip
@@ -75,17 +76,20 @@ Its `meson.build` is fixed boilerplate apart from the name and source list:
 
 ```meson
 project('my-app', ['c', 'cpp'], meson_version: '>=1.3')
-here = meson.current_source_dir()
+meson.override_dependency('daveos-app', declare_dependency(
+  sources: files('appmain.cpp'), include_directories: include_directories('.')))
 daveos = subproject('daveos', default_options: [
   'app_name=my-app',
-  'app_description=' + here / 'app.io.yaml',
-  'app_sources=' + ','.join([here / 'appmain.cpp']),
+  'app_description=' + meson.current_source_dir() / 'app.io.yaml',
 ])
+foreach name, command : daveos.get_variable('programming_commands')
+  run_target(name, command: command)   # flash, flash-openocd, flash-plan
+endforeach
 ```
 
-Meson cannot pass file objects into a subproject, only option values, so
-paths go as strings; DaveOS turns them back into `files()`. The app's
-directory is its include directory.
+Meson's sandbox keeps a subproject from naming the app's files, so the
+sources travel as the `daveos-app` dependency (compiled inside DaveOS's
+firmware target) and the description's path as an option value.
 
 Why a subproject: it is Meson's only way for one project to run another's
 build files. The app stays an ordinary Meson project, so it keeps full control
@@ -105,10 +109,10 @@ here = meson.current_source_dir()
 protocol = static_library('protocol', 'protocol/codec.cpp')
 meson.override_dependency('my-app-protocol',
   declare_dependency(link_with: protocol, include_directories: 'protocol'))
+meson.override_dependency('daveos-app', declare_dependency(sources: files('appmain.cpp')))
 daveos = subproject('daveos', default_options: [
   'app_name=my-app',
   'app_description=' + here / 'app.io.yaml',
-  'app_sources=' + ','.join([here / 'appmain.cpp']),
   'app_dependencies=my-app-protocol',
 ])
 test('codec', executable('codec-test', 'protocol/codec_test.cpp',
@@ -244,10 +248,9 @@ its directory, replace the symlink with a wrap, and it is a new project.
 ## Host applications
 
 The same shape, with `target: {platform: host}` (or `fake`). A description may
-then have no devices. App tests use one more option, `app_tests`, listing test
-sources DaveOS builds against the fake platform and registers with
-`meson test`, so today's application starter (a module and a fake-time test)
-fits the shape.
+then have no devices. App tests need no DaveOS option: the app's own
+`meson.build` defines them after calling DaveOS, against the dependencies
+DaveOS exports (`daveos-fake`, `daveos-core`), as `examples/counter` does.
 
 ## Testing and CI
 
@@ -268,7 +271,7 @@ Each step leaves everything building; the old path is removed last.
 
 1. **Machinery.** `target:` in the IO schema; `target.py --app`; feature
    derivation (with tests); DaveOS options `app_name`, `app_description`,
-   `app_sources`, `app_dependencies`, `app_tests`; the app build path, at
+   `app_dependencies` (sources arrive as the `daveos-app` dependency); the app build path, at
    first beside the existing example build. A test app that links an
    app-built library through `app_dependencies` proves that channel.
 2. **A minimal STM32 example** (`examples/blinky`: UART console, LED signal,
@@ -277,7 +280,10 @@ Each step leaves everything building; the old path is removed last.
    submodules, starting your own project from a copy).
 3. **Host examples and the application starter** in the same shape,
    replacing `examples/hello`, `examples/console`, `examples/system` and
-   `starters/application`.
+   `starters/application`. Done: the three are apps, `examples/counter`
+   replaced the application starter (its test is the app's own), DaveOS's
+   tests still compile their sources as smoke tests (`tests/examples`), and
+   `tests/apps` builds and runs each as a standalone project.
 4. **The storage starter** as an example using generated IO for its SD card.
 5. **The full console example**, the largest and most tested: move its
    component table into DaveOS, build it as an app, repoint HIL and CI, and

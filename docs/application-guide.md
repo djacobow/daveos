@@ -1,6 +1,6 @@
 # Writing an application
 
-Start from [`starters/application`](../starters/application/README.md) for a
+Start from [`examples/counter`](../examples/counter/README.md) for a
 separate Meson project with a host executable and a fake-time test. The framework
 uses explicit ownership and fixed capacities: module constructors store references
 and metadata, all modules finish stage1 before any module begins stage2, and
@@ -165,10 +165,9 @@ DaveOS exports `daveos-core`, `daveos-console`, selected platform dependencies, 
 `daveos-network` when networking is enabled. Host builds also export the fake
 platform. The starter's `dependency(..., fallback: ...)` calls show how to consume
 them. Disable DaveOS's own examples/tests for a small consumer build; your own
-application tests can use the fake platform without Catch2. Starter wrap revisions
-pin a tested DaveOS commit; keep upgrades pinned to commits, as the
-[application starter](../starters/application/README.md#updating-the-dependency-pin)
-describes. For a device application, start from
+application tests can use the fake platform without Catch2. Pin DaveOS to a
+tested commit in your wrap, and keep upgrades pinned to commits rather than
+branches ([starter dependency checks](testing.md#starter-dependency-checks)). For a device application, start from
 [blinky](../examples/blinky/README.md): DaveOS builds the firmware from its
 description and sources, with the board's CPU flags, startup, linker and HAL
 settings ([apps design](design/apps.md)). Custom boards supply their own

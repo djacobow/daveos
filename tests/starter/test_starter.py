@@ -9,8 +9,7 @@ import pytest
 from pinned import prepare
 
 
-@pytest.mark.parametrize('board, starter', [('host', 'application'),
-                                            ('nucleo-h563zi', 'stm32_storage'),
+@pytest.mark.parametrize('board, starter', [('nucleo-h563zi', 'stm32_storage'),
                                             ('nucleo-h755zi-q', 'stm32_storage')])
 def test_starter(board, starter, request):
     if board not in request.config.getoption('--starter-board'):
@@ -23,8 +22,6 @@ def test_starter(board, starter, request):
     if request.config.getoption('--starter-pinned'):
         work = work.with_name(work.name + '-pinned')
         env['DAVEOS_STARTER_DEPENDENCY'] = str(prepare(root, starter, work))
-    helper = 'starter.py' if board == 'host' else 'stm32.py'
-    args = [sys.executable, '-B', str(Path(__file__).with_name(helper)), str(root), str(work)]
-    if board != 'host':
-        args += [board, starter]
+    args = [sys.executable, '-B', str(Path(__file__).with_name('stm32.py')), str(root), str(work),
+            board, starter]
     subprocess.run(args, check=True, env=env)

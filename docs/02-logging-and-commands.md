@@ -119,7 +119,9 @@ calls and their argument evaluation throughout the build.
 Try the [interactive host console](../examples/console/console.cpp):
 
 ```sh
-./build/host/examples/console/console-host
+python3 tools/app.py setup build/console --app examples/console
+meson compile -C build/console
+./build/console/subprojects/daveos/apps/app/console
 ```
 
 Enter `help`, `console echo "hello world"`, then `console exit`.

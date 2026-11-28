@@ -169,7 +169,7 @@ jobs:
           for pin in $(sed -n 's/^revision = //p' starters/*/subprojects/daveos.wrap | sort -u); do
             git fetch --no-tags origin "$pin"
           done
-          python -B -m pytest tests/starter/test_starter.py --starter-pinned --starter-board host --starter-board nucleo-h563zi --starter-board nucleo-h755zi-q --starter-work "$PWD/build/pinned-starters"
+          python -B -m pytest tests/starter/test_starter.py --starter-pinned --starter-board nucleo-h563zi --starter-board nucleo-h755zi-q --starter-work "$PWD/build/pinned-starters"
       # Each ARM build directory's memory summary (its last configuration),
       # in the job summary, and every image's JSON report as an artifact.
       - name: Publish memory reports

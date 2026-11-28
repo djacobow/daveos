@@ -27,22 +27,25 @@ the Python tests need pytest (`requirements-test.txt`; see [Testing](testing.md)
 meson setup build/host --native-file meson/clang.ini
 meson compile -C build/host
 meson test -C build/host --print-errorlogs
-./build/host/examples/hello/hello-host
-./build/host/examples/system/system-host
 ```
 
-The host configuration also builds fake-time tests and examples. To build only the
-fake adapter:
+The host configuration also builds fake-time tests, and compiles the host
+examples' sources as smoke tests on both platforms (`tests/examples`). To build
+only the fake adapter:
 
 ```sh
 meson setup build/fake --native-file meson/clang.ini -Dplatform=fake
 meson compile -C build/fake
 meson test -C build/fake --print-errorlogs
-./build/fake/examples/system/system-fake
 ```
 
+The examples themselves are apps with their own Meson projects
+([apps design](design/apps.md)): `python3 tools/app.py setup build/system --app
+examples/system`, `meson compile -C build/system`, then run
+`build/system/subprojects/daveos/apps/app/system`.
+
 `-Dtests=false` omits Catch2 and unit/integration test executables.
-`-Dexamples=false` omits example executables. Meson suites are `smoke`, `unit`, and
+`-Dexamples=false` omits the STM32 console example. Meson suites are `smoke`, `unit`, and
 `integration`; use `meson test -C build/host --suite unit` to select one.
 
 All generated files, downloaded test sources, and analysis caches live under the
@@ -59,9 +62,12 @@ read OTP.
 
 ## Starting your own application
 
-Copy [`starters/application`](../starters/application/README.md) into a new repository
-for a small host application and a fake-time test of the same module. It consumes
-DaveOS as a Meson subproject; no edits to the framework build are needed.
+Copy an example app into a new repository: [`examples/counter`](../examples/counter/README.md)
+for a host application with a fake-time test of the same module, or
+[`examples/blinky`](../examples/blinky/README.md) for a Nucleo board. Each is an
+app description, its sources and a short `meson.build` that hands them to
+DaveOS, pulled in as a pinned Meson subproject ([apps design](design/apps.md));
+no edits to the framework build are needed.
 See the [application guide](application-guide.md) for task helpers, explicit
 time units, periodic tasks, Application composition, and failure diagnostics.
 
@@ -692,8 +698,9 @@ logger's capacity if the default cannot accommodate a full tree.
 Build and run the host console example with:
 
 ```sh
-meson compile -C build/host console-host
-./build/host/examples/console/console-host
+python3 tools/app.py setup build/console --app examples/console
+meson compile -C build/console
+./build/console/subprojects/daveos/apps/app/console
 # Try: help, console echo "Hello World", console exit
 ```
 

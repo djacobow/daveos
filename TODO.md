@@ -287,10 +287,11 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
 - [x] H503 and H533: USB console and SSD1306 HIL suite (tests/hil/small_cases.py);
   run on the H533 (5/5, three times). The H503 suite is the same code, not yet
   run on its board.
-- [ ] Apps (docs/design/apps.md): steps 1-2 done (tools/app.py, the app build,
-  examples/blinky replacing starters/stm32). Next: host apps and the
-  application starter, the storage starter, then the full console example
-  and HIL paths; app builds support only uart and usb so far, no bootloader.
+- [ ] Apps (docs/design/apps.md): steps 1-3 done (tools/app.py, the app build,
+  examples/blinky replacing starters/stm32, host examples and examples/counter
+  replacing starters/application). Next: the storage starter, then the full
+  console example and HIL paths; STM32 app builds support only uart and usb so
+  far, no bootloader.
 - [ ] HIL: `pytest tests/hil` cannot collect both big-board suites at once
   (nucleo-h563zi and nucleo-h755zi-q share test file names such as
   test_console.py, with no packages); select one board directory per run or

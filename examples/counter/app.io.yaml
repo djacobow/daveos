@@ -1,0 +1,4 @@
+# Counter: one module with a 1 ms periodic task, run on the real-time host
+# platform by main.cpp and tested on the fake-time platform by counter_test.cpp.
+schema: daveos-io/1
+target: {platform: host}

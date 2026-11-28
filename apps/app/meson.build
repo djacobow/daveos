@@ -17,11 +17,25 @@ app_name = get_option('app_name')
 if app_name == ''
   error('An app build needs app_name')
 endif
-if not is_stm32
-  error('App builds are STM32-only so far (host apps: docs/design/apps.md, migration step 3)')
-endif
 app_directory = fs.parent(app_description)
 fs.read(app_description)  # reconfigure when the description changes
+app_has_devices = target.get('app_devices', ['0'])[0] != '0'
+app_user_deps = [dependency('daveos-app')]
+foreach name : get_option('app_dependencies')
+  app_user_deps += dependency(name)
+endforeach
+
+# A host or fake-time app: the app's sources against the core, console and
+# platform libraries. No images or programming targets.
+if not is_stm32
+  if app_has_devices
+    error('Host app descriptions cannot list devices yet (docs/design/apps.md)')
+  endif
+  app_platform_dep = platform == 'host' ? host_dep : fake_dep
+  app_firmware = executable(app_name, dependencies: app_user_deps
+    + [core_dep, console_dep, app_platform_dep])
+  subdir_done()
+endif
 
 # Components by feature. Step 1 covers the consoles; the rest of the full
 # example's component table moves here in later steps.
@@ -36,13 +50,10 @@ if unsupported.length() > 0
   error('App builds do not support feature(s) ' + ', '.join(unsupported) + ' yet '
         + '(docs/design/apps.md); supported: ' + ', '.join(supported))
 endif
-app_deps = [dependency('daveos-app'), stm32_console_dep, stm32_nucleo_dep, drivers_dep, io_dep]
+app_deps = app_user_deps + [stm32_console_dep, stm32_nucleo_dep, drivers_dep, io_dep]
 if 'uart' in features
   app_deps += stm32_uart_console_dep
 endif
-foreach name : get_option('app_dependencies')
-  app_deps += dependency(name)
-endforeach
 
 # The IO description: the app's own, plus the board's and the fixture's.
 app_binding_dirs = []

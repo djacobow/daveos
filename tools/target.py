@@ -70,8 +70,9 @@ def app_lines(loaded, args):
                 pending.append(other)
     resolved = targets.resolve(loaded, request.platform, board_name if board else None,
                                wanted, args.bootloader or request.bootloader, fixture_name)
+    devices = len(targets._devices(args.app))
     return (targets.meson_lines(loaded, resolved) + [f"input {args.app.resolve()}"]
-            + [f"implied {name}" for name in implied])
+            + [f"implied {name}" for name in implied] + [f"app_devices {devices}"])
 
 
 def main(argv=None):

@@ -44,9 +44,15 @@ Constructors should store references and metadata. For setup, override
 and dispatch begins only after both stages succeed. You do not need an init hook
 just to start a periodic task.
 
-Copy the [host/fake starter](../starters/application/README.md) for an independent
-Meson project. Its fake-time test advances automatically without waiting for real
-time. For an existing example, build and run `examples/hello/hello-host` as shown
-in the [README](../README.md); that version also demonstrates buffered logging.
+[Counter](../examples/counter/README.md) is a complete app of this kind, laid out
+as your own project would be, with a fake-time test that advances automatically
+without waiting for real time. [examples/hello](../examples/hello/hello.cpp) is
+this program with buffered logging; build and run it as an app:
+
+```sh
+python3 tools/app.py setup build/hello --app examples/hello
+meson compile -C build/hello
+./build/hello/subprojects/daveos/apps/app/hello
+```
 
 Next: [logging and commands](02-logging-and-commands.md).

@@ -1,0 +1,4 @@
+# Console: An interactive console on standard input and output: help, console echo, console exit (docs/02-logging-and-commands.md).
+# A host app has no board: target names the platform, and it lists no devices.
+schema: daveos-io/1
+target: {platform: host}

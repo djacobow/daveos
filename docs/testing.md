@@ -408,6 +408,14 @@ confirmation remains a separate manual check.
 
 ### Starter dependency checks
 
+A starter's wrap pins DaveOS to a commit. For a release, commit the framework
+changes first, then set `revision` in every `starters/*/subprojects/daveos.wrap`
+to that full commit hash (`git rev-parse HEAD`); commit the pin updates
+separately and publish both. Keep pins fixed to commits, not branches. The
+examples under `examples/` use a symlink to this repository instead of a wrap,
+so they always build against the current checkout
+(`tests/apps`, and blinky's CI step).
+
 The ordinary starter tests use the current checkout. A separate pinned lane
 exports the exact Git revision in each wrap, including initialized vendor
 submodules at their recorded commits; it never substitutes HEAD for missing
@@ -416,7 +424,7 @@ Run:
 
 ```sh
 python -B -m pytest tests/starter/test_starter.py --starter-pinned \
-  --starter-board host --starter-board nucleo-h563zi --starter-board nucleo-h755zi-q \
+  --starter-board nucleo-h563zi --starter-board nucleo-h755zi-q \
   --starter-work build/pinned-starters
 ```
 

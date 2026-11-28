@@ -33,8 +33,16 @@ uv pip install meson ninja -r requirements-test.txt
 meson setup build/host --native-file meson/clang.ini
 meson compile -C build/host
 meson test -C build/host --print-errorlogs
-./build/host/examples/hello/hello-host
-./build/host/examples/console/console-host
+```
+
+That builds and tests DaveOS itself. Each example under `examples/` is an app
+with its own Meson project, laid out like yours would be
+([apps design](docs/design/apps.md)); build and run one with:
+
+```sh
+python3 tools/app.py setup build/console --app examples/console
+meson compile -C build/console
+./build/console/subprojects/daveos/apps/app/console
 ```
 
 The console accepts `help`, `console echo "hello world"`, and `console exit`.
@@ -63,7 +71,7 @@ the repository root. Meson dependencies supply both include roots.
 - [STM32 stack policy and allocation audit](docs/memory.md)
 - [Application API guide](docs/application-guide.md)
 - [Build, board setup, programming, and API reference](docs/reference.md)
-- [Host/fake application starter](starters/application/README.md)
+- [Counter](examples/counter/README.md): a host app with its own fake-time test
 - [Blinky](examples/blinky/README.md): the smallest STM32 app, laid out like
   your own project; any DaveOS board ([apps design](docs/design/apps.md))
 - [STM32 storage starter](starters/stm32_storage/README.md): SD card and FAT
