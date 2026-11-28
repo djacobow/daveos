@@ -172,7 +172,9 @@ class _Resolver:
             return
         self.loaded.add(path)
         root = self.read(path)
-        known_keys(root, ("schema", "include", "headers", "variables", "devices",
+        # `target:` (an app's board, fixture and features, docs/design/apps.md)
+        # is read and checked by tools/target.py before the checker runs.
+        known_keys(root, ("schema", "target", "include", "headers", "variables", "devices",
                           "instances", "overlays", "signals") + tuple(NOT_YET),
                    "description")
         fmt = root.get("schema")

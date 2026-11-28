@@ -7,22 +7,24 @@
 #   conflicts: features that cannot be selected together
 #   bootloader: needs -Dbootloader=true
 #   boards: limited to these boards
+#   implied_by: binding compatibles whose devices need this feature; an app
+#     description (docs/design/apps.md) turns it on by using such a device
 # Bench hardware (an attached ADC, expander, loopback wire) is not a feature:
 # it comes from the selected fixture (targets/fixtures/, -Dfixture=).
 schema: daveos-features/1
 default_host: []
 features:
-  uart: {stm32: true}
-  usb: {stm32: true}
-  net: {requires: {peripherals: [ETH]}}
-  tcp: {requires: {features: [net]}}
+  uart: {stm32: true, implied_by: [st/stm32-usart]}
+  usb: {stm32: true, implied_by: [st/stm32-usb]}
+  net: {requires: {peripherals: [ETH]}, implied_by: [daveos/lwip]}
+  tcp: {requires: {features: [net]}, implied_by: [daveos/lwip-tcp]}
   health: {stm32: true, requires: {peripherals: [IWDG]}}
   sd: {stm32: true}
   sd-dma: {stm32: true, requires: {features: [sd]}}
   # On STM32 the example mounts the SD card; host builds use file images.
   fatfs: {stm32_requires: {features: [sd]}}
   file-transfer: {stm32: true, requires: {features: [net, fatfs]}}
-  ssd1306: {stm32: true}
+  ssd1306: {stm32: true, implied_by: [solomon/ssd1306]}
   # I2C1 as software I2C on PB8/PB9 (examples/stm32_console/bitbang.io.yaml).
   i2c-bitbang: {stm32: true}
   # Two-board remote bus (docs/spec/io.md "Remote bus").

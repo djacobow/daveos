@@ -7,6 +7,11 @@
     target.py meson --platform stm32 --board nucleo-h563zi --features default,ssd1306
                     [--bootloader] [--fixture bench-h563]
                                          resolved values for meson.build
+    target.py meson --app app.io.yaml [--board ...] [--features ...] [--fixture ...]
+                                         the same for an application: its `target:`
+                                         section and devices give platform, board,
+                                         fixture and features; options override
+                                         (docs/design/apps.md)
     target.py header --board nucleo-h563zi --output target.hpp
                                          the board's C++ facts
 """
@@ -40,6 +45,35 @@ def describe(loaded, board):
             f"    fixtures: {', '.join(fixtures) or 'none'}"]
 
 
+def app_lines(loaded, args):
+    """Resolve an application: its description, then any option overrides.
+
+    The `default` feature (the option's default value) means nothing extra
+    here: an app's features come from its devices and `target.features`."""
+    request = targets.app_request(args.app)
+    board_name = args.board or request.board
+    if request.platform == "stm32" and not board_name:
+        raise IoError(targets.error(None, f"{args.app}: target names no board"))
+    fixture_name = args.fixture or request.fixture
+    board = loaded.boards.get(board_name) if request.platform == "stm32" else None
+    fixture = loaded.fixtures.get(fixture_name) if fixture_name else None
+    implied = targets.implied_features(loaded, args.app, board, fixture)
+    extra = [name for name in args.features.split(",") if name and name != "default"]
+    wanted = request.features + implied + extra
+    # A feature brings the features it requires (tcp needs net).
+    pending = list(wanted)
+    while pending:
+        rule = loaded.features.get(pending.pop())
+        for other in (rule.features + rule.stm32_features) if rule else []:
+            if other not in wanted:
+                wanted.append(other)
+                pending.append(other)
+    resolved = targets.resolve(loaded, request.platform, board_name if board else None,
+                               wanted, args.bootloader or request.bootloader, fixture_name)
+    return (targets.meson_lines(loaded, resolved) + [f"input {args.app.resolve()}"]
+            + [f"implied {name}" for name in implied])
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     commands = parser.add_subparsers(dest="command", required=True)
@@ -51,6 +85,7 @@ def main(argv=None):
     meson.add_argument("--features", default="")
     meson.add_argument("--bootloader", action="store_true")
     meson.add_argument("--fixture", default="")
+    meson.add_argument("--app", type=Path, help="an application description (app.io.yaml)")
     generated = commands.add_parser("header")
     generated.add_argument("--board", required=True)
     generated.add_argument("--output", type=Path, required=True)
@@ -70,9 +105,12 @@ def main(argv=None):
             text = targets.header(loaded, args.board)
             if not args.output.exists() or args.output.read_text() != text:
                 args.output.write_text(text)
+        elif args.app is not None:
+            print("\n".join(app_lines(loaded, args)))
         else:
             requested = [name for name in args.features.split(",") if name]
-            resolved = targets.resolve(loaded, args.platform, args.board, requested,
+            board = args.board or (targets.DEFAULT_BOARD if args.platform == "stm32" else None)
+            resolved = targets.resolve(loaded, args.platform, board, requested,
                                        args.bootloader, args.fixture)
             print("\n".join(targets.meson_lines(loaded, resolved)))
     except IoError as problem:

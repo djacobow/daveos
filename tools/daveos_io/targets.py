@@ -22,7 +22,7 @@ import re
 from .diagnostics import IoError, Location, error
 from .types import PropertySpec, boolean, check, known_keys, mapping, scalar, sequence
 from .units import Quantity
-from .yaml_strict import Mapping, Node, Scalar, load_file
+from .yaml_strict import Mapping, Node, Scalar, load_file, to_python
 
 ROOT = Path(__file__).resolve().parents[2]
 TARGETS = ROOT / "targets"
@@ -131,6 +131,7 @@ class Feature:
     conflicts: list[str] = field(default_factory=list)
     bootloader: bool = False
     boards: list[str] | None = None
+    implied_by: list[str] = field(default_factory=list)   # binding compatibles
 
 
 @dataclass
@@ -376,7 +377,7 @@ def _features(path: Path) -> tuple[dict[str, Feature], list[str]]:
     for key, value in mapping(_need(root, "features", "features file"), "features").entries:
         body = mapping(value, f"feature '{key.value}'")
         known_keys(body, ("stm32", "requires", "stm32_requires", "requires_any", "conflicts",
-                          "bootloader", "boards"), f"feature '{key.value}'")
+                          "bootloader", "boards", "implied_by"), f"feature '{key.value}'")
         feature = Feature(_name(key, "feature"))
         feature.stm32 = boolean(body.get("stm32")) if "stm32" in body else False
         feature.bootloader = boolean(body.get("bootloader")) if "bootloader" in body else False
@@ -398,6 +399,8 @@ def _features(path: Path) -> tuple[dict[str, Feature], list[str]]:
         feature.conflicts = names(body.get("conflicts"))
         if "boards" in body:
             feature.boards = names(body.get("boards"))
+        if "implied_by" in body:
+            feature.implied_by = [_text(item) for item in sequence(body.get("implied_by")).items]
         result[feature.name] = feature
     for feature in result.values():
         for other in (feature.features + feature.stm32_features + feature.conflicts
@@ -546,6 +549,93 @@ def resolve(targets: Targets, platform: str, board_name: str | None, requested: 
     return Resolved(family.name if family else platform, features, board, chip, family, fixture)
 
 
+# ----- applications (docs/design/apps.md) ------------------------------------
+DEFAULT_BOARD = "nucleo-h563zi"
+
+
+@dataclass
+class AppRequest:
+    """An application description's `target:` section."""
+    platform: str              # stm32, host or fake
+    board: str | None
+    fixture: str | None
+    features: list[str]
+    bootloader: bool
+
+
+def app_request(path: Path) -> AppRequest:
+    """Read `target:` from an app description (app.io.yaml)."""
+    root = mapping(load_file(path, _display(path)), "app description")
+    if "target" not in root:
+        raise error(root.location, "an app description needs a 'target:' section "
+                    "(board, or platform: host)")
+    body = mapping(root.get("target"), "target")
+    known_keys(body, ("board", "platform", "fixture", "features", "bootloader"), "target")
+    board = _name(body.get("board"), "board") if "board" in body else None
+    platform = _text(body.get("platform")) if "platform" in body else None
+    if board and platform and platform != "stm32":
+        raise error(body.location, f"target names board {board} but platform {platform}")
+    if platform not in (None, "stm32", "host", "fake"):
+        raise error(body.get("platform").location,
+                    f"unknown platform '{platform}' (stm32, host or fake)")
+    platform = platform or ("stm32" if board else "host")
+    features = ([_name(item, "feature") for item in sequence(body.get("features")).items]
+                if "features" in body else [])
+    return AppRequest(platform, board, _name(body.get("fixture"), "fixture")
+                      if "fixture" in body else None, features,
+                      boolean(body.get("bootloader")) if "bootloader" in body else False)
+
+
+def _devices(path: Path | None) -> dict[str, dict]:
+    if path is None:
+        return {}
+    root = to_python(load_file(path, _display(path)))
+    return root.get("devices") or {}
+
+
+def implied_features(targets: Targets, app: Path, board: Board | None,
+                     fixture: Fixture | None) -> list[str]:
+    """Features the app's devices need: each device's binding, and each board
+    or fixture node they refer to (transitively), by `implied_by` compatibles.
+
+    App descriptions list their devices unconditionally; a reference such as
+    `port0: vcp` or `bus: i2c1 @ 0x3c` names another node by the word before
+    any space, `@` or `.`."""
+    nodes = {}
+    for path in ([ROOT / board.io] if board else []) + ([ROOT / fixture.io] if fixture and fixture.io
+                                                       else []):
+        nodes.update(_devices(path))
+    own = _devices(app)
+    nodes.update(own)
+    by_compatible = {compatible: name for name, feature in targets.features.items()
+                     for compatible in feature.implied_by}
+
+    def references(body) -> list[str]:
+        found = []
+        values = body.values() if isinstance(body, dict) else body
+        for value in values:
+            if isinstance(value, str):
+                found.append(re.split(r"[\s@.]", value.strip(), maxsplit=1)[0])
+            elif isinstance(value, (dict, list)):
+                found += references(value)
+        return found
+
+    seen, pending, implied = set(), list(own), []
+    while pending:
+        name = pending.pop()
+        if name in seen or name not in nodes:
+            continue
+        seen.add(name)
+        body = nodes[name] or {}
+        feature = by_compatible.get(body.get("compatible", "")) if isinstance(body, dict) else None
+        if feature and feature not in implied:
+            implied.append(feature)
+        pending += [ref for ref in references({k: v for k, v in body.items()
+                                               if k not in ("compatible", "when")})
+                    if ref != name]
+    return [name for name in targets.features if name in implied]
+
+
 def meson_lines(targets: Targets, resolved: Resolved) -> list[str]:
     """`key value` lines for meson.build; a key repeats for list values.
     `input` lines name every description, so Meson reconfigures on edits."""
@@ -556,7 +646,8 @@ def meson_lines(targets: Targets, resolved: Resolved) -> list[str]:
         chip, board = resolved.chip, resolved.board
         lines += [f"cpu_flag {flag}" for flag in chip.cores["main"].flags()]
         lines.append(f"float_abi {chip.cores['main'].float_abi()}")
-        lines += [f"cmsis_define {chip.cmsis_define}", f"board_directory {board.directory}",
+        lines += [f"board {board.name}", f"board_io {ROOT / board.io}",
+                  f"cmsis_define {chip.cmsis_define}", f"board_directory {board.directory}",
                   f"chip {chip.name}", f"programmer {resolved.family.programmer}"]
     if resolved.fixture is not None:
         lines.append(f"fixture {resolved.fixture.name}")

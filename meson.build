@@ -9,10 +9,17 @@ board = get_option('board')
 # Target descriptions (targets/, docs/design/targets.md) give the board's chip
 # family, CPU flags and CMSIS device, and resolve the requested features
 # against the board and its chip, or explain what cannot be built.
+# An application build (docs/design/apps.md): an app's project passes its
+# description and sources; DaveOS builds that firmware, not its own examples.
+app_description = get_option('app_description')
+app_mode = app_description != ''
 target_args = ['meson', '--platform', platform,
                '--features', ','.join(get_option('features'))]
-if platform == 'stm32'
+if board != ''
   target_args += ['--board', board]
+endif
+if app_mode
+  target_args += ['--app', app_description]
 endif
 if get_option('bootloader')
   target_args += ['--bootloader']
@@ -34,6 +41,7 @@ foreach description : target['input']
   fs.read(description)  # reconfigure when a description changes
 endforeach
 platform = target['platform'][0]
+board = target.get('board', [''])[0]
 features = target.get('feature', [])
 # The selected test fixture: its IO additions and the facts components key on.
 fixture = target.get('fixture', [''])[0]
@@ -41,6 +49,18 @@ fixture_io = target.get('fixture_io', [])
 fixture_has = target.get('fixture_has', [])
 # STM32 families (targets/families); each has platform/<family>.
 is_stm32 = platform in ['stm32h5', 'stm32h7', 'stm32g0']
+# An app's cross file (written by tools/app.py) gives every project in the
+# build the board's CPU flags, and names the board it was written for.
+if app_mode and is_stm32
+  cross_board = meson.get_external_property('daveos_board', '')
+  if cross_board == ''
+    warning('This app build has no board cross file, so code the app compiles '
+            + 'itself gets no CPU flags; configure with tools/app.py setup')
+  elif cross_board != board
+    error('The cross file is for ' + cross_board + ' but the build resolves ' + board
+          + '; re-run tools/app.py setup (use --board to change board)')
+  endif
+endif
 
 if is_stm32
   if not meson.is_cross_build() or host_machine.cpu_family() != 'arm'
@@ -70,8 +90,17 @@ subdir('tools')
 subdir('lib')
 firmware_images = []
 memory_audit_images = []
+# Board support (Nucleo startup, HAL, console sources) for examples, external
+# consumers and app builds.
+stm32_board_support = get_option('examples') or get_option('stm32_support') or app_mode
 subdir('platform')
+if app_mode
+  subdir('apps/app')
+endif
 if get_option('bootloader')
+  if app_mode
+    error('App builds do not support the bootloader yet (docs/design/apps.md, migration step 5)')
+  endif
   if not is_stm32 or not get_option('examples')
     error('Bootloader requires STM32 and examples=true')
   endif
@@ -91,16 +120,18 @@ if platform in ['host', 'fake']
 else
   meson.override_dependency('daveos-' + platform, get_variable(platform + '_dep'))
 endif
-if get_option('examples')
+if get_option('examples') and not app_mode
   subdir('examples')
 endif
-if get_option('examples') and firmware_images.length() > 0
+if (get_option('examples') or app_mode) and firmware_images.length() > 0
   subdir('tools/programming')
 endif
 if memory_audit_images.length() > 0
   subdir('tools/memory')
 endif
-if is_stm32
+if app_mode
+  # An app build compiles the app, not DaveOS's own checks.
+elif is_stm32
   subdir('tests/arm')
 elif get_option('tests')
   subdir('tests')

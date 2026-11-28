@@ -135,13 +135,13 @@ class MesonOutput(unittest.TestCase):
     def lines(self, board, features=("default",)):
         resolved = resolve("stm32", board, list(features))
         return [line for line in targets.meson_lines(LOADED, resolved)
-                if not line.startswith("input ")]
+                if not line.startswith(("input ", "board_io "))]
 
     def test_h563(self):
         self.assertEqual(self.lines("nucleo-h563zi"), [
             "platform stm32h5", "feature uart", "feature usb", "feature health",
             "cpu_flag -mcpu=cortex-m33", "cpu_flag -mfpu=fpv5-sp-d16", "float_abi hard",
-            "cmsis_define STM32H563xx", "board_directory platform/stm32/nucleo/nucleo-h563zi",
+            "board nucleo-h563zi", "cmsis_define STM32H563xx", "board_directory platform/stm32/nucleo/nucleo-h563zi",
             "chip stm32h563zi", "programmer stm32h5"])
 
     def test_h755_and_h503(self):
@@ -151,7 +151,7 @@ class MesonOutput(unittest.TestCase):
     def test_g0b1re_soft_float(self):
         self.assertEqual(self.lines("nucleo-g0b1re"), [
             "platform stm32g0", "feature uart", "cpu_flag -mcpu=cortex-m0plus", "float_abi soft",
-            "cmsis_define STM32G0B1xx", "board_directory platform/stm32/nucleo/nucleo-g0b1re",
+            "board nucleo-g0b1re", "cmsis_define STM32G0B1xx", "board_directory platform/stm32/nucleo/nucleo-g0b1re",
             "chip stm32g0b1re", "programmer stm32g0"])
 
     def test_inputs_name_every_description(self):
@@ -323,3 +323,86 @@ class Listing(unittest.TestCase):
         self.assertIn("    fixtures: bench-h533", lines)
         h563 = target.describe(LOADED, LOADED.boards["nucleo-h563zi"])
         self.assertIn("bootloader: A/B, 32 KiB bootloader", h563[3])
+
+
+class Applications(unittest.TestCase):
+    """App descriptions (docs/design/apps.md): target: and features from devices."""
+
+    def write(self, text):
+        import tempfile
+        directory = Path(tempfile.mkdtemp())
+        path = directory / "app.io.yaml"
+        path.write_text(textwrap.dedent(text))
+        self.addCleanup(shutil.rmtree, directory)
+        return path
+
+    def test_target_section(self):
+        path = self.write("""\
+            schema: daveos-io/1
+            target: {board: nucleo-h533re, fixture: bench-h533, features: [health]}
+            """)
+        request = targets.app_request(path)
+        self.assertEqual((request.platform, request.board, request.fixture, request.features),
+                         ("stm32", "nucleo-h533re", "bench-h533", ["health"]))
+        host = targets.app_request(self.write("schema: daveos-io/1\ntarget: {platform: host}\n"))
+        self.assertEqual((host.platform, host.board), ("host", None))
+
+    def test_target_is_required_and_checked(self):
+        with self.assertRaises(IoError):
+            targets.app_request(self.write("schema: daveos-io/1\n"))
+        with self.assertRaises(IoError):
+            targets.app_request(self.write("schema: daveos-io/1\ntarget: {board: x, colour: red}\n"))
+
+    def test_features_follow_devices_and_references(self):
+        path = self.write("""\
+            schema: daveos-io/1
+            target: {board: nucleo-h533re}
+            devices:
+              console: {compatible: daveos/console, port0: vcp, port1: usb}
+              oled: {compatible: solomon/ssd1306, bus: i2c1 @ 0x3c}
+            """)
+        board = LOADED.boards["nucleo-h533re"]
+        self.assertEqual(targets.implied_features(LOADED, path, board, None),
+                         ["uart", "usb", "ssd1306"])
+        console_only = self.write("""\
+            schema: daveos-io/1
+            target: {board: nucleo-h533re}
+            devices:
+              console: {compatible: daveos/console, port0: vcp}
+            """)
+        self.assertEqual(targets.implied_features(LOADED, console_only, board, None), ["uart"])
+
+    def test_cli_resolves_and_overrides(self):
+        sys.path.insert(0, str(ROOT / "tools"))
+        import argparse
+        import target  # tools/target.py
+        path = self.write("""\
+            schema: daveos-io/1
+            target: {board: nucleo-h533re}
+            devices:
+              console: {compatible: daveos/console, port0: vcp}
+            """)
+        args = argparse.Namespace(app=path, board="", fixture="", features="default",
+                                  bootloader=False)
+        lines = target.app_lines(LOADED, args)
+        self.assertIn("board nucleo-h533re", lines)
+        self.assertIn("feature uart", lines)
+        self.assertIn("implied uart", lines)
+        args.board = "nucleo-g0b1re"
+        self.assertIn("board nucleo-g0b1re", target.app_lines(LOADED, args))
+
+
+class AppSetup(unittest.TestCase):
+    """tools/app.py: the board cross file that gives every project the core's flags."""
+
+    def test_board_cross_file(self):
+        sys.path.insert(0, str(ROOT / "tools"))
+        import app  # tools/app.py
+        text = app.cross_file("nucleo-g0b1re", LOADED)
+        self.assertIn("c_args = ['-mcpu=cortex-m0plus', '-mthumb', '-mfloat-abi=soft']", text)
+        self.assertIn("cpp_link_args = ['-mcpu=cortex-m0plus', '-mthumb', '-mfloat-abi=soft']",
+                      text)
+        self.assertIn("daveos_board = 'nucleo-g0b1re'", text)
+        h563 = app.cross_file("nucleo-h563zi", LOADED)
+        self.assertIn("'-mfpu=fpv5-sp-d16'", h563)
+        self.assertIn("'-mfloat-abi=hard'", h563)

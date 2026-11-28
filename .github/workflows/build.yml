@@ -102,6 +102,13 @@ jobs:
           meson compile -C build/g0 flash-plan
           meson configure build/g0 -Dlogging=false
           meson compile -C build/g0
+      - name: Build the blinky app on every board (docs/design/apps.md)
+        run: |
+          for board in nucleo-h563zi nucleo-h755zi-q nucleo-h533re nucleo-h503rb nucleo-g0b1re; do
+            python tools/app.py setup build/blinky --app examples/blinky --board "$board"
+            meson compile -C build/blinky
+            meson compile -C build/blinky flash-plan
+          done
       - name: Switch boards without replacing the cross file
         run: |
           meson configure build/arm -Dboard=nucleo-h755zi-q

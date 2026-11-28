@@ -4,3 +4,6 @@ __pycache__/
 
 # Local reference documents (datasheets, manuals)
 temp/
+
+# Meson writes this lock while configuring a project with subprojects.
+.wraplock
