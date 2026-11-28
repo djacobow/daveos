@@ -1,6 +1,6 @@
 # Target configuration: CPUs, families, chips and boards
 
-**Status: phases 1 and 2 done.** Phase 1's five steps are implemented: `targets/`
+**Status: phases 1 to 3 done.** Phase 1's five steps are implemented: `targets/`
 holds family, chip and board descriptions and the feature requirements;
 `tools/target.py` (module `tools/daveos_io/targets.py`, in the IO checker's
 package) checks them and resolves each build for Meson; the chip files are
@@ -8,8 +8,9 @@ the MCU bindings the IO checker reads; the generated `target.hpp` gives
 board code its LEDs, button and names; test fixtures add bench hardware
 (`-Dfixture=`); and boot layouts follow from the chip's flash geometry. Phase
 2 added the NUCLEO-H533RE, mostly by files, and fixed the shared places it
-still needed (listed under phase 2 below). Phases 3 to 7 are still a
-proposal. It follows the
+still needed (listed under phase 2 below). Phase 3 gave the H503 and H533
+CubeMX projects generated from committed scripts (`tools/cubemx.py`). Phases
+4 to 7 are still a proposal. It follows the
 NUCLEO-H503RB bring-up (commit `b3afc64`), which showed how much
 board knowledge is scattered, and plans for the NUCLEO-H533RE and the
 NUCLEO-G0B1RE. An H533 board is available, so phase 2 is tested on hardware.
@@ -401,6 +402,17 @@ feature, on the I2C1 pins the board file gives.
    additions (the startup stack paint, the read-only-area MPU region, the
    fault and NMI hooks) where regeneration preserves them. Settle the open
    question of where CubeMX output lives at the same time.
+   Done: `tools/cubemx/<board>.txt` is a headless STM32CubeMX script that
+   builds the board's configuration (LED and button pins, ICACHE, the MPU
+   preset for the read-only area, HSI to PLL1 at 250 MHz, USB on HSI48);
+   `tools/cubemx.py configure` replays it into `<board>.ioc`, and
+   `tools/cubemx.py generate` regenerates `Core/` in a scratch copy, so
+   CubeMX keeps the USER CODE blocks and never touches the board's startup
+   file, linker script or CMake files. DaveOS's `main.c` and interrupt hooks
+   live in USER CODE blocks, taken once from the H563 with
+   `--user-code-from`; the MPU region is now CubeMX's own. Regenerating an
+   unchanged `.ioc` changes nothing. The H563 and H755 keep their
+   GUI-maintained `.ioc` projects for now.
 4. **Boot options for small parts.** Measure a stripped bootloader (no
    logging, no journal); prototype the resident updater on the H503 over its
    UART; decide per board between no bootloader, resident updater, bank swap
@@ -435,6 +447,7 @@ feature, on the I2C1 pins the board file gives.
 
 ## Open questions
 
-1. **Where CubeMX output lives.** Keep a board directory of generated code
-   per board (today's model), or generate more of it (clock and GPIO init)
-   from the board file? The proposal keeps CubeMX.
+1. **Where CubeMX output lives** (settled for new boards in phase 3): each
+   board directory keeps its generated `Core/` and `.ioc`, and a committed
+   script in `tools/cubemx/` rebuilds the `.ioc`. Whether the H563 and H755
+   move to scripts too is still open.

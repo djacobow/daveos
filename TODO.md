@@ -280,8 +280,10 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
 - [x] Bring up the NUCLEO-H533RE (`-Dboard=nucleo-h533re`, `-Dfixture=bench-h533`)
   from target files and a board directory: USB CDC console and the SSD1306 on
   I2C1 PB6/PB7, checked by hand on hardware.
-- [ ] H503 and H533: CubeMX `.ioc` projects and regenerated `Core/` (target
-  design, phase 3); the UART consoles (USART3 / USART2); HIL configurations.
+- [x] H503 and H533: CubeMX `.ioc` projects from committed scripts and
+  regenerated `Core/` (`tools/cubemx.py`, target design phase 3).
+- [ ] H503 and H533: the UART consoles (USART3 / USART2); HIL configurations.
+  Consider moving the H563 and H755 to CubeMX scripts too.
 - [x] Target configuration, phases 1-2 (docs/design/targets.md): chip, board
   and fixture descriptions in targets/, resolved by tools/target.py; the H533
   added mostly by files. Next phases: CubeMX projects for the small boards,

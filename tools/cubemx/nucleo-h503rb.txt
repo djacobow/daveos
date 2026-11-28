@@ -1,0 +1,26 @@
+# CubeMX configuration for the NUCLEO-H503RB board directory, replayed by
+# tools/cubemx.py (headless STM32CubeMX). It sets only what DaveOS uses:
+# the user LED and button, the instruction cache, the read-only-area MPU
+# region (mpu-cache-preconfig), and HSI -> PLL1 at 250 MHz with the APB
+# buses at 62.5 MHz (TIM2 at 125 MHz) and USB on HSI48. Peripherals such as
+# USB, I2C and the UART are set up by DaveOS code, not CubeMX.
+load STM32H503RBTx mpu-cache-preconfig=true
+set pin PA5 GPIO_Output
+set gpio parameters PA5 GPIO_Label LD2
+set pin PC13 GPIO_Input
+set gpio parameters PC13 GPIO_Label BTN1
+set mode ICACHE DirectMappedCache
+clock set HSIDiv /1
+clock set PLLSource HSIDivClk
+clock set PLLM 16
+clock set PLLN 125
+clock set PLL1P 2
+clock set SysClkSource PLLPCLK
+clock set APB1CLKDivider /4
+clock set APB2CLKDivider /4
+clock set APB3CLKDivider /4
+clock resolution
+project name nucleo-h503rb
+project toolchain CMake
+project set stacksize 0x1000
+project set heapsize 0x0

@@ -128,7 +128,7 @@
   */
 
 #if !defined  (HSE_VALUE)
-  #define HSE_VALUE    (24000000UL) /*!< Value of the External oscillator in Hz */
+  #define HSE_VALUE    (25000000UL) /*!< Value of the External oscillator in Hz */
 #endif /* HSE_VALUE */
 
 #if !defined  (CSI_VALUE)
@@ -256,9 +256,7 @@ void SystemInit(void)
   #ifdef VECT_TAB_SRAM
     SCB->VTOR = SRAM1_BASE | VECT_TAB_OFFSET; /* Vector Table Relocation in Internal SRAM */
   #else
-    /* The linked symbol follows standalone, slot A, and slot B images. */
-    extern const uint32_t g_pfnVectors[];
-    SCB->VTOR = (uint32_t)g_pfnVectors;
+    SCB->VTOR = FLASH_BASE | VECT_TAB_OFFSET; /* Vector Table Relocation in Internal FLASH */
   #endif /* VECT_TAB_SRAM */
 
   /* Check OPSR register to verify if there is an ongoing swap or option bytes update interrupted by a reset */
@@ -402,3 +400,4 @@ void SystemCoreClockUpdate(void)
 /**
   * @}
   */
+
