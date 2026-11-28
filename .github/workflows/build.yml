@@ -83,14 +83,14 @@ jobs:
           meson configure build/h755 -Dbootloader=true -Dfeatures=default,sd,sd-dma,fatfs,ota
           meson compile -C build/h755
           meson configure build/h755 -Dbootloader=false -Dfeatures=default
-      - name: Build the NUCLEO-H503RB USB console and SSD1306
+      - name: Build the NUCLEO-H503RB UART and USB consoles and SSD1306
         run: |
-          meson setup build/h503 --cross-file meson/stm32.ini -Dboard=nucleo-h503rb -Dexamples=true -Dfeatures=usb,ssd1306
+          meson setup build/h503 --cross-file meson/stm32.ini -Dboard=nucleo-h503rb -Dexamples=true -Dfeatures=default,ssd1306
           meson compile -C build/h503
           meson compile -C build/h503 flash-plan
-      - name: Build the NUCLEO-H533RE bench (USB console and SSD1306)
+      - name: Build the NUCLEO-H533RE bench (UART and USB consoles, SSD1306)
         run: |
-          meson setup build/h533 --cross-file meson/stm32.ini -Dboard=nucleo-h533re -Dexamples=true -Dfixture=bench-h533 -Dfeatures=usb,ssd1306
+          meson setup build/h533 --cross-file meson/stm32.ini -Dboard=nucleo-h533re -Dexamples=true -Dfixture=bench-h533 -Dfeatures=default,ssd1306
           meson compile -C build/h533
           meson compile -C build/h533 flash-plan
       - name: Build the NUCLEO-G0B1RE UART console (Cortex-M0+, build only)

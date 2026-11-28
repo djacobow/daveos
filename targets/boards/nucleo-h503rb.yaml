@@ -1,5 +1,5 @@
-# NUCLEO-H503RB (MB1814, UM3121 Rev 6). 32 KiB of RAM; only the USB console
-# and I2C1 are brought up so far (docs/reference.md).
+# NUCLEO-H503RB (MB1814, UM3121 Rev 6). 32 KiB of RAM: the UART and USB
+# consoles (1 KiB output buffers each) and I2C1 (docs/reference.md).
 schema: daveos-board/1
 board: nucleo-h503rb
 chip: stm32h503rb
@@ -12,9 +12,8 @@ console:
   vcp: {instance: USART3, tx: PA4, rx: PA3}       # board default (UM3121 Table 13)
   usb: {instance: USB_DRD_FS}
 features:
-  default: [usb]
+  default: [uart, usb]
   unsupported:
-    uart: no UART console board code yet
     health: watchdog and fault capture not brought up yet
     sd: no SD fixture or board code
     i2c-bitbang: no bit-banged I2C description for PB6/PB7

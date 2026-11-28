@@ -293,22 +293,25 @@ Separate build directories are convenient, but `meson configure build/arm
 vendor submodules first).
 
 The NUCLEO-H503RB (`-Dboard=nucleo-h503rb`, `platform/stm32/nucleo/nucleo-h503rb/`) has 128 KiB
-of flash and 32 KiB of RAM. It supports the `usb` (its default) and `ssd1306`
-features only, without a bootloader: the console is the USB-C port, and the
-SSD1306 is on I2C1, PB6 SCL / PB7 SDA, at 0x3c. Its one user LED is
-`board led 1`. USB output buffers are 1 KiB (`kUsbTxCapacity`, matched by the
-`usb` node's `tx_buffer` in its `board.io.yaml`).
+of flash and 32 KiB of RAM. It supports the `uart` and `usb` features (its
+default) and `ssd1306`, without a bootloader: the consoles are the ST-LINK
+virtual COM port (USART3, PA4 TX / PA3 RX, 1,000,000 baud, GPDMA1 channel 0
+transmit, as on the H563) and the USB-C port, and the SSD1306 is on I2C1,
+PB6 SCL / PB7 SDA, at 0x3c. Its one user LED is `board led 1`. Both consoles
+have 1 KiB output buffers to fit the RAM (`kTxCapacity`, and `kUsbTxCapacity`
+matched by the `usb` node's `tx_buffer` in its `board.io.yaml`).
 
 ```sh
 meson setup build/h503 --cross-file meson/stm32.ini -Dboard=nucleo-h503rb \
-  -Dexamples=true -Dfeatures=usb,ssd1306 -Dprobe_serial=<ST-LINK-serial>
+  -Dexamples=true -Dfeatures=default,ssd1306 -Dprobe_serial=<ST-LINK-serial>
 meson compile -C build/h503 flash-openocd
 ```
 
 The NUCLEO-H533RE (`-Dboard=nucleo-h533re`, the same MB1814 board with an
 STM32H533RE: 512 KiB flash, 272 KiB RAM) is set up the same way, with the
-same `usb` and `ssd1306` support and 4 KiB USB output buffers; its ST-LINK
-virtual COM port is USART2 (PA2/PA3), not yet a console. Each bench's SSD1306
+same `uart`, `usb` and `ssd1306` support and 4 KiB output buffers; its UART
+console is USART2 (PA2 TX / PA3 RX), the board's default ST-LINK virtual COM
+port. Each bench's SSD1306
 is described by a fixture (`-Dfixture=bench-h503` or `bench-h533`). The H533's
 ST-LINK reports USB product ID `0483:3754`, which needs its own udev rule
 next to the `374e` one the other boards use.

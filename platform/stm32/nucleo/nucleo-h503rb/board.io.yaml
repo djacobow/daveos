@@ -10,7 +10,7 @@ devices:
   # SSD1306 fixture: PB6 SCL / PB7 SDA (AF4), HSI 64 MHz, TIMINGR 0xf0421317.
   i2c1: {compatible: st/stm32-i2c, instance: I2C1, scl: PB6, sda: PB7, rate: 80 kHz, recovery: true, optional: true}
   # The ST-LINK virtual COM port (USART3 PA4 TX / PA3 RX, UM3121 Table 13).
-  # No UART console board code yet, so the uart feature is unsupported here.
+  # Set up by CubeMX's main.c at 1 Mbaud with GPDMA1 channel 0 transmit.
   vcp: {compatible: st/stm32-usart, instance: USART3, tx: PA4, rx: PA3, baud: 1 MBd, when: features has uart}
   # USB-C user port; PA11/PA12 are the dedicated USB_DRD_FS pins. 32 KiB of
   # RAM: 1 KiB output buffers (board_config.h kUsbTxCapacity).

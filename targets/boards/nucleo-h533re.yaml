@@ -12,9 +12,8 @@ console:
   vcp: {instance: USART2, tx: PA2, rx: PA3}       # board default (UM3121 Table 13)
   usb: {instance: USB_DRD_FS}
 features:
-  default: [usb]
+  default: [uart, usb]
   unsupported:
-    uart: UART console board code not brought up yet
     health: watchdog and fault capture not brought up yet
     sd: no SD fixture or board code
     i2c-bitbang: no bit-banged I2C description for PB6/PB7

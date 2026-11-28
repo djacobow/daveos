@@ -54,7 +54,7 @@ class Resolution(unittest.TestCase):
     def test_board_defaults(self):
         self.assertEqual(resolve("stm32", "nucleo-h563zi", ["default"]).features,
                          ["uart", "usb", "health"])
-        self.assertEqual(resolve("stm32", "nucleo-h503rb", ["default"]).features, ["usb"])
+        self.assertEqual(resolve("stm32", "nucleo-h503rb", ["default"]).features, ["uart", "usb"])
         self.assertEqual(resolve("host", None, ["default"]).features, [])
 
     def test_resolved_order_ignores_request_order(self):
@@ -78,7 +78,8 @@ class Resolution(unittest.TestCase):
             (("stm32", "nucleo-h563zi", ["otp-emulator", "otp-h563"], True),
              "otp-emulator and otp-h563 are mutually exclusive"),
             (("stm32", "nucleo-h503rb", ["net"]), "Feature net needs ETH; stm32h503rb has none"),
-            (("stm32", "nucleo-h503rb", ["uart"]), "not supported on nucleo-h503rb: no UART"),
+            (("stm32", "nucleo-h503rb", ["uart", "usb", "ssd1306"]), None),
+            (("stm32", "nucleo-h503rb", ["health"]), "not supported on nucleo-h503rb: watchdog"),
             (("stm32", "nucleo-h503rb", ["usb"], True), "nucleo-h503rb has no bootloader"),
             (("stm32", "nucleo-g0b1re", ["usb"]), "not supported on nucleo-g0b1re: no user USB"),
             (("stm32", "nucleo-g0b1re", ["net"]), "Feature net needs ETH; stm32g0b1re has none"),
@@ -93,8 +94,8 @@ class Resolution(unittest.TestCase):
                     self.assertIn(expected, problems(*request))
 
     def test_every_problem_is_reported(self):
-        text = problems("stm32", "nucleo-h503rb", ["uart", "net"], True)
-        for part in ("no bootloader", "uart is not supported", "needs ETH"):
+        text = problems("stm32", "nucleo-h503rb", ["health", "net"], True)
+        for part in ("no bootloader", "health is not supported", "needs ETH"):
             self.assertIn(part, text)
 
 

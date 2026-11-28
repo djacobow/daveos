@@ -1,4 +1,4 @@
-# NUCLEO-H503RB: USB CDC console and I2C1 (no UART console, Ethernet or SD).
+# NUCLEO-H503RB: UART and USB CDC consoles and I2C1 (no Ethernet or SD).
 firmware_deps = [stm32_console_dep, stm32h5_dep, stm32h5_hal_dep, util_dep]
 if 'usb' in features
   subdir('usb')
@@ -7,9 +7,10 @@ if 'usb' in features
     firmware_deps += stm32h5_hal_components[component]
   endforeach
 endif
-# Keep this selection aligned with the peripherals main.c sets up.
+# Keep this selection aligned with the peripherals main.c sets up (the
+# console USART is always initialized; the uart feature links its driver).
 foreach component : ['cortex', 'icache', 'rcc', 'rcc_ex', 'flash', 'flash_ex',
-                     'gpio', 'dma', 'dma_ex', 'pwr', 'pwr_ex', 'exti']
+                     'gpio', 'dma', 'dma_ex', 'pwr', 'pwr_ex', 'exti', 'uart', 'uart_ex']
   firmware_deps += stm32h5_hal_components[component]
 endforeach
 

@@ -29,6 +29,16 @@ namespace board {
            GPIO_PIN_SET;
   }
 
+  // GPDMA reaches all SRAM; the H5 has no data cache.
+  alignas(32) std::array<std::uint8_t, 2 * kTxCapacity> tx_storage{};
+
+  bool StartTransmit(const std::uint8_t* bytes, std::size_t size) {
+    __DSB();
+    // As on the H563: leave HAL's half-transfer interrupt enabled.
+    return HAL_UART_Transmit_DMA(kConsoleUart, bytes,
+                                 static_cast<std::uint16_t>(size)) == HAL_OK;
+  }
+
   std::uint32_t TimerClock() {
     __HAL_RCC_TIMCLKPRESCALER(RCC_TIMPRES_DEACTIVATED);
     RCC_ClkInitTypeDef clocks{};
