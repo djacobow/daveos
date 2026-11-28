@@ -272,11 +272,12 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
 
 - [x] Bring up the NUCLEO-H503RB (`-Dboard=nucleo-h503rb`): USB CDC console and the
   SSD1306 on I2C1 PB6/PB7, checked by hand on hardware.
-- [ ] H503 follow-ups: an automated HIL suite; the USART3 ST-LINK console
-  (PA4 TX / PA3 RX, the board's default per UM3121); health/IWDG; a bootloader and
-  A/B layout (two 64 KiB banks: with a 32 KiB bootloader area the slot is
-  24 KiB, against today's 94 KiB image). The `st/stm32h503rb` pin list now follows DS14053 (no PB9
-  or PB11).
+- [ ] H503 follow-ups: health/IWDG (watchdog and fault capture); run the HIL
+  suite (tests/hil/nucleo-h503rb, USB console and SSD1306) on the board. Done
+  since: the USART3 ST-LINK console (PA4 TX / PA3 RX) and the suite itself; no
+  bootloader by decision (target design, boot options; the resident updater
+  item covers small-part updates). The `st/stm32h503rb` pin list follows
+  DS14053 (no PB9 or PB11).
 - [x] Bring up the NUCLEO-H533RE (`-Dboard=nucleo-h533re`, `-Dfixture=bench-h533`)
   from target files and a board directory: USB CDC console and the SSD1306 on
   I2C1 PB6/PB7, checked by hand on hardware.
