@@ -17,8 +17,10 @@ board_linker_script = files('STM32H503xx_FLASH.ld')
 board_linker_path = meson.current_source_dir() / 'STM32H503xx_FLASH.ld'
 board_sources = files(
   'Core/Src/main.c', 'Core/Src/stm32h5xx_it.c',
-  'Core/Src/stm32h5xx_hal_msp.c', 'Core/Src/system_stm32h5xx.c',
+  'Core/Src/stm32h5xx_hal_msp.c',
   'Core/Src/syscalls.c', 'startup_stm32h503xx.s',
   'console.cpp', '../../../stm32h5/fault_handlers.S')
 board_includes = include_directories('.', 'Core/Inc')
+# CubeMX's system file, patched for the vector table (../meson.build).
+board_system_source = meson.current_source_dir() / 'Core/Src/system_stm32h5xx.c'
 board_args = []

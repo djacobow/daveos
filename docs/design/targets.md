@@ -411,8 +411,13 @@ feature, on the I2C1 pins the board file gives.
    file, linker script or CMake files. DaveOS's `main.c` and interrupt hooks
    live in USER CODE blocks, taken once from the H563 with
    `--user-code-from`; the MPU region is now CubeMX's own. Regenerating an
-   unchanged `.ioc` changes nothing. The H563 and H755 keep their
-   GUI-maintained `.ioc` projects for now.
+   unchanged `.ioc` changes nothing. `system_stm32h5xx.c` stays as CubeMX
+   writes it on every H5 board (the H563's hand edit is gone): the build
+   swaps its vector-table line for a call to `daveos_set_vector_table()`,
+   built without PIC because it runs before `.data` (and so the GOT) is
+   initialized, and linked from a library so slot A and slot B keep one
+   layout. The H563 and H755 keep their GUI-maintained `.ioc` projects for
+   now.
 4. **Boot options for small parts.** Measure a stripped bootloader (no
    logging, no journal); prototype the resident updater on the H503 over its
    UART; decide per board between no bootloader, resident updater, bank swap
