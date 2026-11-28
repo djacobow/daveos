@@ -395,7 +395,10 @@ namespace app::gen {
 - **`kNodes`** lists every present node in init order, with its lock ID and
   member index (`NodeInfo::kNoMember` for nodes without a C++ object, such
   as `console` or `oled`).
-- **The application** holds `gen::Io io{platform};` and registers
+- **The application** holds a `gen::Io`, built at startup with
+  `core::Static<gen::Io> io{platform};` so its mostly-zero buffers stay out
+  of `.data` (plain
+  `gen::Io io{platform};` works too, at that flash cost), and registers
   `io.runtime` before any module that uses the providers.
 
 **`daveos::io::Runtime`** (`lib/io/runtime.hpp`, Meson dependency

@@ -64,7 +64,7 @@ devices:
 ```
 
 ```cpp
-gen::Io io{platform};
+core::Static<gen::Io> io{platform};  // built at startup, not stored in .data
 daveos::console::Console<Event, Platform,
                          std::tuple_size_v<decltype(gen::Io::console_ports)>>
     terminal{platform, io.console_ports};

@@ -5,6 +5,7 @@
 #include "appmain.h"
 
 #include "card.hpp"
+#include "core/foundation/startup.hpp"
 #include "core/logging/logger.hpp"
 #include "core/schedule/application.hpp"
 #include "io.hpp"
@@ -16,7 +17,8 @@ namespace app {
   namespace stm32 = daveos::platform::stm32;
 
   Platform platform;
-  gen::Io io{platform};
+  // Built at startup, not stored as a mostly-zero image (core::Static).
+  core::Static<gen::Io> io{platform};
   daveos::console::Console<Event, Platform,
                            std::tuple_size_v<decltype(gen::Io::console_ports)>>
       terminal{platform, io.console_ports};

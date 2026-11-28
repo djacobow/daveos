@@ -51,6 +51,37 @@ policy. Built-in STM32 log formats avoid those paths; application formats need
 the same audit. A general allocation-free formatter remains separate work.
 The networking module uses statically reserved lwIP pools, not the libc heap.
 
+## Initialized data and placement
+
+A static object whose members all have constexpr constructors is
+constant-initialized: the whole object, buffers and counters included, becomes
+an image in `.data`, stored in flash and copied to RAM at every boot, even when
+almost all of it is zeros. An aggregate (such as the generated `gen::Io`)
+stays there even with a non-constant member, which is written on top of the
+image at runtime. The console example's composed `Components` made the H755
+image's `.data` 30.6 KiB, 96% zeros. `core::Static<T>`
+(`lib/core/foundation/startup.hpp`), a class derived from `T` with a
+non-constexpr constructor, makes such an object dynamically initialized: it
+lives in zeroed `.bss` and only its non-zero members are written when static
+constructors run. It stays the object itself, so its address and its members'
+addresses remain constants that other static objects can hold (a reference to
+separately built storage would not be one, and objects capturing a member's
+address would then be initialized at runtime, in no defined order across
+files). The examples hold their composition and `gen::Io` this way. Measured
+`.data`: the H755 console 30,588 to 2,652 bytes, the H563 console 31,676 to
+2,652, the H503 console 12,356 to 2,572 (of 128 KiB flash), blinky and storage
+about 5.1 to 2.3 KiB; code grew by 16 to 72 bytes. A newly composed object
+should be held the same way; `arm-none-eabi-nm -S --size-sort` shows large
+`D` symbols.
+
+Placement on the H755 (audited at the same time): the stack and control
+state stay in DTCM (126 KiB, a third used by statics); DMA buffers are
+already in AXI SRAM (`.dma_tx`: the UART output buffers and SD staging;
+`.lwip_bss`: lwIP pools; `.eth_dma`). The only sizable buffer left in DTCM is
+the logger's record queue (about 5 KiB). Module buffers sit inside the
+composed objects with their control state, so moving them would mean
+splitting objects; with DTCM two thirds free that is not worth doing yet.
+
 ## Build reports
 
 ARM board builds automatically produce reports under `tools/memory/` in their

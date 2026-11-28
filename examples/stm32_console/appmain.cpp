@@ -1,14 +1,16 @@
 #include "appmain.h"
 
 #include "composition.hpp"
+#include "core/foundation/startup.hpp"
 #include "core/logging/logger.hpp"
 #include "core/schedule/application.hpp"
 
 namespace app {
   // Constructors only store references and metadata. Module init performs
-  // setup.
+  // setup. The components are built at startup rather than stored as a
+  // mostly-zero image in .data (core::Static): about 28 KiB of flash.
   Platform platform;
-  Components components{platform};
+  core::Static<Components> components{platform};
 
   void LogTransportStatistics(core::SchedulerInterface<Event>& scheduler) {
     components.log_statistics(scheduler);

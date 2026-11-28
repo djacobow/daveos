@@ -2,6 +2,7 @@
 #include <semaphore>
 #include <thread>
 
+#include "core/foundation/startup.hpp"
 #include "support.hpp"
 
 namespace core = daveos::core;
@@ -340,4 +341,31 @@ TEST_CASE(
   platform.advance(123);
   CHECK(platform.reset() == core::Status::unsupported);
   CHECK(platform.now() == 123);
+}
+
+namespace {
+  // An aggregate with a reference and defaulted members, like a generated
+  // gen::Io: core::Static builds it from the arguments at construction.
+  struct Composed {
+    int& owner;
+    std::array<int, 4> buffer{};
+    int marker = 7;
+  };
+
+  int owner_value = 3;
+  // A static Static, and a static pointer to one of its members: the
+  // member's address is a constant, so the pointer is valid before and
+  // after the object is built.
+  daveos::core::Static<Composed> composed{owner_value};
+  constinit int* marker_address = &composed.marker;
+}  // namespace
+
+TEST_CASE("core::Static is the object, built from the arguments") {
+  CHECK(&composed.owner == &owner_value);
+  CHECK(composed.buffer == std::array<int, 4>{});
+  CHECK(composed.marker == 7);
+  CHECK(marker_address == &composed.marker);
+  Composed& base = composed;  // usable wherever the object is expected
+  base.marker = 9;
+  CHECK(*marker_address == 9);
 }

@@ -18,7 +18,10 @@ With signals, the namespace also holds `kSignals` (descriptors) and
 `signals::<name>` typed handles, and `Io` holds the provider channels, the
 signal state and `io::Signals<Platform> signals`, which the runtime ticks.
 
-An application holds `gen::Io io{platform};` and registers `io.runtime`.
+An application holds one, built at startup so its mostly-zero members do not
+become a .data image (`core::Static<gen::Io> io{platform};`; plain
+`gen::Io io{platform};` also works), and
+registers `io.runtime`.
 Members exist only for nodes whose binding names a driver with an `init`
 template; `Event` and `Platform` resolve in the application's namespace.
 
@@ -228,8 +231,9 @@ def generate(model: Model, ids: dict[str, int], namespace: str, lock_path: str |
     out.append("".join(f"{{{c}, {p}}}, " for c, p in edges).rstrip(", ") + "}};\n\n")
     if model.signals:
         out.append(_signal_table(model, signal_ids or {}))
-    out.append("  // Hold one in the application (`gen::Io io{platform};`) and register\n"
-               "  // `io.runtime`. Members are declared provider-first.\n")
+    out.append("  // Hold one in the application (`core::Static<gen::Io> io{platform};`,\n"
+               "  // core/foundation/startup.hpp) and register `io.runtime`. Members are\n"
+               "  // declared provider-first.\n")
     out.append("  struct Io {\n")
     for path in members:
         out.append(f"    using {camel(path)} = "

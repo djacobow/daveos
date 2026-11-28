@@ -401,11 +401,14 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
   build-tested only; physical power-cut/card-removal qualification is deferred.
   See [TCP file transfers](docs/file-transfer.md).
 
-- [ ] Audit H755 data placement: keep the stack and frequently accessed control
-  state in DTCM; move bulk queues, logging/console buffers, SD capture buffers
-  and filesystem working storage to AXI SRAM where appropriate. Separate
-  buffers from control objects as needed, preserve initialization and DMA/cache
-  coherency requirements, and measure memory use and timing before/after.
+- [x] Audit H755 data placement (docs/memory.md, "Initialized data and
+  placement"). DMA buffers were already in AXI SRAM and DTCM is two thirds
+  free, so nothing moved; the logger queue (~5 KiB) is the one sizable DTCM
+  buffer, and module buffers live inside composed objects with their control
+  state. The audit found the composed objects constant-initialized into
+  `.data` (96% zeros): `core::Static<T>` now builds them in `.bss` at startup,
+  saving about 28 KiB of flash on the H755 and H563 consoles and 9.5 KiB on
+  the H503.
 - [x] Implement H563 A/B flash layout; see bootloader and reliability above.
 - [x] Implement H563 bootloader selection by installation order and CRC-valid eligibility.
 - [x] Implement cooperative inactive-slot OTA with chunk/final CRC, injected flash driver, and explicit flash layout.
