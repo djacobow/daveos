@@ -117,8 +117,8 @@ visually confirmed). Its UART console (USART3 on the ST-LINK virtual COM
 port, 1 KiB output buffers) is build-checked only; the H533's identical
 setup on USART2 was checked by hand on hardware (commands, a 40-command
 burst with no drops or line errors, alongside the USB console). It has no
-networking, SD, health, OTP or bootloader support and no automated HIL
-suite yet. The read-only area at
+networking, SD, health, OTP or bootloader support. Its automated HIL suite
+(USB console and SSD1306, shared with the H533) has run on the H533 only. The read-only area at
 0x08FFF000 must be non-cacheable here too: the USB serial number reads the
 unique ID, which bus-faults through the instruction cache.
 

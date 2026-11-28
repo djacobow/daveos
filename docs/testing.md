@@ -112,8 +112,39 @@ build/hil-venv/bin/python -B -m pytest --hil --hil-config build/hil.toml \
   tests/hil/nucleo-h563zi/test_watchdog.py -q
 ```
 
+### NUCLEO-H503RB and NUCLEO-H533RE
+
+The small boards have a USB-only suite (`tests/hil/small_cases.py`, run from
+`tests/hil/nucleo-h503rb/test_h503.py` or `tests/hil/nucleo-h533re/test_h533.py`;
+board-named files, since same-named test files in two directories collide): console commands and
+the timer, the button and LED signals, a USB command burst, software reset with
+USB re-enumeration, and the bench SSD1306's I2C transfer counts (what the panel
+shows still needs a person to look). The build needs the USB console and the
+bench fixture; no bootloader, UART, network or GDB is used. Each test
+mass-erases main flash and installs the console ELF. The UART console is
+present in the image but untested here.
+
+```sh
+meson setup build/hil-h533 --cross-file meson/stm32.ini -Dboard=nucleo-h533re \
+  -Dexamples=true -Dfeatures=default,ssd1306 -Dfixture=bench-h533 \
+  -Dprobe_serial=<ST-LINK-serial>
+cp tests/hil/nucleo-h533re.toml.example build/hil-h533.toml   # then edit
+~/install/stmicro/openocd/bin/openocd -f interface/stlink-dap.cfg \
+  -c 'transport select dapdirect_swd' -c 'adapter serial <ST-LINK-serial>' \
+  -f target/stm32h5x.cfg -c 'adapter speed 1800' \
+  -c 'reset_config srst_only srst_nogate connect_assert_srst'
+build/hil-venv/bin/python -B -m pytest --hil --hil-config build/hil-h533.toml \
+  tests/hil/nucleo-h533re -q
+```
+
+The USB console has no flow control: input beyond its 512-byte receive ring is
+dropped and counted. The burst test checks both sides of that: 34 commands
+(476 bytes) are all answered, and an 80-command burst is counted as dropped
+input, after which the console works again.
+
 One fixture owns board access for the run. HIL rejects pytest-xdist and holds
-an exclusive lock against concurrent runs in this checkout. Tests execute
+an exclusive lock per board against concurrent runs of that board in this
+checkout. Tests execute
 serially and must not depend on their order. Missing prerequisites or failed
 programming are setup errors, not skipped tests. Ordinary CI runs portable
 checks only; HIL requires explicit selection and the physical board.

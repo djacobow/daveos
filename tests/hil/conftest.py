@@ -23,7 +23,8 @@ def hil_config(request):
     if hasattr(request.config, 'workerinput') or request.config.getoption('numprocesses', default=0):
         pytest.fail('One board requires serial test execution; do not use pytest-xdist')
     config = tomllib.loads(Path(path).read_text())
-    for key in ('uart', 'usb', 'build', 'gdb'):
+    keys = ('usb', 'build') if build_config.small(config) else ('uart', 'usb', 'build', 'gdb')
+    for key in keys:
         if key not in config:
             pytest.fail(f'Missing HIL configuration: {key}')
     build = Path(config['build']).resolve()
@@ -36,20 +37,29 @@ def hil_config(request):
     for key, value in dict(board=board_name, bootloader=bootloader).items():
         if options.get(key) != value:
             pytest.fail(f'HIL build requires {key}={value}')
-    # meson/profiles/hil.ini selects these (with bootloader=true).
-    required = {'usb', 'net', 'tcp'} | ({'ota'} if bootloader else set())
-    missing = required - build_config.features(build)
-    if missing:
-        pytest.fail(f'HIL build requires features {",".join(sorted(missing))}; '
-                    'configure with --cross-file meson/profiles/hil.ini')
+    if build_config.small(config):
+        # The bench's SSD1306 on I2C1 and the USB console (docs/testing.md).
+        missing = {'usb', 'ssd1306'} - build_config.features(build)
+        if missing or 'ssd1306' not in build_config.fixture_has(build):
+            pytest.fail(f'HIL build requires features usb,ssd1306 and its bench fixture; configure '
+                        f'with -Dfeatures=default,ssd1306 -Dfixture=bench-{board_name[7:11]}')
+    else:
+        # meson/profiles/hil.ini selects these (with bootloader=true).
+        required = {'usb', 'net', 'tcp'} | ({'ota'} if bootloader else set())
+        missing = required - build_config.features(build)
+        if missing:
+            pytest.fail(f'HIL build requires features {",".join(sorted(missing))}; '
+                        'configure with --cross-file meson/profiles/hil.ini')
     if options.get('otp_programming', False):
         pytest.fail('Automated HIL forbids real OTP programming; use -Dotp_programming=false')
     if config.get('probe_serial') and options.get('probe_serial') != config['probe_serial']:
         pytest.fail('Meson probe_serial must match HIL probe_serial')
-    # Hold ownership before building/flashing, through every teardown.
+    # Hold ownership before building/flashing, through every teardown. Each
+    # board has its own lock, so different boards can run at once (each with
+    # its own OpenOCD ports).
     output = ROOT / 'build/hil'
     output.mkdir(parents=True, exist_ok=True)
-    with (output / 'board.lock').open('w') as lock:
+    with (output / f'board-{board_name}.lock').open('w') as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:

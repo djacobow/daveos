@@ -284,7 +284,16 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
   regenerated `Core/` (`tools/cubemx.py`, target design phase 3).
 - [x] H503 and H533: the UART consoles (USART3 / USART2, CubeMX-configured
   with GPDMA transmit); tested on the H533.
-- [ ] H503 and H533: HIL configurations.
+- [x] H503 and H533: USB console and SSD1306 HIL suite (tests/hil/small_cases.py);
+  run on the H533 (5/5, three times). The H503 suite is the same code, not yet
+  run on its board.
+- [ ] HIL: `pytest tests/hil` cannot collect both big-board suites at once
+  (nucleo-h563zi and nucleo-h755zi-q share test file names such as
+  test_console.py, with no packages); select one board directory per run or
+  rename the files.
+- [ ] USB CDC console: input beyond the 512-byte ring is dropped rather than
+  held off with NAKs; consider not re-arming the OUT endpoint until there is
+  room, so a fast host is flow-controlled instead of losing bytes.
   Consider moving the H563 and H755 to CubeMX scripts too.
 - [x] Target configuration, phases 1-4 (docs/design/targets.md): chip, board
   and fixture descriptions in targets/, resolved by tools/target.py; the H533

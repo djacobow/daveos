@@ -35,6 +35,8 @@ class Board:
         self.group = WatcherGroup(colorize=False)
         self.sequence = 0
         self.uart = None
+        # The console stream on small boards (USB CDC, reopened after resets).
+        self.usb = None
         self.ip = None
 
     @property
@@ -77,7 +79,32 @@ class Board:
         stream.send(raw=command.encode() + b'\r')
         return stream.watch_for(pattern, timeout=timeout)
 
+    def usb_ready(self, timeout=20):
+        """Open the USB console once the board has enumerated, and check it answers."""
+        if self.usb is not None:
+            self.usb.close()
+            self.usb = None
+        path = Path(self.config['usb'])
+        deadline = time.monotonic() + timeout
+        while True:
+            # The CDC device disappears on reset; the old node can linger briefly.
+            if path.exists():
+                try:
+                    self.usb = self.connect('usb')
+                    self.query(self.usb, 'board version', 'Application ', timeout=2)
+                    return self.usb
+                except Exception:
+                    if self.usb is not None:
+                        self.usb.close()
+                        self.usb = None
+            if time.monotonic() > deadline:
+                raise TimeoutError(f'USB console {path} did not answer within {timeout} s')
+            time.sleep(.25)
+
     def ready(self, slot='A', trial=False):
+        if build_config.small(self.config):
+            self.usb_ready()
+            return
         if build_config.family(self.config) == 'stm32h7' and not self.config.get('bootloader', False):
             self.uart.watch_for('DaveOS STM32H755 M7; type help', timeout=35)
             self.ip = self.uart.watch_for(r'ready, link .*IP ((?!0\.0\.0\.0)\d+\.\d+\.\d+\.\d+)', timeout=15)[1]
@@ -104,6 +131,13 @@ class Board:
         expected = 'stm32h5x' if family == 'stm32h5' else 'stm32h7x'
         if expected not in target:
             raise RuntimeError(f'OpenOCD must target the configured {family}')
+        if build_config.small(self.config):
+            # No bootloader: the console image alone, from erased flash.
+            image = tcl_word(str(self.firmware / 'stm32-console.elf'))
+            self.control(f'reset halt; stm32h5x mass_erase 0; flash write_image {image}; verify_image {image}')
+            self.control('reset run')
+            self.ready()
+            return
         self.uart = self.connect('uart')
         if family == 'stm32h5':
             image = tcl_word(str(self.firmware / 'factory.hex'))

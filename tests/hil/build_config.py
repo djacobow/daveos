@@ -5,7 +5,11 @@ from pathlib import Path
 import pytest
 
 # HIL boards (ST Nucleo names, as -Dboard) and their chip families.
-FAMILIES = {'nucleo-h563zi': 'stm32h5', 'nucleo-h755zi-q': 'stm32h7'}
+FAMILIES = {'nucleo-h563zi': 'stm32h5', 'nucleo-h755zi-q': 'stm32h7',
+            'nucleo-h503rb': 'stm32h5', 'nucleo-h533re': 'stm32h5'}
+# Boards tested only through their USB CDC console and SSD1306 bench: no
+# UART, network, bootloader or debugger checks (tests/hil/small_cases.py).
+SMALL_BOARDS = {'nucleo-h503rb', 'nucleo-h533re'}
 DEFAULT_BOARD = 'nucleo-h563zi'
 
 
@@ -16,6 +20,11 @@ def board_name(config):
 
 def family(config):
     return FAMILIES[board_name(config)]
+
+
+def small(config):
+    """True for a board tested through USB and its SSD1306 only."""
+    return board_name(config) in SMALL_BOARDS
 
 
 def load(build):
