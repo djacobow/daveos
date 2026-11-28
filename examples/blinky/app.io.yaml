@@ -1,7 +1,7 @@
 # Blinky: the smallest DaveOS app on a Nucleo board. A UART console with the
 # board commands, and the board's first LED blinking twice a second.
 #
-# `target:` names the board (any targets/boards/ file; -Ddaveos:board=...
+# `target:` names the board (any board under platform/stm32/boards/; -Ddaveos:board=...
 # overrides it). Features come from the devices: the console's `vcp` port
 # turns on `uart`. DaveOS adds the board's own description (its LEDs,
 # button and console USART) and generates io.hpp from both.

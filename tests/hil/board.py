@@ -147,7 +147,7 @@ class Board:
             self.control(f'targets stm32h7x.cpu0; reset halt; flash erase_address 0x08000000 0x200000; flash write_image {image}; verify_image {image}')
         else:
             # H755 standalone factory state includes both the sleeping M4 and M7.
-            m4 = tcl_word(str(build_config.daveos(self.config['build']) / 'platform/stm32/nucleo/nucleo-h755zi-q/CM4/stm32h755-sleep-m4.elf'))
+            m4 = tcl_word(str(build_config.daveos(self.config['build']) / 'platform/stm32/boards/nucleo-h755zi-q/CM4/stm32h755-sleep-m4.elf'))
             m7 = tcl_word(str(self.firmware / 'stm32-console.elf'))
             self.control(f'targets stm32h7x.cpu0; reset halt; flash erase_address 0x08000000 0x200000; flash write_image {m4}; verify_image {m4}; flash write_image {m7}; verify_image {m7}')
         # Flash erase does not clear retained RAM; start with no old fault record.

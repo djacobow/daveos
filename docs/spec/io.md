@@ -200,12 +200,12 @@ header.
 A description starts with `schema: daveos-io/1` and may contain:
 
 - **`headers`:** C++ headers the generated code includes, such as board traits
-  (`platform/stm32/nucleo/i2c1.hpp`) or the application's `Event` and
+  (`platform/stm32/boards/i2c1.hpp`) or the application's `Event` and
   `Platform` types (`application.h`).
 - **`include`:** paths relative to the including file. They are loaded
   depth-first, each once, and cycles are errors that show the include chain.
   A path may contain `$name` for a scalar build variable, for example
-  `../../platform/stm32/nucleo/$board/board.io.yaml`.
+  `../../platform/stm32/boards/$board/board.io.yaml`.
 - **`variables`:** `{name: {kind: build|runtime, values: [...]}}`. Two build
   variables are built in: `board` (a symbol) and `features` (a list).
 - **`devices`:** `{label: {compatible: vendor/part, when: <predicate>,
@@ -447,13 +447,13 @@ namespace app::gen {
 `platform/stm32/bus/i2c_controller.hpp`'s `I2cController`:
 - It is parameterized by board traits `board::io::<instance>Traits`, from a
   header the board description lists (`I2C1Traits` in
-  `platform/stm32/nucleo/i2c1.hpp`; the plain `I2C1` is a CMSIS macro). The
+  `platform/stm32/boards/i2c1.hpp`; the plain `I2C1` is a CMSIS macro). The
   traits hold the peripheral, IRQs, pin setup, recovery pins, TIMINGR and its
   effective rate.
 - It `static_assert`s that the description's rate equals the traits' rate.
 - The console routes I2C1's IRQs to `components.io.i2c1`, and on the H755
   with `nca9555`, I2C4's IRQs to `components.io.i2c4`. I2C4's traits are
-  `I2C4Traits` in `platform/stm32/nucleo/nucleo-h755zi-q/i2c4.hpp` (PF14/PF15, AF4, its
+  `I2C4Traits` in `platform/stm32/boards/nucleo-h755zi-q/i2c4.hpp` (PF14/PF15, AF4, its
   own kernel-clock selection). Bus commands are the runtime's `io scan`,
   `io reset` and `io stats`; the earlier `i2c` command module is removed.
 

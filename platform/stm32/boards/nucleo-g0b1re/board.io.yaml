@@ -1,5 +1,5 @@
 # NUCLEO-G0B1RE resources used by DaveOS IO descriptions. Pins match the
-# CubeMX configuration (tools/cubemx/nucleo-g0b1re.txt) and board code.
+# CubeMX configuration (cubemx.txt) and board code.
 schema: daveos-io/1
 devices:
   mcu: {compatible: st/stm32g0b1re}

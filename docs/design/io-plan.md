@@ -134,7 +134,7 @@ tests/io_check/               # pytest: good/bad description pairs, golden error
    - Signals are not implemented yet, so this step covers node IDs only.
      Signal IDs follow in phase 4 with the same code.
 8. **Real descriptions.**
-   - `platform/stm32/nucleo/nucleo-h563zi/board.io.yaml` and `nucleo-h755zi-q/board.io.yaml`.
+   - `platform/stm32/boards/nucleo-h563zi/board.io.yaml` and `nucleo-h755zi-q/board.io.yaml`.
    - `examples/stm32_console/app.io.yaml`, using `when: features has
      i2c-adc` and `features has ssd1306` to reproduce today's hard-coded
      `{0x68, 0x3c}` table.
@@ -212,7 +212,7 @@ behavior and the HIL results are unchanged.
      `tests/io/runtime.cpp` covers this, including `shutdown()`.
 2. **Board provider wrappers.**
    - Move `app::I2cBus` from `examples/stm32_console/i2c_probe.hpp` into a
-     reusable `board::I2c1` per Nucleo under `platform/stm32/nucleo/<board>/`.
+     reusable `board::I2c1` per Nucleo under `platform/stm32/boards/<board>/`.
    - Its device count and address table become template parameters that
      the generator supplies (`std::array<I2cConfig, N>`), instead of the
      literal `{{0x68}, {0x3c}}`.

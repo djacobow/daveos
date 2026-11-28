@@ -21,7 +21,7 @@ if board_system_source != ''
   vector_table_line = 'SCB->VTOR = FLASH_BASE | VECT_TAB_OFFSET;'
   if not fs.read(board_system_source).contains(vector_table_line)
     error(board_system_source + ' no longer contains "' + vector_table_line
-          + '"; update the vector-table patch in platform/stm32/nucleo/meson.build')
+          + '"; update the vector-table patch in platform/stm32/boards/meson.build')
   endif
   stm32_system_c = custom_target('system-patched', input: board_system_source,
     output: 'system_stm32h5xx.c', capture: true,
@@ -39,16 +39,16 @@ if board_system_source != ''
     include_directories: include_directories('../../..'),
     dependencies: stm32h5_cmsis_dep, pic: false)
 endif
-stm32_nucleo_sources_dep = declare_dependency(sources: board_sources, link_with: stm32_system_lib,
+stm32_board_sources_dep = declare_dependency(sources: board_sources, link_with: stm32_system_lib,
   include_directories: [board_includes, include_directories('.')], dependencies: firmware_deps + [stm32_memory_dep],
   compile_args: board_args + cpu_flags + ['-U_GLIBCXX_ASSERTIONS', '-D_GLIBCXX_NO_ASSERTIONS'],
   link_args: cpu_flags + ['--specs=nosys.specs',
                          '-Wl,--gc-sections'])
-stm32_nucleo_dep = declare_dependency(dependencies: stm32_nucleo_sources_dep,
+stm32_board_dep = declare_dependency(dependencies: stm32_board_sources_dep,
   link_args: ['-T' + board_linker_path])
-stm32_nucleo_linker_script = board_linker_script
-stm32_nucleo_aux_images = firmware_images
-meson.override_dependency('daveos-nucleo', stm32_nucleo_dep)
+stm32_board_linker_script = board_linker_script
+stm32_board_aux_images = firmware_images
+meson.override_dependency('daveos-board', stm32_board_dep)
 meson.override_dependency('daveos-stm32-console', stm32_console_dep)
 meson.override_dependency('daveos-stm32-uart', stm32_uart_console_dep)
 if 'usb' in features

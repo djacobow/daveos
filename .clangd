@@ -8,7 +8,7 @@ If:
   PathMatch:
     - examples/stm32_console/.*
     - platform/stm32h5/.*
-    - platform/stm32/nucleo/nucleo-h563zi/.*
+    - platform/stm32/boards/nucleo-h563zi/.*
     - apps/bootloader/nucleo-h563zi/.*
 CompileFlags:
   CompilationDatabase: build/arm
@@ -16,7 +16,7 @@ CompileFlags:
 ---
 If:
   PathMatch:
-    - platform/stm32/nucleo/nucleo-h755zi-q/.*
+    - platform/stm32/boards/nucleo-h755zi-q/.*
     - platform/stm32h7/.*
     - apps/bootloader/nucleo-h755zi-q/.*
 CompileFlags:

@@ -53,14 +53,15 @@ Build outputs stay under the ignored `build/` directory.
 - `lib/`: reusable libraries, with headers and implementations together by component.
 - `platform/`: host, fake-time and STM32 adapters, including board support.
 - `apps/bootloader/`: H563 and H755 bootloader executables.
-- `targets/`: family, chip, board and test-fixture descriptions that the build
-  and IO checker read ([target design](docs/design/targets.md)).
+- `targets/`: family, chip and test-fixture descriptions that the build and IO
+  checker read ([target design](docs/design/targets.md)). A board's description
+  lives in its board directory, `platform/stm32/boards/<board>/` (`board.yaml`,
+  `board.io.yaml`, the CubeMX script `cubemx.txt` and the board code).
 - `third_party/`: pinned vendor submodules; integration code stays in `lib/` or `platform/`.
 - `examples/`: apps, each laid out as a project of your own would be (copy one
   to start), plus the full STM32 console example.
 - `tests/`, `docs/`, `meson/` and `tools/`: validation, documentation, build
-  configuration and tooling (including `tools/cubemx/`, the CubeMX script for
-  every board).
+  configuration and tooling.
 
 Library includes are relative to `lib/` (for example,
 `#include "core/schedule/application.hpp"`); platform includes are relative to

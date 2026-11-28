@@ -14,6 +14,7 @@ from daveos_io.diagnostics import IoError  # noqa: E402
 
 WORK = ROOT / "build" / "targets_test"
 LOADED = targets.load()
+BOARD_FILES = sorted((ROOT / "platform").glob("*/boards/*/board.yaml"))
 
 
 def resolve(platform, board, features, bootloader=False):
@@ -31,10 +32,14 @@ def problems(platform, board, features, bootloader=False):
 class Descriptions(unittest.TestCase):
     def test_repository_descriptions(self):
         # Every description file loads; adding a board adds files, not test edits.
-        for kind, loaded in (("boards", LOADED.boards), ("chips", LOADED.chips),
-                             ("families", LOADED.families)):
+        for kind, loaded in (("chips", LOADED.chips), ("families", LOADED.families)):
             files = {path.stem for path in (ROOT / "targets" / kind).glob("*.yaml")}
             self.assertEqual(set(loaded), files)
+        boards = {path.parent.name for path in BOARD_FILES}
+        self.assertEqual(set(LOADED.boards), boards)
+        h563 = LOADED.boards["nucleo-h563zi"]
+        self.assertEqual(h563.directory, "platform/stm32/boards/nucleo-h563zi")
+        self.assertEqual(h563.io, "platform/stm32/boards/nucleo-h563zi/board.io.yaml")
         self.assertLessEqual({"nucleo-h503rb", "nucleo-h563zi", "nucleo-h755zi-q"},
                              set(LOADED.boards))
         h755 = LOADED.chips["stm32h755zi"]
@@ -141,7 +146,7 @@ class MesonOutput(unittest.TestCase):
         self.assertEqual(self.lines("nucleo-h563zi"), [
             "platform stm32h5", "feature uart", "feature usb", "feature health",
             "cpu_flag -mcpu=cortex-m33", "cpu_flag -mfpu=fpv5-sp-d16", "float_abi hard",
-            "board nucleo-h563zi", "cmsis_define STM32H563xx", "board_directory platform/stm32/nucleo/nucleo-h563zi",
+            "board nucleo-h563zi", "cmsis_define STM32H563xx", "board_directory platform/stm32/boards/nucleo-h563zi",
             "chip stm32h563zi", "programmer stm32h5"])
 
     def test_h755_and_h503(self):
@@ -151,15 +156,16 @@ class MesonOutput(unittest.TestCase):
     def test_g0b1re_soft_float(self):
         self.assertEqual(self.lines("nucleo-g0b1re"), [
             "platform stm32g0", "feature uart", "cpu_flag -mcpu=cortex-m0plus", "float_abi soft",
-            "board nucleo-g0b1re", "cmsis_define STM32G0B1xx", "board_directory platform/stm32/nucleo/nucleo-g0b1re",
+            "board nucleo-g0b1re", "cmsis_define STM32G0B1xx", "board_directory platform/stm32/boards/nucleo-g0b1re",
             "chip stm32g0b1re", "programmer stm32g0"])
 
     def test_inputs_name_every_description(self):
         resolved = resolve("host", None, [])
         inputs = [line for line in targets.meson_lines(LOADED, resolved)
                   if line.startswith("input ")]
-        expected = [f"input {path}" for directory in ("families", "chips", "boards", "fixtures")
+        expected = [f"input {path}" for directory in ("families", "chips", "fixtures")
                     for path in sorted((ROOT / "targets" / directory).glob("*.yaml"))]
+        expected += [f"input {path}" for path in BOARD_FILES]
         self.assertEqual(sorted(inputs), sorted(expected + [f"input {ROOT / 'targets/features.yaml'}"]))
 
 
@@ -245,10 +251,16 @@ class ChipBindings(unittest.TestCase):
 
 class InvalidDescriptions(unittest.TestCase):
     def tree(self, replace):
-        """A copy of targets/ with some files replaced ({'chips/x.yaml': text})."""
+        """A copy of targets/ and the board descriptions, with some files
+        replaced ({'targets/chips/x.yaml': text}) or removed (None)."""
         root = WORK / "tree"
         shutil.rmtree(root, ignore_errors=True)
-        shutil.copytree(ROOT / "targets", root)
+        shutil.copytree(ROOT / "targets", root / "targets")
+        for path in BOARD_FILES:
+            copy = root / path.parent.relative_to(ROOT)
+            copy.mkdir(parents=True)
+            for name in ("board.yaml", "board.io.yaml"):
+                shutil.copy(path.parent / name, copy / name)
         for name, text in replace.items():
             path = root / name
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -260,52 +272,55 @@ class InvalidDescriptions(unittest.TestCase):
 
     def failure(self, name, text):
         with self.assertRaises(IoError) as raised:
-            targets.load(self.tree({name: text}))
+            root = self.tree({name: text})
+            targets.load(root / "targets", root / "platform")
         return str(raised.exception)
 
     def test_unknown_key(self):
         text = (ROOT / "targets/families/stm32h5.yaml").read_text() + "colour: blue\n"
-        self.assertIn("unknown key 'colour'", self.failure("families/stm32h5.yaml", text))
+        self.assertIn("unknown key 'colour'", self.failure("targets/families/stm32h5.yaml", text))
 
     def test_name_must_match_file(self):
         text = (ROOT / "targets/families/stm32h5.yaml").read_text().replace(
             "family: stm32h5", "family: stm32h6")
-        self.assertIn("must match the file name", self.failure("families/stm32h5.yaml", text))
+        self.assertIn("must match the file name", self.failure("targets/families/stm32h5.yaml", text))
 
-    def test_unknown_chip_and_missing_directory(self):
-        text = (ROOT / "targets/boards/nucleo-h503rb.yaml").read_text()
-        board = "boards/nucleo-h503rb.yaml"
+    def test_unknown_chip_and_board_directory(self):
+        board = "platform/stm32/boards/nucleo-h503rb/board.yaml"
+        text = (ROOT / board).read_text()
         self.assertIn("unknown chip 'stm32h504rb'", self.failure(
             board, text.replace("chip: stm32h503rb", "chip: stm32h504rb")))
-        self.assertIn("does not exist", self.failure(
-            board, text.replace("nucleo/nucleo-h503rb\n", "nucleo/nowhere\n", 1)))
+        self.assertIn("must match the directory name 'nucleo-h503rb'", self.failure(
+            board, text.replace("board: nucleo-h503rb", "board: nucleo-h504rb")))
+        self.assertIn("has no board.io.yaml", self.failure(
+            "platform/stm32/boards/nucleo-h503rb/board.io.yaml", None))
 
     def test_unknown_cpu(self):
         text = (ROOT / "targets/chips/stm32h503rb.yaml").read_text().replace(
             "cortex-m33", "cortex-m55")
-        self.assertIn("unknown cpu 'cortex-m55'", self.failure("chips/stm32h503rb.yaml", text))
+        self.assertIn("unknown cpu 'cortex-m55'", self.failure("targets/chips/stm32h503rb.yaml", text))
 
     def test_io_compatible_names_the_chip(self):
         text = (ROOT / "targets/chips/stm32h503rb.yaml").read_text().replace(
             "compatible: st/stm32h503rb", "compatible: st/stm32h503cb")
         self.assertIn("io.compatible must be 'st/stm32h503rb'",
-                      self.failure("chips/stm32h503rb.yaml", text))
+                      self.failure("targets/chips/stm32h503rb.yaml", text))
 
     def test_fixture_on_unknown_board(self):
         text = (ROOT / "targets/fixtures/bench-h503.yaml").read_text().replace(
             "board: nucleo-h503rb", "board: nucleo-h504rb")
         self.assertIn("unknown board 'nucleo-h504rb'",
-                      self.failure("fixtures/bench-h503.yaml", text))
+                      self.failure("targets/fixtures/bench-h503.yaml", text))
 
     def test_bootloader_true_needs_a_policy(self):
-        text = (ROOT / "targets/boards/nucleo-h503rb.yaml").read_text().replace(
-            "bootloader: false", "bootloader: true")
-        self.assertIn("needs a policy mapping", self.failure("boards/nucleo-h503rb.yaml", text))
+        board = "platform/stm32/boards/nucleo-h503rb/board.yaml"
+        text = (ROOT / board).read_text().replace("bootloader: false", "bootloader: true")
+        self.assertIn("needs a policy mapping", self.failure(board, text))
 
     def test_flash_geometry(self):
         text = (ROOT / "targets/chips/stm32h503rb.yaml").read_text().replace(
             "sector: 8 KiB", "sector: 48 KiB")
-        self.assertIn("whole sectors", self.failure("chips/stm32h503rb.yaml", text))
+        self.assertIn("whole sectors", self.failure("targets/chips/stm32h503rb.yaml", text))
 
 
 if __name__ == "__main__":

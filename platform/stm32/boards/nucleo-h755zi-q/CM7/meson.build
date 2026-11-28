@@ -30,7 +30,7 @@ board_sources = files(
 hal_conf_source = meson.current_source_dir() / 'Core/Inc/stm32h7xx_hal_conf.h'
 if not fs.read(hal_conf_source).contains('#define ETH_RX_DESC_CNT         4U')
   error(hal_conf_source + ' no longer defines ETH_RX_DESC_CNT as 4U; update the '
-        + 'hal_conf.h patch in platform/stm32/nucleo/nucleo-h755zi-q/CM7/meson.build')
+        + 'hal_conf.h patch in platform/stm32/boards/nucleo-h755zi-q/CM7/meson.build')
 endif
 board_sources += custom_target('hal-conf-patched', input: hal_conf_source,
   output: 'stm32h7xx_hal_conf.h', capture: true,

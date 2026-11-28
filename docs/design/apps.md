@@ -146,7 +146,7 @@ the IO checker runs:
 ```yaml
 schema: daveos-io/1
 target:
-  board: nucleo-h533re      # targets/boards/; or `platform: host`
+  board: nucleo-h533re      # platform/stm32/boards/; or `platform: host`
   fixture: bench-h533       # optional: targets/fixtures/
   features: [health]        # only features no device implies
   bootloader: false         # optional; A/B boards may say true

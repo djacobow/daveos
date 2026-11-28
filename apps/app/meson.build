@@ -67,11 +67,11 @@ app_sources = [] + (('health' in features and platform == 'stm32h5')
 app_linker = board_linker_script
 app_link_args = []
 if get_option('bootloader')
-  app_deps += [stm32_nucleo_sources_dep, boot_layout_dep]
+  app_deps += [stm32_board_sources_dep, boot_layout_dep]
   app_linker = boot_layout[2]
   app_link_args = ['-T' + boot_layout_directory / 'slot_a.ld']
 else
-  app_deps += stm32_nucleo_dep
+  app_deps += stm32_board_dep
 endif
 
 # The IO description: the app's own, plus the board's and the fixture's.

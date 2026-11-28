@@ -289,13 +289,13 @@ meson compile -C build/console
 Every board builds the same `stm32-console` target. ELF, HEX, BIN, and map
 files are written under `build/console/subprojects/daveos/apps/app/` as
 `stm32-console.*`. The board-specific CubeMX files and peripheral glue live in
-`platform/stm32/nucleo/<board>/`; their Meson files contribute sources,
+`platform/stm32/boards/<board>/`; their Meson files contribute sources,
 dependencies, compiler definitions, and a linker script to the firmware.
 `tools/app.py setup` with another `--board` switches a build directory's board
 (it configures the directory afresh; initialize the board's vendor submodules
 first).
 
-The NUCLEO-H503RB (`-Dboard=nucleo-h503rb`, `platform/stm32/nucleo/nucleo-h503rb/`) has 128 KiB
+The NUCLEO-H503RB (`-Dboard=nucleo-h503rb`, `platform/stm32/boards/nucleo-h503rb/`) has 128 KiB
 of flash and 32 KiB of RAM. It supports the `uart` and `usb` features (its
 default) and `ssd1306`, without a bootloader: the consoles are the ST-LINK
 virtual COM port (USART3, PA4 TX / PA3 RX, 1,000,000 baud, GPDMA1 channel 0
@@ -319,7 +319,7 @@ is described by a fixture (`-Dfixture=bench-h503` or `bench-h533`). The H533's
 ST-LINK reports USB product ID `0483:3754`, which needs its own udev rule
 next to the `374e` one the other boards use.
 
-The NUCLEO-G0B1RE (`-Dboard=nucleo-g0b1re`, `platform/stm32/nucleo/nucleo-g0b1re/`,
+The NUCLEO-G0B1RE (`-Dboard=nucleo-g0b1re`, `platform/stm32/boards/nucleo-g0b1re/`,
 an STM32G0B1RE: Cortex-M0+, 512 KiB flash, 144 KiB RAM) is the first ARMv6-M
 target. It builds the `uart` console (its default) on the ST-LINK virtual COM
 port, USART2 PA2 TX / PA3 RX at 1,000,000 baud with DMA1 channel 1 transmit,
@@ -375,12 +375,12 @@ TX DMA, all three LEDs, button press/release, the 200 ms timer command, DHCP,
 large-packet ping, and the TCP console. Software reset recovers UART/USB and
 DHCP/TCP operation.
 
-The CubeMX project is `platform/stm32/nucleo/nucleo-h563zi/nucleo-h563zi.ioc`
+The CubeMX project is `platform/stm32/boards/nucleo-h563zi/nucleo-h563zi.ioc`
 (STM32H563ZIT6), written by `python3 tools/cubemx.py configure nucleo-h563zi`
-from the committed script `tools/cubemx/nucleo-h563zi.txt`; `tools/cubemx.py
+from the committed script `cubemx.txt` in the same directory; `tools/cubemx.py
 generate nucleo-h563zi` regenerates `Core/` from it, keeping USER CODE blocks.
 Change the script rather than editing the `.ioc` in the GUI. Every board works
-this way; the dual-core NUCLEO-H755ZI-Q's script (`tools/cubemx/nucleo-h755zi-q.txt`)
+this way; the dual-core NUCLEO-H755ZI-Q's script
 assigns its pins and peripherals to the Cortex-M7, and `cubemx.py` regenerates
 both `CM7/Core` and `CM4/Core`. Its `Common/Src` system file and each core's
 startup file and linker script carry DaveOS changes and are not regenerated;
@@ -715,7 +715,7 @@ input collection and does not stop the scheduler.
 
 ## STM32H755 console (M7) and sleeping M4
 
-The CubeMX project in `platform/stm32/nucleo/nucleo-h755zi-q/` builds two hard-float images,
+The CubeMX project in `platform/stm32/boards/nucleo-h755zi-q/` builds two hard-float images,
 using the pinned STM32CubeH7 **v1.13.0** HAL and CMSIS without a board BSP:
 
 ```sh
@@ -734,7 +734,7 @@ DaveOS builds it as a subproject):
 | Core | Image | Flash base |
 | --- | --- | --- |
 | M7 | `apps/app/stm32-console.elf` | `0x08000000` |
-| M4 | `platform/stm32/nucleo/nucleo-h755zi-q/CM4/stm32h755-sleep-m4.elf` | `0x08100000` |
+| M4 | `platform/stm32/boards/nucleo-h755zi-q/CM4/stm32h755-sleep-m4.elf` | `0x08100000` |
 
 Each image also has `.hex`, `.bin`, and `.map` outputs in its directory. Program
 both images and use the matching flash boot addresses with both cores enabled.
@@ -892,8 +892,8 @@ and queued USB output. UART remains available independently.
 `platform/stm32/console/usb/` owns the shared console, CDC glue, and descriptors.
 Both boards use ST's USB Device Library **v2.11.3**, pinned as a shared submodule
 under `third_party/STM32_USB_Device_Library` rather than depending on CubeH7.
-Each board's `usb/` directory (`platform/stm32/nucleo/nucleo-h563zi/usb/`,
-`platform/stm32/nucleo/nucleo-h755zi-q/CM7/usb/`) supplies its controller-specific setup.
+Each board's `usb/` directory (`platform/stm32/boards/nucleo-h563zi/usb/`,
+`platform/stm32/boards/nucleo-h755zi-q/CM7/usb/`) supplies its controller-specific setup.
 H755 configures USB2 OTG FS, PA9 VBUS sensing,
 PA11/PA12 data pins, IRQ priority 6, and HSI48 with USB2 SOF synchronization via
 CRS. These pins must remain reserved. This setup is application-owned rather

@@ -12,7 +12,7 @@ would be ([apps design](../../docs/design/apps.md)):
 | `subprojects/daveos` | DaveOS. Here, a symlink to this repository; in your project, a wrap. |
 
 DaveOS builds the firmware: it checks the description against the board's own
-(`platform/stm32/nucleo/<board>/board.io.yaml`), generates `io.hpp`
+(`platform/stm32/boards/<board>/board.io.yaml`), generates `io.hpp`
 (`gen::Io`), compiles the app against the board, and produces the images,
 programming targets and memory report.
 

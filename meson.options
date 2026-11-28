@@ -1,5 +1,5 @@
 option('platform', type: 'combo', choices: ['host', 'fake', 'stm32'], value: 'host')
-option('board', type: 'string', value: '', description: 'Board for STM32 builds: a targets/boards/ file name (tools/target.py list); empty means an app description\'s board, else nucleo-h563zi')
+option('board', type: 'string', value: '', description: 'Board for STM32 builds: a board directory name under platform/*/boards/ (tools/target.py list); empty means an app description\'s board, else nucleo-h563zi')
 option('tests', type: 'boolean', value: true)
 option('stm32_support', type: 'boolean', value: false, description: 'Provide Nucleo board and console dependencies in DaveOS\'s own STM32 build (the bootloader needs them; app builds always have them)')
 option('logging', type: 'boolean', value: true, description: 'Enable buffered logging and log macros')

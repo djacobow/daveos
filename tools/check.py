@@ -15,7 +15,7 @@ GENERATED_BOARD_DIRS = ("Core", "Drivers", "Common")
 
 def generated_dirs() -> list[str]:
     """Repository-relative generated directories, for cppcheck's -i."""
-    boards = ROOT / "platform/stm32/nucleo"
+    boards = ROOT / "platform/stm32/boards"
     found = [str(path.relative_to(ROOT)) for path in boards.glob("*/**/")
              if path.name in GENERATED_BOARD_DIRS
              and not any(part in GENERATED_BOARD_DIRS
@@ -26,7 +26,7 @@ def generated_dirs() -> list[str]:
 def generated(path: Path) -> bool:
     if any(path.is_relative_to(ROOT / folder) for folder in GENERATED):
         return True
-    boards = ROOT / "platform/stm32/nucleo"
+    boards = ROOT / "platform/stm32/boards"
     return path.is_relative_to(boards) and any(
         part in GENERATED_BOARD_DIRS for part in path.relative_to(boards).parts[:-1])
 

@@ -120,7 +120,7 @@ generated:
 
 Board-specific facts stay in board code: the peripheral, IRQ numbers, kernel
 clock, TIMINGR and pin setup are C++ traits such as
-[`platform/stm32/nucleo/i2c1.hpp`](../platform/stm32/nucleo/i2c1.hpp), which the
+[`platform/stm32/boards/i2c1.hpp`](../platform/stm32/boards/i2c1.hpp), which the
 board's `board.io.yaml` names through `headers:`. Interrupt handlers are still
 written by hand and call the generated member, for example
 `components.io.i2c1.interrupt()` in `examples/stm32_console/irqs/i2c.cpp`.
@@ -310,8 +310,8 @@ Build the H563 example with `-Dfixture=bench-h563`. Connect I2C1 PB8 SCL,
 PB9 SDA, common ground and suitable power to the MCP3425; external pull-ups
 must bring both bus lines high. The pins use AF4 open-drain, with no internal
 pull-ups. The ADC is `adc0` in `targets/fixtures/bench-h563.io.yaml`, on the
-board's `i2c1` node (`platform/stm32/nucleo/nucleo-h563zi/board.io.yaml`). The board
-traits in `platform/stm32/nucleo/i2c1.hpp` select HSI 64 MHz for I2C1 and
+board's `i2c1` node (`platform/stm32/boards/nucleo-h563zi/board.io.yaml`). The board
+traits in `platform/stm32/boards/i2c1.hpp` select HSI 64 MHz for I2C1 and
 conservative Standard-mode TIMINGR `0xf0421317` (an 80 kHz nominal rate, SCL
 below 100 kHz; waveform/rise-time qualification is not claimed). The checker
 rejects a second claim on PB8/PB9 or I2C1.

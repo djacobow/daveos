@@ -190,7 +190,7 @@ could be added later without touching the checker or the generator.
 | A YAML block comment at the top of each driver or platform header (e.g. `lib/drivers/mcp3425.h`, `platform/stm32/bus/driver.h`); see [Bindings](#bindings) | One binding per compatible: schema, consumed/provided ports, capabilities, driver type. Shared by all boards. |
 | `lib/io/interfaces.yaml` | Interface kinds and their attachment schemas (`i2c`, `spi`, `gpio`, `analog-in`, ...). |
 | `lib/io/units.yaml`, `lib/io/conversions.yaml` | Unit dimensions and the conversion/filter library signatures. |
-| `platform/stm32/nucleo/<board>/board.io.yaml` | The MCU node and on-board devices. |
+| `platform/stm32/boards/<board>/board.io.yaml` | The MCU node and on-board devices. |
 | `<component>.io.yaml` | Reusable device subgraphs, for example a sensor daughterboard. They are parameterized by the ports they attach to. |
 | `<app>/app.io.yaml` | The top-level description: includes, instantiations, overlays, signals. |
 | `<app>/io.lock` | Committed stable IDs (see [stable identity](#stable-identity)). |
@@ -200,7 +200,7 @@ could be added later without touching the checker or the generator.
 ```yaml
 schema: daveos-io/1
 include:
-  - platform/stm32/nucleo/nucleo-h563zi/board.io.yaml
+  - platform/stm32/boards/nucleo-h563zi/board.io.yaml
 
 devices:
   i2c1:                              # node label: unique, [a-z][a-z0-9_]*
@@ -1673,7 +1673,7 @@ without reconfiguring. That is also why it is one aggregate the existing
 
 IRQ routing for MCU providers stays in per-feature C++ sources selected by
 Meson, as F5 requires. Board traits (`board::io::I2C1Traits` in
-`platform/stm32/nucleo/i2c1.hpp`) stay hand-written, because they carry
+`platform/stm32/boards/i2c1.hpp`) stay hand-written, because they carry
 board-validated timing values (TIMINGR) that the description only
 references; the board description lists their header under `headers:`. The
 topology tables `io::Runtime` uses (init order, edges, recovery policies) are
@@ -1768,7 +1768,7 @@ validation case; no SC18IS604 binding exists). The real description is
 ```yaml
 # app.io.yaml (sketch)
 schema: daveos-io/1
-include: [../../platform/stm32/nucleo/nucleo-h563zi/board.io.yaml]   # defines i2c1, spi1, mcu
+include: [../../platform/stm32/boards/nucleo-h563zi/board.io.yaml]   # defines i2c1, spi1, mcu
 
 devices:
   adc0: {compatible: microchip/mcp3425, bus: i2c1 @ 0x68}

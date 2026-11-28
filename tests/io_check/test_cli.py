@@ -36,7 +36,7 @@ def bindings_for(board):
 def board_io(board):
     """The board's own description, which DaveOS adds to an app's
     (docs/design/apps.md); the console example no longer includes it."""
-    return ROOT / "platform/stm32/nucleo" / board / "board.io.yaml"
+    return ROOT / "platform/stm32/boards" / board / "board.io.yaml"
 
 
 def resolve_app(assignment, extra=()):
@@ -92,7 +92,7 @@ class ConsoleDescriptions(unittest.TestCase):
         self.assertIn("I2c1 i2c1{platform, {{{0x68}, {0x3c}}}};", text)
         self.assertIn("inline constexpr std::size_t kAdc0Bus = 0;", text)
         self.assertIn("inline constexpr std::size_t kOledBus = 1;", text)
-        self.assertIn('#include "platform/stm32/nucleo/i2c1.hpp"', text)
+        self.assertIn('#include "platform/stm32/boards/i2c1.hpp"', text)
         self.assertIn("//   targets/fixtures/bench-h563.io.yaml", text)
 
     def test_i2c1_only_with_an_i2c_feature(self):
@@ -199,7 +199,7 @@ class CommandLine(unittest.TestCase):
             "examples/stm32_console/app.io.yaml", "examples/stm32_console/io.lock",
             "lib/console/console.hpp", "lib/drivers/mcp3425.h", "lib/io/conversions.yaml", "lib/io/interfaces.yaml",
             "lib/io/units.yaml",
-            "platform/stm32/bus/driver.h", "platform/stm32/nucleo/nucleo-h563zi/board.io.yaml",
+            "platform/stm32/boards/nucleo-h563zi/board.io.yaml", "platform/stm32/bus/driver.h",
             "targets/chips/stm32h563zi.yaml", "targets/fixtures/bench-h563.io.yaml"])
         self.assertIn("adc0.bus -> i2c1.i2c  [address=0x68]", report)
         self.assertIn("probe_V  id 5     adc0.ch.0  in, quantity, V, every 200 ms", report)
@@ -267,7 +267,7 @@ class CommandLine(unittest.TestCase):
         WORK.mkdir(parents=True, exist_ok=True)
         description = WORK / "variable_include.io.yaml"
         description.write_text("schema: daveos-io/1\n"
-                               f"include: [{ROOT}/platform/stm32/nucleo/$board/board.io.yaml]\n")
+                               f"include: [{ROOT}/platform/stm32/boards/$board/board.io.yaml]\n")
         code, _, stderr = run("check", description, "--bindings", *bindings_for("nucleo-h563zi"))
         self.assertEqual(code, 1)
         self.assertIn("include path uses $board", stderr)

@@ -68,7 +68,7 @@ Adding the H503 edited or added all of these:
 | Feature support | `meson.build` `feature_rules` | per-feature board lists, default features, bootloader allowed |
 | Device define | `platform/stm32h5/cmsis/meson.build`, `platform/stm32h5/device.h` | `STM32H503xx` and its header |
 | Missing peripherals | `platform/stm32/bus/driver.h`, `gpio.hpp`, `stm32h5/reliability.cpp` | `#if defined(GPIOE / I2C3 / SPI4 / FLASH_SR_OBKERR)` |
-| Board files | `platform/stm32/nucleo/<board>/` | startup, linker script (memory, minimum stack), clocks, MPU region, HAL modules, IRQ handlers, USB glue |
+| Board files | `platform/stm32/boards/<board>/` | startup, linker script (memory, minimum stack), clocks, MPU region, HAL modules, IRQ handlers, USB glue |
 | Board constants | `board_config.h` | name, LED count, USB output size, I2C1 pins |
 | IO | `platform/stm32h5/stm32h503.h`, `board.io.yaml`, `app.io.yaml` overlay | MCU pins and instances, buses, console ports |
 | Example build | `examples/stm32_console/meson.build` | `io_chip` map, IWDG handler boards, M4 image |
@@ -119,12 +119,11 @@ pins: [PA0-PA15, PB0-PB15, PC0-PC15, PD0-PD6, PD8-PD9, PF0-PF2]   # 60 I/Os, LQF
 ```
 
 ```yaml
-# targets/boards/nucleo-g0b1re.yaml
+# platform/stm32/boards/nucleo-g0b1re/board.yaml (beside the board's code
+# and its board.io.yaml)
 schema: daveos-board/1
 board: nucleo-g0b1re
 chip: stm32g0b1re
-directory: platform/stm32/nucleo/nucleo-g0b1re  # CubeMX startup, clocks, MSP code
-io: platform/stm32/nucleo/nucleo-g0b1re/board.io.yaml  # buses and signals, as today
 leds: [{name: LD4, pin: PA5, active: high}]  # UM2324 6.10
 button: {pin: PC13, active: low}             # pin per UM2324 6.11; polarity: verify
 console:
@@ -250,7 +249,7 @@ three places, and now each lives there:
 | --- | --- | --- |
 | Flash base, bank size, sector size, programming unit (16 bytes H5, 32 bytes H7, 8 bytes G0), banks, operation timeout (5 s for the H7's 128 KiB sectors) | Chip | `memory.flash` in `targets/chips/` |
 | Scheme: the bootloader area rounds up to whole sectors; each bank holds a metadata sector, then one slot; bank B's leading area holds the OTP emulator or a second core's image | A rule on the geometry | `boot_layout()` in `tools/daveos_io/targets.py` |
-| Bootloader reservation (32 KiB), product ID, OTP-emulator size, second-core image | Board policy (the product ID is a product property; it stays with the board until applications describe products) | `bootloader:` in `targets/boards/` |
+| Bootloader reservation (32 KiB), product ID, OTP-emulator size, second-core image | Board policy (the product ID is a product property; it stays with the board until applications describe products) | `bootloader:` in the board's `board.yaml` |
 
 `tools/boot_layout.py --board <name>` applies the rule and writes the same
 `layout.json`, `layout.h` and linker scripts as before (byte-identical for the
@@ -453,9 +452,10 @@ feature, on the I2C1 pins the board file gives.
    additions (the startup stack paint, the read-only-area MPU region, the
    fault and NMI hooks) where regeneration preserves them. Settle the open
    question of where CubeMX output lives at the same time.
-   Done: `tools/cubemx/<board>.txt` is a headless STM32CubeMX script that
-   builds the board's configuration (LED and button pins, ICACHE, the MPU
-   preset for the read-only area, HSI to PLL1 at 250 MHz, USB on HSI48);
+   Done: the board's `cubemx.txt` (first `tools/cubemx/<board>.txt`) is a
+   headless STM32CubeMX script that builds the board's configuration (LED
+   and button pins, ICACHE, the MPU preset for the read-only area, HSI to
+   PLL1 at 250 MHz, USB on HSI48);
    `tools/cubemx.py configure` replays it into `<board>.ioc`, and
    `tools/cubemx.py generate` regenerates `Core/` in a scratch copy, so
    CubeMX keeps the USER CODE blocks and never touches the board's startup
@@ -468,7 +468,7 @@ feature, on the I2C1 pins the board file gives.
    built without PIC because it runs before `.data` (and so the GOT) is
    initialized, and linked from a library so slot A and slot B keep one
    layout. The H563 and H755 later moved to scripts too
-   (`tools/cubemx/nucleo-h563zi.txt`, `nucleo-h755zi-q.txt`); `cubemx.py`
+   (each board's `cubemx.txt`); `cubemx.py`
    regenerates each core's `Core/` on the dual-core H755, whose shared
    `Common/` system file stays DaveOS-maintained.
 4. **Boot options for small parts.** Done: measured today's bootloader and a
@@ -477,7 +477,7 @@ feature, on the I2C1 pins the board file gives.
    [boot options for small parts](#boot-options-for-small-parts).
 5. **G0 family, build only.** Done: the STM32CubeG0 submodule,
    `platform/stm32g0`, the G0B1RE descriptions and CubeMX-generated board
-   directory (`tools/cubemx/nucleo-g0b1re.txt`), and the USART2 console,
+   directory (with its `cubemx.txt`), and the USART2 console,
    built in CI. Not done: USB (the board has no connector), I2C, health and
    the remaining ARMv6-M items above. Nothing has run on G0 hardware.
 6. **Budgets.** Done as reports, not estimates: each image's memory report
@@ -507,10 +507,17 @@ feature, on the I2C1 pins the board file gives.
    (`tools/daveos_io/targets.py`, entry point `tools/target.py`), and chip
    files double as the MCU bindings, so the build and the IO checker share
    one model of each chip.
+6. **A board is one directory** (decided after the apps work):
+   `platform/stm32/boards/<board>/` holds the board's description
+   (`board.yaml`, whose location gives its code directory and IO file), its
+   `board.io.yaml`, its CubeMX script (`cubemx.txt`) and its code. Families,
+   chips and fixtures stay in `targets/`: a chip has no code of its own (the
+   startup file and linker scripts track the board's CubeMX project), and a
+   fixture is wiring, not code.
 
 ## Open questions
 
 1. **Where CubeMX output lives** (settled for new boards in phase 3): each
    board directory keeps its generated `Core/` and `.ioc`, and a committed
-   script in `tools/cubemx/` rebuilds the `.ioc`. The H563 and H755 moved to
+   script, the directory's `cubemx.txt`, rebuilds the `.ioc`. The H563 and H755 moved to
    scripts as well, so every board's `.ioc` now comes from a script.

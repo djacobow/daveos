@@ -292,6 +292,21 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
   bootloader), tools/app.py configures them, HIL and CI use the app layout,
   and the `examples` option is gone (`stm32_support` means board support).
 - [ ] SD card IO binding, so examples/storage can use generated IO for the card.
+- [x] Each board is one directory, `platform/stm32/boards/<board>/` (was
+  `platform/stm32/nucleo/`): its description `board.yaml` (was
+  `targets/boards/<board>.yaml`, now without `directory:`/`io:`), `board.io.yaml`,
+  the CubeMX script `cubemx.txt` (was `tools/cubemx/<board>.txt`) and its code.
+  The Meson dependency is `daveos-board` (was `daveos-nucleo`).
+- [ ] Out-of-tree boards: let an app supply its own board directory (the loader
+  takes a platform root already; Meson's sandbox keeps DaveOS from compiling
+  board code outside it, so the board's sources would travel as a dependency,
+  as an app's do).
+- [ ] Layout consistency: move the family adapters under their vendor
+  (`platform/stm32h5` -> `platform/stm32/families/stm32h5`, likewise h7 and g0),
+  so vendor, family and board code sit in one tree; many include paths change.
+- [ ] Move the console example's composition helpers out of the platform layer:
+  `platform/stm32/console/board.hpp`, `health.hpp` and `sd_card.hpp` compose
+  the example's modules rather than adapt the hardware.
 - [ ] HIL: `pytest tests/hil` cannot collect both big-board suites at once
   (nucleo-h563zi and nucleo-h755zi-q share test file names such as
   test_console.py, with no packages); select one board directory per run or

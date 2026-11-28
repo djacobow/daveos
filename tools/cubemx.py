@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Configure and regenerate a board's CubeMX code headlessly (STM32CubeMX).
 
-    cubemx.py configure <board>   replay tools/cubemx/<board>.txt into
+    cubemx.py configure <board>   replay <board directory>/cubemx.txt into
                                   <board directory>/<board>.ioc
     cubemx.py generate <board> [--user-code-from <board directory>]
                                   regenerate <board directory>/Core from the .ioc
@@ -40,7 +40,6 @@ from daveos_io import targets  # noqa: E402
 
 CUBEMX = Path(os.environ.get("CUBEMX",
                              Path.home() / "install/stmicro/STM32CubeMX/STM32CubeMX"))
-SCRIPTS = ROOT / "tools/cubemx"
 # Generated source directories: single-core boards, then each core of a
 # dual-core part.
 CORE_DIRECTORIES = ("Core", "CM7/Core", "CM4/Core")
@@ -69,12 +68,12 @@ def board_directory(name: str) -> Path:
 
 
 def configure(name: str) -> None:
-    source = SCRIPTS / f"{name}.txt"
+    directory = board_directory(name)
+    source = directory / "cubemx.txt"
     if not source.is_file():
-        raise SystemExit(f"no CubeMX script {source.relative_to(ROOT)}")
+        raise SystemExit(f"no CubeMX script {source}")
     lines = [line.strip() for line in source.read_text().splitlines()
              if line.strip() and not line.lstrip().startswith("#")]
-    directory = board_directory(name)
     with tempfile.TemporaryDirectory() as temporary:
         scratch = Path(temporary)
         run(lines + ["SetStructure Advanced", 'SetCopyLibrary "copy as reference"',

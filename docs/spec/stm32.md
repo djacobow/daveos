@@ -195,7 +195,7 @@ same libraries used without it.
 Component constructors are passive; hardware setup remains in module init.
 Both boards build one `stm32-console` application target. `platform=stm32` and
 `board=nucleo-h563zi` (default) or `board=nucleo-h755zi-q` select board files under
-`platform/stm32/nucleo/`, the platform adapter, HAL, CPU/ABI flags, startup,
+`platform/stm32/boards/`, the platform adapter, HAL, CPU/ABI flags, startup,
 and linker script. Both use `meson/stm32.ini`; H755 additionally builds its
 sleeping M4 image with separate CPU flags. Both
 generated `Core/Src/main.c` entry points include `appmain.h` and call `appmain()`
@@ -237,8 +237,8 @@ The STM32 example's generated header selects objects; registration and console
 shutdown use this library group.
 
 Configured Nucleo startup, linker scripts, and peripheral glue live in
-`platform/stm32/nucleo/{h563,h755}`. App builds always have their dependencies;
-`stm32_support=true` enables them in DaveOS's own build. Export `daveos-nucleo`, `daveos-stm32-console`,
+`platform/stm32/boards/{h563,h755}`. App builds always have their dependencies;
+`stm32_support=true` enables them in DaveOS's own build. Export `daveos-board`, `daveos-stm32-console`,
 `daveos-stm32-uart`, and conditional `daveos-stm32-usb` Meson dependencies.
 The board dependency propagates CPU/ABI and linker settings and compiles sources
 in the consuming application. The consumer provides appmain.h/appmain(). H755

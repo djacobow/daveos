@@ -2,8 +2,6 @@
 schema: daveos-board/1
 board: nucleo-h563zi
 chip: stm32h563zi
-directory: platform/stm32/nucleo/nucleo-h563zi   # CubeMX code, linker script, glue
-io: platform/stm32/nucleo/nucleo-h563zi/board.io.yaml
 leds:
   - {name: LD1, pin: PB0, active: high}
   - {name: LD2, pin: PF4, active: high}

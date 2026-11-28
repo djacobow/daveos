@@ -5,8 +5,6 @@
 schema: daveos-board/1
 board: nucleo-g0b1re
 chip: stm32g0b1re
-directory: platform/stm32/nucleo/nucleo-g0b1re
-io: platform/stm32/nucleo/nucleo-g0b1re/board.io.yaml
 leds:
   - {name: LD4, pin: PA5, active: high}           # UM2324 6.10
 button: {name: B1, pin: PC13, active: low}        # UM2324 6.11: pull-up, pressed low

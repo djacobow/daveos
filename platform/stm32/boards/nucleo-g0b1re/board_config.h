@@ -28,7 +28,7 @@ namespace board {
   // Start an asynchronous transfer from DMA-accessible, caller-owned storage.
   bool StartTransmit(const std::uint8_t* bytes, std::size_t size);
   std::uint32_t TimerClock();
-  // One user LED (LD4) for `board led` (targets/boards).
+  // One user LED (LD4) for `board led` (board.yaml).
   inline constexpr std::size_t kLedCount = target::kLedCount;
   // LED indices are zero-based and must be less than kLedCount.
   void SetLed(std::size_t index, bool on);

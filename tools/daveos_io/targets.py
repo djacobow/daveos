@@ -1,12 +1,17 @@
 """Target descriptions: chip families, chips, boards and build features.
 
-Descriptions live in targets/ (docs/design/targets.md) and use the IO layer's
-strict YAML subset and units:
+Descriptions live in targets/ (docs/design/targets.md), except a board's,
+which lives in its board directory beside the board's code, and use the IO
+layer's strict YAML subset and units:
 
-    targets/families/<family>.yaml   daveos-family/1
-    targets/chips/<chip>.yaml        daveos-chip/1
-    targets/boards/<board>.yaml      daveos-board/1
-    targets/features.yaml            daveos-features/1
+    targets/families/<family>.yaml                daveos-family/1
+    targets/chips/<chip>.yaml                     daveos-chip/1
+    platform/<vendor>/boards/<board>/board.yaml   daveos-board/1
+    targets/fixtures/<fixture>.yaml               daveos-fixture/1
+    targets/features.yaml                         daveos-features/1
+
+A board directory holds the board's code (CubeMX project, linker script,
+glue), its description (board.yaml) and its IO (board.io.yaml).
 
 `load()` reads and cross-checks all of them; `resolve()` turns a build request
 (platform, board, requested features, bootloader) into the resolved feature
@@ -26,6 +31,7 @@ from .yaml_strict import Mapping, Node, Scalar, load_file, to_python
 
 ROOT = Path(__file__).resolve().parents[2]
 TARGETS = ROOT / "targets"
+PLATFORM = ROOT / "platform"   # board descriptions: <vendor>/boards/<board>/board.yaml
 _NAME = re.compile(r"[a-z][a-z0-9-]*$")
 _PIN = re.compile(r"P[A-Z]\d{1,2}$")
 _IDENT = re.compile(r"[A-Z][A-Z0-9_]*$")
@@ -109,8 +115,8 @@ class Led:
 class Board:
     name: str
     chip: str
-    directory: str
-    io: str
+    directory: str           # the board directory, relative to ROOT when inside it
+    io: str                  # its board.io.yaml
     leds: list[Led]
     button: Led
     console: dict[str, dict[str, str]]
@@ -221,14 +227,15 @@ def _display(path: Path) -> str:
         return str(path)
 
 
-def _document(path: Path, schema: str, key: str) -> Mapping:
+def _document(path: Path, schema: str, key: str, named_by_directory: bool = False) -> Mapping:
     root = mapping(load_file(path, _display(path)), "description")
     fmt = root.get("schema")
     if fmt is None or _text(fmt) != schema:
         raise error(root.location, f"needs 'schema: {schema}'")
     name = _need(root, key, schema)
-    if _text(name) != path.stem:
-        raise error(name.location, f"{key} '{_text(name)}' must match the file name '{path.stem}'")
+    expected, what = (path.parent.name, "directory") if named_by_directory else (path.stem, "file")
+    if _text(name) != expected:
+        raise error(name.location, f"{key} '{_text(name)}' must match the {what} name '{expected}'")
     return root
 
 
@@ -325,13 +332,14 @@ def _boot_policy(node: Node) -> BootPolicy | None:
 
 
 def _board(path: Path) -> Board:
-    root = _document(path, "daveos-board/1", "board")
-    known_keys(root, ("schema", "board", "chip", "directory", "io", "leds", "button", "console",
+    root = _document(path, "daveos-board/1", "board", named_by_directory=True)
+    known_keys(root, ("schema", "board", "chip", "leds", "button", "console",
                       "features", "bootloader"), "board")
-    for key in ("directory", "io"):
-        relative = _text(_need(root, key, "board"))
-        if not (ROOT / relative).exists():
-            raise error(root.get(key).location, f"{key} '{relative}' does not exist")
+    directory = path.parent
+    if not (directory / "board.io.yaml").is_file():
+        raise error(root.location, f"board directory '{_display(directory)}' has no board.io.yaml")
+    if directory.is_relative_to(ROOT):
+        directory = directory.relative_to(ROOT)
     console = {}
     for key, value in mapping(root.get("console") or Mapping(root.location), "console").entries:
         body = mapping(value, f"console port '{key.value}'")
@@ -344,8 +352,8 @@ def _board(path: Path) -> Board:
     unsupported = {key.value: _text(value) for key, value in
                    mapping(features.get("unsupported") or Mapping(features.location),
                            "unsupported features").entries}
-    return Board(path.stem, _name(_need(root, "chip", "board"), "chip"),
-                 _text(root.get("directory")), _text(root.get("io")),
+    return Board(path.parent.name, _name(_need(root, "chip", "board"), "chip"),
+                 str(directory), str(directory / "board.io.yaml"),
                  [_led(item, "LED") for item in sequence(_need(root, "leds", "board")).items],
                  _led(_need(root, "button", "board"), "button"), console, default, unsupported,
                  _boot_policy(_need(root, "bootloader", "board")), root.location)
@@ -411,9 +419,11 @@ def _features(path: Path) -> tuple[dict[str, Feature], list[str]]:
     return result, names(root.get("default_host"))
 
 
-def load(root: Path = TARGETS) -> Targets:
-    """Read and cross-check every description under `root`."""
+def load(root: Path = TARGETS, platform: Path = PLATFORM) -> Targets:
+    """Read and cross-check every description under `root`, and the board
+    descriptions under `platform` (<vendor>/boards/<board>/board.yaml)."""
     problems: list = []
+    board_files = sorted(platform.glob("*/boards/*/board.yaml"))
 
     def each(directory: str, reader):
         found = {}
@@ -426,7 +436,12 @@ def load(root: Path = TARGETS) -> Targets:
 
     families = each("families", _family)
     chips = each("chips", _chip)
-    boards = each("boards", _board)
+    boards = {}
+    for path in board_files:
+        try:
+            boards[path.parent.name] = _board(path)
+        except IoError as problem:
+            problems.extend(problem.diagnostics)
     fixtures = {}
     for path in sorted((root / "fixtures").glob("*.yaml")):
         if path.name.endswith(".io.yaml"):
@@ -475,8 +490,9 @@ def load(root: Path = TARGETS) -> Targets:
                                       f"'{name}'").diagnostics[0])
     if problems:
         raise IoError(problems)
-    inputs = sorted(path for directory in ("families", "chips", "boards", "fixtures")
-                    for path in (root / directory).glob("*.yaml")) + [root / "features.yaml"]
+    inputs = sorted(path for directory in ("families", "chips", "fixtures")
+                    for path in (root / directory).glob("*.yaml")) + board_files + [
+                        root / "features.yaml"]
     return Targets(families, chips, boards, features, default_host, fixtures, inputs)
 
 
@@ -686,7 +702,7 @@ def header(targets: Targets, board_name: str) -> str:
     active = all(led.active_high for led in board.leds)
     lines = [
         "#pragma once",
-        f"// Generated by tools/target.py from targets/boards/{board.name}.yaml and",
+        f"// Generated by tools/target.py from {board.directory}/board.yaml and",
         f"// targets/chips/{chip.name}.yaml. Do not edit.",
         "// Include after the device HAL header: the pin macros use GPIOx and GPIO_PIN_x.",
         "#include <cstddef>",

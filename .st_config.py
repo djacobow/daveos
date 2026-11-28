@@ -10,8 +10,8 @@ EXCLUDE = (
     r"|/tools/external/"
     r"|/third_party/"
     # ST-generated board code, for every board directory.
-    r"|/platform/stm32/nucleo/[^/]+/(?:CM[47]/)?(?:Core|Drivers|Common|EWARM|cmake)/"
-    r"|/platform/stm32/nucleo/[^/]+/(?:CM[47]/)?(?:startup_stm32\w+\.s|\w+\.(?:cmake|ioc|ld)"
+    r"|/platform/stm32/boards/[^/]+/(?:CM[47]/)?(?:Core|Drivers|Common|EWARM|cmake)/"
+    r"|/platform/stm32/boards/[^/]+/(?:CM[47]/)?(?:startup_stm32\w+\.s|\w+\.(?:cmake|ioc|ld)"
     r"|CMakeLists\.txt|CMakePresets\.json)$"
 )
 
@@ -70,7 +70,7 @@ CONFIG = {
             "examples": {"default": False, "include": ["examples"], "exclude": EXCLUDE},
             "tests": {"default": False, "include": ["tests"]},
             "tools": {"default": False, "include": ["tools"], "exclude": EXCLUDE},
-            "generated": {"default": False, "include": ["platform/stm32/nucleo/nucleo-h563zi"], "exclude": r"/(?:Drivers|cmake)/"},
+            "generated": {"default": False, "include": ["platform/stm32/boards/nucleo-h563zi"], "exclude": r"/(?:Drivers|cmake)/"},
             "vendor": {"default": False, "include": ["third_party/STM32CubeH5/Drivers"]},
             "artifacts": {"default": False, "include": ["build"]},
         },

@@ -1,10 +1,10 @@
 # NUCLEO-H533RE resources used by DaveOS IO descriptions. Pins and timing
-# match platform/stm32/nucleo/nucleo-h533re board code; board wrapper types keep the
+# match platform/stm32/boards/nucleo-h533re board code; board wrapper types keep the
 # TIMINGR and clock selection.
 schema: daveos-io/1
 # Buses are `optional`: present only while an application device uses them.
 # C++ traits for I2C1 (pins, clocks, TIMINGR) used by generated code.
-headers: [platform/stm32/nucleo/i2c1.hpp]
+headers: [platform/stm32/boards/i2c1.hpp]
 devices:
   mcu: {compatible: st/stm32h533re}
   # SSD1306 fixture: PB6 SCL / PB7 SDA (AF4), HSI 64 MHz, TIMINGR 0xf0421317.

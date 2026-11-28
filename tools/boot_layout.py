@@ -42,7 +42,7 @@ def linker(source, origin, length):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--probe", type=Path)
-    parser.add_argument("--board", required=True, help="a targets/boards/ name")
+    parser.add_argument("--board", required=True, help="a board name (platform/*/boards/<board>/)")
     parser.add_argument("--source-linker", type=Path, required=True)
     parser.add_argument("--directory", type=Path, required=True)
     parser.add_argument("--check", type=Path)

@@ -9,7 +9,7 @@ if is_stm32
   subdir(platform)
   if stm32_board_support
     subdir('stm32/console')
-    subdir('stm32/nucleo')
+    subdir('stm32/boards')
   endif
 else
   threads = dependency('threads')

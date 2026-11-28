@@ -22,7 +22,7 @@ synchronization and sleeps.
 
 ## Boards, features and fixtures
 
-An app's `target:` names a board in `targets/boards/`; DaveOS checks it when
+An app's `target:` names a board (a directory under `platform/stm32/boards/`); DaveOS checks it when
 you configure (`tools/target.py`, reading `targets/`). The board says which
 chip it carries (`targets/chips/`, which gives the CPU flags, memory and
 pins), its LEDs, button and console ports, its default features, what it
