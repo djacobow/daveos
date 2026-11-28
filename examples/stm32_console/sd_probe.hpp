@@ -4,7 +4,7 @@
 #include <cinttypes>
 
 #include "application.h"
-#include "platform/stm32/console/sd_card.hpp"
+#include "platform/stm32/boards/sd_card.hpp"
 #include "sd_inspect.h"
 
 namespace app {

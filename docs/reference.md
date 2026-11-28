@@ -864,7 +864,7 @@ is valid; the existing direct `dispatcher.dispatch(line)` API remains available.
 
 For example, `meson configure build/h755 -Dfeatures=usb,health`, then rebuild.
 Disabled ports are absent from the console's ports and from the build.
-The always-present board commands live in `platform/stm32/console/board.hpp`.
+The always-present board commands live in `platform/stm32/boards/board.hpp`.
 There are no feature preprocessor branches in the application.
 
 `examples/stm32_console/meson.build` (the app's own project) generates
@@ -1096,7 +1096,7 @@ H563 needs JP6. Retain stock RMII solder bridges. The PHY supplies the 50 MHz RM
 reference, independently of the internal HSI CPU clock.
 
 The demo's configuration is passed to `net::Service` in
-`platform/stm32/console/network.hpp`, through a configuration factory invoked
+`platform/stm32/boards/network.hpp`, through a configuration factory invoked
 in stage1. It defaults to DHCP and a locally administered MAC derived from the
 MCU UID. For static addressing, supply a factory that sets `dhcp = false` and
 the `address`, `netmask`, and `gateway` arrays; the

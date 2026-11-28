@@ -309,9 +309,13 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
   to `platform/stm32/detail/tim2*.hpp` (`platform/detail` keeps only the
   host/fake `synchronized.hpp`), and the USB device library's Meson file to
   `platform/stm32/usb/`.
-- [ ] Move the console example's composition helpers out of the platform layer:
-  `platform/stm32/console/board.hpp`, `health.hpp` and `sd_card.hpp` compose
-  the example's modules rather than adapt the hardware.
+- [x] Board-support modules out of `platform/stm32/console/`: `board.hpp`
+  (board commands), `health.hpp`, `network.hpp` and `sd_card.hpp` bind library
+  modules to a board's hardware and are used by every STM32 example, so they
+  moved to `platform/stm32/boards/` beside `appmain.h` and `i2c1.hpp`;
+  `console/` keeps the console group and the UART and USB streams.
+  `sd_card.hpp` still hard-wires the bench's SPI1 and PD14 (see the SD
+  binding item).
 - [ ] HIL: `pytest tests/hil` cannot collect both big-board suites at once
   (nucleo-h563zi and nucleo-h755zi-q share test file names such as
   test_console.py, with no packages); select one board directory per run or

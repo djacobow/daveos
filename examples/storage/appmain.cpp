@@ -8,7 +8,7 @@
 #include "core/logging/logger.hpp"
 #include "core/schedule/application.hpp"
 #include "io.hpp"
-#include "platform/stm32/console/board.hpp"
+#include "platform/stm32/boards/board.hpp"
 #include "platform/stm32/console/console.hpp"
 #include "storage/module.hpp"
 

@@ -2,7 +2,7 @@
 
 // Generated selection only; reusable behavior belongs in the console library.
 #include "application.h"
-#include "platform/stm32/console/board.hpp"
+#include "platform/stm32/boards/board.hpp"
 #include "platform/stm32/console/console.hpp"
 @INCLUDES@
 

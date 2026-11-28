@@ -1,4 +1,4 @@
-#include "platform/stm32/console/board.hpp"
+#include "platform/stm32/boards/board.hpp"
 
 #include "core/command/command.hpp"
 #include "support.hpp"

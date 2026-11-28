@@ -213,8 +213,12 @@ in [STM32 memory](../memory.md).
 ## Console library and apps
 
 The USART3 and USB CDC byte-stream providers (`stm32::UartStream`,
-`stm32::UsbStream`), Board commands, Nucleo network wiring, and the Console
-group live in `platform/stm32/console`, namespace `daveos::platform::stm32`.
+`stm32::UsbStream`) and the Console group live in `platform/stm32/console`;
+the board-support modules that bind library modules to a board's hardware
+(Board commands in `board.hpp`, health hardware in `health.hpp`, Nucleo
+network wiring in `network.hpp`, the bench SD card in `sd_card.hpp`) live
+beside the board directories in `platform/stm32/boards/`. Both use namespace
+`daveos::platform::stm32`.
 The console over byte-stream ports (`console::Console`, `console::PortSet`),
 the `console::Module` base and the input/output helpers live in `lib/console/`, namespace `daveos::console`; the TCP listener
 stream is `net::TcpStream` (`lib/net/tcp_stream.h`). Library code depends on

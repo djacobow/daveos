@@ -89,7 +89,7 @@ components = {
     'modules': ['filesystem'],
   },
   'health': {
-    'include': ['platform/stm32/console/health.hpp', 'util/version_stamp.h'],
+    'include': ['platform/stm32/boards/health.hpp', 'util/version_stamp.h'],
     'members': ['stm32::Health<Event> health{platform, daveos::build::kApplicationVersion};'],
     'modules': ['health'],
     'early': (bootloader ? ['boot.attach(health);'] : [])
@@ -115,7 +115,7 @@ components = {
     'modules': ['ota.module'],
   },
   'net': {
-    'include': ['platform/stm32/console/network.hpp'],
+    'include': ['platform/stm32/boards/network.hpp'],
     'members': ['stm32::Network<Event> network{platform};'],
     'modules': ['network.module'], 'stop': ['network.stop();'],
   },

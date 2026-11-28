@@ -146,7 +146,7 @@ interleaved callers, and exact hardware/software agreement.
 the scheduler module applications register: heartbeat and task-progress checks,
 retained failures, trial-image confirmation and the `health` commands. Hardware
 is a policy type with static reliability services (watchdog driver, retained
-fault record, failure recording, CRC backend); `platform/stm32/console/health.hpp`
+fault record, failure recording, CRC backend); `platform/stm32/boards/health.hpp`
 supplies the Nucleo one as `stm32::Health<Event>`. Host tests use an in-memory
 policy (`tests/health`).
 
