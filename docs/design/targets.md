@@ -297,10 +297,46 @@ Notes for the decision:
 - Bank swap needs each image to fit one bank: 64 KiB on the H503, so not the
   current console, but plausible for a small application.
 
-Leaning, to be settled in the phase: no bootloader stays the H503's default;
-the resident updater is the first option to build for parts that need field
-updates but cannot hold two images; and A/B areas are sized from the measured
-bootloader for new boards.
+**Decided in phase 4:** the H503 has no bootloader and no field update
+(`bootloader: false`, so `ota` is refused); it is programmed over SWD. The
+resident updater stays a design, to build when a part needs field updates
+but cannot hold two images (likely a G0 board). New A/B boards size their
+reservation from the measured bootloader rather than taking 32 KiB. Making
+`ota` need an update path is already in place: it requires
+`-Dbootloader=true`, which a board without a bootloader policy refuses.
+
+**Measured in phase 4** (GCC 15.2, `-Os`, H5):
+
+- Today's H563 bootloader: 14,044 bytes of text. By function: printf-style
+  logging about 3.8 KiB, the A/B journal and boot control about 3.1 KiB,
+  fault capture 1.4 KiB, the flash driver about 1 KiB, startup and vectors
+  1.1 KiB. It does not build with `-Dlogging=false` (it uses
+  `core::Context`), which nothing tests.
+- A single-slot loader with no choice to make (check a `{magic, size, crc}`
+  header in a metadata sector, verify the image CRC in software, jump): 1,276
+  bytes, of which the vector table is 596. A prototype, built outside the
+  tree.
+- A resident updater adds the flash driver (about 1 KiB) and a polled UART
+  with a small framing protocol (estimated 1-2 KiB): about 3-5 KiB in all,
+  which still fits one 8 KiB H5 sector (or a few 2 KiB G0 pages). To confirm
+  by building it.
+
+For the H503 (two 64 KiB banks, 8 KiB sectors):
+
+| Scheme | Bootloader | Metadata | Image space | Holds the 94 KiB console |
+| --- | --- | --- | --- | --- |
+| A/B, today's 32 KiB area | 32 KiB | 8 KiB per bank | 2 x 24 KiB | no |
+| A/B, 16 KiB area (today's code) | 16 KiB | 8 KiB per bank | 2 x 40 KiB | no |
+| A/B, minimal 8 KiB bootloader | 8 KiB | 8 KiB per bank | 2 x 48 KiB | no |
+| Bank swap | none | none | 64 KiB | no |
+| Single slot with a resident updater | 8 KiB | 8 KiB | 112 KiB | yes |
+| No bootloader (today) | none | none | 128 KiB | yes |
+
+So on the H503 only the resident updater gives field updates to an image of
+this size; A/B is out however small the bootloader. It needs the board's
+UART (USART3, the ST-LINK virtual COM port, not yet brought up) and a host
+tool that talks to it; the update package's framing and CRC
+(`lib/update/protocol`) are candidates to reuse.
 
 ## Test fixtures
 
@@ -418,11 +454,9 @@ feature, on the I2C1 pins the board file gives.
    initialized, and linked from a library so slot A and slot B keep one
    layout. The H563 and H755 keep their GUI-maintained `.ioc` projects for
    now.
-4. **Boot options for small parts.** Measure a stripped bootloader (no
-   logging, no journal); prototype the resident updater on the H503 over its
-   UART; decide per board between no bootloader, resident updater, bank swap
-   and A/B; express the choice in the board's bootloader policy and make
-   `ota` and related features require the update path they need. See
+4. **Boot options for small parts.** Done: measured today's bootloader and a
+   minimal single-slot loader, and decided the H503 has no bootloader. The
+   resident updater is deferred until a part needs it. See
    [boot options for small parts](#boot-options-for-small-parts).
 5. **G0 family, build only.** Vendor submodule (STM32CubeG0), `platform/stm32g0`,
    the ARMv6-M items above, the G0B1RE board directory and descriptions with

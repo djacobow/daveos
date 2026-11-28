@@ -284,10 +284,15 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
   regenerated `Core/` (`tools/cubemx.py`, target design phase 3).
 - [ ] H503 and H533: the UART consoles (USART3 / USART2); HIL configurations.
   Consider moving the H563 and H755 to CubeMX scripts too.
-- [x] Target configuration, phases 1-2 (docs/design/targets.md): chip, board
+- [x] Target configuration, phases 1-4 (docs/design/targets.md): chip, board
   and fixture descriptions in targets/, resolved by tools/target.py; the H533
-  added mostly by files. Next phases: CubeMX projects for the small boards,
-  boot options for small parts, the G0 family, RAM/flash budgets.
+  added mostly by files; CubeMX scripts for the small boards; boot options
+  for small parts measured, and the H503 kept without a bootloader. Next
+  phases: the G0 family, RAM/flash budgets.
+- [ ] The STM32 bootloader does not build with `-Dlogging=false` (it uses
+  `core::Context`); fix it and add the combination to a CI build.
+- [ ] Resident updater (single slot, UART receive): build it when a part needs
+  field updates but cannot hold two images (target design, boot options).
 
 - [x] Add optional TCP file upload/download on port 1002, with a Python client,
   create-only rw uploads, ro/rw downloads, filesystem reservation, bounded
