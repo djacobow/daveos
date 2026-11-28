@@ -4,6 +4,7 @@
 #include "boot/control.h"
 #include "core/logging/log_format.hpp"
 #include "core/logging/logger.hpp"
+#include "core/platform/platform.hpp"
 #include "layout.h"
 #include "platform/stm32h7/crc32.h"
 #include "platform/stm32h7/flash.h"
@@ -142,7 +143,7 @@ namespace {
 
 extern "C" void SysTick_Handler() { milliseconds = milliseconds + 1; }
 
-extern "C" int main() {
+int main() {  // never mangled; the startup file calls it as main
   auto dog = watchdog.driver();
   if (dog.start(dog.context, kWatchdogTimeout) != core::Status::ok) {
     h7::reset();

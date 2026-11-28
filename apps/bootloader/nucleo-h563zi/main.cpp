@@ -4,6 +4,7 @@
 #include "boot/control.h"
 #include "core/logging/log_format.hpp"
 #include "core/logging/logger.hpp"
+#include "core/platform/platform.hpp"
 #include "layout.h"
 #include "platform/stm32h5/crc32.h"
 #include "platform/stm32h5/reliability.h"
@@ -138,7 +139,7 @@ extern "C" void NMI_Handler() {
   }
 }
 
-extern "C" int main() {
+int main() {  // never mangled; the startup file calls it as main
   Initialize();
   const auto& version = daveos::build::kBootloaderVersion;
   h5::set_fault_identity(version, 0);

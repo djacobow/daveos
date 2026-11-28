@@ -20,7 +20,13 @@
 #if DAVEOS_LOGGING
 #define DAVEOS_LOG(target, level, ...) ((target).log(level, __VA_ARGS__))
 #else
-#define DAVEOS_LOG(target, level, ...) (::daveos::core::Status::ok)
+// A call rather than the bare value, so a disabled log statement is not
+// flagged as having no effect (-Wunused-value).
+#define DAVEOS_LOG(target, level, ...) (::daveos::core::LogDisabled())
+
+namespace daveos::core {
+  constexpr Status LogDisabled() { return Status::ok; }
+}  // namespace daveos::core
 #endif
 #define D_(...) \
   DAVEOS_LOG(this->scheduler(), ::daveos::core::Level::debug, __VA_ARGS__)

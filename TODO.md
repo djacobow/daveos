@@ -293,8 +293,9 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
   Next: G0 hardware bring-up when a board is available.
 - [ ] G0: stack guard (MPU region), HardFault-only fault record and health,
   unaligned-access audit, I2C and the shared bus driver, USB on PA11/PA12.
-- [ ] The STM32 bootloader does not build with `-Dlogging=false` (it uses
-  `core::Context`); fix it and add the combination to a CI build.
+- [x] The STM32 bootloaders build with `-Dlogging=false` (they named
+  `core::Context` without including it); CI builds the combination, and
+  disabled log statements no longer warn "statement has no effect".
 - [ ] Resident updater (single slot, UART receive): build it when a part needs
   field updates but cannot hold two images (target design, boot options).
 

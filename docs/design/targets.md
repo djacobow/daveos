@@ -325,8 +325,8 @@ reservation from the measured bootloader rather than taking 32 KiB. Making
 - Today's H563 bootloader: 14,044 bytes of text. By function: printf-style
   logging about 3.8 KiB, the A/B journal and boot control about 3.1 KiB,
   fault capture 1.4 KiB, the flash driver about 1 KiB, startup and vectors
-  1.1 KiB. It does not build with `-Dlogging=false` (it uses
-  `core::Context`), which nothing tests.
+  1.1 KiB. (It did not build with `-Dlogging=false` until after phase 4;
+  CI now builds that combination.)
 - A single-slot loader with no choice to make (check a `{magic, size, crc}`
   header in a metadata sector, verify the image CRC in software, jump): 1,276
   bytes, of which the vector table is 596. A prototype, built outside the
