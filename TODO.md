@@ -68,7 +68,10 @@ hardware testing still requires a card; SD DMA timeout injection was deferred.
 - [x] Add injected H7 flash operations with 32-byte programming, version-2 journal encoding, file-backed geometry tests and torn-write/checkpoint/erase simulations. Runtime reclamation checkpoints in the executing bank and erases only the inactive bank; checkpoint exhaustion returns `full` without resetting. Boot maintenance restores checkpoint space. Preserve H563's version-1 encoding and the 100 ms task-progress allowance.
 - [x] Full H755 A/B HIL: 23/23 passed in one run. Covers UART/USB/TCP, CRC, network/reset recovery, retained CPU faults, startup/runtime/bootloader watchdog hangs, failed-trial rollback, corrupt-confirmed fallback, both-images-invalid reset/factory recovery, confirmed B startup, bidirectional OTA and runtime journal reclamation in both slots. Both fixed-image sectors retain their hashes through OTA. UART stress delivered 1,160/1,160 replies without drops or DMA errors. OTA had 207 concurrent timers with maximum 26 ms host round-trip; journal rollover had 265 timers with maxima 7 ms (A) and 5 ms (B). These are host-observed times, not direct scheduler latency measurements; task-health checks remained active with the unchanged 100 ms allowance. The final rebuilt firmware/package/factory bytes match those tested. Bootloader is 20,896 of its 32,768-byte code limit. Left H755 running confirmed A.
 - [x] H755 A/B software regression: host 27/27, ASan/UBSan 27/27, fake 21/21, logging-disabled 28/28, TSan 26/26, GCC 13 28/28; portable Python 19 passed (5 opt-in skips), all three standalone starter builds, format/lint, H563 OTP/boot build, H755 standalone transport combinations, and both programming plans passed. A fresh H755 A/B build verified application/bootloader/package CI build-number propagation. H563 was not reflashed and real OTP was untouched.
-- [ ] Plan H755 OTP separately; its existing H563 backend/emulator must not be selected on H755.
+- [x] H755 OTP: decided against. The STM32H74x/H75x have no user OTP area,
+  so the `otp-emulator` and `otp-h563` features stay H563-only
+  (targets/features.yaml `boards:`) and docs/otp.md says so; an H755 product
+  needing provisioned identity would use the host model or a new backend.
 
 ### Remaining qualification and follow-ups
 
@@ -187,7 +190,13 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
 - [x] Validate H563 DHCP, large-packet ping, and single-client TCP console on hardware.
 - [x] Validate H563 DHCP/TCP recovery after Ethernet cable reconnection.
 - [x] Add a single-client TCP console on port 1000 with independent command/log registration.
-- [ ] Generalize the standalone TCP API for multiple application listeners/connections.
+- [x] Multiple TCP listeners: each port is its own `net::TcpServer` (the
+  console on 1000, the stream bridge on 2000, OTA on 1001, file transfer),
+  and the IO layer counts them against lwIP's listener pool.
+- [ ] Several simultaneous connections per TCP listener (today a second client
+  is reset): deferred until there is a use; each extra connection would cost
+  about 12 KiB of RAM with today's buffers, and the console and IO layer would
+  need to expose several stream sessions from one node.
 
 - [x] Extract shared console helpers and CRTP module; make USB application-owned and consume TCP input in bounded chunks.
 

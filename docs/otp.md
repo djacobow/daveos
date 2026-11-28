@@ -124,8 +124,14 @@ Validation on NUCLEO-H563ZI covers serial commands on UART/USB/TCP, all 32 rows,
 identical/full writes, confirmation rejection, reset retention, factory clearing,
 torn-lock retry, byte-for-byte retention through A→B→A OTA, and serial writes
 during both update directions. A busy request preserved the prior value while
-OTA continued. Adjacent placeholder/metadata bytes remained unchanged. H755 OTP
-and physical power-cut qualification are outside this validation.
+OTA continued. Adjacent placeholder/metadata bytes remained unchanged. Physical
+power-cut qualification is outside this validation.
+
+The NUCLEO-H755ZI-Q has no OTP: the STM32H74x/H75x have no user OTP area, so
+the `otp-emulator` and `otp-h563` features are H563-only and an H755 build
+rejects them. A product on the H755 that needs provisioned identity would use
+the host model's interface with a new backend (external memory, or a reserved
+flash sector), not the H563 adapters.
 
 ## Real H563 OTP: read-only first
 
