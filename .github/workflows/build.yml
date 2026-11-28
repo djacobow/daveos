@@ -159,3 +159,19 @@ jobs:
             git fetch --no-tags origin "$pin"
           done
           python -B -m pytest tests/starter/test_starter.py --starter-pinned --starter-board host --starter-board nucleo-h563zi --starter-board nucleo-h755zi-q --starter-work "$PWD/build/pinned-starters"
+      # Each ARM build directory's memory summary (its last configuration),
+      # in the job summary, and every image's JSON report as an artifact.
+      - name: Publish memory reports
+        if: always()
+        run: |
+          for summary in build/*/tools/memory/memory-summary.md; do
+            if [ -f "$summary" ]; then
+              { cat "$summary"; echo; } >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: memory-reports
+          path: build/*/tools/memory/
+          if-no-files-found: ignore

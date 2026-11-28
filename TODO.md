@@ -289,7 +289,8 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
   added mostly by files; CubeMX scripts for the small boards; boot options
   for small parts measured, and the H503 kept without a bootloader. Phase 5:
   the NUCLEO-G0B1RE UART console builds (Cortex-M0+, not run on hardware).
-  Next: RAM/flash budgets; G0 hardware bring-up when a board is available.
+  Phase 6: per-region memory reports and a build summary, published by CI.
+  Next: G0 hardware bring-up when a board is available.
 - [ ] G0: stack guard (MPU region), HardFault-only fault record and health,
   unaligned-access audit, I2C and the shared bus driver, USB on PA11/PA12.
 - [ ] The STM32 bootloader does not build with `-Dlogging=false` (it uses

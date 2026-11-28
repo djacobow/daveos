@@ -61,11 +61,27 @@ meson compile -C build/boot-h755 memory-report
 ```
 
 There is one JSON report per executable: standalone/A/B application, bootloader,
-and sleeping M4 as applicable. Reports include stack bounds and capacity,
-minimum headroom, heap reservation, linked allocation symbols, and direct calls
-to allocation functions. `tools/memory_report.py` can also inspect a separately
-built consumer ELF with `--elf`, `--output`, and optional `--nm`/`--objdump` paths.
+and sleeping M4 as applicable. Reports include each linker memory region's use
+(read from the image's `.map` beside it), stack bounds and capacity, minimum
+headroom, heap reservation, linked allocation symbols, and direct calls to
+allocation functions. A region's use counts code and constants where they run,
+initialized data both in RAM and in the flash it is copied from, and
+zero-initialized data in RAM; the stack is not included, since it takes the
+rest of its RAM region. `memory-summary.md` beside the reports puts every image
+of the build in one Markdown table, titled with the board, fixture and
+features; CI adds each ARM build directory's table to its job summary and
+uploads the reports. `tools/memory_report.py` can also inspect a separately
+built consumer ELF with `--elf`, `--output`, and optional `--map`/`--nm`/`--objdump`
+paths, and combine reports with `--summary <reports...> --output <file>`.
 Custom cross files must identify the matching `nm` and `objdump` tools.
+
+Budgets are checked at link time, not estimated before building. Each linker
+memory region rejects an image that does not fit, and each board's linker
+script asserts that static data leaves at least `_Min_Stack_Size` for the
+stack. Feature costs on the H563 add up to within about 1 KiB (the base UART
+console is about 91 KiB of flash and 22 KiB of RAM; `net` adds 35 KiB and
+78 KiB, `usb` 22 KiB and 12 KiB), so a configure-time estimate is possible;
+it is left until a part small enough to need one (a small G0) is added.
 
 This is a static audit, not a proof about indirect calls or third-party private
 allocators. The no-heap `_sbrk` implementation and runtime checks provide the

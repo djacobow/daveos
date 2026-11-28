@@ -164,11 +164,13 @@ the H563's MCP3425 is not a feature at all: it comes from the selected
 `fault_capture`) are not built yet; boards list what they cannot support yet
 with a reason instead.
 
-**Budgets.** The linker already rejects too little stack. Adding RAM and flash
-estimates before linking is phase 6: components and bindings declare their
-large buffers (the USB stream's `tx_buffer` already does), and the tool sums
-them against the chip's RAM with a margin. Until then, a per-board memory
-report from the existing `memory-report` target stays the check.
+**Budgets.** The linker already rejects too little stack. Phase 6 chose
+link-time reports over estimates before linking: each build's
+`memory-summary.md` gives every image's use of each memory region, and CI
+publishes them. Summing declared buffers was rejected because few large
+buffers are declared (lwIP's pools and the SD driver's are not); measured
+per-feature costs are additive (within about 1 KiB on the H563) and remain
+the option for small parts.
 
 ## How the build and code consume a target
 
@@ -476,8 +478,13 @@ feature, on the I2C1 pins the board file gives.
    directory (`tools/cubemx/nucleo-g0b1re.txt`), and the USART2 console,
    built in CI. Not done: USB (the board has no connector), I2C, health and
    the remaining ARMv6-M items above. Nothing has run on G0 hardware.
-6. **Budgets.** Declared buffer sizes checked against RAM; per-board memory
-   reports in CI.
+6. **Budgets.** Done as reports, not estimates: each image's memory report
+   gives per-region use from its linker map, `memory-summary.md` tabulates a
+   build, and CI publishes each ARM build's table and reports. The linker's
+   regions and stack-minimum assertion remain the check. Configure-time
+   estimates (measured costs per feature and board) were measured to be
+   additive on the H563 but deferred until a small G0 part needs them; see
+   [docs/memory.md](../memory.md#build-reports).
 7. **G0 hardware bring-up** when a board is available.
 
 ## Decisions
