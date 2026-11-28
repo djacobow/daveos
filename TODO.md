@@ -292,7 +292,33 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
   storage, the host examples and the full console example, with the
   bootloader), tools/app.py configures them, HIL and CI use the app layout,
   and the `examples` option is gone (`stm32_support` means board support).
-- [ ] SD card IO binding, so examples/storage can use generated IO for the card.
+- [ ] SD card IO binding, so the card is described in IO rather than hard-wired.
+  Today `platform/stm32/boards/sd_card.hpp` builds its own SPI controller with
+  SPI1 fixed throughout: clock setup (CLKP from HSI), the AF5 pin mux, the PD14
+  GPIO chip select, the SPI1-only DMA engines in
+  `platform/stm32/families/*/spi_dma.h`, and a per-board `sd_board.h` (MISO pin,
+  backend, critical-section and DMA types). The `st/stm32-spi` binding
+  (`platform/stm32/bus/driver.h`) has no `driver:`, so nothing is generated
+  from it. Steps, one commit each, on their own branch:
+  1. A generated SPI controller, modelled on `I2cController`
+     (`platform/stm32/bus/i2c_controller.hpp` plus board-owned
+     `board::io::I2C1Traits` in `platform/stm32/boards/i2c1.hpp`): an
+     `SpiController<Event, Platform, Traits, N>` whose traits give the
+     peripheral, IRQ, clocks/Prepare, Reset and optional DMA; one GPIO chip
+     select per attached device from the description; and a supported way to
+     change a device's rate between transactions (SdCard now keeps a private
+     config copy to do this). Move SdCard onto it first, unchanged in behavior.
+  2. A `daveos/sd-spi` device binding (`bus: spi1 @ PD14`-style chip select,
+     `dma`) that consumes the SPI device and generates the
+     `storage::sd::Session` owner: scheduler pump, speed and reset hooks,
+     `block_device()`, interrupt routing and counters.
+  3. Migrate examples/storage (`card.hpp`), the console example's `sd` and
+     `fatfs` components (`sd_probe.hpp`, `irqs/sd*.cpp`) and the SD HIL cases
+     (tests/hil/sd_cases.py, sd_timeout_cases.py) to the generated card.
+  4. Delete `sd_card.hpp` and both boards' `sd_board.h`.
+  Test: host generation tests, ARM builds on H563/H755, and the read-only SD
+  HIL cases (including the DMA timeout cleanup) on both benches; no SD writes.
+  Risk is in the DMA and timeout paths.
 - [x] Each board is one directory, `platform/stm32/boards/<board>/` (was
   `platform/stm32/nucleo/`): its description `board.yaml` (was
   `targets/boards/<board>.yaml`, now without `directory:`/`io:`), `board.io.yaml`,
