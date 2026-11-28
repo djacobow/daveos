@@ -75,7 +75,7 @@ namespace {
   void Log(core::Level level, const char* format, ...) {
     std::va_list args;
     va_start(args, format);
-    logger.write(level, format, args);
+    logger.write(level, {}, format, args);
     va_end(args);
     logger.flush();
   }

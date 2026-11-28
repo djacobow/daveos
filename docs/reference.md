@@ -532,6 +532,15 @@ buffered, line-oriented logging. `F_` only selects severity; it does not halt ex
 Outside module member functions, use `DAVEOS_LOG(scheduler, Level::info, ...)`
 for the same compile-time elision, or call `scheduler.log(...)` directly.
 
+`W_`, `E_` and `F_` also record where they were called: `LogRecord::location`
+holds the file's base name (`__FILE_NAME__` where the compiler has it) and the
+line, at the cost of two arguments per call; `D_` and `I_` narrate and leave it
+empty. Outside modules, `DAVEOS_LOG_AT(scheduler, level, ...)` records it, or
+pass `DAVEOS_HERE` to `scheduler.log(level, DAVEOS_HERE, format, ...)`.
+Subscribers decide whether to show it: `core::LogLocation` formats it as
+` (file.cpp:123)` to follow the message, the console and the host stdout sink
+show it, and `console.locations(false)` turns it off on a console.
+
 Logging is enabled by default and independent of commands. To build without it:
 
 ```sh
@@ -1031,7 +1040,9 @@ The logging-enabled hello, system, host console, and STM32 examples use
 with the context left aligned in 22 columns. Names longer than that are
 ellipsized for display; records retain their full names. Days expand past three
 digits after 999 days. `daveos::core::LogPrefix<Width>` supplies the shared prefix
-formatter; subscribers still choose the output and line ending.
+formatter; subscribers still choose the output and line ending. Warnings, errors
+and fatal records end with their source location, ` (file.cpp:123)`
+(`core::LogLocation`), which leaves the prefix and the message where they were.
 
 ### Named enums
 

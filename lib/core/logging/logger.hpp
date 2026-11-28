@@ -27,6 +27,7 @@ namespace daveos::core {
     struct Stored {
       Time timestamp{};
       Level severity{};
+      SourceLocation location{};
       Context context{};
       std::array<char, MessageSize> text{};
       std::size_t length{};
@@ -48,7 +49,8 @@ namespace daveos::core {
     // Filtered/no-subscriber calls return ok without queuing. full drops the
     // new record; truncated queues shortened text. Invalid formatting returns
     // an error.
-    Status write(Level level, const char* format, std::va_list args) {
+    Status write(Level level, SourceLocation location, const char* format,
+                 std::va_list args) {
       if (!format) {
         return Status::invalid_argument;
       }
@@ -57,6 +59,7 @@ namespace daveos::core {
       record.context = platform_.in_interrupt() ? Context{"core", "interrupt"}
                                                 : platform_.context();
       record.severity = level;
+      record.location = location;
       {
         Guard guard(platform_);
         if (level < minimum_ || Subscribers == 0) {
@@ -98,7 +101,8 @@ namespace daveos::core {
                      record.severity,
                      record.context.module,
                      record.context.task,
-                     {record.text.data(), record.length}};
+                     {record.text.data(), record.length},
+                     record.location};
       ContextGuard context(platform_,
                            {"core", "logging", CallbackKind::logging});
       for (const auto& subscriber : subscribers_.items) {
@@ -151,7 +155,9 @@ namespace daveos::core {
    public:
     Logger(P&, SubscriberList<Subscribers>) {}
 
-    Status write(Level, const char*, std::va_list) { return Status::ok; }
+    Status write(Level, SourceLocation, const char*, std::va_list) {
+      return Status::ok;
+    }
 
     bool dispatch() { return false; }
 

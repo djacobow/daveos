@@ -252,8 +252,11 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
   injection 1/1: both DMA streams disabled, SPI requests/IRQs off, CS high,
   unchanged idle counters, explicit reset successful; the single subsequent
   CMD0 probe failed and the card needs a power cycle on this board too.
-- [ ] Capture file and line number for errors and warnings, so that the logger
-  can (optionally) choose to display them
+- [x] Capture file and line number for errors and warnings, so that the logger
+  can (optionally) choose to display them: `W_`, `E_` and `F_` record
+  `LogRecord::location` (`__FILE_NAME__` and line); `core::LogLocation` shows it
+  as ` (file.cpp:123)` after the message, on the console (`locations(false)`
+  turns it off) and the host stdout sink.
 
 ## For STM32
 

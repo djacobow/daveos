@@ -101,7 +101,7 @@ namespace daveos::core {
       void (*reset)(void*);
       void (*log_statistics)(void*);
 #if DAVEOS_LOGGING
-      Status (*log)(void*, Level, const char*, std::va_list);
+      Status (*log)(void*, Level, SourceLocation, const char*, std::va_list);
 #endif
       Status (*invoke)(void*, Context, Status (*)(void*), void*);
     };
@@ -133,8 +133,10 @@ namespace daveos::core {
             [](void* self) { static_cast<Impl*>(self)->reset_statistics(); },
             [](void* self) { static_cast<Impl*>(self)->log_statistics(); },
 #if DAVEOS_LOGGING
-            [](void* self, Level level, const char* format, std::va_list args) {
-              return static_cast<Impl*>(self)->LogArgs(level, format, args);
+            [](void* self, Level level, SourceLocation location,
+               const char* format, std::va_list args) {
+              return static_cast<Impl*>(self)->LogArgs(level, location, format,
+                                                       args);
             },
 #endif
             [](void* self, Context context, Status (*callback)(void*),
@@ -252,11 +254,31 @@ namespace daveos::core {
 #if DAVEOS_LOGGING
       std::va_list args;
       va_start(args, format);
-      Status status = operations_->log(object_, level, format, args);
+      Status status = operations_->log(object_, level, {}, format, args);
       va_end(args);
       return status;
 #else
       (void)level;
+      (void)format;
+      return Status::ok;
+#endif
+    }
+
+    // As above, recording where the call was made (DAVEOS_HERE; W_, E_, F_).
+#if defined(__GNUC__) || defined(__clang__)
+    __attribute__((format(printf, 4, 5)))
+#endif
+    Status
+    log(Level level, SourceLocation location, const char* format, ...) {
+#if DAVEOS_LOGGING
+      std::va_list args;
+      va_start(args, format);
+      Status status = operations_->log(object_, level, location, format, args);
+      va_end(args);
+      return status;
+#else
+      (void)level;
+      (void)location;
       (void)format;
       return Status::ok;
 #endif

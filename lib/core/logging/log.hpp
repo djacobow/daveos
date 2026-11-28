@@ -13,16 +13,30 @@
 #define DAVEOS_LOGGING 1
 #endif
 
+// The source file of a log call: the base name where the compiler provides
+// one (GCC 12+, Clang), so records carry no build-directory paths.
+#if defined(__FILE_NAME__)
+#define DAVEOS_FILE_NAME __FILE_NAME__
+#else
+#define DAVEOS_FILE_NAME __FILE__
+#endif
+#define DAVEOS_HERE (::daveos::core::SourceLocation{DAVEOS_FILE_NAME, __LINE__})
+
 // General shorthand and module severity aliases. Disabled macros evaluate
 // neither the target nor any arguments; their result remains Status::ok.
 // Enabled macros preserve printf checking and evaluate arguments once, even
-// when filtered at runtime. F_ sets severity only; it never halts.
+// when filtered at runtime. F_ sets severity only; it never halts. W_, E_ and
+// F_ also record where they were called (LogRecord::location), which output
+// may show; D_ and I_ narrate and do not.
 #if DAVEOS_LOGGING
 #define DAVEOS_LOG(target, level, ...) ((target).log(level, __VA_ARGS__))
+#define DAVEOS_LOG_AT(target, level, ...) \
+  ((target).log(level, DAVEOS_HERE, __VA_ARGS__))
 #else
 // A call rather than the bare value, so a disabled log statement is not
 // flagged as having no effect (-Wunused-value).
 #define DAVEOS_LOG(target, level, ...) (::daveos::core::LogDisabled())
+#define DAVEOS_LOG_AT(target, level, ...) (::daveos::core::LogDisabled())
 
 namespace daveos::core {
   constexpr Status LogDisabled() { return Status::ok; }
@@ -33,17 +47,24 @@ namespace daveos::core {
 #define I_(...) \
   DAVEOS_LOG(this->scheduler(), ::daveos::core::Level::info, __VA_ARGS__)
 #define W_(...) \
-  DAVEOS_LOG(this->scheduler(), ::daveos::core::Level::warning, __VA_ARGS__)
+  DAVEOS_LOG_AT(this->scheduler(), ::daveos::core::Level::warning, __VA_ARGS__)
 #define E_(...) \
-  DAVEOS_LOG(this->scheduler(), ::daveos::core::Level::error, __VA_ARGS__)
+  DAVEOS_LOG_AT(this->scheduler(), ::daveos::core::Level::error, __VA_ARGS__)
 #define F_(...) \
-  DAVEOS_LOG(this->scheduler(), ::daveos::core::Level::fatal, __VA_ARGS__)
+  DAVEOS_LOG_AT(this->scheduler(), ::daveos::core::Level::fatal, __VA_ARGS__)
 
 namespace daveos::core {
 
 
   // Ordered severity threshold; fatal has no special control-flow behavior.
   enum class Level { debug, info, warning, error, fatal };
+
+  // Where a log call was made (DAVEOS_HERE); file is null when unknown. The
+  // file name is a string literal with static storage.
+  struct SourceLocation {
+    const char* file = nullptr;
+    std::uint32_t line = 0;
+  };
 
   // Subscriber view of a buffered record. Timestamp is captured at the log
   // call; message storage is valid only for the duration of the subscriber
@@ -56,6 +77,7 @@ namespace daveos::core {
     const char* module;
     const char* task;
     std::string_view message;
+    SourceLocation location{};  // set by W_, E_ and F_; empty otherwise
   };
 
   // Non-owning output callback/context pair. The context must outlive the
@@ -87,7 +109,9 @@ namespace daveos::core {
 
   // Empty scheduler policy: no storage, formatting, idle work or shutdown work.
   struct NoLogging {
-    static Status write(Level, const char*, std::va_list) { return Status::ok; }
+    static Status write(Level, SourceLocation, const char*, std::va_list) {
+      return Status::ok;
+    }
 
     static bool dispatch() { return false; }
 
@@ -98,20 +122,17 @@ namespace daveos::core {
 
   // Validate the complete borrowed logger contract at the factory boundary.
   template <typename L, typename P>
-  concept LoggerFor = requires(L& logger, const P& platform, Level level,
-                               const char* format, std::va_list args) {
+  concept LoggerFor =
+      requires(L& logger, const P& platform, Level level,
+               SourceLocation location, const char* format, std::va_list args) {
 #if DAVEOS_LOGGING
-                        {
-                          logger.uses_platform(platform)
-                          } -> std::same_as<bool>;
+        { logger.uses_platform(platform) } -> std::same_as<bool>;
 #endif
-                        {
-                          logger.write(level, format, args)
-                          } -> std::same_as<Status>;
-                        { logger.dispatch() } -> std::same_as<bool>;
-                        { logger.flush() } -> std::same_as<void>;
-                        { logger.empty() } -> std::same_as<bool>;
-                      };
+        { logger.write(level, location, format, args) } -> std::same_as<Status>;
+        { logger.dispatch() } -> std::same_as<bool>;
+        { logger.flush() } -> std::same_as<void>;
+        { logger.empty() } -> std::same_as<bool>;
+      };
 
   // Statically typed, non-owning attachment. The logger and scheduler must use
   // the same platform; the logger must outlive scheduler shutdown/destruction.
@@ -125,8 +146,9 @@ namespace daveos::core {
       return logger_.uses_platform(platform);
     }
 
-    Status write(Level level, const char* format, std::va_list args) {
-      return logger_.write(level, format, args);
+    Status write(Level level, SourceLocation location, const char* format,
+                 std::va_list args) {
+      return logger_.write(level, location, format, args);
     }
 
     bool dispatch() { return logger_.dispatch(); }

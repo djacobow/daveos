@@ -9,6 +9,7 @@ TEST_CASE("severity macros preserve arguments status and deferred delivery") {
     static constexpr const char* name() { return "macro_module"; }
 
     int calls = 0;
+    std::uint32_t warning_line = 0;
 
     static constexpr auto tasks() {
       return std::array{
@@ -18,6 +19,7 @@ TEST_CASE("severity macros preserve arguments status and deferred delivery") {
     void emit() {
       CHECK(D_("value=%d", ++calls) == core::Status::ok);
       CHECK(I_("info") == core::Status::ok);
+      warning_line = __LINE__ + 1;
       CHECK(W_("warning") == core::Status::ok);
       CHECK(E_("error") == core::Status::ok);
       CHECK(F_("fatal") == core::Status::ok);
@@ -47,6 +49,16 @@ TEST_CASE("severity macros preserve arguments status and deferred delivery") {
     CHECK(sink.records[i].module == "macro_module");
     CHECK(sink.records[i].task == "emit");
     CHECK(sink.records[i].timestamp == 10);
+  }
+  // W_, E_ and F_ record where they were called (the file's base name); D_
+  // and I_ do not.
+  for (std::size_t i = 0; i < 2; ++i) {
+    CHECK(sink.records[i].file.empty());
+    CHECK(sink.records[i].line == 0);
+  }
+  for (std::size_t i = 2; i < levels.size(); ++i) {
+    CHECK(sink.records[i].file == "logging.cpp");
+    CHECK(sink.records[i].line == module.warning_line + (i - 2));
   }
 }
 
@@ -311,6 +323,17 @@ TEST_CASE("log prefixes split elapsed time and align bounded context") {
   record.timestamp = core::kForever;
   CHECK(core::LogPrefix(record).view().starts_with(
       "[213503982:08:01:49.551] I "));
+}
+
+TEST_CASE("a record's source location is shown after the message, if any") {
+  core::LogRecord record{0, core::Level::warning, "board", "Button", "low"};
+  CHECK(core::LogLocation(record).view().empty());
+  record.location = {"button.cpp", 42};
+  CHECK(core::LogLocation(record).view() == " (button.cpp:42)");
+  // A long name is cut to the fixed storage, never overrun.
+  const std::string name(100, 'x');
+  record.location = {name.c_str(), 7};
+  CHECK(core::LogLocation(record).view().size() == 63);
 }
 
 TEST_CASE("integer log display avoids 64-bit printf and marks capped values") {

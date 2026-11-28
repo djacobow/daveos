@@ -99,6 +99,25 @@ TEST_CASE(
   CHECK(usb.counters.tx_dropped == 0);  // not even attempted
 }
 
+TEST_CASE("warnings show where they were logged, unless turned off") {
+  test::Fake platform;
+  FakeStream tcp;
+  tcp.echo = false;
+  daveos::console::Console<test::Event, test::Fake, 1> console{platform,
+                                                               {tcp.port()}};
+  core::LogRecord record{0, core::Level::warning, "test", "task", "careful"};
+  record.location = {"careful.cpp", 12};
+  console.output(record);
+  CHECK(tcp.output.ends_with("careful (careful.cpp:12)\r\n"));
+  tcp.output.clear();
+  console.locations(false);
+  console.output(record);
+  CHECK(tcp.output.ends_with(": careful\r\n"));
+  tcp.output.clear();
+  console.output(Record("plain"));  // no location: nothing added
+  CHECK(tcp.output.ends_with(": plain\r\n"));
+}
+
 TEST_CASE("a log line that does not fit is dropped whole") {
   test::Fake platform;
   FakeStream uart;

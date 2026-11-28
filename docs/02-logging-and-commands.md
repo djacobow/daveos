@@ -19,6 +19,8 @@ A module logs with `I_("started")`, `W_(...)`, or the other severity macros.
 Records capture the timestamp and caller context immediately; subscribers receive
 them in scheduler idle time. The host sink prints the standard time/severity/name
 prefix, appends a newline, and flushes stdout. Do not add a newline to log formats.
+Warnings, errors and fatal records also carry the file and line of the call,
+shown after the message: `... W greeter.Hello         : low battery (greeter.cpp:31)`.
 
 Declare commands on the module that implements them:
 

@@ -63,8 +63,10 @@ namespace daveos::console {
 
     void output(const core::LogRecord& record) {
       core::LogPrefix prefix(record);
-      const std::array<std::string_view, 3> pieces{prefix.view(),
-                                                   record.message, "\r\n"};
+      const core::LogLocation location(record);
+      const std::array<std::string_view, 4> pieces{
+          prefix.view(), record.message,
+          locations_ ? location.view() : std::string_view{}, "\r\n"};
       for (auto& state : ports_) {
         if (!Connected(state)) {
           continue;
@@ -78,6 +80,9 @@ namespace daveos::console {
         }
       }
     }
+
+    // Show records' source locations after the message (on by default).
+    void locations(bool show) { locations_ = show; }
 
     std::uint32_t take_dropped() {
       std::uint32_t dropped = 0;
@@ -176,6 +181,7 @@ namespace daveos::console {
     }
 
     std::array<PortState, N> ports_;
+    bool locations_ = true;
     std::size_t next_ = 0;
   };
 
@@ -197,6 +203,10 @@ namespace daveos::console {
     bool poll_line(Line& line) { return ports_.poll_line(line); }
 
     void output(const core::LogRecord& record) { ports_.output(record); }
+
+    // Show where warnings and errors were logged (" (file.cpp:123)" after the
+    // message); on by default.
+    void locations(bool show) { ports_.locations(show); }
 
     std::uint32_t take_dropped() { return ports_.take_dropped(); }
 

@@ -72,6 +72,32 @@ namespace daveos::core {
     std::array<char, 13> bytes_{};
   };
 
+  // Optional subscriber-side presentation of a record's source location, as
+  // " (file.cpp:123)" to follow the message, or empty when the record has
+  // none (only W_, E_ and F_ record one). The view borrows fixed storage.
+  class LogLocation {
+   public:
+    explicit LogLocation(const LogRecord& record) {
+      if (!record.location.file) {
+        return;
+      }
+      const auto written =
+          std::snprintf(bytes_.data(), bytes_.size(), " (%s:%" PRIu32 ")",
+                        record.location.file, record.location.line);
+      if (written > 0) {
+        size_ = static_cast<std::size_t>(written) < bytes_.size()
+                    ? static_cast<std::size_t>(written)
+                    : bytes_.size() - 1;
+      }
+    }
+
+    std::string_view view() const { return {bytes_.data(), size_}; }
+
+   private:
+    std::array<char, 64> bytes_{};
+    std::size_t size_ = 0;
+  };
+
   // Optional subscriber-side presentation; buffered records retain full names
   // and microsecond timestamps. Days have at least three digits, milliseconds
   // truncate sub-millisecond time. Context is left aligned and ellipsized to

@@ -81,6 +81,8 @@ namespace testing {
     core::Time timestamp;
     core::Level severity;
     std::string module, task, message;
+    std::string file;  // the record's source location, empty when none
+    std::uint32_t line = 0;
   };
 
   struct Sink {
@@ -90,7 +92,9 @@ namespace testing {
       return {this, [](void* self, const core::LogRecord& record) {
                 static_cast<Sink*>(self)->records.push_back(
                     {record.timestamp, record.severity, record.module,
-                     record.task, std::string(record.message)});
+                     record.task, std::string(record.message),
+                     record.location.file ? record.location.file : "",
+                     record.location.line});
               }};
     }
   };

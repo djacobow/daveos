@@ -14,10 +14,13 @@ namespace daveos::platform::host {
   inline core::Subscriber stdout_subscriber() {
     return {nullptr, [](void*, const core::LogRecord& record) {
               core::LogPrefix prefix(record);
+              const core::LogLocation location(record);
               const auto text = prefix.view();
-              std::printf("%.*s%.*s\n", static_cast<int>(text.size()),
+              const auto where = location.view();
+              std::printf("%.*s%.*s%.*s\n", static_cast<int>(text.size()),
                           text.data(), static_cast<int>(record.message.size()),
-                          record.message.data());
+                          record.message.data(), static_cast<int>(where.size()),
+                          where.data());
               std::fflush(stdout);
             }};
   }

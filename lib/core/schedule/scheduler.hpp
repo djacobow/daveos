@@ -875,8 +875,9 @@ namespace daveos::core {
       return callback(argument);
     }
 
-    Status LogArgs(Level level, const char* format, std::va_list args) {
-      return logging_.write(level, format, args);
+    Status LogArgs(Level level, SourceLocation location, const char* format,
+                   std::va_list args) {
+      return logging_.write(level, location, format, args);
     }
 
     // Called under the platform guard; the final slot is the scheduler's own
