@@ -2,6 +2,8 @@
 import binascii
 import pytest
 
+import usb_cases
+
 pytestmark = pytest.mark.hil
 
 
@@ -31,3 +33,7 @@ def test_network_and_reset(board):
     board.ready()
     usb = board.connect('usb')
     board.query(usb, 'health status', 'Watchdog running')
+
+
+def test_usb_burst(board):
+    usb_cases.check_burst(board, board.connect('usb'))

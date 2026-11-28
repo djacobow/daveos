@@ -36,7 +36,10 @@ namespace daveos::platform::stm32 {
   using Platform = board::Platform;
 
   // The CDC-ACM port as an io::stream::Port. The middleware's receive
-  // callback (USB interrupt) pushes bytes into a ring; writes are framed into
+  // callback (USB interrupt) pushes bytes into a ring and is flow controlled:
+  // when the ring cannot take another full packet, the OUT endpoint is left
+  // un-armed (the host is NAKed and retries, nothing is dropped) until the
+  // task consumes enough to re-arm it. Writes are framed into
   // a double buffer the USB FIFO sends from. Each new host session (a reset,
   // or the device becoming configured again) is a new session number and
   // discards buffered input and output. One instance per program: the C
@@ -57,8 +60,9 @@ namespace daveos::platform::stm32 {
     hal::Status init();
     void deinit();
 
-    // Middleware callbacks (USB interrupt).
-    void receive(const std::uint8_t* bytes, std::uint32_t size);
+    // Middleware callbacks (USB interrupt). receive() returns whether the
+    // ring can take another full packet; false pauses reception.
+    bool receive(const std::uint8_t* bytes, std::uint32_t size);
 
     void complete() { output_.complete(); }
 
@@ -76,10 +80,17 @@ namespace daveos::platform::stm32 {
     // Task side: follows the device state into a session number.
     std::uint32_t Session();
 
+    // Task side: re-arm paused reception once a full packet fits.
+    void Resume();
+
+    // Full-speed bulk packets; the ring must hold at least one.
+    static constexpr std::size_t kPacketSize = 64;
+
     static const io::stream::Port::Operations kOperations;
 
     Platform& platform_;
     io::stream::Ring<512> rx_;
+    static_assert(512 >= kPacketSize, "the receive ring must hold a packet");
     Driver driver_;
     std::array<std::uint8_t, 2 * board::kUsbTxCapacity> storage_{};
     console::BufferedOutput<Platform, Driver, board::kUsbTxCapacity> output_;

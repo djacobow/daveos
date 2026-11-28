@@ -150,10 +150,11 @@ build/hil-venv/bin/python -B -m pytest --hil --hil-config local/hil/nucleo-h533r
   tests/hil/nucleo-h533re -q
 ```
 
-The USB console has no flow control: input beyond its 512-byte receive ring is
-dropped and counted. The burst test checks both sides of that: 34 commands
-(476 bytes) are all answered, and an 80-command burst is counted as dropped
-input, after which the console works again.
+The USB console is flow controlled: when its 512-byte receive ring cannot take
+another 64-byte packet, the device NAKs the host until the console has consumed
+input, so nothing is dropped. The burst test sends 34 commands (476 bytes,
+within the ring) and then 200 (2,800 bytes), and checks that every command is
+answered and no input is counted as dropped.
 
 One fixture owns board access for the run. HIL rejects pytest-xdist and holds
 an exclusive lock per board against concurrent runs of that board in this

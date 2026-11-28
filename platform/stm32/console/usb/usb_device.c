@@ -9,6 +9,12 @@ static USBD_HandleTypeDef device;
 static USBD_CDC_HandleTypeDef class_storage;
 static bool allocated;
 static bool opened;
+// Flow control: after a packet, the OUT endpoint is re-armed only when the
+// application can take another full packet. Until then it stays un-armed and
+// the hardware NAKs the host, which retries; UsbDeviceResumeReceive() re-arms
+// once the application has made room. Cleared whenever the class (re)starts,
+// since USBD_CDC_Init arms the endpoint itself.
+static volatile bool receive_paused;
 static uint8_t rx_buffer[CDC_DATA_FS_MAX_PACKET_SIZE];
 static uint8_t line_coding[7] = {0x40, 0x42, 0x0f, 0, 0, 0, 8};
 
@@ -36,6 +42,7 @@ static void CloseSession(void) {
 
 static int8_t CdcInit(void) {
   opened = false;
+  receive_paused = false;
   USBD_CDC_SetTxBuffer(&device, NULL, 0);
   USBD_CDC_SetRxBuffer(&device, rx_buffer);
   return USBD_OK;
@@ -43,6 +50,7 @@ static int8_t CdcInit(void) {
 
 static int8_t CdcDeInit(void) {
   opened = false;
+  receive_paused = false;
   UsbSessionReset();  // CDC has already closed its endpoints.
   return USBD_OK;
 }
@@ -76,12 +84,30 @@ static int8_t Control(uint8_t command, uint8_t* bytes, uint16_t size) {
   return USBD_OK;
 }
 
-static int8_t Receive(uint8_t* bytes, uint32_t* size) {
-  if (opened) {
-    UsbReceive(bytes, *size);
-  }
+static int8_t ArmReceive(void) {
   USBD_CDC_SetRxBuffer(&device, rx_buffer);
   return (int8_t)USBD_CDC_ReceivePacket(&device);
+}
+
+static int8_t Receive(uint8_t* bytes, uint32_t* size) {
+  // Input before the host opens the port is discarded, and never paused.
+  if (opened && !UsbReceive(bytes, *size)) {
+    receive_paused = true;  // the host is NAKed until the application resumes
+    return USBD_OK;
+  }
+  return ArmReceive();
+}
+
+void UsbDeviceResumeReceive(void) {
+  const uint32_t mask = __get_PRIMASK();
+  __disable_irq();
+  if (receive_paused) {
+    receive_paused = false;
+    if (device.dev_state == USBD_STATE_CONFIGURED) {
+      ArmReceive();
+    }
+  }
+  __set_PRIMASK(mask);
 }
 
 static int8_t Transmitted(uint8_t* bytes, uint32_t* size, uint8_t endpoint) {

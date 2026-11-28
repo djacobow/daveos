@@ -1,17 +1,23 @@
 // stm32::UsbStream with the USB middleware stubbed: callback routing to one
-// live provider, sessions, and input through the stream.
+// live provider, sessions, input through the stream, and receive flow
+// control (the provider pauses reception when a packet would not fit).
 #include "catch_amalgamated.hpp"
 #include "platform/stm32/console/usb/usb.hpp"
 #include "platform/stm32/console/usb/usb_device.h"
 
 namespace {
   bool init_ok = true, ready = false;
-  std::size_t starts = 0, stops = 0;
+  std::size_t starts = 0, stops = 0, resumes = 0;
 
-  void Feed(const char* text) {
-    auto bytes = std::string_view(text);
-    UsbReceive(reinterpret_cast<const std::uint8_t*>(bytes.data()),
-               bytes.size());
+  // What the device layer does with UsbReceive's answer: false leaves the
+  // endpoint un-armed (paused) until UsbDeviceResumeReceive().
+  bool paused = false;
+
+  bool Feed(std::string_view bytes) {
+    const bool room = UsbReceive(
+        reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size());
+    paused = paused || !room;
+    return room;
   }
 
   std::string Read(daveos::io::stream::Port port) {
@@ -36,6 +42,13 @@ extern "C" void UsbDeviceStop() {
 }
 
 extern "C" bool UsbDeviceReady() { return ready; }
+
+extern "C" void UsbDeviceResumeReceive() {
+  if (paused) {
+    paused = false;
+    ++resumes;
+  }
+}
 
 extern "C" bool UsbDeviceTransmit(const std::uint8_t*, std::uint32_t) {
   return ready;
@@ -92,4 +105,45 @@ TEST_CASE("USB initialization failure releases the callback route") {
   failed.deinit();
   Feed("next\n");
   CHECK(Read(next.stream()) == "next\n");
+}
+
+TEST_CASE(
+    "USB reception pauses before the ring overflows and resumes on room") {
+  board::Platform platform;
+  daveos::platform::stm32::UsbStream usb(platform);
+  REQUIRE(usb.init() == daveos::hal::Status::ok);
+  const auto port = usb.stream();
+  REQUIRE(port.session() != 0);
+  paused = false;
+  resumes = 0;
+  // 64-byte packets into the 512-byte ring: after the seventh there is still
+  // room for one more; the eighth fills it, and reception pauses.
+  const std::string packet(64, 'x');
+  std::size_t accepted = 0;
+  while (!paused) {
+    Feed(packet);
+    ++accepted;
+    REQUIRE(accepted <= 8);
+  }
+  CHECK(accepted == 8);
+  CHECK(port.counters().rx_dropped == 0);
+  // Consuming less than a packet's worth keeps reception paused.
+  port.consume(10);
+  CHECK(paused);
+  // Room for a whole packet resumes it, once.
+  port.consume(60);
+  CHECK_FALSE(paused);
+  CHECK(resumes == 1);
+  port.consume(1000);
+  CHECK(resumes == 1);
+  // A host reset clears the ring and resumes a paused endpoint.
+  while (!paused) {
+    Feed(packet);
+  }
+  UsbSessionReset();
+  CHECK(port.session() != 0);
+  CHECK_FALSE(paused);
+  CHECK(resumes == 2);
+  CHECK(port.counters().rx_dropped == 0);
+  usb.deinit();
 }

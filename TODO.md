@@ -353,9 +353,12 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
   may share a name; helpers shared between test files live in `*_cases.py`
   modules (`tests/io_check/model_cases.py` took the io_check tests' helpers,
   which had been imported from other test files).
-- [ ] USB CDC console: input beyond the 512-byte ring is dropped rather than
-  held off with NAKs; consider not re-arming the OUT endpoint until there is
-  room, so a fast host is flow-controlled instead of losing bytes.
+- [x] USB CDC console flow control: after each OUT packet the endpoint is
+  re-armed only if the 512-byte ring can take another 64-byte packet;
+  otherwise the host is NAKed until the console consumes input
+  (`UsbDeviceResumeReceive`), so a fast host is held off instead of losing
+  bytes. The small-board burst test sends 2,800 bytes and expects every
+  command answered and nothing dropped.
 - [x] H563 and H755 CubeMX projects come from scripts (tools/cubemx/), like the
   small boards. Generated code is functionally unchanged: the hand-written
   DMA init in both is now CubeMX's own, the H755's DMA sleep clocks moved to

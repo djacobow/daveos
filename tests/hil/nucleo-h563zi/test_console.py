@@ -1,6 +1,8 @@
 from pathlib import Path
 import pytest
+
 import build_config
+import usb_cases
 
 pytestmark = pytest.mark.hil
 
@@ -49,3 +51,7 @@ def test_version_identity(board):
     assert f"DaveOS bootloader {boot['major']}.{boot['minor']}" in transcript
     build = 'local' if boot['build'] == 0xffffffff else str(boot['build'])
     assert f"Build {build}; Git {boot['commit']}" in transcript
+
+
+def test_usb_burst(board):
+    usb_cases.check_burst(board, board.connect('usb'))

@@ -8,6 +8,8 @@ transport counts; what the panel shows still needs a person to look.
 import re
 import time
 
+import usb_cases
+
 
 def check_commands(board):
     usb = board.usb
@@ -16,7 +18,7 @@ def check_commands(board):
     board.query(usb, 'board timer 200000', 'Timer fired', timeout=5)
     board.query(usb, 'board led 1 toggle', 'LED 1')
     board.query(usb, 'board button', 'Button')
-    rx, dropped = port1_counters(board)
+    rx, dropped = usb_cases.port1_counters(board, usb)
     assert rx > 0 and dropped == 0
 
 
@@ -31,38 +33,8 @@ def check_signals(board):
         board.query(usb, 'io read led1', rf'led1 readback: {state}, \d+ us old')
 
 
-def port1_counters(board):
-    """USB console (port1) rx bytes and dropped input bytes from board stats."""
-    match = board.query(board.usb, 'board stats', r'console port1: rx (\d+) tx \d+ bytes, '
-                        r'(\d+) dropped input bytes, (\d+) dropped writes, (\d+) line errors')
-    assert match.group(3, 4) == ('0', '0'), match[0]
-    return int(match[1]), int(match[2])
-
-
 def check_burst(board):
-    """Back-to-back commands over USB.
-
-    The USB port has no flow control: input beyond its 512-byte ring is
-    dropped and counted (usb.hpp `rx_buffer`). A burst that fits is
-    answered completely; one that overflows is counted, and the console
-    recovers once the partial line is ended.
-    """
-    usb = board.usb
-    command = b'board version\r'
-    fitting = 480 // len(command)  # 34 commands, under the 512-byte ring
-    usb.drain()
-    usb.send(raw=command * fitting)
-    for _ in range(fitting):
-        usb.watch_for(r'board\.Version\s*: Application ', timeout=5)
-    assert port1_counters(board)[1] == 0
-
-    usb.send(raw=command * 80)  # 1,120 bytes at once
-    time.sleep(2)
-    usb.send(raw=b'\r')  # end whatever partial line survived
-    time.sleep(0.5)
-    _, dropped = port1_counters(board)
-    assert dropped > 0
-    board.query(usb, 'board timer 10000', 'Timer fired')
+    usb_cases.check_burst(board, board.usb)
 
 
 def check_reset_and_reconnect(board):

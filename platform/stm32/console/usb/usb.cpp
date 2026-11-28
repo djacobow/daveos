@@ -42,11 +42,20 @@ namespace daveos::platform::stm32 {
     active_ = false;
   }
 
-  void UsbStream::receive(const std::uint8_t* bytes, std::uint32_t size) {
+  bool UsbStream::receive(const std::uint8_t* bytes, std::uint32_t size) {
     for (std::uint32_t i = 0; i < size; ++i) {
       if (rx_.push(static_cast<char>(bytes[i]))) {
         rx_bytes_.fetch_add(1, std::memory_order_relaxed);
       }
+    }
+    return rx_.space() >= kPacketSize;
+  }
+
+  // Task side, after taking bytes out of the ring: let the host send again
+  // once a full packet fits (a no-op unless reception is paused).
+  void UsbStream::Resume() {
+    if (rx_.space() >= kPacketSize) {
+      UsbDeviceResumeReceive();
     }
   }
 
@@ -65,6 +74,7 @@ namespace daveos::platform::stm32 {
     const bool reset = reset_.exchange(false, std::memory_order_acq_rel);
     if (reset) {
       rx_.clear();  // output was discarded in the interrupt
+      Resume();
     }
     if (!ready) {
       session_ = 0;
@@ -80,6 +90,7 @@ namespace daveos::platform::stm32 {
       [](void* owner, std::size_t) { return Self(owner).rx_.peek(); },
       [](void* owner, std::size_t, std::size_t size) {
         Self(owner).rx_.consume(size);
+        Self(owner).Resume();
       },
       [](void* owner, std::size_t, std::span<const std::string_view> pieces) {
         auto& self = Self(owner);
@@ -111,10 +122,8 @@ namespace daveos::platform::stm32 {
 
 }  // namespace daveos::platform::stm32
 
-extern "C" void UsbReceive(const std::uint8_t* bytes, std::uint32_t size) {
-  if (active_usb) {
-    active_usb->receive(bytes, size);
-  }
+extern "C" bool UsbReceive(const std::uint8_t* bytes, std::uint32_t size) {
+  return active_usb ? active_usb->receive(bytes, size) : true;
 }
 
 extern "C" void UsbTransmitComplete() {
