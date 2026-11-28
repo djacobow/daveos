@@ -317,7 +317,11 @@ Each step leaves everything building; the old path is removed last.
    - DaveOS's own build no longer builds examples. The HIL harness, the
      version check and CI use the app layout (`subprojects/daveos/apps/app`).
 6. **Remove** the old example build in DaveOS's top-level `meson.build`, the
-   `starters/` directory and its tests, and update the docs and guides.
+   `starters/` directory and its tests, and update the docs and guides. Done:
+   the example build and `starters/` went with steps 4 and 5; the `examples`
+   option, which by then only meant "build Nucleo board support", is gone, and
+   `stm32_support` carries that meaning. Programming
+   targets exist whenever the build made firmware.
 
 ## What the prototype changed
 

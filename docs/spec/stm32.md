@@ -237,8 +237,8 @@ The STM32 example's generated header selects objects; registration and console
 shutdown use this library group.
 
 Configured Nucleo startup, linker scripts, and peripheral glue live in
-`platform/stm32/nucleo/{h563,h755}`. `stm32_support=true` enables their dependencies
-without building the example. Export `daveos-nucleo`, `daveos-stm32-console`,
+`platform/stm32/nucleo/{h563,h755}`. App builds always have their dependencies;
+`stm32_support=true` enables them in DaveOS's own build. Export `daveos-nucleo`, `daveos-stm32-console`,
 `daveos-stm32-uart`, and conditional `daveos-stm32-usb` Meson dependencies.
 The board dependency propagates CPU/ABI and linker settings and compiles sources
 in the consuming application. The consumer provides appmain.h/appmain(). H755

@@ -10,7 +10,7 @@ board = get_option('board')
 # family, CPU flags and CMSIS device, and resolve the requested features
 # against the board and its chip, or explain what cannot be built.
 # An application build (docs/design/apps.md): an app's project passes its
-# description and sources; DaveOS builds that firmware, not its own examples.
+# description and sources; DaveOS builds that firmware, not its own checks.
 app_description = get_option('app_description')
 app_mode = app_description != ''
 target_args = ['meson', '--platform', platform,
@@ -90,13 +90,13 @@ subdir('tools')
 subdir('lib')
 firmware_images = []
 memory_audit_images = []
-# Board support (Nucleo startup, HAL, console sources) for examples, external
-# consumers and app builds.
-stm32_board_support = get_option('examples') or get_option('stm32_support') or app_mode
+# Board support (Nucleo startup, HAL, console sources) for the bootloader,
+# external consumers and app builds.
+stm32_board_support = get_option('stm32_support') or app_mode
 subdir('platform')
 if get_option('bootloader')
-  if not is_stm32 or not (get_option('examples') or app_mode)
-    error('Bootloader requires STM32 and examples=true or an app build')
+  if not is_stm32 or not stm32_board_support
+    error('Bootloader requires STM32 and stm32_support=true or an app build')
   endif
   subdir('apps/bootloader' / board)
 endif
@@ -117,9 +117,10 @@ if platform in ['host', 'fake']
 else
   meson.override_dependency('daveos-' + platform, get_variable(platform + '_dep'))
 endif
-# Examples are apps with their own Meson projects (docs/design/apps.md);
-# tests/examples compiles the host ones' sources as smoke tests.
-if (get_option('examples') or app_mode) and firmware_images.length() > 0
+# Programming commands for whatever firmware this build made (the bootloader,
+# or an app's images). Examples are apps with their own Meson projects
+# (docs/design/apps.md); tests/examples compiles their sources as smoke tests.
+if firmware_images.length() > 0
   subdir('tools/programming')
 endif
 if memory_audit_images.length() > 0

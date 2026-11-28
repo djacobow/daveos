@@ -1,8 +1,7 @@
 option('platform', type: 'combo', choices: ['host', 'fake', 'stm32'], value: 'host')
 option('board', type: 'string', value: '', description: 'Board for STM32 builds: a targets/boards/ file name (tools/target.py list); empty means an app description\'s board, else nucleo-h563zi')
 option('tests', type: 'boolean', value: true)
-option('examples', type: 'boolean', value: true, description: 'Build Nucleo board support (and the bootloader with bootloader=true) in DaveOS\'s own STM32 builds; the examples themselves are apps with their own projects (docs/design/apps.md)')
-option('stm32_support', type: 'boolean', value: false, description: 'Provide Nucleo board and console dependencies (app builds always do)')
+option('stm32_support', type: 'boolean', value: false, description: 'Provide Nucleo board and console dependencies in DaveOS\'s own STM32 build (the bootloader needs them; app builds always have them)')
 option('logging', type: 'boolean', value: true, description: 'Enable buffered logging and log macros')
 option('version_build', type: 'string', value: '4294967295', description: 'CI uint32 build number; UINT32_MAX denotes a local build')
 option('bootloader', type: 'boolean', value: false, description: 'Build the A/B bootloader and, in an app build, the app\'s slot B, update package and factory image')
@@ -32,7 +31,7 @@ option('otp_programming', type: 'boolean', value: false, description: 'Explicit 
 # registering its sources as the dependency `daveos-app` with
 # meson.override_dependency() (Meson's sandbox keeps a subproject from reading
 # the app's files directly). With app_description set, DaveOS builds that app
-# instead of its examples and tests, and the description's `target:` gives
+# instead of its own checks, and the description's `target:` gives
 # board, fixture and features (the options above override).
 option('app_name', type: 'string', value: '', description: 'Application name: the firmware is <app_name>.elf')
 option('app_description', type: 'string', value: '', description: 'The application description (app.io.yaml), absolute path')

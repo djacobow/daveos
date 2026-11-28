@@ -45,7 +45,7 @@ examples/system`, `meson compile -C build/system`, then run
 `build/system/subprojects/daveos/apps/app/system`.
 
 `-Dtests=false` omits Catch2 and unit/integration test executables.
-`-Dexamples=false` omits the STM32 console example. Meson suites are `smoke`, `unit`, and
+Meson suites are `smoke`, `unit`, and
 `integration`; use `meson test -C build/host --suite unit` to select one.
 
 All generated files, downloaded test sources, and analysis caches live under the
@@ -264,7 +264,8 @@ meson compile -C build/arm
 
 This builds a Cortex-M33 static archive that instantiates the scheduler, queue,
 command dispatcher, and optional logger APIs without host dependencies. The
-STM32 adapter library is also built, even with examples disabled.
+STM32 adapter library is also built; `-Dstm32_support=true` adds Nucleo board
+support (and is needed for `-Dbootloader=true`).
 Neither static library is a firmware image.
 The shared `meson/stm32.ini` cross file selects the ARM toolchain and
 `platform=stm32`. Meson selects CPU and hard-float flags from `board`, which

@@ -46,8 +46,8 @@ Keep network services outside the group and stop them afterward.
 ## A different board
 
 The ready-made dependencies are `daveos-nucleo`, `daveos-stm32-console`,
-`daveos-stm32-uart`, and (when enabled) `daveos-stm32-usb`. Enable `stm32_support`
-when consuming them without DaveOS's examples. Nucleo support selects the board
+`daveos-stm32-uart`, and (when enabled) `daveos-stm32-usb`. App builds always
+have them; another consumer enables `stm32_support`. Nucleo support selects the board
 at Meson setup and propagates CPU/ABI flags and linker settings to the application.
 USB and networking remain explicit options with their own upstream submodules.
 
