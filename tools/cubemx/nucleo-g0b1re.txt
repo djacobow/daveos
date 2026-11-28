@@ -1,0 +1,27 @@
+# CubeMX configuration for the NUCLEO-G0B1RE board directory, replayed by
+# tools/cubemx.py (headless STM32CubeMX). It sets only what DaveOS uses: the
+# user LED and button, USART2 on the ST-LINK virtual COM port (PA2/PA3) at
+# 1 Mbaud with DMA transmit and its interrupts, and HSI16 -> PLL at 64 MHz
+# with APB at 64 MHz (TIM2 at 64 MHz).
+load STM32G0B1RETx
+set pin PA5 GPIO_Output
+set gpio parameters PA5 GPIO_Label LD4
+set pin PC13 GPIO_Input
+set gpio parameters PC13 GPIO_Label BTN1
+set mode USART2 Asynchronous
+set pin PA2 USART2_TX
+set pin PA3 USART2_RX
+set ip parameters USART2 BaudRate 1000000
+dma add USART2_TX
+nvic enable USART2_LPUART2_IRQn
+clock set PLLSource HSI
+clock set PLLM 1
+clock set PLLN 8
+clock set PLLR 2
+clock set SysClkSource PLLCLK
+clock set APB1CLKDivider /1
+clock resolution
+project name nucleo-g0b1re
+project toolchain CMake
+project set stacksize 0x1000
+project set heapsize 0x0

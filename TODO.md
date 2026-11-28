@@ -287,8 +287,11 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
 - [x] Target configuration, phases 1-4 (docs/design/targets.md): chip, board
   and fixture descriptions in targets/, resolved by tools/target.py; the H533
   added mostly by files; CubeMX scripts for the small boards; boot options
-  for small parts measured, and the H503 kept without a bootloader. Next
-  phases: the G0 family, RAM/flash budgets.
+  for small parts measured, and the H503 kept without a bootloader. Phase 5:
+  the NUCLEO-G0B1RE UART console builds (Cortex-M0+, not run on hardware).
+  Next: RAM/flash budgets; G0 hardware bring-up when a board is available.
+- [ ] G0: stack guard (MPU region), HardFault-only fault record and health,
+  unaligned-access audit, I2C and the shared bus driver, USB on PA11/PA12.
 - [ ] The STM32 bootloader does not build with `-Dlogging=false` (it uses
   `core::Context`); fix it and add the combination to a CI build.
 - [ ] Resident updater (single slot, UART receive): build it when a part needs

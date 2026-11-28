@@ -15,7 +15,8 @@ daveos_stack_paint:
 1:
   cmp r0, r1
   bhs 2f
-  str r2, [r0], #4
+  str r2, [r0]
+  adds r0, r0, #4   /* no post-indexed store on ARMv6-M */
   b 1b
 2:
   bx lr

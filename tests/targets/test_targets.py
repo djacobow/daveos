@@ -80,7 +80,10 @@ class Resolution(unittest.TestCase):
             (("stm32", "nucleo-h503rb", ["net"]), "Feature net needs ETH; stm32h503rb has none"),
             (("stm32", "nucleo-h503rb", ["uart"]), "not supported on nucleo-h503rb: no UART"),
             (("stm32", "nucleo-h503rb", ["usb"], True), "nucleo-h503rb has no bootloader"),
-            (("stm32", "nucleo-g0b1re", ["usb"]), "unknown board 'nucleo-g0b1re'"),
+            (("stm32", "nucleo-g0b1re", ["usb"]), "not supported on nucleo-g0b1re: no user USB"),
+            (("stm32", "nucleo-g0b1re", ["net"]), "Feature net needs ETH; stm32g0b1re has none"),
+            (("stm32", "nucleo-g0b1re", ["uart"]), None),
+            (("stm32", "nucleo-x", ["uart"]), "unknown board 'nucleo-x'"),
         ]
         for request, expected in cases:
             with self.subTest(request=request):
@@ -143,6 +146,12 @@ class MesonOutput(unittest.TestCase):
     def test_h755_and_h503(self):
         self.assertIn("cpu_flag -mcpu=cortex-m7", self.lines("nucleo-h755zi-q"))
         self.assertIn("cmsis_define STM32H503xx", self.lines("nucleo-h503rb"))
+
+    def test_g0b1re_soft_float(self):
+        self.assertEqual(self.lines("nucleo-g0b1re"), [
+            "platform stm32g0", "feature uart", "cpu_flag -mcpu=cortex-m0plus", "float_abi soft",
+            "cmsis_define STM32G0B1xx", "board_directory platform/stm32/nucleo/nucleo-g0b1re",
+            "chip stm32g0b1re", "programmer stm32g0"])
 
     def test_inputs_name_every_description(self):
         resolved = resolve("host", None, [])

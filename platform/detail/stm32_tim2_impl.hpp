@@ -1,4 +1,4 @@
-// Include after the target CMSIS device header. Shared H5/H7 TIM2 backend.
+// Include after the target CMSIS device header. Shared H5/H7/G0 TIM2 backend.
 #pragma once
 
 #include <algorithm>
@@ -37,11 +37,20 @@ namespace daveos::platform::detail {
         timer_hz / 1000000 > 65536) {
       return core::Status::invalid_argument;
     }
+#if defined(RCC_APBENR1_TIM2EN)
+    // G0: one APB, with its own register names.
+    RCC->APBENR1 = RCC->APBENR1 | RCC_APBENR1_TIM2EN;
+    (void)RCC->APBENR1;
+    RCC->APBSMENR1 = RCC->APBSMENR1 | RCC_APBSMENR1_TIM2SMEN;
+    RCC->APBRSTR1 = RCC->APBRSTR1 | RCC_APBRSTR1_TIM2RST;
+    RCC->APBRSTR1 = RCC->APBRSTR1 & ~RCC_APBRSTR1_TIM2RST;
+#else
     RCC->APB1LENR = RCC->APB1LENR | RCC_APB1LENR_TIM2EN;
     (void)RCC->APB1LENR;
     RCC->APB1LLPENR = RCC->APB1LLPENR | RCC_APB1LLPENR_TIM2LPEN;
     RCC->APB1LRSTR = RCC->APB1LRSTR | RCC_APB1LRSTR_TIM2RST;
     RCC->APB1LRSTR = RCC->APB1LRSTR & ~RCC_APB1LRSTR_TIM2RST;
+#endif
     TIM2->CR1 = 0;
     TIM2->PSC = timer_hz / 1000000 - 1;
     TIM2->ARR = 0xffffffffu;

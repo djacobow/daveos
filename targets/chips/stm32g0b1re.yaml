@@ -1,0 +1,26 @@
+# STM32G0B1RE (LQFP64): DS13560 Rev 6, RM0444 Rev 6. 512 KiB flash, always
+# dual-bank (0x08000000 and 0x08040000) in 2 KiB pages programmed by 8-byte
+# double-words; 144 KiB SRAM with parity off (128 KiB with RAM_PARITY_CHECK).
+schema: daveos-chip/1
+chip: stm32g0b1re
+family: stm32g0
+cores:
+  main: {cpu: cortex-m0plus, fpu: none, max_clock: 64 MHz}
+cmsis: {define: STM32G0B1xx}
+memory:
+  # Page erase takes up to 40 ms (DS13560 Table 33); mass erase more.
+  flash: {base: 0x08000000, size: 512 KiB, banks: 2, sector: 2 KiB, program_unit: 8 bytes,
+          operation_timeout: 1 s}
+  ram:
+    - {name: sram, base: 0x20000000, size: 144 KiB}
+# Instances from the CMSIS device header (stm32g0b1xx.h). TIM2 is 32-bit; DMA1
+# (7 channels) and DMA2 (5) reach peripherals through DMAMUX.
+peripherals: [I2C1, I2C2, I2C3, SPI1, SPI2, SPI3, USART1, USART2, USART3, USART4, USART5,
+              USART6, LPUART1, LPUART2, USB_DRD_FS, UCPD1, UCPD2, FDCAN1, FDCAN2, IWDG, TIM2]
+# The 60 LQFP64 I/Os (DS13560 Rev 6; STM32CubeMX's STM32G0B1R(B-C-E)Tx pin list).
+pins: [PA0-PA15, PB0-PB15, PC0-PC15, PD0-PD6, PD8-PD9, PF0-PF2]
+# The MCU binding for IO descriptions (`mcu: {compatible: st/...}`).
+io:
+  compatible: st/stm32g0b1re
+  driver: {type: daveos::platform::stm32::Gpio, header: platform/stm32/gpio.hpp, init: "{}"}
+  gpio: {line: immediate, switchable: true, open_drain: true, readback: true, glitch_free: true}

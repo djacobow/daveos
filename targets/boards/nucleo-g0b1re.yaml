@@ -1,0 +1,23 @@
+# NUCLEO-G0B1RE (MB1360, UM2324 Rev 5). Build-validated only: no board has
+# been attached. The UART console on the ST-LINK virtual COM port comes first;
+# the board has no user USB connector (USB would need PA11/PA12 wired from the
+# morpho header).
+schema: daveos-board/1
+board: nucleo-g0b1re
+chip: stm32g0b1re
+directory: platform/stm32/nucleo/nucleo-g0b1re
+io: platform/stm32/nucleo/nucleo-g0b1re/board.io.yaml
+leds:
+  - {name: LD4, pin: PA5, active: high}           # UM2324 6.10
+button: {name: B1, pin: PC13, active: low}        # UM2324 6.11: pull-up, pressed low
+console:
+  vcp: {instance: USART2, tx: PA2, rx: PA3}       # UM2324 Table 8 (SB16/SB18 on)
+features:
+  default: [uart]
+  unsupported:
+    usb: no user USB connector on the board
+    health: watchdog and fault capture not written for Cortex-M0+
+    sd: no SD fixture or board code
+    ssd1306: I2C not brought up on the G0
+    i2c-bitbang: I2C not brought up on the G0
+bootloader: false

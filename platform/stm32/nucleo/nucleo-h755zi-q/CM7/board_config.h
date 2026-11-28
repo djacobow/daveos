@@ -9,6 +9,8 @@
 #include "platform/stm32h7/reliability.h"
 #include "target.hpp"
 
+extern "C" UART_HandleTypeDef huart3;
+
 namespace board {
 
 
@@ -17,6 +19,10 @@ namespace board {
   using Platform = daveos::platform::stm32h7::Platform;
   inline constexpr const char* kName = "STM32H755 M7";
   inline constexpr auto kDmaIrq = DMA1_Stream0_IRQn;
+  // The console USART (platform/stm32/console/uart.cpp): CubeMX's handle
+  // and its interrupt.
+  inline constexpr UART_HandleTypeDef* kConsoleUart = &huart3;
+  inline constexpr auto kConsoleUartIrq = USART3_IRQn;
   // Allow a 16-line maximum-length burst plus echo and log replies.
   inline constexpr std::size_t kTxCapacity = 8192;
   extern std::array<std::uint8_t, 2 * kTxCapacity> tx_storage;

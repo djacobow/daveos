@@ -1,0 +1,16 @@
+# NUCLEO-G0B1RE resources used by DaveOS IO descriptions. Pins match the
+# CubeMX configuration (tools/cubemx/nucleo-g0b1re.txt) and board code.
+schema: daveos-io/1
+devices:
+  mcu: {compatible: st/stm32g0b1re}
+  # The ST-LINK virtual COM port (USART2 PA2 TX / PA3 RX, UM2324 Table 8),
+  # set up by CubeMX's main.c at 1 Mbaud with DMA transmit.
+  vcp: {compatible: st/stm32-usart, instance: USART2, tx: PA2, rx: PA3, baud: 1 MBd, when: features has uart}
+  # USB_DRD_FS on PA11/PA12, which the board leaves on the morpho header: it
+  # has no user USB connector, so the usb feature is unsupported here.
+  usb: {compatible: st/stm32-usb, instance: USB_DRD_FS, dm: PA11, dp: PA12, tx_buffer: 4 KiB, when: features has usb}
+signals:
+  # B1 USER (PC13): pulled up, low while pressed (UM2324 6.11).
+  button: {from: mcu.PC13, active: low, sample: {period: 20 ms}}
+  # LD4 (PA5), lit when high, the only user LED; `board led 1` drives it.
+  led1: {to: mcu.PA5, active: high, readback: true, sample: {period: 100 ms}}

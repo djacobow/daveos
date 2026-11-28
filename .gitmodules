@@ -16,3 +16,6 @@
 [submodule "storage/fatfs"]
 	path = third_party/fatfs
 	url = https://github.com/zephyrproject-rtos/fatfs.git
+[submodule "platform/stm32g0/STM32CubeG0"]
+	path = third_party/STM32CubeG0
+	url = https://github.com/STMicroelectronics/STM32CubeG0.git

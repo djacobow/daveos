@@ -54,7 +54,8 @@ def command(backend, executable, family, images, serial, erase_all=False):
              "-c", "reset_config srst_only srst_nogate connect_assert_srst",
              "-c", "init; reset halt"]
     if erase_all:
-        erase = "stm32h5x mass_erase 0" if family == "stm32h5" else "flash erase_address 0x08000000 0x200000"
+        erase = {"stm32h5": "stm32h5x mass_erase 0",
+                 "stm32g0": "stm32g0x mass_erase 0"}.get(family, "flash erase_address 0x08000000 0x200000")
         args += ["-c", erase]
     for image in images:
         args += ["-c", "flash write_image erase " + tcl_word(str(image)),
@@ -65,7 +66,7 @@ def command(backend, executable, family, images, serial, erase_all=False):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--backend", choices=("cubeprogrammer", "openocd", "plan"), required=True)
-    parser.add_argument("--family", choices=("stm32h5", "stm32h7"), required=True)
+    parser.add_argument("--family", choices=("stm32h5", "stm32h7", "stm32g0"), required=True)
     parser.add_argument("--openocd", default="")
     parser.add_argument("--cubeprogrammer", default="")
     parser.add_argument("--serial", default="")

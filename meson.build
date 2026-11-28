@@ -39,7 +39,8 @@ features = target.get('feature', [])
 fixture = target.get('fixture', [''])[0]
 fixture_io = target.get('fixture_io', [])
 fixture_has = target.get('fixture_has', [])
-is_stm32 = platform in ['stm32h5', 'stm32h7']
+# STM32 families (targets/families); each has platform/<family>.
+is_stm32 = platform in ['stm32h5', 'stm32h7', 'stm32g0']
 
 if is_stm32
   if not meson.is_cross_build() or host_machine.cpu_family() != 'arm'
@@ -71,7 +72,7 @@ firmware_images = []
 memory_audit_images = []
 subdir('platform')
 if get_option('bootloader')
-  if platform not in ['stm32h5', 'stm32h7'] or not get_option('examples')
+  if not is_stm32 or not get_option('examples')
     error('Bootloader requires STM32 and examples=true')
   endif
   subdir('apps/bootloader' / board)
@@ -87,10 +88,8 @@ if platform in ['host', 'fake']
   if platform == 'host'
     meson.override_dependency('daveos-host', host_dep)
   endif
-elif platform == 'stm32h5'
-  meson.override_dependency('daveos-stm32h5', stm32h5_dep)
 else
-  meson.override_dependency('daveos-stm32h7', stm32h7_dep)
+  meson.override_dependency('daveos-' + platform, get_variable(platform + '_dep'))
 endif
 if get_option('examples')
   subdir('examples')
@@ -101,7 +100,7 @@ endif
 if memory_audit_images.length() > 0
   subdir('tools/memory')
 endif
-if platform in ['stm32h5', 'stm32h7']
+if is_stm32
   subdir('tests/arm')
 elif get_option('tests')
   subdir('tests')

@@ -211,6 +211,19 @@ code that it breaks, found by searching the tree:
 | Flash programming unit | `boot::Flash` `write_size = 16` default, journal records | 8-byte double-words, 2 KiB pages (RM0444 3.3) | Already a parameter; a G0 layout sets 8 |
 | RAM parity | none | Optional (option bit): a parity error raises NMI or a HardFault | Leave parity off (144 KiB) at first; the NMI hook exists already |
 
+**Done in phase 5** (build only): the console builds for the G0B1RE with
+the `uart` feature. Read-modify-write atomics are GCC's `__atomic_*` library
+calls, supplied by `platform/stm32g0/atomic.c` with PRIMASK critical
+sections, instead of a `core::atomic` wrapper: no shared code changed, and a
+64-bit atomic would fail to link rather than tear. Plain atomic loads and
+stores stay inline. The float ABI is soft (from the chip's `fpu: none`); the
+stack paint loop avoids a post-indexed store; TIM2 and the UART console are
+shared with the H5/H7 (the console's USART handle and interrupt now come from
+`board_config.h`). Still open, and needed before health, fault capture or a
+bootloader on the G0: the stack guard (an MPU region), the HardFault-only
+fault record, and the unaligned-access audit. The shared SPI/I2C bus driver
+is not compiled for the G0.
+
 Peripheral IP that should be shareable after a register-name check: I2C (the
 TIMINGR-based IP, RM0444 32.9.5), the USB full-speed device (crystal-less with
 HSI48 and CRS, as on H5), IWDG. Different on the G0: SPI (CR1/CR2/SR/DR with
@@ -458,9 +471,11 @@ feature, on the I2C1 pins the board file gives.
    minimal single-slot loader, and decided the H503 has no bootloader. The
    resident updater is deferred until a part needs it. See
    [boot options for small parts](#boot-options-for-small-parts).
-5. **G0 family, build only.** Vendor submodule (STM32CubeG0), `platform/stm32g0`,
-   the ARMv6-M items above, the G0B1RE board directory and descriptions with
-   the USART2 console first, then USB. CI builds it.
+5. **G0 family, build only.** Done: the STM32CubeG0 submodule,
+   `platform/stm32g0`, the G0B1RE descriptions and CubeMX-generated board
+   directory (`tools/cubemx/nucleo-g0b1re.txt`), and the USART2 console,
+   built in CI. Not done: USB (the board has no connector), I2C, health and
+   the remaining ARMv6-M items above. Nothing has run on G0 hardware.
 6. **Budgets.** Declared buffer sizes checked against RAM; per-board memory
    reports in CI.
 7. **G0 hardware bring-up** when a board is available.

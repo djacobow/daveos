@@ -1,4 +1,4 @@
-if platform in ['stm32h5', 'stm32h7']
+if is_stm32
   subdir('stm32_console')
 else
   example_platforms = {'fake': fake_dep}

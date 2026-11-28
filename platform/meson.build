@@ -1,4 +1,4 @@
-if platform in ['stm32h5', 'stm32h7']
+if is_stm32
   subdir('stm32/memory')
   if (get_option('examples') or get_option('stm32_support')) and 'usb' in features
     subdir('stm32')

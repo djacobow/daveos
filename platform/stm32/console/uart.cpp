@@ -2,8 +2,6 @@
 
 #include <algorithm>
 
-extern "C" UART_HandleTypeDef huart3;
-
 namespace {
   // HAL callbacks have no user context. This route owns no application state.
   daveos::platform::stm32::UartStream* active_uart = nullptr;
@@ -22,7 +20,7 @@ namespace daveos::platform::stm32 {
       return hal::Status::initialization_failed;
     }
     attempted_ = true;
-    if (HAL_UARTEx_EnableFifoMode(&huart3) != HAL_OK) {
+    if (HAL_UARTEx_EnableFifoMode(board::kConsoleUart) != HAL_OK) {
       return hal::Status::initialization_failed;
     }
     active_uart = this;
@@ -32,13 +30,13 @@ namespace daveos::platform::stm32 {
   }
 
   void UartStream::StartReceive() {
-    if (HAL_UART_Receive_IT(&huart3, &rx_byte_, 1) != HAL_OK) {
+    if (HAL_UART_Receive_IT(board::kConsoleUart, &rx_byte_, 1) != HAL_OK) {
       Error_Handler();
     }
   }
 
   void UartStream::received() {
-    if (huart3.ErrorCode & ~HAL_UART_ERROR_DMA) {
+    if (board::kConsoleUart->ErrorCode & ~HAL_UART_ERROR_DMA) {
       line_errors_.fetch_add(1, std::memory_order_relaxed);
     } else if (rx_.push(static_cast<char>(rx_byte_))) {
       rx_bytes_.fetch_add(1, std::memory_order_relaxed);
@@ -47,14 +45,14 @@ namespace daveos::platform::stm32 {
   }
 
   void UartStream::error() {
-    if (huart3.ErrorCode & HAL_UART_ERROR_DMA) {
+    if (board::kConsoleUart->ErrorCode & HAL_UART_ERROR_DMA) {
       output_.error();
     }
-    if (huart3.ErrorCode & ~HAL_UART_ERROR_DMA) {
+    if (board::kConsoleUart->ErrorCode & ~HAL_UART_ERROR_DMA) {
       line_errors_.fetch_add(1, std::memory_order_relaxed);
     }
     // Overrun ends reception; other line errors can leave it active.
-    if (huart3.RxState == HAL_UART_STATE_READY) {
+    if (board::kConsoleUart->RxState == HAL_UART_STATE_READY) {
       StartReceive();
     }
   }
@@ -63,10 +61,10 @@ namespace daveos::platform::stm32 {
     if (active_uart != this) {
       return;
     }
-    HAL_NVIC_DisableIRQ(USART3_IRQn);
+    HAL_NVIC_DisableIRQ(board::kConsoleUartIrq);
     HAL_NVIC_DisableIRQ(board::kDmaIrq);
-    HAL_UART_AbortTransmit(&huart3);
-    HAL_UART_AbortReceive(&huart3);
+    HAL_UART_AbortTransmit(board::kConsoleUart);
+    HAL_UART_AbortReceive(board::kConsoleUart);
     active_uart = nullptr;
     active_ = false;
   }
@@ -110,19 +108,19 @@ namespace daveos::platform::stm32 {
 }  // namespace daveos::platform::stm32
 
 extern "C" void HAL_UART_RxCpltCallback(UART_HandleTypeDef* uart) {
-  if (uart == &huart3 && active_uart) {
+  if (uart == board::kConsoleUart && active_uart) {
     active_uart->received();
   }
 }
 
 extern "C" void HAL_UART_TxCpltCallback(UART_HandleTypeDef* uart) {
-  if (uart == &huart3 && active_uart) {
+  if (uart == board::kConsoleUart && active_uart) {
     active_uart->complete();
   }
 }
 
 extern "C" void HAL_UART_ErrorCallback(UART_HandleTypeDef* uart) {
-  if (uart == &huart3 && active_uart) {
+  if (uart == board::kConsoleUart && active_uart) {
     active_uart->error();
   }
 }

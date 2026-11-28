@@ -256,8 +256,9 @@ Neither static library is a firmware image.
 The shared `meson/stm32.ini` cross file selects the ARM toolchain and
 `platform=stm32`. Meson selects CPU and hard-float flags from `board`, which
 takes ST's Nucleo board names: `nucleo-h563zi` (the default, Cortex-M33/FPv5
-single precision), `nucleo-h503rb` and `nucleo-h533re` (the same core) or
-`nucleo-h755zi-q` (Cortex-M7/FPv5 double precision). `python3 tools/target.py
+single precision), `nucleo-h503rb` and `nucleo-h533re` (the same core),
+`nucleo-h755zi-q` (Cortex-M7/FPv5 double precision) or `nucleo-g0b1re`
+(Cortex-M0+, soft float; build-validated only). `python3 tools/target.py
 list` shows them. The H755 sleeping M4 has its own Cortex-M4/FPv4 flags.
 Board selection applies to the platform libraries as well as the application.
 
@@ -284,7 +285,7 @@ For a fresh firmware build, use
 Both boards build the same `stm32-console` target. ELF, HEX, BIN, and map files
 are written under `build/arm/examples/stm32_console/` as `stm32-console.*`.
 The board-specific CubeMX files and peripheral glue live in
-`platform/stm32/nucleo/{h563,h755}/`; their Meson files contribute
+`platform/stm32/nucleo/<board>/`; their Meson files contribute
 sources, dependencies, compiler definitions, and a linker script to the shared
 target. Use `-Dboard=nucleo-h755zi-q` with the same cross file for the other board.
 Separate build directories are convenient, but `meson configure build/arm
@@ -311,6 +312,22 @@ virtual COM port is USART2 (PA2/PA3), not yet a console. Each bench's SSD1306
 is described by a fixture (`-Dfixture=bench-h503` or `bench-h533`). The H533's
 ST-LINK reports USB product ID `0483:3754`, which needs its own udev rule
 next to the `374e` one the other boards use.
+
+The NUCLEO-G0B1RE (`-Dboard=nucleo-g0b1re`, `platform/stm32/nucleo/nucleo-g0b1re/`,
+an STM32G0B1RE: Cortex-M0+, 512 KiB flash, 144 KiB RAM) is the first ARMv6-M
+target. It builds the `uart` console (its default) on the ST-LINK virtual COM
+port, USART2 PA2 TX / PA3 RX at 1,000,000 baud with DMA1 channel 1 transmit,
+and nothing else yet: no USB connector, I2C, health or bootloader. No G0 board
+has been attached, so it is checked by building only. Its vendor package is
+the `third_party/STM32CubeG0` submodule (initialize `Drivers/CMSIS/Device/ST/STM32G0xx`
+and `Drivers/STM32G0xx_HAL_Driver` inside it). Read-modify-write atomics, which
+the M0+ cannot do in hardware, come from `platform/stm32g0/atomic.c` (PRIMASK
+critical sections).
+
+```sh
+meson setup build/g0 --cross-file meson/stm32.ini -Dboard=nucleo-g0b1re -Dexamples=true
+meson compile -C build/g0
+```
 Both boards run the same console commands: `help`,
 `board led <1|2|3> <on|off|toggle>`, `board button`, `board stats`,
 `board timer <microseconds>`, `board version`, and `board reset`.

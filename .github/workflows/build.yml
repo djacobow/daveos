@@ -93,6 +93,15 @@ jobs:
           meson setup build/h533 --cross-file meson/stm32.ini -Dboard=nucleo-h533re -Dexamples=true -Dfixture=bench-h533 -Dfeatures=usb,ssd1306
           meson compile -C build/h533
           meson compile -C build/h533 flash-plan
+      - name: Build the NUCLEO-G0B1RE UART console (Cortex-M0+, build only)
+        run: |
+          git submodule update --init third_party/STM32CubeG0
+          git -C third_party/STM32CubeG0 submodule update --init Drivers/CMSIS/Device/ST/STM32G0xx Drivers/STM32G0xx_HAL_Driver
+          meson setup build/g0 --cross-file meson/stm32.ini -Dboard=nucleo-g0b1re -Dexamples=true
+          meson compile -C build/g0
+          meson compile -C build/g0 flash-plan
+          meson configure build/g0 -Dlogging=false
+          meson compile -C build/g0
       - name: Switch boards without replacing the cross file
         run: |
           meson configure build/arm -Dboard=nucleo-h755zi-q

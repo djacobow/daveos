@@ -3,17 +3,18 @@
 // clang-format off
 /* daveos-io-binding/1
 # The board's console U(S)ART as a byte stream (stm32::UartStream below):
-# USART3, the ST-LINK virtual COM port on both Nucleo boards. Its pins,
-# clocks, DMA and baud are set by board code (main.c); `baud` records them.
-# Other instances need their own board hooks.
+# the ST-LINK virtual COM port (USART3 on the H563 and H755, USART2 on the
+# G0B1RE). Its pins, clocks, DMA and baud are set by board code (main.c);
+# `baud` records them. The board's board_config.h names the HAL handle and
+# interrupt (kConsoleUart, kConsoleUartIrq, kDmaIrq).
 compatible: st/stm32-usart
-description: STM32 USART3 as a byte stream; RX interrupt per byte, TX DMA.
+description: The board's console USART as a byte stream; RX interrupt per byte, TX DMA.
 driver:
   type: daveos::platform::stm32::UartStream
   header: platform/stm32/console/uart.hpp
   init: "{platform}"
 properties:
-  instance: {type: instance, required: true, enum: [USART3]}
+  instance: {type: instance, required: true, enum: [USART2, USART3]}
   tx: {type: pin, required: true}
   rx: {type: pin, required: true}
   baud: {type: frequency, required: true, description: Line rate in baud (symbols per second).}
@@ -34,11 +35,11 @@ namespace daveos::platform::stm32 {
   namespace core = daveos::core;
   using Platform = board::Platform;
 
-  // USART3 as an io::stream::Port. init() starts reception; each received
-  // byte goes from the interrupt into a ring (a full ring drops and counts);
-  // writes are framed into the board's DMA double buffer. Session 1 from
-  // init (a UART has no connections). One instance per program: the HAL's
-  // callbacks have no context. DMA storage is board-owned.
+  // The board's console USART as an io::stream::Port. init() starts reception;
+  // each received byte goes from the interrupt into a ring (a full ring drops
+  // and counts); writes are framed into the board's DMA double buffer. Session
+  // 1 from init (a UART has no connections). One instance per program: the
+  // HAL's callbacks have no context. DMA storage is board-owned.
   class UartStream final {
    public:
     explicit UartStream(Platform& platform);

@@ -39,10 +39,13 @@ namespace daveos::platform::stm32 {
       } else if constexpr (Port == 'G') {
         return GPIOG;
 #endif
+#if defined(GPIOH)
       } else if constexpr (Port == 'H') {
         return GPIOH;
+#endif
       } else {
-        // Ports beyond A-H, and E-G on devices without them (the H503).
+        // Ports beyond A-H, and E-H on devices without them (the H503 has
+        // no E-G, the G0B1 no E or G-H).
         static_assert(Port == 'A', "unsupported GPIO port on this device");
         return nullptr;
       }
@@ -69,8 +72,10 @@ namespace daveos::platform::stm32 {
       } else if constexpr (Port == 'G') {
         __HAL_RCC_GPIOG_CLK_ENABLE();
 #endif
+#if defined(GPIOH)
       } else if constexpr (Port == 'H') {
         __HAL_RCC_GPIOH_CLK_ENABLE();
+#endif
       }
     }
 

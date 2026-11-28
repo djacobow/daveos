@@ -8,6 +8,8 @@
 #include "platform/stm32h5/reliability.h"
 #include "target.hpp"
 
+extern "C" UART_HandleTypeDef huart3;
+
 namespace board {
 
 
@@ -16,6 +18,10 @@ namespace board {
   using Platform = daveos::platform::stm32h5::Platform;
   inline constexpr const char* kName = "STM32H563";
   inline constexpr auto kDmaIrq = GPDMA1_Channel0_IRQn;
+  // The console USART (platform/stm32/console/uart.cpp): CubeMX's handle
+  // and its interrupt.
+  inline constexpr UART_HandleTypeDef* kConsoleUart = &huart3;
+  inline constexpr auto kConsoleUartIrq = USART3_IRQn;
   inline constexpr std::size_t kTxCapacity = 4096;
   extern std::array<std::uint8_t, 2 * kTxCapacity> tx_storage;
   // Start an asynchronous transfer from DMA-accessible, caller-owned storage.
