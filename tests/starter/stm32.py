@@ -9,8 +9,8 @@ import sys
 root, work = map(Path, sys.argv[1:3])
 board = sys.argv[3]
 # Optional starter directory under starters/ and its firmware name.
-starter = sys.argv[4] if len(sys.argv) > 4 else 'stm32'
-name = {'stm32': 'my-device', 'stm32_storage': 'my-storage'}[starter]
+starter = sys.argv[4] if len(sys.argv) > 4 else 'stm32_storage'
+name = {'stm32_storage': 'my-storage'}[starter]
 source = work / 'application'
 shutil.copytree(root / 'starters' / starter, source, dirs_exist_ok=True)
 checkout = source / 'subprojects/daveos'

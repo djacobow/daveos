@@ -24,7 +24,7 @@ The support matrix identifies which services have drivers for each family.
 - [Remaining platform validation](#remaining-platform-validation)
 - [SPI/I2C validation fixtures](#spii2c-validation-fixtures)
 - [Networking and application composition](#networking-and-application-composition)
-- [Console library and device starter](#console-library-and-device-starter)
+- [Console library and apps](#console-library-and-apps)
 - [Flash layout and executable images](#flash-layout-and-executable-images)
 - [Watchdog startup and application health](#watchdog-startup-and-application-health)
 - [Fault-handler integration](#fault-handler-integration)
@@ -210,7 +210,7 @@ boards reserve retained fault data and an emergency exception stack separately.
 Startup stack painting, binary allocation reports and HIL counters are described
 in [STM32 memory](../memory.md).
 
-## Console library and device starter
+## Console library and apps
 
 The USART3 and USB CDC byte-stream providers (`stm32::UartStream`,
 `stm32::UsbStream`), Board commands, Nucleo network wiring, and the Console
@@ -244,24 +244,28 @@ The board dependency propagates CPU/ABI and linker settings and compiles sources
 in the consuming application. The consumer provides appmain.h/appmain(). H755
 also provides a sleeping M4 image; programming must include both images.
 
-`starters/stm32` is a separate Meson consumer with its own appmain(), periodic
-Worker, and UART board console. Board selection defaults to H563. A mismatch
-between the starter's board and the subproject's board is an error. Startup uses
-our CubeMX configuration, not a board BSP. The host/fake and device starter wrap
-pins must advance when new public APIs they consume are committed.
+`examples/blinky` is a separate Meson project, laid out as a user's app: its
+description (`app.io.yaml`, whose `target:` names the board), its
+`appmain.cpp`, and a `meson.build` that hands both to DaveOS, which builds the
+firmware ([apps design](../design/apps.md)). `tools/app.py setup` configures
+it with a cross file carrying the board's CPU flags. It replaced the
+`starters/stm32` library consumer. Startup uses our CubeMX configuration, not a
+board BSP. The host/fake and storage starter wrap pins must advance when new
+public APIs they consume are committed.
 
 The documentation learning path has four levels: a small hello, logging and
 commands, hardware console, and custom components. README links to these levels;
 docs/reference.md retains detailed build, programming, and API information.
 Validate actual host stdout/stderr/exit codes, common console registration and
-reverse shutdown, existing USB/TCP behavior, and separate H563/H755 starter builds
-and programming plans. Hardware claims remain distinct from build coverage.
+reverse shutdown, existing USB/TCP behavior, and blinky's builds and
+programming plans on every board. Hardware claims remain distinct from build coverage.
 
 The reusable full console has passed H563 UART/USB/TCP, Ethernet ping, timer,
 and software-reset recovery checks. The standalone H563 starter has passed
 periodic-worker, UART help/timer/statistics, and reset-recovery checks. The H755
-full console also has current hardware coverage. The pinned H755 standalone
-device starter now passes periodic-worker, UART help/timer and reset checks.
+full console also has current hardware coverage. The former pinned H755
+standalone device starter (replaced by blinky) passed periodic-worker, UART
+help/timer and reset checks.
 The pinned H563 storage starter passes read-only SD mount/list/unmount and
 command/reset checks; H755 storage starter remains build/programming-plan only
 without an attached card. See the [latest HIL record](../hil-review-2026-09-23.md).

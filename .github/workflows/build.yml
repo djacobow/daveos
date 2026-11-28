@@ -160,12 +160,10 @@ jobs:
             meson compile -C build/boot-$board -j 2
             meson configure build/boot-$board -Dlogging=true
           done
-      - name: Build standalone device starters
+      - name: Build the standalone storage starter
         run: |
           python -B -m pytest tests/starter/test_starter.py --starter-board nucleo-h563zi --starter-work "$PWD/build/device-starters"
           python -B -m pytest tests/starter/test_starter.py --starter-board nucleo-h755zi-q --starter-work "$PWD/build/device-starters"
-          # The UART starter on the small boards (the storage starter needs SD).
-          python -B -m pytest tests/starter/test_starter.py --starter-board nucleo-h503rb --starter-board nucleo-h533re --starter-board nucleo-g0b1re --starter-work "$PWD/build/device-starters"
       - name: Test published starter pins
         run: |
           for pin in $(sed -n 's/^revision = //p' starters/*/subprojects/daveos.wrap | sort -u); do

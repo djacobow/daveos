@@ -1226,8 +1226,8 @@ reset recovery. The standalone H563 starter also passed periodic-worker and UART
 command/reset checks. Both H563 and H755 starters build independently and their
 programming plans select the correct images, including H755's sleeping M4.
 The current H755 console and reliability paths have also been hardware-tested;
-its pinned standalone device starter now passes periodic-worker, UART commands
-and reset on hardware too. The H563 storage starter passes read-only SD checks;
+its former pinned standalone device starter (now replaced by blinky) passed
+periodic-worker, UART commands and reset on hardware too. The H563 storage starter passes read-only SD checks;
 H755 storage-starter hardware validation awaits a card. See the
 [2026-09-23 validation record](hil-review-2026-09-23.md). The
 [factory-image guide](03-hardware-console.md#h755-factory-boot-image) describes

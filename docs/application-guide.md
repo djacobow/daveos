@@ -167,10 +167,12 @@ platform. The starter's `dependency(..., fallback: ...)` calls show how to consu
 them. Disable DaveOS's own examples/tests for a small consumer build; your own
 application tests can use the fake platform without Catch2. Starter wrap revisions
 pin a tested DaveOS commit; keep upgrades pinned to commits, as the
-[STM32 starter](../starters/stm32/README.md#updating-the-dependency-pin) describes. For a device
-application, use [the STM32 starter](../starters/stm32/README.md):
-its board dependency supplies CPU/ABI flags, startup, linker, and HAL settings.
-Custom boards supply their own equivalents.
+[application starter](../starters/application/README.md#updating-the-dependency-pin)
+describes. For a device application, start from
+[blinky](../examples/blinky/README.md): DaveOS builds the firmware from its
+description and sources, with the board's CPU flags, startup, linker and HAL
+settings ([apps design](design/apps.md)). Custom boards supply their own
+equivalents.
 
 For the guided progression, start with [hello](01-hello.md). Use
 [host::stdout_subscriber and host::run](02-logging-and-commands.md) for standard

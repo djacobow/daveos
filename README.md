@@ -17,7 +17,7 @@ and command source. Stop at the level your application needs.
 
 1. [Hello and a periodic task](docs/01-hello.md): one module, a platform, and Application.
 2. [Logging and commands](docs/02-logging-and-commands.md): add subscribers and command sources independently.
-3. [A hardware console](docs/03-hardware-console.md): choose a board, then use a device starter and the configured Nucleo support.
+3. [A hardware console](docs/03-hardware-console.md): an app on a Nucleo board, starting from blinky.
 4. [Custom components](docs/04-custom-components.md): add your own console port, board, or application wiring.
 5. [IO descriptions](docs/05-io.md): describe buses and chips, and let the build check and wire them.
 
@@ -64,7 +64,8 @@ the repository root. Meson dependencies supply both include roots.
 - [Application API guide](docs/application-guide.md)
 - [Build, board setup, programming, and API reference](docs/reference.md)
 - [Host/fake application starter](starters/application/README.md)
-- [STM32 device starter](starters/stm32/README.md): any DaveOS board
+- [Blinky](examples/blinky/README.md): the smallest STM32 app, laid out like
+  your own project; any DaveOS board ([apps design](docs/design/apps.md))
 - [STM32 storage starter](starters/stm32_storage/README.md): SD card and FAT
   commands built only from the libraries (H563 and H755)
 - [Concept and core specification](PROJECT.md)
@@ -73,5 +74,5 @@ the repository root. Meson dependencies supply both include roots.
 - [STM32 integration and support matrix](docs/spec/stm32.md)
 - [Outstanding work and hardware validation](TODO.md)
 
-The STM32 starter reuses our CubeMX-generated startup and peripheral support,
+STM32 apps reuse our CubeMX-generated startup and peripheral support,
 not ST's board BSP. HAL, USB middleware, and lwIP remain pinned submodules.

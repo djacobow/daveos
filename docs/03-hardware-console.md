@@ -1,27 +1,42 @@
 # 3. A hardware console
 
-Use the [STM32 starter](../starters/stm32/README.md) for an independent application
-on any DaveOS board. It supplies `appmain()` and a periodic worker; the
-`daveos-nucleo` Meson dependency supplies known startup, linker, clocks,
-LED/button, and UART console support. The NUCLEO-H563ZI is the default board.
-H755 support also builds the M4 image that completes boot synchronization and
-sleeps.
+Start from [blinky](../examples/blinky/README.md): the smallest DaveOS app on a
+Nucleo board, laid out exactly like your own project would be. It is three
+files and DaveOS:
+
+- `app.io.yaml` names the board (`target:`) and the devices the app uses;
+- `appmain.cpp` is the application;
+- `meson.build` hands both to DaveOS, which builds the firmware
+  ([apps design](design/apps.md)).
+
+```sh
+python3 tools/app.py setup build/blinky --app examples/blinky [--board nucleo-h533re]
+meson compile -C build/blinky
+meson compile -C build/blinky flash-plan     # or flash, flash-openocd
+```
+
+The board's CubeMX code supplies startup, clocks, the LED, button and console
+USART; DaveOS's IO checker generates `io.hpp` from the app's description and
+the board's. The H755 build also programs the M4 image, which completes boot
+synchronization and sleeps.
 
 ## Boards, features and fixtures
 
-Three build options describe the hardware, and DaveOS checks them together
-when you configure (`tools/target.py`, reading `targets/`):
+An app's `target:` names a board in `targets/boards/`; DaveOS checks it when
+you configure (`tools/target.py`, reading `targets/`). The board says which
+chip it carries (`targets/chips/`, which gives the CPU flags, memory and
+pins), its LEDs, button and console ports, its default features, what it
+cannot support and why, and whether it has an A/B bootloader layout.
 
-- `-Dboard=` names a board file in `targets/boards/`. The board says which
-  chip it carries (`targets/chips/`, which gives the CPU flags, memory and
-  pins), its LEDs, button and console ports, its default features, what it
-  cannot support and why, and whether it has an A/B bootloader layout.
-- `-Dfeatures=` picks components (`uart`, `usb`, `net`, `ssd1306`, `sd`, `ota`
-  and so on); `default` is the board's own set. A feature the board or chip
-  cannot support stops the configuration with the reason, for example
-  `Feature net needs ETH; stm32h503rb has none`.
-- `-Dfixture=` adds what is wired to a test bench (`targets/fixtures/`), such as
-  the H563's MCP3425 or the H533's SSD1306. Leave it empty for a bare board.
+Features are components (`uart`, `usb`, `net`, `ssd1306`, `sd`, `ota` and so
+on). An app's features follow from its devices (a console on `vcp` needs
+`uart`, an SSD1306 needs `ssd1306`), plus any listed in `target.features` for
+features no device implies. A feature the board or chip cannot support stops
+the configuration with the reason, for example
+`Feature net needs ETH; stm32h503rb has none`. A fixture (`target.fixture`,
+`targets/fixtures/`) adds what is wired to a test bench, such as the H563's
+MCP3425 or the H533's SSD1306. DaveOS's own builds take the same choices as
+`-Dboard=`, `-Dfeatures=` and `-Dfixture=`.
 
 `python3 tools/target.py list` shows every board with its chip, vendor
 package, console ports, default features, bootloader and fixtures:
@@ -40,43 +55,52 @@ to add a board.
 
 ## The console
 
-The application remains explicit:
+The description declares the console and its ports; the generated `gen::Io`
+owns the port drivers, and the application wires the rest explicitly:
 
-```cpp
-namespace stm32 = daveos::platform::stm32;
-stm32::UartConsole<Event> uart{platform};
-stm32::Console console{uart};
-auto logger = core::make_logger(platform, console.subscribers());
-auto app = core::make_application<Event>(
-    platform, console.modules(board_module, worker), logger, console.sources());
+```yaml
+devices:
+  console: {compatible: daveos/console, port0: vcp}   # add port1: usb for USB
 ```
 
-`Console` borrows console modules; it does not allocate, own hardware, or create a
-singleton. It provides their module, subscriber, and source lists. With none, use `stm32::Console{}`.
-`stm32::UartConsole<Event>` is a standalone UART console: it owns a
-`stm32::UartStream` (the board's console USART as a byte stream) and starts it
-at stage 1. Other
-ports, and several ports under one console, come from byte streams: a
-`daveos::console::Console<Event, Platform, N>` over any `io::stream::Port`
-handles (the UART, USB CDC, TCP listeners), which the full example takes from its
-IO description ([byte streams](spec/io.md#byte-streams)).
+```cpp
+gen::Io io{platform};
+daveos::console::Console<Event, Platform,
+                         std::tuple_size_v<decltype(gen::Io::console_ports)>>
+    terminal{platform, io.console_ports};
+stm32::Console console{terminal};
+stm32::Board<Event> board_commands{platform, LogStatistics};
+auto modules = console.modules(io.runtime, board_commands, blink);
+auto logger = core::make_logger(platform, console.subscribers());
+auto application = core::make_application<Event>(platform, modules, logger,
+                                                 console.sources());
+```
+
+`daveos::console::Console` runs one console over every byte-stream port the
+description gives it (the UART, USB CDC, TCP listeners;
+[byte streams](spec/io.md#byte-streams)). `stm32::Console` borrows console
+modules; it does not allocate, own hardware, or create a singleton, and
+provides their module, subscriber, and source lists. `io.runtime` initializes
+the IO the description uses and adds the `io` commands (`io signals`,
+`io read`, `io write`, `io scan`); signals such as the board's `led1` are
+read and written through `io.signals`.
 
 The library's `stm32::Board<Event>` provides `board led`, `board button`,
 `board stats`, `board timer`, `board version`, and `board reset`. Board commands use the configured
 board's hardware functions; the scheduler itself knows nothing about LEDs or
 console ports.
 
-The starter's console runs at **1 Mb/s, 8N1**, through ST-LINK's virtual serial
-port (USART3 or USART2, depending on the board).
+The console runs at **1 Mb/s, 8N1**, through ST-LINK's virtual serial port
+(USART3 or USART2, depending on the board).
 The full [STM32 example](../examples/stm32_console/appmain.cpp) adds independently
 selected USB and Ethernet/TCP support. Its Meson-generated header selects objects;
 registration and shutdown behavior live in the library's Console group. The
 [storage starter](../starters/stm32_storage/README.md) adds an SD card and FAT
-commands to the small starter using only library components.
+commands using only library components.
 
 All long-lived application objects may have file scope. Generated `main()` calls
 `appmain()` after peripheral setup. `appmain()` initializes the platform timer,
-then calls `app.run()`. Port setup waits for stage1. Stop consoles before
+then calls `application.run()`. Port setup waits for stage1. Stop consoles before
 their network service or platform, so outstanding transfers are quiesced first.
 
 See the [board/programming reference](reference.md) for cable connections,

@@ -19,9 +19,11 @@ support: configuring for another board stops with DaveOS's reason (for
 example `Feature sd is not supported on nucleo-h533re: no SD fixture or board
 code`; `python3 tools/target.py list` in DaveOS shows the boards). Wire an
 SDHC/SDXC card to SPI1: H563 PA5/PG9/PB5 (SCK/MISO/MOSI), H755 PA5/PA6/PB5,
-and PD14 as chip select on both. Build it like the
-[STM32 starter](../stm32/README.md), from a copy of this directory with DaveOS
-available as `subprojects/daveos`:
+and PD14 as chip select on both. Build it from a copy of this directory with
+DaveOS available as `subprojects/daveos` (a symlink to a checkout, or
+`meson subprojects download` for the pinned wrap), after initializing the
+board's vendor submodules inside DaveOS as described for
+[blinky](../../examples/blinky/README.md#boards):
 
 ```sh
 export PATH="$PWD/tools/external/arm-gnu-toolchain-15.2.rel1-x86_64-arm-none-eabi/bin:$PATH"

@@ -1,7 +1,8 @@
 # Applications: one shape for every DaveOS app
 
-**Status: step 1 in progress.** A prototype builds `examples/blinky` on all
-five boards (and runs on the NUCLEO-H533RE), configured by `tools/app.py`;
+**Status: steps 1 and 2 done.** `examples/blinky` builds on all five boards
+(and runs on the NUCLEO-H533RE), configured by `tools/app.py`, and has
+replaced `starters/stm32`;
 [what the prototype changed](#what-the-prototype-changed) lists where it
 departs from the proposal below. It follows the target
 configuration work ([targets.md](targets.md)), which moved board and chip
@@ -272,6 +273,8 @@ Each step leaves everything building; the old path is removed last.
    app-built library through `app_dependencies` proves that channel.
 2. **A minimal STM32 example** (`examples/blinky`: UART console, LED signal,
    board commands) on every board, built in CI. Replaces `starters/stm32`.
+   Done: its README carries the starter's user guidance (boards, vendor
+   submodules, starting your own project from a copy).
 3. **Host examples and the application starter** in the same shape,
    replacing `examples/hello`, `examples/console`, `examples/system` and
    `starters/application`.
