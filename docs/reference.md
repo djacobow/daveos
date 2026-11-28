@@ -372,9 +372,18 @@ TX DMA, all three LEDs, button press/release, the 200 ms timer command, DHCP,
 large-packet ping, and the TCP console. Software reset recovers UART/USB and
 DHCP/TCP operation.
 
-The CubeMX source project is `platform/stm32/nucleo/nucleo-h563zi/blinky_demo.ioc`, selecting
-STM32H563ZIT6. Keep generated Core sources, the startup assembly, and the FLASH
-linker script in Git. Copied drivers and generated CMake files are ignored;
+The CubeMX project is `platform/stm32/nucleo/nucleo-h563zi/nucleo-h563zi.ioc`
+(STM32H563ZIT6), written by `python3 tools/cubemx.py configure nucleo-h563zi`
+from the committed script `tools/cubemx/nucleo-h563zi.txt`; `tools/cubemx.py
+generate nucleo-h563zi` regenerates `Core/` from it, keeping USER CODE blocks.
+Change the script rather than editing the `.ioc` in the GUI. Every board works
+this way; the dual-core NUCLEO-H755ZI-Q's script (`tools/cubemx/nucleo-h755zi-q.txt`)
+assigns its pins and peripherals to the Cortex-M7, and `cubemx.py` regenerates
+both `CM7/Core` and `CM4/Core`. Its `Common/Src` system file and each core's
+startup file and linker script carry DaveOS changes and are not regenerated;
+its `stm32h7xx_hal_conf.h` is compiled through a copy with `ETH_RX_DESC_CNT`
+set to 8 (`CM7/meson.build`). Keep generated
+Core sources, the startup assembly, and the FLASH linker script in Git. Copied drivers and generated CMake files are ignored;
 Meson owns the build. After CubeMX regeneration, update the example's HAL dependency
 selection if enabled peripherals change. Run builds through Meson to keep all outputs
 under the repository's `build/` directory.

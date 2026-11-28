@@ -467,8 +467,10 @@ feature, on the I2C1 pins the board file gives.
    swaps its vector-table line for a call to `daveos_set_vector_table()`,
    built without PIC because it runs before `.data` (and so the GOT) is
    initialized, and linked from a library so slot A and slot B keep one
-   layout. The H563 and H755 keep their GUI-maintained `.ioc` projects for
-   now.
+   layout. The H563 and H755 later moved to scripts too
+   (`tools/cubemx/nucleo-h563zi.txt`, `nucleo-h755zi-q.txt`); `cubemx.py`
+   regenerates each core's `Core/` on the dual-core H755, whose shared
+   `Common/` system file stays DaveOS-maintained.
 4. **Boot options for small parts.** Done: measured today's bootloader and a
    minimal single-slot loader, and decided the H503 has no bootloader. The
    resident updater is deferred until a part needs it. See
@@ -510,5 +512,5 @@ feature, on the I2C1 pins the board file gives.
 
 1. **Where CubeMX output lives** (settled for new boards in phase 3): each
    board directory keeps its generated `Core/` and `.ioc`, and a committed
-   script in `tools/cubemx/` rebuilds the `.ioc`. Whether the H563 and H755
-   move to scripts too is still open.
+   script in `tools/cubemx/` rebuilds the `.ioc`. The H563 and H755 moved to
+   scripts as well, so every board's `.ioc` now comes from a script.

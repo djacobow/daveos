@@ -294,7 +294,11 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
 - [ ] USB CDC console: input beyond the 512-byte ring is dropped rather than
   held off with NAKs; consider not re-arming the OUT endpoint until there is
   room, so a fast host is flow-controlled instead of losing bytes.
-  Consider moving the H563 and H755 to CubeMX scripts too.
+- [x] H563 and H755 CubeMX projects come from scripts (tools/cubemx/), like the
+  small boards. Generated code is functionally unchanged: the hand-written
+  DMA init in both is now CubeMX's own, the H755's DMA sleep clocks moved to
+  a USER CODE block, and its ETH_RX_DESC_CNT of 8 is applied by the build
+  (a sed copy of hal_conf.h) instead of a hand edit.
 - [x] Target configuration, phases 1-4 (docs/design/targets.md): chip, board
   and fixture descriptions in targets/, resolved by tools/target.py; the H533
   added mostly by files; CubeMX scripts for the small boards; boot options

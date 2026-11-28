@@ -1,0 +1,42 @@
+# CubeMX configuration for the NUCLEO-H563ZI board directory, replayed by
+# tools/cubemx.py (headless STM32CubeMX). It reproduces what the earlier GUI
+# project set: LD1-LD3 and the user button, the instruction cache,
+# the read-only-area MPU region (mpu-cache-preconfig), the ST-LINK virtual COM
+# port (USART3 PD8 TX / PD9 RX) at 1 Mbaud with GPDMA1 channel 0 transmit, and
+# HSI -> PLL1 at 250 MHz with the APB buses at 62.5 MHz (TIM2 at 125 MHz).
+# Ethernet, USB, I2C, SPI and SD are set up by DaveOS code.
+load STM32H563ZITx mpu-cache-preconfig=true
+set pin PB0 GPIO_Output
+set gpio parameters PB0 GPIO_Label LD1
+set pin PF4 GPIO_Output
+set gpio parameters PF4 GPIO_Label LD2
+set pin PG4 GPIO_Output
+set gpio parameters PG4 GPIO_Label LD3
+set pin PC13 GPIO_Input
+set gpio parameters PC13 GPIO_Label BTN1
+set mode ICACHE DirectMappedCache
+set mode USART3 Asynchronous
+set pin PD8 USART3_TX
+set pin PD9 USART3_RX
+set ip parameters USART3 BaudRate 1000000
+nvic enable USART3_IRQn
+set mode GPDMA1 SIMPLEREQUEST_GPDMACH0
+set ip parameters GPDMA1 REQUEST_GPDMACH0 GPDMA1_REQUEST_USART3_TX
+set ip parameters GPDMA1 DIRECTION_GPDMACH0 DMA_MEMORY_TO_PERIPH
+set ip parameters GPDMA1 SRCINC_GPDMACH0 DMA_SINC_INCREMENTED
+nvic enable GPDMA1_Channel0_IRQn
+nvic set_priority GPDMA1_Channel0_IRQn 5
+clock set HSIDiv /1
+clock set PLLSource HSIDivClk
+clock set PLLM 16
+clock set PLLN 125
+clock set PLL1P 2
+clock set SysClkSource PLLPCLK
+clock set APB1CLKDivider /4
+clock set APB2CLKDivider /4
+clock set APB3CLKDivider /4
+clock resolution
+project name nucleo-h563zi
+project toolchain CMake
+project set stacksize 0x10000
+project set heapsize 0x0

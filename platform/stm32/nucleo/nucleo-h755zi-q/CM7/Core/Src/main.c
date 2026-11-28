@@ -58,6 +58,7 @@ static const int32_t kBootSyncBudget = 1000000;
 /* Private variables ---------------------------------------------------------*/
 
 UART_HandleTypeDef huart3;
+DMA_HandleTypeDef hdma_usart3_tx;
 
 /* USER CODE BEGIN PV */
 
@@ -147,7 +148,9 @@ Error_Handler();
 /* USER CODE END Boot_Mode_Sequence_2 */
 
   /* USER CODE BEGIN SysInit */
-
+  /* Keep the console's TX DMA and its buffer RAM clocked in sleep. */
+  __HAL_RCC_DMA1_CLK_SLEEP_ENABLE();
+  __HAL_RCC_D1SRAM1_CLK_SLEEP_ENABLE();
   /* USER CODE END SysInit */
 
   /* Initialize all configured peripherals */
@@ -278,6 +281,22 @@ static void MX_USART3_UART_Init(void)
 }
 
 /**
+  * Enable DMA controller clock
+  */
+static void MX_DMA_Init(void)
+{
+
+  /* DMA controller clock enable */
+  __HAL_RCC_DMA1_CLK_ENABLE();
+
+  /* DMA interrupt init */
+  /* DMA1_Stream0_IRQn interrupt configuration */
+  HAL_NVIC_SetPriority(DMA1_Stream0_IRQn, 5, 0);
+  HAL_NVIC_EnableIRQ(DMA1_Stream0_IRQn);
+
+}
+
+/**
   * @brief GPIO Initialization Function
   * @param None
   * @retval None
@@ -324,18 +343,6 @@ static void MX_GPIO_Init(void)
   /* USER CODE BEGIN MX_GPIO_Init_2 */
 
   /* USER CODE END MX_GPIO_Init_2 */
-}
-
-/* DMA clock and NVIC must be ready before the UART MSP links its TX stream. */
-static void MX_DMA_Init(void)
-{
-  __HAL_RCC_DMA1_CLK_ENABLE();
-  HAL_NVIC_SetPriority(DMA1_Stream0_IRQn, 5, 0);
-  HAL_NVIC_EnableIRQ(DMA1_Stream0_IRQn);
-  /* USER CODE BEGIN DMA_Init 1 */
-  __HAL_RCC_DMA1_CLK_SLEEP_ENABLE();
-  __HAL_RCC_D1SRAM1_CLK_SLEEP_ENABLE();
-  /* USER CODE END DMA_Init 1 */
 }
 
 /* USER CODE BEGIN 4 */

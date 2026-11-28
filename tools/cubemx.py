@@ -8,7 +8,9 @@
 
 Generation runs in a scratch copy: the board's .ioc and Core/ are copied
 there, CubeMX regenerates in place (keeping the code between USER CODE
-markers), and only Core/Inc and Core/Src come back. The startup file, linker
+markers), and only Core/Inc and Core/Src come back. A dual-core board has one
+Core/ per core (CM7/Core, CM4/Core); each is handled the same way, and the
+shared Common/ directory is not taken from CubeMX. The startup file, linker
 scripts and CMake files in the board directory carry DaveOS changes and are
 never overwritten; CubeMX's copies stay in the scratch directory. Files come
 back with LF line endings, so regenerating an unchanged .ioc changes nothing.
@@ -39,6 +41,9 @@ from daveos_io import targets  # noqa: E402
 CUBEMX = Path(os.environ.get("CUBEMX",
                              Path.home() / "install/stmicro/STM32CubeMX/STM32CubeMX"))
 SCRIPTS = ROOT / "tools/cubemx"
+# Generated source directories: single-core boards, then each core of a
+# dual-core part.
+CORE_DIRECTORIES = ("Core", "CM7/Core", "CM4/Core")
 BLOCK = re.compile(r"(/\* USER CODE BEGIN (.+?) \*/\n)(.*?)(^[ \t]*/\* USER CODE END \2 \*/)",
                    re.S | re.M)
 
@@ -105,23 +110,30 @@ def generate(name: str, donor: Path | None) -> None:
         project = Path(temporary) / name
         project.mkdir()
         shutil.copy(ioc, project / ioc.name)
-        if (directory / "Core").is_dir():
-            shutil.copytree(directory / "Core", project / "Core")
+        for core in CORE_DIRECTORIES:
+            if (directory / core).is_dir():
+                shutil.copytree(directory / core, project / core)
         run([f"config load {project / ioc.name}", "project generate noFirmwareDownload"],
             Path(temporary))
-        for folder in ("Inc", "Src"):
-            for path in sorted((project / "Core" / folder).iterdir()):
-                destination = directory / "Core" / folder / path.name
-                destination.parent.mkdir(parents=True, exist_ok=True)
-                # CubeMX writes some files with CRLF when regenerating over
-                # them; keep LF so a regeneration with no changes is a no-op.
-                destination.write_bytes(path.read_bytes().replace(b"\r\n", b"\n"))
-                if donor is not None and (donor / "Core" / folder / path.name).is_file():
-                    filled = transplant(destination, donor / "Core" / folder / path.name)
-                    if filled:
-                        print(f"{destination.relative_to(ROOT)}: {filled} USER CODE blocks "
-                              f"from {donor.relative_to(ROOT)}")
-    print(f"regenerated {(directory / 'Core').relative_to(ROOT)}")
+        cores = [core for core in CORE_DIRECTORIES if (project / core).is_dir()]
+        if not cores:
+            raise SystemExit("CubeMX generated no Core directory")
+        for core in cores:
+            for folder in ("Inc", "Src"):
+                for path in sorted((project / core / folder).iterdir()):
+                    destination = directory / core / folder / path.name
+                    destination.parent.mkdir(parents=True, exist_ok=True)
+                    # CubeMX writes some files with CRLF when regenerating
+                    # over them; keep LF so an unchanged regeneration is a no-op.
+                    destination.write_bytes(path.read_bytes().replace(b"\r\n", b"\n"))
+                    source = donor / core / folder / path.name if donor is not None else None
+                    if source is not None and source.is_file():
+                        filled = transplant(destination, source)
+                        if filled:
+                            print(f"{destination.relative_to(ROOT)}: {filled} USER CODE blocks "
+                                  f"from {donor.relative_to(ROOT)}")
+        print("regenerated " + ", ".join(str((directory / core).relative_to(ROOT))
+                                         for core in cores))
 
 
 def main() -> int:

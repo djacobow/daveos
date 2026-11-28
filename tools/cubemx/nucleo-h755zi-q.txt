@@ -1,0 +1,55 @@
+# CubeMX configuration for the NUCLEO-H755ZI-Q board directory (dual core:
+# CM7/Core and CM4/Core), replayed by tools/cubemx.py (headless STM32CubeMX).
+# It reproduces what the earlier GUI project set, all on the Cortex-M7: LD1-LD3
+# and the user button, the ST-LINK virtual COM port (USART3 PD8 TX / PD9 RX) at
+# 1 Mbaud with DMA1 stream 0 transmit, TIM1 and TIM2 reserved for the M7, the
+# MPU/cache preset, and HSI -> PLL1 at 400 MHz with AHB at 50 MHz and APB1 at
+# 25 MHz (TIM2 at 50 MHz). The M4 only sleeps. Common/Src (the dual-core
+# system file) carries a DaveOS change and is not taken from CubeMX.
+# Ethernet, USB, I2C, SPI and SD are set up by DaveOS code.
+load STM32H755ZITx
+set pin PB0 GPIO_Output
+set gpio parameters PB0 GPIO_Label LD1
+set pin PE1 GPIO_Output
+set gpio parameters PE1 GPIO_Label LD2
+set pin PB14 GPIO_Output
+set gpio parameters PB14 GPIO_Label LD3
+set pin PC13 GPIO_Input
+set gpio parameters PC13 GPIO_Label BTN1
+set context CortexM7 USART3
+set mode USART3 Asynchronous
+set pin PD8 USART3_TX
+set pin PD9 USART3_RX
+set gpio parameters PD8 PinAttribute CortexM7
+set gpio parameters PD9 PinAttribute CortexM7
+set ip parameters USART3 BaudRate 1000000
+dma add USART3_TX
+nvic1 enable USART3_IRQn
+nvic1 set_priority DMA1_Stream0_IRQn 5
+nvic1 enable RCC_IRQn
+nvic1 enable FPU_IRQn
+set context CortexM7 TIM1
+set context CortexM7 TIM2
+# platform/stm32/ethernet/driver.cpp expects 8 RX and 4 TX descriptors (the
+# MAC itself is set up by DaveOS code, not CubeMX).
+set ip parameters ETH ETH_RX_DESC_CNT 8
+# HSE stays disabled, so hal_conf.h keeps CubeMX's 25 MHz HSE_VALUE although
+# the board's HSE input is the ST-LINK's 8 MHz MCO; nothing runs from HSE.
+clock set DIVM1 4
+clock set DIVN1 50
+clock set DIVP1 2
+clock set PLLSource HSIDivClk
+clock set SysClkSource PLL1CLK
+clock set HPRE RCC_HCLK_DIV8
+clock set D2PPRE1 RCC_APB1_DIV2
+clock resolution
+# Assign the GPIO pins to the M7 last: earlier context and clock commands
+# reset a GPIO pin back to Free.
+set gpio parameters PB0 PinAttribute CortexM7
+set gpio parameters PE1 PinAttribute CortexM7
+set gpio parameters PB14 PinAttribute CortexM7
+set gpio parameters PC13 PinAttribute CortexM7
+project name nucleo-h755zi-q
+project toolchain CMake
+project set stacksize M7-0x4000
+project set heapsize 0x0
