@@ -34,7 +34,8 @@ extern "C" void TIM2_IRQHandler() {
   }
 }
 
-// CubeMX-generated main() calls this after clocks and USART3 are configured.
+// CubeMX-generated main() calls this after clocks and the console USART are
+// configured.
 extern "C" void appmain() {
   app::last_status = app::platform.init(board::TimerClock());
   if (app::last_status != app::core::Status::ok) {

@@ -1,10 +1,44 @@
 # 3. A hardware console
 
 Use the [STM32 starter](../starters/stm32/README.md) for an independent application
-on NUCLEO-H563ZI or NUCLEO-H755ZI-Q. It supplies `appmain()` and a periodic worker;
-the `daveos-nucleo` Meson dependency supplies known startup, linker, clocks,
-LED/button, and USART3 support. The H563 is the default board. H755 support also
-builds the M4 image that completes boot synchronization and sleeps.
+on any DaveOS board. It supplies `appmain()` and a periodic worker; the
+`daveos-nucleo` Meson dependency supplies known startup, linker, clocks,
+LED/button, and UART console support. The NUCLEO-H563ZI is the default board.
+H755 support also builds the M4 image that completes boot synchronization and
+sleeps.
+
+## Boards, features and fixtures
+
+Three build options describe the hardware, and DaveOS checks them together
+when you configure (`tools/target.py`, reading `targets/`):
+
+- `-Dboard=` names a board file in `targets/boards/`. The board says which
+  chip it carries (`targets/chips/`, which gives the CPU flags, memory and
+  pins), its LEDs, button and console ports, its default features, what it
+  cannot support and why, and whether it has an A/B bootloader layout.
+- `-Dfeatures=` picks components (`uart`, `usb`, `net`, `ssd1306`, `sd`, `ota`
+  and so on); `default` is the board's own set. A feature the board or chip
+  cannot support stops the configuration with the reason, for example
+  `Feature net needs ETH; stm32h503rb has none`.
+- `-Dfixture=` adds what is wired to a test bench (`targets/fixtures/`), such as
+  the H563's MCP3425 or the H533's SSD1306. Leave it empty for a bare board.
+
+`python3 tools/target.py list` shows every board with its chip, vendor
+package, console ports, default features, bootloader and fixtures:
+
+| Board | Console | Default features | Status |
+| --- | --- | --- | --- |
+| NUCLEO-H563ZI | USART3 (PD8/PD9), USB, TCP | uart, usb, health | A/B bootloader and OTA; full HIL suite |
+| NUCLEO-H755ZI-Q | USART3 (PD8/PD9), USB, TCP | uart, usb, health | A/B bootloader and OTA; full HIL suite |
+| NUCLEO-H533RE | USART2 (PA2/PA3), USB | uart, usb | USB and SSD1306 HIL suite |
+| NUCLEO-H503RB | USART3 (PA4/PA3), USB | uart, usb | Same suite, not yet run on this board; no bootloader (32 KiB RAM) |
+| NUCLEO-G0B1RE | USART2 (PA2/PA3) | uart | Cortex-M0+; build-checked only |
+
+The [reference](reference.md#build-features) lists every feature and what it
+needs; [custom components](04-custom-components.md#a-different-board) shows how
+to add a board.
+
+## The console
 
 The application remains explicit:
 
@@ -20,10 +54,11 @@ auto app = core::make_application<Event>(
 `Console` borrows console modules; it does not allocate, own hardware, or create a
 singleton. It provides their module, subscriber, and source lists. With none, use `stm32::Console{}`.
 `stm32::UartConsole<Event>` is a standalone UART console: it owns a
-`stm32::UartStream` (USART3 as a byte stream) and starts it at stage 1. Other
+`stm32::UartStream` (the board's console USART as a byte stream) and starts it
+at stage 1. Other
 ports, and several ports under one console, come from byte streams: a
 `daveos::console::Console<Event, Platform, N>` over any `io::stream::Port`
-handles (USART3, USB CDC, TCP listeners), which the full example takes from its
+handles (the UART, USB CDC, TCP listeners), which the full example takes from its
 IO description ([byte streams](spec/io.md#byte-streams)).
 
 The library's `stm32::Board<Event>` provides `board led`, `board button`,
@@ -31,7 +66,8 @@ The library's `stm32::Board<Event>` provides `board led`, `board button`,
 board's hardware functions; the scheduler itself knows nothing about LEDs or
 console ports.
 
-The starter uses USART3 at **1 Mb/s, 8N1**, through ST-LINK's virtual serial port.
+The starter's console runs at **1 Mb/s, 8N1**, through ST-LINK's virtual serial
+port (USART3 or USART2, depending on the board).
 The full [STM32 example](../examples/stm32_console/appmain.cpp) adds independently
 selected USB and Ethernet/TCP support. Its Meson-generated header selects objects;
 registration and shutdown behavior live in the library's Console group. The

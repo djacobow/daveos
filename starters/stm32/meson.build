@@ -2,7 +2,8 @@ project('my-device-app', ['c', 'cpp'],
   default_options: ['cpp_std=c++20', 'cpp_eh=none', 'warning_level=3', 'buildtype=debug'])
 
 # Reuse known Nucleo startup/HAL/linker support; the application owns appmain().
-# This small starter selects USART3 only. USB/networking remain optional library
+# This small starter selects the UART console only (the board's ST-LINK virtual
+# COM port; -Dboard takes any DaveOS board). USB/networking remain optional library
 # components, demonstrated in DaveOS's shared STM32 console example.
 board = get_option('board')
 nucleo = dependency('daveos-nucleo', fallback: ['daveos', 'stm32_nucleo_dep'],

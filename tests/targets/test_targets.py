@@ -310,3 +310,16 @@ class InvalidDescriptions(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Listing(unittest.TestCase):
+    def test_list_describes_what_a_board_offers(self):
+        sys.path.insert(0, str(ROOT / "tools"))
+        import target  # tools/target.py
+        lines = target.describe(LOADED, LOADED.boards["nucleo-h533re"])
+        self.assertEqual(lines[0], "nucleo-h533re: stm32h533re (stm32h5, third_party/STM32CubeH5)")
+        self.assertIn("    console ports: vcp USART2 (PA2 TX / PA3 RX), usb USB_DRD_FS", lines)
+        self.assertIn("    default features: uart, usb; bootloader: none", lines)
+        self.assertIn("    fixtures: bench-h533", lines)
+        h563 = target.describe(LOADED, LOADED.boards["nucleo-h563zi"])
+        self.assertIn("bootloader: A/B, 32 KiB bootloader", h563[3])

@@ -11,6 +11,8 @@ from pinned import prepare
 
 @pytest.mark.parametrize('board, starter', [('host', 'application'),
                                             ('nucleo-h563zi', 'stm32'), ('nucleo-h755zi-q', 'stm32'),
+                                            ('nucleo-h503rb', 'stm32'), ('nucleo-h533re', 'stm32'),
+                                            ('nucleo-g0b1re', 'stm32'),
                                             ('nucleo-h563zi', 'stm32_storage'),
                                             ('nucleo-h755zi-q', 'stm32_storage')])
 def test_starter(board, starter, request):

@@ -14,8 +14,12 @@ It does not include anything from DaveOS's `examples/` directory. SD payloads
 use interrupts, not DMA, so one interrupt handler serves both boards; the shared
 console example shows the DMA variant.
 
-Wire an SDHC/SDXC card to SPI1: H563 PA5/PG9/PB5 (SCK/MISO/MOSI), H755
-PA5/PA6/PB5, and PD14 as chip select on both. Build it like the
+It needs the `sd` feature, which only the NUCLEO-H563ZI and NUCLEO-H755ZI-Q
+support: configuring for another board stops with DaveOS's reason (for
+example `Feature sd is not supported on nucleo-h533re: no SD fixture or board
+code`; `python3 tools/target.py list` in DaveOS shows the boards). Wire an
+SDHC/SDXC card to SPI1: H563 PA5/PG9/PB5 (SCK/MISO/MOSI), H755 PA5/PA6/PB5,
+and PD14 as chip select on both. Build it like the
 [STM32 starter](../stm32/README.md), from a copy of this directory with DaveOS
 available as `subprojects/daveos`:
 

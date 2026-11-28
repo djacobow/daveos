@@ -3,9 +3,12 @@
 A C++20 cooperative scheduler for embedded applications, with fixed storage,
 run-to-completion callbacks, and optional logging, commands, and networking.
 Host and fake-time platforms support development without hardware. The Nucleo
-H563 and H755 ports share reusable UART, USB CDC, and TCP console components.
-Smaller NUCLEO-H503RB and NUCLEO-H533RE ports run the USB console and an
-SSD1306 display.
+H563 and H755 ports share reusable UART, USB CDC, and TCP console components,
+an A/B bootloader and firmware updates. Smaller NUCLEO-H503RB and
+NUCLEO-H533RE ports run the UART and USB consoles and an SSD1306 display, and
+a NUCLEO-G0B1RE (Cortex-M0+) builds the UART console. Boards, chips and test
+benches are described in `targets/`; `python3 tools/target.py list` shows what
+each board offers.
 
 ## Learn in five steps
 
@@ -14,7 +17,7 @@ and command source. Stop at the level your application needs.
 
 1. [Hello and a periodic task](docs/01-hello.md): one module, a platform, and Application.
 2. [Logging and commands](docs/02-logging-and-commands.md): add subscribers and command sources independently.
-3. [A hardware console](docs/03-hardware-console.md): use a device starter and the configured Nucleo support.
+3. [A hardware console](docs/03-hardware-console.md): choose a board, then use a device starter and the configured Nucleo support.
 4. [Custom components](docs/04-custom-components.md): add your own console port, board, or application wiring.
 5. [IO descriptions](docs/05-io.md): describe buses and chips, and let the build check and wire them.
 
@@ -42,9 +45,13 @@ Build outputs stay under the ignored `build/` directory.
 - `lib/`: reusable libraries, with headers and implementations together by component.
 - `platform/`: host, fake-time and STM32 adapters, including board support.
 - `apps/bootloader/`: H563 and H755 bootloader executables.
+- `targets/`: family, chip, board and test-fixture descriptions that the build
+  and IO checker read ([target design](docs/design/targets.md)).
 - `third_party/`: pinned vendor submodules; integration code stays in `lib/` or `platform/`.
 - `examples/` and `starters/`: runnable demonstrations and new-project templates.
-- `tests/`, `docs/`, `meson/` and `tools/`: validation, documentation, build configuration and tooling.
+- `tests/`, `docs/`, `meson/` and `tools/`: validation, documentation, build
+  configuration and tooling (including `tools/cubemx/`, the CubeMX script for
+  every board).
 
 Library includes are relative to `lib/` (for example,
 `#include "core/schedule/application.hpp"`); platform includes are relative to
@@ -52,14 +59,14 @@ the repository root. Meson dependencies supply both include roots.
 
 ## References and starters
 
-- [Testing: portable checks and H563/H755 HIL](docs/testing.md)
+- [Testing: portable checks and hardware-in-the-loop suites](docs/testing.md)
 - [STM32 stack policy and allocation audit](docs/memory.md)
 - [Application API guide](docs/application-guide.md)
 - [Build, board setup, programming, and API reference](docs/reference.md)
 - [Host/fake application starter](starters/application/README.md)
-- [STM32 device starter](starters/stm32/README.md)
+- [STM32 device starter](starters/stm32/README.md): any DaveOS board
 - [STM32 storage starter](starters/stm32_storage/README.md): SD card and FAT
-  commands built only from the libraries
+  commands built only from the libraries (H563 and H755)
 - [Concept and core specification](PROJECT.md)
 - [Utilities and portable services specification](docs/spec/services.md)
 - [Platform specification](docs/spec/platforms.md)

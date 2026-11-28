@@ -2,7 +2,8 @@
 """Check DaveOS target descriptions and resolve builds (targets/, docs/design/targets.md).
 
     target.py check                      check every description
-    target.py list                       boards with their chip and family
+    target.py list                       boards: chip, vendor package, console,
+                                         default features, bootloader, fixtures
     target.py meson --platform stm32 --board nucleo-h563zi --features default,ssd1306
                     [--bootloader] [--fixture bench-h563]
                                          resolved values for meson.build
@@ -17,6 +18,26 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from daveos_io.diagnostics import IoError  # noqa: E402
 from daveos_io import targets  # noqa: E402
+
+
+def describe(loaded, board):
+    """What a board offers, for choosing one: chip, console, defaults, fixtures."""
+    chip = loaded.chips[board.chip]
+    family = loaded.families[chip.family]
+    ram = sum(region.size for region in chip.ram) // 1024
+    ports = ", ".join(
+        f"{name} {port['instance']}"
+        + (f" ({port['tx']} TX / {port['rx']} RX)" if "tx" in port else "")
+        for name, port in board.console.items())
+    boot = ("A/B, " + f"{board.bootloader.reservation // 1024} KiB bootloader"
+            if board.bootloader else "none")
+    fixtures = [name for name, fixture in loaded.fixtures.items() if fixture.board == board.name]
+    return [f"{board.name}: {chip.name} ({chip.family}, {family.vendor})",
+            f"    flash {targets.flash_summary(chip)}; RAM {ram} KiB",
+            f"    console ports: {ports}",
+            f"    default features: {', '.join(board.default_features) or 'none'}; "
+            f"bootloader: {boot}",
+            f"    fixtures: {', '.join(fixtures) or 'none'}"]
 
 
 def main(argv=None):
@@ -42,9 +63,7 @@ def main(argv=None):
                   f"{len(loaded.features)} features: ok")
         elif args.command == "list":
             for board in loaded.boards.values():
-                chip = loaded.chips[board.chip]
-                print(f"{board.name}: {chip.name} ({chip.family}; "
-                      f"{targets.flash_summary(chip)})")
+                print("\n".join(describe(loaded, board)))
         elif args.command == "header":
             if args.board not in loaded.boards:
                 raise IoError(targets.error(None, f"unknown board '{args.board}'"))
