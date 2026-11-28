@@ -190,7 +190,7 @@ beside the firmware. Reusable pieces live in libraries rather than the example:
 `watchdog::HealthModule` (as `stm32::Health` for Nucleo), the SD session
 `storage::sd::Session` and its Nucleo wiring `stm32::SdCard`. The example adds
 board wiring, diagnostics such as the `sd` inspection commands, and composition;
-[`starters/stm32_storage`](../../starters/stm32_storage/README.md) shows the
+[`examples/storage`](../../examples/storage/README.md) shows the
 same libraries used without it.
 Component constructors are passive; hardware setup remains in module init.
 Both boards build one `stm32-console` application target. `platform=stm32` and
@@ -227,7 +227,7 @@ gives it (USART3, USB, TCP 1000, by feature): the providers are generated
 `io` members, and the composition builds `console::Console` from the
 generated `console_ports`. `stm32::UartConsole<Event>` is a standalone UART
 console (it owns a `UartStream` and starts it at stage 1) for programs
-without a description, such as the starters.
+without a description.
 
 `stm32::Console{...}` borrows any number of console modules. It provides
 modules(other_modules...), subscribers(), sources(), log_statistics(), and
@@ -249,9 +249,9 @@ description (`app.io.yaml`, whose `target:` names the board), its
 `appmain.cpp`, and a `meson.build` that hands both to DaveOS, which builds the
 firmware ([apps design](../design/apps.md)). `tools/app.py setup` configures
 it with a cross file carrying the board's CPU flags. It replaced the
-`starters/stm32` library consumer. Startup uses our CubeMX configuration, not a
-board BSP. The host/fake and storage starter wrap pins must advance when new
-public APIs they consume are committed.
+`starters/stm32` library consumer, as `examples/storage` replaced the storage
+starter. Startup uses our CubeMX configuration, not a board BSP. The examples
+use a symlink to this repository instead of a pinned wrap.
 
 The documentation learning path has four levels: a small hello, logging and
 commands, hardware console, and custom components. README links to these levels;

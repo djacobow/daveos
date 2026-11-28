@@ -36,7 +36,7 @@ def main():
     parser.add_argument("check", choices=("format", "format-check", "lint"))
     args = parser.parse_args()
     sources = sorted(
-        str(path) for directory in ("lib", "apps", "platform", "examples", "starters", "tests")
+        str(path) for directory in ("lib", "apps", "platform", "examples", "tests")
         for path in (ROOT / directory).rglob("*") if path.suffix in (".h", ".hpp", ".c", ".cpp")
         and not generated(path)
     )
@@ -61,7 +61,7 @@ def main():
             f"--cppcheck-build-dir={cache}", "-I.", "-Ilib",
         ]
         subprocess.run(command + [name for name in
-            ("lib", "apps", "platform", "examples", "starters")
+            ("lib", "apps", "platform", "examples")
             if (ROOT / name).is_dir()], cwd=ROOT, check=True)
         # Directory traversal omits unreferenced header-only components. Check
         # HAL headers explicitly, including C++ code using the .h convention.

@@ -7,9 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def pytest_addoption(parser):
-    parser.addoption('--starter-board', action='append', default=[], choices=['nucleo-h563zi', 'nucleo-h755zi-q'])
-    parser.addoption('--starter-work')
-    parser.addoption('--starter-pinned', action='store_true', help='Test actual wrap revisions, not HEAD')
+    parser.addoption('--app-work', help='Build directory root for tests/apps (example apps)')
     parser.addoption('--test-binary')
     parser.addoption('--test-logging', default='enabled', choices=['enabled', 'disabled'])
     parser.addoption('--hil', action='store_true', help='Enable board-specific HIL; always mass-erase and program factory firmware')

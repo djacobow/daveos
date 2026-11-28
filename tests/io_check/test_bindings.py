@@ -343,7 +343,7 @@ class RepositoryBindings(unittest.TestCase):
     def test_every_binding_is_discovered(self):
         """No embedded binding outside the directories the build passes in."""
         listed = {(ROOT / path).resolve() for path in REPOSITORY_BINDINGS}
-        for directory in ("lib", "platform", "apps", "examples", "starters"):
+        for directory in ("lib", "platform", "apps", "examples"):
             for path in (ROOT / directory).rglob("*"):
                 if path.suffix not in (".h", ".hpp") or "third_party" in path.parts:
                     continue

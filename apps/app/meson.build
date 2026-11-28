@@ -39,7 +39,7 @@ endif
 
 # Components by feature. Step 1 covers the consoles; the rest of the full
 # example's component table moves here in later steps.
-supported = ['uart', 'usb']
+supported = ['uart', 'usb', 'sd', 'fatfs']
 unsupported = []
 foreach name : features
   if name not in supported
@@ -53,6 +53,12 @@ endif
 app_deps = app_user_deps + [stm32_console_dep, stm32_nucleo_dep, drivers_dep, io_dep]
 if 'uart' in features
   app_deps += stm32_uart_console_dep
+endif
+if 'sd' in features
+  app_deps += hal_dep        # stm32::SdCard and storage::sd::Session
+endif
+if 'fatfs' in features
+  app_deps += storage_dep    # storage::Module (fs commands)
 endif
 
 # The IO description: the app's own, plus the board's and the fixture's.

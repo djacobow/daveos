@@ -1,4 +1,0 @@
-option('board', type: 'string', value: 'nucleo-h563zi', description: 'A DaveOS board: a targets/boards/ file name (python3 tools/target.py list in DaveOS)')
-option('openocd', type: 'string', value: '')
-option('cubeprogrammer', type: 'string', value: '')
-option('probe_serial', type: 'string', value: '')

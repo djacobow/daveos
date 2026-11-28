@@ -95,7 +95,7 @@ The console runs at **1 Mb/s, 8N1**, through ST-LINK's virtual serial port
 The full [STM32 example](../examples/stm32_console/appmain.cpp) adds independently
 selected USB and Ethernet/TCP support. Its Meson-generated header selects objects;
 registration and shutdown behavior live in the library's Console group. The
-[storage starter](../starters/stm32_storage/README.md) adds an SD card and FAT
+[storage example](../examples/storage/README.md) adds an SD card and FAT
 commands using only library components.
 
 All long-lived application objects may have file scope. Generated `main()` calls

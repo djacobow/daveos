@@ -163,11 +163,11 @@ or time out before deinitializing or destroying its controller and buffers.
 
 DaveOS exports `daveos-core`, `daveos-console`, selected platform dependencies, and
 `daveos-network` when networking is enabled. Host builds also export the fake
-platform. The starter's `dependency(..., fallback: ...)` calls show how to consume
-them. Disable DaveOS's own examples/tests for a small consumer build; your own
-application tests can use the fake platform without Catch2. Pin DaveOS to a
+platform. An app's `meson.build` uses them after calling DaveOS, as
+[counter](../examples/counter/meson.build) does for its fake-time test; your
+own application tests can use the fake platform without Catch2. Pin DaveOS to a
 tested commit in your wrap, and keep upgrades pinned to commits rather than
-branches ([starter dependency checks](testing.md#starter-dependency-checks)). For a device application, start from
+branches ([example apps and DaveOS pins](testing.md#example-apps-and-daveos-pins)). For a device application, start from
 [blinky](../examples/blinky/README.md): DaveOS builds the firmware from its
 description and sources, with the board's CPU flags, startup, linker and HAL
 settings ([apps design](design/apps.md)). Custom boards supply their own

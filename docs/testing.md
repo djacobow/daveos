@@ -18,19 +18,22 @@ meson test -C build/host --print-errorlogs
 python3 -B -m pytest -q
 ```
 
-Meson supplies the built executables to the host process tests and selects the
-external starter build. A direct pytest run executes portable tooling tests;
-checks needing a Meson-built executable or explicitly selected starter skip.
+Meson supplies the built executables to the host process tests and runs the
+example-apps test (`tests/apps`), which builds each host example as its own
+project. A direct pytest run executes portable tooling tests; checks needing a
+Meson-built executable skip.
 It does not import Watcher or access hardware. Fixture-generating scripts remain
 build tools rather than collected tests. CI installs the same pinned pytest.
 
-To select a consumer build explicitly:
+To build the host example apps directly:
 
 ```sh
-python3 -B -m pytest tests/starter/test_starter.py --starter-board host
-# ARM toolchain and board dependencies must already be available:
-python3 -B -m pytest tests/starter/test_starter.py --starter-board nucleo-h563zi
+python3 -B -m pytest tests/apps/test_apps.py --app-work build/apps-pytest
 ```
+
+The STM32 examples (blinky, storage) are built in CI through `tools/app.py`
+on every board that supports them; build one locally the same way
+([blinky](../examples/blinky/README.md)).
 
 Use `python -B` to keep Python bytecode out of the source tree. pytest's cache
 lives under `build/pytest-cache/`.
@@ -406,32 +409,14 @@ status renderer to scan and exercise clear/pattern/text over UART and USB.
 It verifies the paused counters stay unchanged and live mode resumes at 1 Hz. Visual
 confirmation remains a separate manual check.
 
-### Starter dependency checks
+### Example apps and DaveOS pins
 
-A starter's wrap pins DaveOS to a commit. For a release, commit the framework
-changes first, then set `revision` in every `starters/*/subprojects/daveos.wrap`
-to that full commit hash (`git rev-parse HEAD`); commit the pin updates
-separately and publish both. Keep pins fixed to commits, not branches. The
-examples under `examples/` use a symlink to this repository instead of a wrap,
-so they always build against the current checkout
-(`tests/apps`, and blinky's CI step).
-
-The ordinary starter tests use the current checkout. A separate pinned lane
-exports the exact Git revision in each wrap, including initialized vendor
-submodules at their recorded commits; it never substitutes HEAD for missing
-objects. Fetch the wrap commits and initialize the usual board dependencies first.
-Run:
-
-```sh
-python -B -m pytest tests/starter/test_starter.py --starter-pinned \
-  --starter-board nucleo-h563zi --starter-board nucleo-h755zi-q \
-  --starter-work build/pinned-starters
-```
-
-ARM checks build firmware
-and validate programming plans; they do not flash boards. CI fetches the published
-pins and runs both lanes. Use a fresh work directory after changing which vendor
-submodules are initialized.
+The examples under `examples/` are apps with their own Meson projects; their
+`subprojects/daveos` is a symlink to this repository, so they always build
+against the current checkout (`tests/apps` for the host examples, and CI's
+blinky and storage steps for the STM32 ones). A project of your own pins
+DaveOS with a wrap: set `revision` to a full commit hash that has been pushed,
+and keep upgrades pinned to commits rather than branches.
 
 CI also compiles file-transfer and SSD1306 integration on both boards, with
 ADC/display sharing on H563. Keep this integration coverage updated when adding

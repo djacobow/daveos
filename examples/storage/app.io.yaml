@@ -1,0 +1,12 @@
+# Storage: an SPI SD card and FAT commands on a Nucleo board, built only from
+# DaveOS libraries. A UART console with the board commands, `card probe`, and
+# `fs mount`, `fs ls`, `fs read`, `fs unmount`.
+#
+# The console's `vcp` port turns on `uart`; the SD card has no IO binding
+# yet, so `sd` and `fatfs` are listed. Only boards with SD board code support
+# them (the NUCLEO-H563ZI and NUCLEO-H755ZI-Q); others stop with the reason.
+schema: daveos-io/1
+target: {board: nucleo-h563zi, features: [sd, fatfs]}
+headers: [platform/stm32/app_types.hpp]
+devices:
+  console: {compatible: daveos/console, port0: vcp}

@@ -23,7 +23,7 @@ def build(name, work):
 
 @pytest.fixture
 def work(request):
-    path = request.config.getoption('--starter-work')
+    path = request.config.getoption('--app-work')
     return Path(path).resolve() if path else ROOT / 'build/apps-pytest'
 
 

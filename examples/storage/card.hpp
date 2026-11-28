@@ -2,14 +2,11 @@
 
 #include <cinttypes>
 
-#include "core/schedule/module.hpp"
+#include "platform/stm32/app_types.hpp"
 #include "platform/stm32/console/sd_card.hpp"
 
 namespace app {
 
-
-  namespace core = daveos::core;
-  using Event = daveos::core::NoEvent;
 
   // Owns the Nucleo SD card and probes it once dispatch starts. Mount it with
   // `fs mount`; `card probe` re-initializes after removal or an error.

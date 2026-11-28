@@ -868,9 +868,9 @@ init/run; it binds sources in stage2. A missing connection returns `not_running`
 and fails initialization. Its module name is `commands`; applications using it
 must reserve that name. Direct application wiring remains supported.
 
-The standalone `starters/application` project supplies one application module,
-a real-time host binary, and a fake-time test, consuming DaveOS through Meson
-dependencies. Export `daveos-core`, `daveos-console`, the selected adapter
+The `examples/counter` app supplies one application module, a real-time host
+binary, and a fake-time test, as a standalone Meson project that hands its
+sources to DaveOS (docs/design/apps.md). Export `daveos-core`, `daveos-console`, the selected adapter
 (`daveos-host`/`daveos-fake`/`daveos-stm32h5`/`daveos-stm32h7`), and optional
 `daveos-network`. The host configuration also exports the fake adapter. Consumers
 can disable framework examples/tests and pin the wrap revision independently.
@@ -1017,7 +1017,7 @@ under `lib/console/`, core facilities live under
 shared STM32 Ethernet support in `platform/stm32/ethernet/`
 (`daveos::net::stm32`). Reusable libraries live under `lib/`, executable
 bootloaders under `apps/bootloader/`, and vendor submodules under `third_party/`.
-Platform adapters, examples, starters and tests remain separate top-level groups.
+Platform adapters, examples and tests remain separate top-level groups.
 Meson exposes both `lib/` and the repository root as include roots: library
 includes retain spellings such as `"core/schedule/scheduler.hpp"`, and platform
 includes retain `"platform/host/platform.h"`.

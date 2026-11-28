@@ -627,7 +627,7 @@ ports, in port order) to `gen::Io`; the composition builds `Console terminal{pla
 io.console_ports}`. The STM32 console's `console` takes `vcp` (each board
 file's ST-LINK UART, named by role whatever its instance), `usb` and
 `tcp1000` (the application's TCP port), each present with its feature. `stm32::UartConsole<Event>` remains
-a standalone UART console for programs without a description (the starters).
+a standalone UART console for programs without a description.
 
 **`io::StreamBridge`** (`daveos/stream-bridge`, `lib/io/stream_bridge.hpp`)
 copies bytes both ways between ports `a` and `b`, in atomic writes of up to

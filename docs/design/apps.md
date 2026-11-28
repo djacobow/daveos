@@ -1,9 +1,10 @@
 # Applications: one shape for every DaveOS app
 
-**Status: steps 1 to 3 done.** `examples/blinky` builds on all five boards
+**Status: steps 1 to 4 done.** `examples/blinky` builds on all five boards
 (and runs on the NUCLEO-H533RE), configured by `tools/app.py`, and has
 replaced `starters/stm32`; the host examples and `examples/counter` (which
-replaced `starters/application`) are apps too;
+replaced `starters/application`) and `examples/storage` (which replaced the
+storage starter) are apps too, so `starters/` is gone;
 [what the prototype changed](#what-the-prototype-changed) lists where it
 departs from the proposal below. It follows the target
 configuration work ([targets.md](targets.md)), which moved board and chip
@@ -285,6 +286,11 @@ Each step leaves everything building; the old path is removed last.
    tests still compile their sources as smoke tests (`tests/examples`), and
    `tests/apps` builds and runs each as a standalone project.
 4. **The storage starter** as an example using generated IO for its SD card.
+   Done as `examples/storage`: its console comes from generated IO; the SD
+   card keeps its library module (`card.hpp`), since there is no SD binding
+   yet, so `sd` and `fatfs` are listed in `target.features`. With it,
+   `starters/` and the starter test lane are removed (nothing is pinned in
+   this repository any more).
 5. **The full console example**, the largest and most tested: move its
    component table into DaveOS, build it as an app, repoint HIL and CI, and
    run the full H563, H755 and small-board HIL suites.

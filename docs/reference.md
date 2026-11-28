@@ -4,7 +4,7 @@ A C++20 cooperative scheduler for embedded applications. [PROJECT.md](../PROJECT
 is the concept/core specification and index to the services, platforms, and
 STM32 integration specifications. The implementation provides real-time Linux
 host and deterministic fake-time platforms, STM32H563/H755 adapters, optional logging and command dispatch, and
-standalone application starter files. One shared STM32 console supports both
+example apps laid out as standalone projects. One shared STM32 console supports both
 Nucleo boards, with independently selectable UART, USB CDC, and TCP console ports
 and optional lwIP Ethernet networking.
 
@@ -138,7 +138,7 @@ bodies require braces (`InsertBraces: true`); clang-format applies this to
 Use short namespace aliases (for example, `namespace core = daveos::core;`)
 and qualified names instead of namespace-wide using directives.
 The helper prefers `clang-format-15`, falling back to `clang-format`. Lint checks
-production code, examples, and application starters, including both platform
+production code and examples, including both platform
 configurations. The `duplInheritedMember` diagnostic is suppressed because CRTP intentionally hides
 inherited defaults; other enabled warning, performance, and portability checks
 remain active. Test and downloaded framework sources are excluded from cppcheck.
@@ -855,7 +855,7 @@ dispatch. No wiring module or reserved module name is needed. Logging and source
 can each be omitted independently. Use `application.scheduler()` for scheduling
 and statistics, and Application for init/run. See the
 [application guide](application-guide.md) for periodic task declarations
-and the smaller standalone starter. Explicit scheduler/dispatcher wiring remains
+and the [counter](../examples/counter/README.md) example. Explicit scheduler/dispatcher wiring remains
 available for custom composition.
 
 `CommandSource` submits complete lines through `dispatch()`; the dispatcher owns
@@ -956,7 +956,7 @@ meson test -C build/tsan --print-errorlogs
 
 GitHub Actions runs host/fake tests, a host build with logging disabled, sanitizers,
 format/lint checks, and the ARM core, H563 console, and H755 M7/M4 firmware builds.
-It also tests the separate starter as a Meson consumer, invalid API uses at compile
+It also builds the example apps as standalone projects, invalid API uses at compile
 time, board switching, and independent STM32 console-port/logging configurations. Allocation tests
 instrument C++ `new` during representative core operations in ordinary and ASan builds (TSan owns its own allocator interceptors);
 they do not certify allocator behavior inside every platform libc

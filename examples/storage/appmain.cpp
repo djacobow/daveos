@@ -1,0 +1,59 @@
+// Storage: the UART console (from generated IO), board commands, an SD card
+// on SPI1 (card.hpp, using stm32::SdCard and the reusable storage::sd
+// session) and storage::Module's FAT commands. SD payloads use interrupts,
+// not DMA, so one SPI1 handler serves both boards.
+#include "appmain.h"
+
+#include "card.hpp"
+#include "core/logging/logger.hpp"
+#include "core/schedule/application.hpp"
+#include "io.hpp"
+#include "platform/stm32/console/board.hpp"
+#include "platform/stm32/console/console.hpp"
+#include "storage/module.hpp"
+
+namespace app {
+  namespace stm32 = daveos::platform::stm32;
+
+  Platform platform;
+  gen::Io io{platform};
+  daveos::console::Console<Event, Platform,
+                           std::tuple_size_v<decltype(gen::Io::console_ports)>>
+      terminal{platform, io.console_ports};
+  stm32::Console console{terminal};
+
+  void LogStatistics(core::SchedulerInterface<Event>& scheduler) {
+    console.log_statistics(scheduler);
+  }
+
+  stm32::Board<Event> board_commands{platform, LogStatistics};
+  Card card{platform};
+  daveos::storage::Module<Event> filesystem{card.block_device()};
+  auto modules = console.modules(io.runtime, board_commands, card, filesystem);
+  auto logger = core::make_logger(platform, console.subscribers());
+  auto application = core::make_application<Event>(platform, modules, logger,
+                                                   console.sources());
+  Platform* active_platform = nullptr;
+}  // namespace app
+
+extern "C" void TIM2_IRQHandler() {
+  if (app::active_platform) {
+    app::active_platform->interrupt();
+  }
+}
+
+extern "C" void SPI1_IRQHandler() { app::card.interrupt(); }
+
+// The board's generated main() calls this after clocks and peripherals are set
+// up. Returning from run() means initialization failed: stop and halt.
+extern "C" void appmain() {
+  if (app::platform.init(board::TimerClock()) != app::core::Status::ok) {
+    Error_Handler();
+  }
+  app::active_platform = &app::platform;
+  (void)app::application.run();
+  app::console.stop();
+  app::platform.quiesce();
+  app::active_platform = nullptr;
+  Error_Handler();
+}

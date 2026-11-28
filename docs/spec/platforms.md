@@ -109,7 +109,7 @@ initial host simulation scope.
 
 ## Build system
 
-All STM32 builds, including dependencies, M4, and starters, use `-Os` with debug
+All STM32 builds, including dependencies, M4, and the app code DaveOS compiles, use `-Os` with debug
 information retained.
 
 Use Meson. Use uv for Python test dependencies: pytest for portable checks and

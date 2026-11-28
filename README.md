@@ -56,7 +56,8 @@ Build outputs stay under the ignored `build/` directory.
 - `targets/`: family, chip, board and test-fixture descriptions that the build
   and IO checker read ([target design](docs/design/targets.md)).
 - `third_party/`: pinned vendor submodules; integration code stays in `lib/` or `platform/`.
-- `examples/` and `starters/`: runnable demonstrations and new-project templates.
+- `examples/`: apps, each laid out as a project of your own would be (copy one
+  to start), plus the full STM32 console example.
 - `tests/`, `docs/`, `meson/` and `tools/`: validation, documentation, build
   configuration and tooling (including `tools/cubemx/`, the CubeMX script for
   every board).
@@ -65,7 +66,7 @@ Library includes are relative to `lib/` (for example,
 `#include "core/schedule/application.hpp"`); platform includes are relative to
 the repository root. Meson dependencies supply both include roots.
 
-## References and starters
+## References and examples
 
 - [Testing: portable checks and hardware-in-the-loop suites](docs/testing.md)
 - [STM32 stack policy and allocation audit](docs/memory.md)
@@ -74,8 +75,8 @@ the repository root. Meson dependencies supply both include roots.
 - [Counter](examples/counter/README.md): a host app with its own fake-time test
 - [Blinky](examples/blinky/README.md): the smallest STM32 app, laid out like
   your own project; any DaveOS board ([apps design](docs/design/apps.md))
-- [STM32 storage starter](starters/stm32_storage/README.md): SD card and FAT
-  commands built only from the libraries (H563 and H755)
+- [Storage](examples/storage/README.md): an SD card and FAT commands built only
+  from the libraries (H563 and H755)
 - [Concept and core specification](PROJECT.md)
 - [Utilities and portable services specification](docs/spec/services.md)
 - [Platform specification](docs/spec/platforms.md)
