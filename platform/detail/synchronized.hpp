@@ -5,6 +5,7 @@
 #include <mutex>
 
 #include "core/platform/platform.hpp"
+#include "platform/detail/tsan.hpp"
 
 namespace daveos::platform::detail {
 
@@ -28,6 +29,7 @@ namespace daveos::platform::detail {
       void unlock() { mutex_.unlock(); }
 
      private:
+      friend class Synchronized;
       std::mutex mutex_;
     };
 
@@ -95,6 +97,11 @@ namespace daveos::platform::detail {
 
     mutable std::mutex wait_mutex_;
     std::condition_variable wait_cv_;
+
+    ~Synchronized() {
+      mutexes_destroyed(state_mutex_, interrupt_mutex_, queue_mutex_.mutex_,
+                        wait_mutex_);
+    }
 
    private:
     std::recursive_mutex state_mutex_;

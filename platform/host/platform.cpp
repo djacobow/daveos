@@ -3,7 +3,10 @@
 namespace daveos::platform::host {
   Platform::Platform() : timer_thread_([this] { TimerLoop(); }) {}
 
-  Platform::~Platform() { quiesce(); }
+  Platform::~Platform() {
+    quiesce();
+    detail::mutexes_destroyed(timer_mutex_);
+  }
 
   core::Time Platform::now() const {
     return static_cast<core::Time>(

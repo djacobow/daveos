@@ -19,7 +19,10 @@ namespace daveos::platform::fake {
     explicit Platform(Advancement mode = Advancement::automatic)
         : mode_(mode) {}
 
-    ~Platform() { quiesce(); }
+    ~Platform() {
+      quiesce();
+      detail::mutexes_destroyed(advance_mutex_, timer_mutex_);
+    }
 
     // Current simulated microseconds; reading the clock never advances it.
     core::Time now() const { return time_.load(); }
