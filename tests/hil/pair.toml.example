@@ -3,5 +3,5 @@
 # features. Both boards stay attached, each with its own OpenOCD server.
 # Addresses come from each board's `net status`; none is hard-coded.
 [boards]
-h563 = "build/p5-hil-h563.toml"
-h755 = "build/p5-hil-h755.toml"
+h563 = "local/hil/nucleo-h563zi.toml"
+h755 = "local/hil/nucleo-h755zi-q.toml"

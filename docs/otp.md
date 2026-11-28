@@ -89,7 +89,7 @@ python3 tools/app.py setup build/boot-h563 --app examples/stm32_console --bootlo
   --features default,net,tcp,ota,otp-emulator
 meson compile -C build/boot-h563
 build/hil-venv/bin/python -B -m pytest tests/hil/nucleo-h563zi/test_otp.py \
-  --hil --hil-config build/hil.toml -v
+  --hil --hil-config local/hil/nucleo-h563zi.toml -v
 ```
 
 Neither OTP feature is selected by default. `otp-emulator` rejects builds without
@@ -137,7 +137,7 @@ reset commands:
 
 ```sh
 build/hil-venv/bin/python -B -m pytest tests/hil/nucleo-h563zi/test_otp_hardware.py \
-  --hil --hil-config build/hil-otp.toml -v
+  --hil --hil-config local/hil/nucleo-h563zi-otp.toml -v
 ```
 
 Configure that local TOML to name the real-OTP build. As with other HIL tests,

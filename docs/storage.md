@@ -296,7 +296,7 @@ without writing SD files or OTP):
 
 ```sh
 DAVEOS_HIL_SD_UPDATE_PATH=/application.ota build/hil-venv/bin/python -B -m pytest \
-  --hil --hil-config build/hil-spi-h755.toml \
+  --hil --hil-config local/hil/nucleo-h755zi-q-spi.toml \
   tests/hil/nucleo-h755zi-q/test_sd.py -k sd_update_opt_in
 ```
 

@@ -1,4 +1,7 @@
 /build/
+# Machine-specific files (HIL configurations: probes, serial devices, paths);
+# kept out of build/ so cleaning builds never deletes them (docs/testing.md).
+/local/
 __pycache__/
 *.sw[a-p]
 

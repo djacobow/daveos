@@ -76,10 +76,15 @@ uv pip install --python build/hil-venv/bin/python --reinstall-package watcher \
 export PATH="$PWD/tools/external/arm-gnu-toolchain-15.2.rel1-x86_64-arm-none-eabi/bin:$PATH"
 python3 tools/app.py setup build/boot-h563 --app examples/stm32_console --profile hil \
   -- -Ddaveos:probe_serial=<ST-LINK-serial>
-cp tests/hil/nucleo-h563zi.toml.example build/hil.toml
+cp tests/hil/nucleo-h563zi.toml.example local/hil/nucleo-h563zi.toml
 ```
 
-Edit `build/hil.toml` with the ST-LINK UART and DaveOS USB paths from
+HIL configurations name one bench's probes, serial devices and paths, so they
+are local files: keep them in `local/` (`local/hil/<board>.toml`), which git
+ignores and no build step deletes. `build/` is not the place: it can be
+removed and regenerated at any time.
+
+Edit `local/hil/nucleo-h563zi.toml` with the ST-LINK UART and DaveOS USB paths from
 `/dev/serial/by-id/`, the build directory, and GDB path. Keep the ARM toolchain's
 `bin/` directory on `PATH` for Meson. The HIL fixtures require the features the
 `hil` profile selects (they read the build's `build-config.json`, under
@@ -110,13 +115,13 @@ the ports and UART/USB paths belonging to the H563. H563 and H755 have separate 
 Select `tests/hil/nucleo-h563zi` or `tests/hil/nucleo-h755zi-q` when running a single board suite.
 
 ```sh
-build/hil-venv/bin/python -B -m pytest --hil --hil-config build/hil.toml \
+build/hil-venv/bin/python -B -m pytest --hil --hil-config local/hil/nucleo-h563zi.toml \
   tests/hil -q --junitxml=build/hil/results.xml
 
 # Shorter selections still start each test from factory firmware:
-build/hil-venv/bin/python -B -m pytest --hil --hil-config build/hil.toml \
+build/hil-venv/bin/python -B -m pytest --hil --hil-config local/hil/nucleo-h563zi.toml \
   tests/hil -m 'not slow' -q
-build/hil-venv/bin/python -B -m pytest --hil --hil-config build/hil.toml \
+build/hil-venv/bin/python -B -m pytest --hil --hil-config local/hil/nucleo-h563zi.toml \
   tests/hil/nucleo-h563zi/test_watchdog.py -q
 ```
 
@@ -136,12 +141,12 @@ present in the image but untested here.
 python3 tools/app.py setup build/hil-h533 --app examples/stm32_console \
   --board nucleo-h533re --fixture bench-h533 --features default,ssd1306 \
   -- -Ddaveos:probe_serial=<ST-LINK-serial>
-cp tests/hil/nucleo-h533re.toml.example build/hil-h533.toml   # then edit
+cp tests/hil/nucleo-h533re.toml.example local/hil/nucleo-h533re.toml   # then edit
 ~/install/stmicro/openocd/bin/openocd -f interface/stlink-dap.cfg \
   -c 'transport select dapdirect_swd' -c 'adapter serial <ST-LINK-serial>' \
   -f target/stm32h5x.cfg -c 'adapter speed 1800' \
   -c 'reset_config srst_only srst_nogate connect_assert_srst'
-build/hil-venv/bin/python -B -m pytest --hil --hil-config build/hil-h533.toml \
+build/hil-venv/bin/python -B -m pytest --hil --hil-config local/hil/nucleo-h533re.toml \
   tests/hil/nucleo-h533re -q
 ```
 
@@ -230,11 +235,11 @@ automated real-OTP checks remain read-only. Use emulators for mutation tests.
 and LD3 over UDP and uses the other's ([remote bus](spec/io.md#remote-bus)).
 Configure a HIL build per board with the `remote-bus` feature (it needs `net`;
 the `hil` profile has it), and a single-board HIL TOML for each, then copy
-[`pair.toml.example`](../tests/hil/pair.toml.example) to `build/pair.toml`
+[`pair.toml.example`](../tests/hil/pair.toml.example) to `local/hil/pair.toml`
 naming those two TOML files. Start both OpenOCD servers (above), then:
 
 ```sh
-build/hil-venv/bin/python -B -m pytest --hil --hil-pair build/pair.toml \
+build/hil-venv/bin/python -B -m pytest --hil --hil-pair local/hil/pair.toml \
   tests/hil/pair -q
 ```
 
@@ -286,7 +291,7 @@ USB enabled. It has its own A/B tests and does not run H563 OTP tests. For a
 standalone build, set up `build/net-h755` with
 `python3 tools/app.py setup build/net-h755 --app examples/stm32_console --board nucleo-h755zi-q --profile network -- -Ddaveos:probe_serial=<H755-ST-LINK-serial>`
 (features `uart,usb,health,net,tcp`, no bootloader), and copy
-[`nucleo-h755zi-q.toml.example`](../tests/hil/nucleo-h755zi-q.toml.example) to `build/hil-h755.toml`.
+[`nucleo-h755zi-q.toml.example`](../tests/hil/nucleo-h755zi-q.toml.example) to `local/hil/nucleo-h755zi-q.toml`.
 Fill in that board's stable serial paths and toolchain path. The fixture verifies
 that the Meson board/options and probe selection match its configuration.
 
@@ -308,7 +313,7 @@ Run a separate, explicitly selected OpenOCD server (replace the serial):
   -c 'reset_config srst_only srst_nogate connect_assert_srst'
 
 build/hil-venv/bin/python -B -m pytest --hil \
-  --hil-config build/hil-h755.toml tests/hil/nucleo-h755zi-q -q
+  --hil-config local/hil/nucleo-h755zi-q.toml tests/hil/nucleo-h755zi-q -q
 ```
 
 GDB ports 3335/3336 address M7/M4. The suite uses M7 port 3335 and Tcl port 6668;
