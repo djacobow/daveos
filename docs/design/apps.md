@@ -8,6 +8,8 @@ are done: every example is an app configured by `tools/app.py`, and
 lists where the build departs from the proposal below. It followed the
 [target configuration work](targets.md), which moved board and chip knowledge
 into `targets/`; the "Today" section describes the starting point.
+[Simpler feature selection](#proposal-simpler-feature-selection) is a
+proposal, not built.
 
 ## Contents
 
@@ -21,6 +23,9 @@ into `targets/`; the "Today" section describes the starting point.
 - [Host applications](#host-applications)
 - [Testing and CI](#testing-and-ci)
 - [Migration](#migration)
+- [What the prototype changed](#what-the-prototype-changed)
+- [Proposal: simpler feature selection](#proposal-simpler-feature-selection)
+- [Proposal: one way to build for a board](#proposal-one-way-to-build-for-a-board)
 - [Open questions](#open-questions)
 
 ## Goals
@@ -357,6 +362,222 @@ Each step leaves everything building; the old path is removed last.
   flags a build was first configured with, so a board change deletes the
   build directory and configures it afresh. An app that links its own static
   library through `app_dependencies` builds and links this way.
+
+## Proposal: simpler feature selection
+
+**Status: proposed, not built.** Nothing below has changed yet; the
+[applications specification](../spec/apps.md#feature-resolution) describes
+today's behavior.
+
+### The problem
+
+A build's features come from six places, and some of them add to the list
+while others replace it:
+
+| Source | Where | Effect |
+| --- | --- | --- |
+| Board defaults | `features.default` in `board.yaml` | What `default` expands to |
+| The app | `target.features` in `app.io.yaml` | The base list |
+| Devices | each binding's `implied_by` in `targets/features.yaml`, through the nodes the app's devices refer to | Added, unless `derive_features: false` |
+| Requirements | `requires` in `targets/features.yaml` | Added in app builds; an error in Tasuki's own builds |
+| Profiles | `meson/profiles/*.ini`, through `tools/app.py --profile` | Replace the base list |
+| The command line | `--features`, `-Dtasuki:features` | Replace the base list, and a profile's |
+
+Answering "why is `usb` in this build?" means reading all six. The rules
+have already caused mistakes. `tools/app.py --help` said `--features` adds
+when it replaces, and `--profile hil --features otp` silently built only
+`otp`. `default` also means two things: in resolution it is the board's set,
+but as the `--features` value it means "keep the description's list", which
+may itself contain `default`.
+
+### What the repository actually uses
+
+Counted on 2026-11-29 in CI, the docs and the examples (design documents and
+reviews excluded):
+
+- **App builds** (`--features`, `-Dtasuki:features`): 19 uses.
+  - 12 are `default,` plus additions, for example `default,ssd1306` or
+    `default,net,tcp`.
+  - 2 spell the default set out, plus additions.
+  - 5 drop a default feature: `uart,health`, `usb,health`, `health` and
+    `health,net,tcp` (twice). All 5 are in the console example's CI matrix,
+    and all test which console transports are built.
+- **Board defaults:** every board's `features.default` is
+  `[uart, usb, health]`, except the G0's `[uart]` (it has no user USB
+  connector). That is the console example's usual set, not a property of the
+  board. `uart` and `usb` already follow from the console's ports, so only
+  `health` adds anything.
+- **Profiles:** all five (`console`, `network`, `storage`, `hil`, `full`)
+  serve only the console example.
+- **Real apps:** `examples/blinky` gets every feature from its devices, and
+  `examples/storage` lists `[fatfs]` and gets the rest from its devices.
+- **Tasuki's own builds** (`-Dfeatures`): 7 uses, all exact lists (host
+  tests with `net,fatfs` or `fatfs`, or stale hints). Tasuki's own STM32
+  build (`meson/stm32.ini`) takes the option's default, `[default]`, and so
+  relies on board defaults to get `uart`, `usb` and `health` compiled.
+- **A feature used as a variant:** `i2c-bitbang` only selects a different IO
+  description (`examples/stm32_console/bitbang.io.yaml`, which includes
+  `app.io.yaml` and overlays I2C1).
+
+So almost every use adds to a list, and the only exact lists come from the
+console example, which is a feature-combination test harness rather than a
+typical app.
+
+### Proposal
+
+Two sources, one additive override, and requirements always added:
+
+```text
+features = requirements-closure(
+    target.features                     # the app's description
+  ∪ implied by the app's devices        # unless derive_features: false (for now)
+  ∪ --features / -Dtasuki:features      # adds only
+)
+```
+
+| Today | Proposed |
+| --- | --- |
+| Board `features.default`, `default_host` and the `default` keyword | **Removed.** Which features to use is the app's decision; a board keeps only what it cannot support (`unsupported`, and the peripherals features require) |
+| `target.features` | **Kept** for what no device implies (`health`, `ota`, `fatfs`) |
+| Features implied by devices | **Kept** |
+| Requirements | **Always added**, in app builds and Tasuki's own builds alike, and reported |
+| Profiles | **Removed.** They become variant descriptions in the console example |
+| `--features` replaces | **`--features` adds.** No list is ever silently dropped; to build less, change the description or choose a variant |
+
+Every build also reports where each feature came from, at configure time
+(`tools/app.py setup` and the Meson configure message):
+
+```text
+uart       implied by console.port0 -> vcp (st/stm32-usart)
+usb        implied by console.port1 -> usb (st/stm32-usb)
+net        required by tcp
+tcp        implied by console.port2 -> tcp1000 (tasuki/lwip-tcp)
+health     target.features
+otp        --features
+```
+
+`build-config.json` gains the same sources, so HIL failures that name a
+missing feature can say why it was missing.
+
+### The console example
+
+The console example builds many feature combinations from one source, so it
+needs exact lists. Under the proposal it gets them by having an empty base:
+
+- Its `target.features` is empty. `--features uart,health` then builds exactly
+  `uart` and `health`, which covers the 5 subtractive CI uses.
+- Each profile becomes a variant description beside `app.io.yaml`
+  (`hil.io.yaml`, `network.io.yaml` and so on). Each includes `app.io.yaml` and
+  has its own `target:` with its features and bootloader. A description that
+  includes another already works this way: `tools/target.py` reads the
+  including description's `target:`, and the IO checker merges devices.
+  `tools/app.py --app` would accept a description file as well as a directory
+  (`--app examples/stm32_console/hil.io.yaml`).
+- `i2c-bitbang` stops being a feature: `bitbang.io.yaml` is selected as a
+  variant, like the others.
+- `derive_features: false` stays for now. The example's console names every
+  port (`vcp`, `usb`, `tcp1000`) and picks them with `when:` conditions, so
+  derivation would turn every transport on. The second step below removes
+  it.
+
+### Tasuki's own builds
+
+Without a description, Tasuki's own builds take an exact list from
+`-Dfeatures`, whose default becomes empty. Tasuki's own STM32 build
+(`meson/stm32.ini`) lists the features its library and ARM compile checks
+need, instead of inheriting them from board defaults.
+
+### Steps
+
+1. **Report sources.** Print each resolved feature's source, and record it in
+   `build-config.json`. No behavior change; useful on its own.
+2. **Make `--features` additive and requirements always added.** Remove
+   `default`, `default_host`, board `features.default` and profiles. Move the
+   console example to an empty base and variant descriptions, and make
+   `i2c-bitbang` a variant. Update `tools/target.py list` to show what a board
+   supports instead of its defaults. Update CI, `docs/testing.md`, the HIL
+   conftest's hints, the targets and apps specifications, and
+   `docs/reference.md`'s build-features table.
+3. **Drop `derive_features`.** Give each console-example variant its own
+   console device naming only its transports, so derivation can always be on
+   and `when: features has …` no longer chooses the console's ports.
+
+Step 2 is a breaking change to the command line and to `board.yaml`; there
+are no known outside users.
+
+### Decisions
+
+1. **Variants sit beside `app.io.yaml`** as `<name>.io.yaml`, as
+   `bitbang.io.yaml` already does.
+2. **No removal syntax** (`-usb`) on the command line: the only subtractive
+   uses are the console example's, which variants and an empty base cover.
+3. **`health` is the app's choice.** With board defaults gone, an app that
+   wants the watchdog lists `health`. Blinky and storage neither list it nor
+   get it today (they do not list `default`) and stay that way; the console
+   example's variants list it.
+
+## Proposal: one way to build for a board
+
+**Status: proposed, not built.**
+
+### The problem
+
+There are two kinds of build, and the docs mix them:
+
+- **Tasuki's own build** (`meson setup build/arm --cross-file meson/stm32.ini`)
+  builds the libraries, unit tests, ARM compile checks and the bootloader.
+  It makes no application firmware, yet still takes board options and, on
+  the H755 with `stm32_support`, programming targets for the M4 image alone.
+- **An app build** (`tools/app.py setup`) is the only way to get firmware.
+
+They differ where a reader notices:
+
+- **Option names:** `-Dprobe_serial` versus `-Dtasuki:probe_serial` (Meson
+  prefixes a subproject's options).
+- **Artifact paths:** an app's images land in
+  `BUILD/subprojects/tasuki/apps/app/`, not at the top of `BUILD`.
+- **The docs:** they still show own-build commands for board work, such as
+  `meson configure build/h755 -Dfeatures=usb,health` in `docs/reference.md`,
+  `-Dfeatures=default,sd,sd-dma,fatfs` in `docs/storage.md`, the `-Dboard=`
+  names in the board sections, and `-Dprobe_serial` in `docs/testing.md`.
+
+### Proposal
+
+1. **One rule.** Tasuki's own build is for developing Tasuki: libraries,
+   tests, ARM compile checks and the bootloader. Anything that runs on a
+   board is an app build. Tasuki's own build has no programming targets.
+2. **No `-Dtasuki:` for everyday options.** `tools/app.py setup` takes the
+   options people set on an app build as flags: `--probe-serial`,
+   `--logging`/`--no-logging`, `--openocd`, `--cubeprogrammer`,
+   `--version-build`. Each becomes the prefixed Meson option, and the flags
+   persist across reconfigures as Meson options do. `-- -Dtasuki:…` stays
+   for anything else.
+3. **Images where people look.** The app's images also appear at the top of
+   its build directory (`BUILD/<app>.elf`, `.hex`, `.bin`, `.map`, and the
+   A/B outputs). `build-config.json` records every artifact's path, as this
+   design first proposed, and the HIL harness and `tools/verify_version.py`
+   read the paths from it instead of knowing the layout.
+4. **Docs show app builds.** Every board-facing command in the guides and
+   the reference becomes an app build with `tools/app.py`. Own-build commands
+   stay in `docs/testing.md` and CI, labeled as such. Board names are given
+   as `--board`, not `-Dboard=`.
+
+### Steps
+
+1. Add the `tools/app.py` flags and record artifact paths in
+   `build-config.json`; move the harness and version check to the paths.
+2. Put the images at the top of the app's build directory (see the open
+   question), and remove programming targets from Tasuki's own build.
+3. Convert the docs: the commands listed above, and a sweep for
+   `-Dfeatures`, `-Dboard`, `-Dprobe_serial` and
+   `subprojects/tasuki/apps/app` in guides.
+
+### Decisions
+
+1. **Images reach the top by copying.** Tasuki exports the list of images,
+   and the app's `meson.build` copies them with a loop, as it already does for
+   programming commands. Symlinks from `tools/app.py` were rejected: they
+   dangle until the first build, and a plain `meson setup` gets none.
 
 ## Open questions
 

@@ -8,6 +8,25 @@ Latest regression: [2026-09-23 HIL record](docs/design/reviews/hil-review-2026-0
 This supersedes older H755 device-starter deferrals. H755 storage-starter
 hardware testing still requires a card; SD DMA timeout injection was deferred.
 
+## Configuration and build structure
+
+Proposed in the design documents; not built. Order: report sources first,
+then the rest together on one branch.
+
+- [ ] Simpler feature selection: two sources (the app's `target.features`
+  and its devices), an additive `--features`, requirements always added, no
+  board defaults or profiles, and every feature's source reported
+  ([apps design](docs/design/apps.md#proposal-simpler-feature-selection)).
+- [ ] One way to build for a board: Tasuki's own build for developing
+  Tasuki only, `tools/app.py` flags instead of `-Dtasuki:` options, images
+  at the top of the app's build directory, artifact paths in
+  `build-config.json`, and app-build commands throughout the docs
+  ([apps design](docs/design/apps.md#proposal-one-way-to-build-for-a-board)).
+- [ ] Bench hardware in fixtures: attached devices described in fixture IO
+  files and implying their features, facts only for what has no binding,
+  the two-board pair as fixtures with a peer, and one glossary
+  ([targets design](docs/design/targets.md#proposal-bench-hardware-in-fixtures)).
+
 ## Bootloader and reliability
 
 - [x] Implement SD-file OTA preparation/install using the existing package:

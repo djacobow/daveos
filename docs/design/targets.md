@@ -28,6 +28,7 @@ datasheet) and UM3121 Rev 6 (NUCLEO-H503RB and NUCLEO-H533RE, board MB1814). Fac
 - [Worked targets](#worked-targets)
 - [Phasing](#phasing)
 - [Decisions](#decisions)
+- [Proposal: bench hardware in fixtures](#proposal-bench-hardware-in-fixtures)
 - [Open questions](#open-questions)
 
 ## Goals
@@ -548,6 +549,84 @@ feature, on the I2C1 pins the board file gives.
    chips and fixtures stay in `targets/`: a chip has no code of its own (the
    startup file and linker scripts track the board's CubeMX project), and a
    fixture is wiring, not code.
+
+## Proposal: bench hardware in fixtures
+
+**Status: proposed, not built.**
+
+### The problem
+
+Three related ideas use three vocabularies, and bench hardware is split
+between them:
+
+- A **feature** is software compiled into a build (`sd`, `ssd1306`, `net`).
+- A **fixture fact** says a bench has some hardware (`sd-card`, `ssd1306`,
+  `ethernet`).
+- A **binding** describes a device; its compatible can **imply** a feature.
+
+Where each bench device is described today:
+
+| Hardware | Described in | Selected by |
+| --- | --- | --- |
+| H563 MCP3425 (`adc0`) | `bench-h563.io.yaml` | the fixture |
+| H755 NCA9555 and its PG8 supply, loopback wire | `bench-h755.io.yaml` | the fixture |
+| SSD1306 (`oled`) on the H755, H503 and H533 benches | the console example's `app.io.yaml` | `when: features has ssd1306` |
+| SD card (`sd0`, the benches' PD14 chip select) | the console example's `app.io.yaml` | `when: features has sd` |
+| The two-board pair's remote devices | the console example's `app.io.yaml` | `board == nucleo-h563zi` and the `remote-bus` feature |
+
+So the same kind of thing, an attached device, is described in a fixture or
+in the app depending on when it was added. A bench's SD card wiring lives in
+an application. A test that needs the display checks the `ssd1306` feature,
+the `ssd1306` fact, or both. The SD card, display and Ethernet still appear
+as both features and facts (this design's phase 1 left them so).
+
+### Proposal
+
+1. **Attached hardware lives in the fixture.** Every device wired to a bench
+   that has a binding goes in the fixture's IO file: the SSD1306 in
+   `bench-h503.io.yaml`, `bench-h533.io.yaml` and `bench-h755.io.yaml`, and
+   the SD card (with its chip select) in `bench-h563.io.yaml` and
+   `bench-h755.io.yaml`. The console example stops describing bench devices.
+2. **Features follow from those devices.** Building with a fixture implies
+   the features its devices need (`solomon/ssd1306` implies `ssd1306`), as
+   app devices already do. That needs derivation to be on, which is step 3
+   of [simpler feature selection](apps.md#proposal-simpler-feature-selection).
+3. **Facts only for what has no binding.** A fixture's `has:` keeps facts a
+   binding cannot express: a cable (`ethernet`), a card inserted in the
+   reader (`sd-card`), a peer board. Facts that name a described device go
+   away; tests ask the build whether the device is present instead.
+4. **Tests check one thing each.** A test that needs hardware requires the
+   fact or the device; a test that needs software requires the feature. A
+   skip names which one was missing.
+5. **The pair as a fixture.** The two-board bench becomes fixtures with a
+   peer (`pair-h563` and `pair-h755`, each naming the other board), and the
+   remote devices move into their IO files, so no description tests
+   `board ==`.
+6. **One glossary.** The targets specification defines feature, fixture,
+   fact, binding and implied feature in one place, and the guides use those
+   words only.
+
+### Steps
+
+1. Glossary in the targets spec; tests checking facts for hardware and
+   features for software.
+2. Move the SSD1306 and SD card into the fixtures' IO files, together with
+   making derivation always on, since that is when fixture devices can
+   imply their features. Remove facts that name described devices.
+3. The pair as fixtures with a peer, and the remote devices out of the
+   console example.
+
+### Decisions and open questions
+
+1. **Tests keep fact names.** A fixture's facts include ones computed from
+   its described devices (a `solomon/ssd1306` device gives `ssd1306`), so the
+   HIL suites keep asking for `ssd1306` and `nca9555`; `has:` lists only
+   facts no binding expresses.
+2. **The pair is in scope** for the same change.
+3. **A bench without its hardware attached** (open). With devices in the fixture, a
+   bench whose display is unplugged still builds the display. That matches
+   how a fixture names the intended wiring; building without it means
+   building without the fixture.
 
 ## Open questions
 
