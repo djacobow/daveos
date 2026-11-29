@@ -1,4 +1,5 @@
 """Target descriptions: loading, cross-checks, feature resolution, Meson output."""
+import argparse
 from pathlib import Path
 import shutil
 import sys
@@ -547,3 +548,29 @@ class AppSetup(unittest.TestCase):
         h563 = app.cross_file("nucleo-h563zi", LOADED)
         self.assertIn("'-mfpu=fpv5-sp-d16'", h563)
         self.assertIn("'-mfloat-abi=hard'", h563)
+
+    def test_kept_options(self):
+        """A reconfigure names each Tasuki option it keeps at a non-default value."""
+        import json
+        import tempfile
+        sys.path.insert(0, str(ROOT / "tools"))
+        import app  # tools/app.py
+        self.assertEqual(app.option_defaults()["version_build"], "4294967295")
+        with tempfile.TemporaryDirectory() as work:
+            build = Path(work)
+            (build / "meson-info").mkdir()
+            (build / "meson-info/intro-buildoptions.json").write_text(json.dumps([
+                {"name": "tasuki:probe_serial", "value": "ABC"},
+                {"name": "tasuki:logging", "value": False},
+                {"name": "tasuki:otp_programming", "value": True},
+                {"name": "tasuki:openocd", "value": ""},           # the default
+                {"name": "tasuki:board", "value": "nucleo-h563zi"},  # set every time
+                {"name": "buildtype", "value": "release"}]))       # not Tasuki's
+            args = argparse.Namespace(probe_serial=None, logging=None, openocd=None,
+                                      cubeprogrammer=None, version_build=None, meson=[])
+            self.assertEqual(app.kept_options(build, args),
+                             ["--probe-serial ABC", "--no-logging",
+                              "-Dtasuki:otp_programming=true"])
+            args.probe_serial = "XYZ"
+            args.meson = ["-Dtasuki:otp_programming=false"]
+            self.assertEqual(app.kept_options(build, args), ["--no-logging"])

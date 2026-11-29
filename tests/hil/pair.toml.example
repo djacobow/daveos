@@ -1,4 +1,4 @@
-# Two-board HIL (docs/testing.md, "Two-board remote bus"): each entry names a
+# Two-board HIL (docs/guides/testing.md, "Two-board remote bus"): each entry names a
 # single-board HIL configuration whose build has the net and remote-bus
 # features. Both boards stay attached, each with its own OpenOCD server.
 # Addresses come from each board's `net status`; none is hard-coded.

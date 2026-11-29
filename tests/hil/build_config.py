@@ -27,17 +27,11 @@ def small(config):
     return board_name(config) in SMALL_BOARDS
 
 
-def tasuki(build):
-    """Tasuki's part of an app build (docs/spec/apps.md): the console
-    example is an app, configured with tools/app.py, and Tasuki builds as its
-    subproject."""
-    return Path(build).resolve() / 'subprojects/tasuki'
-
-
 def config_file(build):
-    """build-config.json: the one path the harness knows; every other
-    artifact's path is recorded in it."""
-    return tasuki(build) / 'apps/app/build-config.json'
+    """build-config.json at the top of the app build (docs/spec/apps.md): the
+    one path the harness knows; every other artifact's path is recorded in
+    it."""
+    return Path(build).resolve() / 'build-config.json'
 
 
 def artifact(build, name):
@@ -62,7 +56,7 @@ def load(build):
     path = config_file(build)
     if not path.is_file():
         pytest.fail(f'{path} is missing; configure the console example with tools/app.py setup '
-                    '(docs/testing.md)')
+                    '(docs/guides/testing.md)')
     return json.loads(path.read_text())
 
 
@@ -79,7 +73,7 @@ def require(build, *names, reason=''):
 
 # Facts the local bench lacks right now (the HIL TOML's `absent`, such as
 # "sd-card" while the card is in another board's reader): physical state
-# that changes, so it stays in local configuration (docs/testing.md).
+# that changes, so it stays in local configuration (docs/guides/testing.md).
 ABSENT: set[str] = set()
 
 

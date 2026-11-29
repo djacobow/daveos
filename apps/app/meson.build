@@ -22,7 +22,8 @@ fs.read(app_description)  # reconfigure when the description changes
 app_has_devices = target.get('app_devices', ['0'])[0] != '0'
 app_user_deps = [dependency('tasuki-app')]
 # The app's project copies app_images to the top of its build directory with
-# this command (docs/spec/apps.md#the-shape-of-an-app).
+# this command, and app_build_config (build-config.json, manifest/) with
+# configure_file(copy: true) (docs/spec/apps.md#the-shape-of-an-app).
 app_image_copy = [python, '-c', 'import shutil, sys; shutil.copy2(sys.argv[1], sys.argv[2])',
                   '@INPUT@', '@OUTPUT@']
 foreach name : get_option('app_dependencies')
@@ -39,6 +40,8 @@ if not is_stm32
   app_firmware = executable(app_name, dependencies: app_user_deps
     + [core_dep, console_dep, app_platform_dep])
   app_images = [app_firmware]
+  app_artifacts = {'firmware': app_firmware.full_path()}
+  subdir('manifest')
   subdir_done()
 endif
 
@@ -190,26 +193,4 @@ else
   firmware_images += [app_firmware]
 endif
 
-# What this firmware contains, beside it, for reproducing hardware runs; the
-# HIL harness reads it (tests/hil/build_config.py).
-app_build_config = configuration_data()
-app_build_config.set('BOARD', board)
-app_build_config.set('BOOTLOADER', get_option('bootloader') ? 'true' : 'false')
-app_build_config.set('LOGGING', get_option('logging') ? 'true' : 'false')
-app_build_config.set('FEATURES', features.length() > 0 ? '"' + '", "'.join(features) + '"' : '')
-app_feature_sources = []
-foreach name : features
-  app_feature_sources += ['"' + name + '": "' + feature_sources.get(name, '') + '"']
-endforeach
-app_build_config.set('FEATURE_SOURCES', ', '.join(app_feature_sources))
-app_build_config.set('FIXTURE', fixture)
-app_build_config.set('FIXTURE_HAS',
-  fixture_has.length() > 0 ? '"' + '", "'.join(fixture_has) + '"' : '')
-app_build_config.set('APP', app_name)
-app_artifact_lines = []
-foreach name, path : app_artifacts
-  app_artifact_lines += ['"' + name + '": "' + path + '"']
-endforeach
-app_build_config.set('ARTIFACTS', ',\n    '.join(app_artifact_lines))
-configure_file(input: 'build-config.json.in', output: 'build-config.json',
-  configuration: app_build_config)
+subdir('manifest')

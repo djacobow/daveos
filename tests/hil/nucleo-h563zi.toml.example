@@ -1,6 +1,8 @@
 # Every selected test mass-erases main flash and installs the factory image.
-# OpenOCD must already be serving this H563 (ST-LINK, CN13 USB and CN14 LAN).
+# OpenOCD must already be serving this H563 (ST-LINK, CN13 USB and CN14 LAN):
+# python3 tools/hil.py up local/hil/nucleo-h563zi.toml starts it.
 build = "build/boot-h563"
+probe_serial = "<ST-LINK-serial>"
 uart = "/dev/serial/by-id/<ST-LINK-UART>"
 usb = "/dev/serial/by-id/<Tasuki-USB-CDC>"
 gdb = "tools/external/<toolchain>/bin/arm-none-eabi-gdb"

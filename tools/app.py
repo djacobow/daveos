@@ -32,8 +32,9 @@ Meson re-reads the file on reconfigure.
 
 --probe-serial, --logging/--no-logging, --openocd, --cubeprogrammer and
 --version-build set Tasuki's options of the same names (-Dtasuki:...); like
-any Meson option they persist across reconfigures until set again. Further
-arguments after `--` go to meson setup, for any other option.
+any Meson option they persist across reconfigures until set again, and a
+reconfigure lists each Tasuki option it keeps at a value other than its
+default. Further arguments after `--` go to meson setup, for any other option.
 
 In your own project, run it from Tasuki once Tasuki is in subprojects/:
 
@@ -42,7 +43,10 @@ In your own project, run it from Tasuki once Tasuki is in subprojects/:
     meson compile -C build
 """
 import argparse
+import ast
+import json
 from pathlib import Path
+import re
 import shlex
 import shutil
 import subprocess
@@ -58,6 +62,10 @@ import target as target_tool  # noqa: E402  (tools/target.py)
 TOOLCHAIN = ROOT / "meson/arm-none-eabi.ini"
 # Tasuki options set by flags of the same name (dashes for underscores).
 TASUKI_OPTIONS = ("probe_serial", "logging", "openocd", "cubeprogrammer", "version_build")
+# Tasuki options every setup sets (from the description and the flags above
+# it), or the app's own project sets: never stale.
+ALWAYS_SET = ("board", "platform", "app_name", "app_description", "app_dependencies",
+              "fixture", "features", "bootloader")
 
 
 def quoted(values):
@@ -78,6 +86,47 @@ def cross_file(board_name: str, loaded) -> str:
             f"cpp_link_args = {quoted(flags)}\n\n"
             f"[properties]\n"
             f"tasuki_board = '{board.name}'\n")
+
+
+def option_defaults() -> dict:
+    """Each Tasuki option's default value, from meson.options."""
+    defaults = {}
+    text = (ROOT / "meson.options").read_text()
+    for chunk in re.split(r"^option\(", text, flags=re.M)[1:]:
+        name = re.match(r"\s*'(\w+)'", chunk)
+        value = re.search(r"\bvalue:\s*('(?:[^'\\]|\\.)*'|true|false|-?\d+|\[[^\]]*\])", chunk)
+        if name and value:
+            literal = value.group(1).replace("true", "True").replace("false", "False")
+            defaults[name.group(1)] = ast.literal_eval(literal)
+    return defaults
+
+
+def kept_options(build: Path, args) -> list[str]:
+    """Tasuki options an earlier configure set, which this one keeps without
+    naming them: Meson options persist, so a stale --probe-serial would
+    otherwise go unnoticed."""
+    path = build / "meson-info/intro-buildoptions.json"
+    if not path.is_file():
+        return []
+    named = {name for name in TASUKI_OPTIONS if getattr(args, name) is not None}
+    named |= {match.group(1) for argument in args.meson
+              for match in [re.match(r"(?:-D)?tasuki:(\w+)=", argument)] if match}
+    defaults = option_defaults()
+    kept = []
+    for option in json.loads(path.read_text()):
+        name = option["name"].removeprefix("tasuki:")
+        if (option["name"].startswith("tasuki:") and name not in ALWAYS_SET
+                and name not in named and name in defaults
+                and option["value"] != defaults[name]):
+            value = option["value"]
+            if name == "logging":  # the default is on
+                kept.append("--no-logging")
+            elif name in TASUKI_OPTIONS:
+                kept.append(f"--{name.replace('_', '-')} {value}")
+            else:
+                text = str(value).lower() if isinstance(value, bool) else value
+                kept.append(f"-Dtasuki:{name}={text}")
+    return kept
 
 
 def description_of(path: Path) -> tuple[Path, Path]:
@@ -147,6 +196,10 @@ def setup(args) -> int:
         existing = False
     if existing:
         command.append("--reconfigure")
+        kept = kept_options(build, args)
+        if kept:
+            print("Kept from an earlier setup (give a new value to change it): "
+                  + ", ".join(kept), flush=True)
     command += [str(build), str(app)]
     build.mkdir(parents=True, exist_ok=True)
     resolved.write_text(properties)

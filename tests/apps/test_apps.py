@@ -4,6 +4,7 @@ Each example under examples/ is configured with tools/app.py into its own
 build directory, compiled, and run (counter also runs its own Meson test),
 exactly as a user builds an app (docs/spec/apps.md).
 """
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -28,9 +29,14 @@ def work(request):
 
 
 def test_hello(work):
-    output = subprocess.run([str(build('hello', work))], check=True, capture_output=True,
+    program = build('hello', work)
+    output = subprocess.run([str(program)], check=True, capture_output=True,
                             text=True, timeout=10).stdout
     assert 'Hello, Tasuki!' in output
+    # build-config.json is copied to the top too, naming the original.
+    manifest = json.loads((work / 'hello/build-config.json').read_text())
+    assert manifest['app'] == 'hello'
+    assert Path(manifest['artifacts']['firmware']).name == 'hello'
 
 
 def test_system(work):

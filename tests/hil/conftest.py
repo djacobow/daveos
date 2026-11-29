@@ -4,6 +4,7 @@ import json
 import hashlib
 from pathlib import Path
 import re
+import socket
 import subprocess
 import sys
 import tomllib
@@ -16,6 +17,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import build_config  # noqa: E402
 from board import Board, ROOT  # noqa: E402
+
+
+def require_openocd(config, path):
+    """Fail early, with the fix, when the board's OpenOCD server is not up."""
+    port = config.get('tcl_port', 6666)
+    try:
+        socket.create_connection(('localhost', port), timeout=2).close()
+    except OSError:
+        pytest.fail(f'No OpenOCD answers on Tcl port {port}; start it with '
+                    f'python3 tools/hil.py up {path} (docs/guides/testing.md)')
 
 
 @pytest.fixture(scope='session')
@@ -58,6 +69,7 @@ def hil_config(request):
                         'with tools/app.py setup BUILD --app examples/stm32_console/hil.io.yaml')
     if options.get('otp_programming', False):
         pytest.fail('Automated HIL forbids real OTP programming; use -Dotp_programming=false')
+    require_openocd(config, path)
     if config.get('probe_serial') and options.get('probe_serial') != config['probe_serial']:
         pytest.fail('Meson probe_serial must match HIL probe_serial')
     # Hold ownership before building/flashing, through every teardown. Each
@@ -130,6 +142,7 @@ def pair_config(request):
             pytest.fail(f'{name} build requires the {fixture} fixture; configure with '
                         'tools/app.py setup BUILD --app examples/stm32_console/hil.io.yaml '
                         f'--board {expected} --fixture {fixture}')
+        require_openocd(config, path)
         configs[name] = config
     output = ROOT / 'build/hil'
     output.mkdir(parents=True, exist_ok=True)

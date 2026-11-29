@@ -18,3 +18,6 @@ foreach image : tasuki.get_variable('app_images')
   custom_target(input: image, output: '@PLAINNAME@',
     command: tasuki.get_variable('app_image_copy'), build_by_default: true)
 endforeach
+# build-config.json: what was built, and every artifact's path.
+configure_file(input: tasuki.get_variable('app_build_config'),
+  output: 'build-config.json', copy: true)

@@ -56,6 +56,27 @@ class Programming(unittest.TestCase):
         self.assertFalse(any("DUAL_CORE" in a for a in args))
         self.assertIn('verify_image "a path/\\$x\\[foo\\]\\\".elf"', args)
 
+    def test_probe_guard(self):
+        """Several ST-LINKs and no probe_serial could program the wrong board."""
+        self.assertIsNone(flash.probe_problem("", ["A"]))
+        self.assertIsNone(flash.probe_problem("B", ["A", "B"]))
+        self.assertIn("2 ST-LINKs are attached (A, B)", flash.probe_problem("", ["A", "B"]))
+        self.assertIn("no ST-LINK with serial C", flash.probe_problem("C", ["A", "B"]))
+        self.assertIsNone(flash.probe_problem("", None))  # probes cannot be listed
+
+    def test_programming_refuses_an_ambiguous_probe(self):
+        with tempfile.TemporaryDirectory() as directory:
+            image = Path(directory) / 'app.elf'
+            image.touch()
+            with patch('sys.argv', ['flash.py', '--backend', 'openocd', '--family', 'stm32h5',
+                                    str(image)]), \
+                    patch.object(flash, 'attached_probes', return_value=['A', 'B']), \
+                    patch.object(flash.shutil, 'which', return_value='/usr/bin/openocd'), \
+                    patch.object(flash.subprocess, 'run') as run, \
+                    contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                flash.main()
+            run.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()

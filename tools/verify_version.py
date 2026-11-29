@@ -2,8 +2,8 @@
 """Verify that a CI build number reaches both stamps and the OTA header.
 
 --build is an app build directory (tools/app.py setup) with the
-bootloader. The paths come from its build-config.json
-(subprojects/tasuki/apps/app/, docs/spec/apps.md#what-tasuki-builds).
+bootloader. The paths come from the build-config.json at its top
+(docs/spec/apps.md#what-tasuki-builds).
 """
 import argparse
 import json
@@ -12,7 +12,7 @@ import struct
 
 
 def verify(build, number):
-    config = json.loads((build / 'subprojects/tasuki/apps/app/build-config.json').read_text())
+    config = json.loads((build / 'build-config.json').read_text())
     artifacts = config['artifacts']
     identities = [json.loads(Path(artifacts[name]).read_text())
                   for name in ('version', 'boot_version')]
