@@ -8,7 +8,7 @@ example apps laid out as standalone projects. One shared STM32 console supports 
 Nucleo boards, with independently selectable UART, USB CDC, and TCP console ports
 and optional lwIP Ethernet networking.
 
-Run these commands from the DaveOS repository root. For a guided introduction,
+Run these commands from the Tasuki repository root. For a guided introduction,
 start with [the learning path](../README.md).
 
 Optional FAT12/16/32 storage is enabled with the `fatfs` feature; see
@@ -42,7 +42,7 @@ meson test -C build/fake --print-errorlogs
 The examples themselves are apps with their own Meson projects
 ([apps design](design/apps.md)): `python3 tools/app.py setup build/system --app
 examples/system`, `meson compile -C build/system`, then run
-`build/system/subprojects/daveos/apps/app/system`.
+`build/system/subprojects/tasuki/apps/app/system`.
 
 `-Dtests=false` omits Catch2 and unit/integration test executables.
 Meson suites are `smoke`, `unit`, and
@@ -66,7 +66,7 @@ Copy an example app into a new repository: [`examples/counter`](../examples/coun
 for a host application with a fake-time test of the same module, or
 [`examples/blinky`](../examples/blinky/README.md) for a Nucleo board. Each is an
 app description, its sources and a short `meson.build` that hands them to
-DaveOS, pulled in as a pinned Meson subproject ([apps design](design/apps.md));
+Tasuki, pulled in as a pinned Meson subproject ([apps design](design/apps.md));
 no edits to the framework build are needed.
 See the [application guide](application-guide.md) for task helpers, explicit
 time units, periodic tasks, Application composition, and failure diagnostics.
@@ -83,9 +83,9 @@ policy and journal library lives in `lib/boot/`. Vendor submodules live under
 There is no separate `include/` or `src/` tree. Library include paths start at
 `lib/`, for example `#include "core/schedule/scheduler.hpp"`; platform includes
 start at the repository root. Meson supplies these include roots. Namespaces follow
-the components: `daveos::core`, `daveos::platform::*`, `daveos::console`,
-`daveos::io`, `daveos::hal`, `daveos::drivers`, `daveos::net` (including
-`daveos::net::stm32`), and likewise for the other `lib/` components.
+the components: `tasuki::core`, `tasuki::platform::*`, `tasuki::console`,
+`tasuki::io`, `tasuki::hal`, `tasuki::drivers`, `tasuki::net` (including
+`tasuki::net::stm32`), and likewise for the other `lib/` components.
 
 Headers defining templates use `.hpp`; other headers use `.h`. C++ translation
 units use `.cpp`. Generated and third-party files retain their supplied names.
@@ -135,7 +135,7 @@ definitions (`SeparateDefinitionBlocks: Always`), including inline methods.
 Namespace contents are indented (`NamespaceIndentation: All`). Control-flow
 bodies require braces (`InsertBraces: true`); clang-format applies this to
 `if`/`else` and loops, including single-statement bodies.
-Use short namespace aliases (for example, `namespace core = daveos::core;`)
+Use short namespace aliases (for example, `namespace core = tasuki::core;`)
 and qualified names instead of namespace-wide using directives.
 The helper prefers `clang-format-15`, falling back to `clang-format`. Lint checks
 production code and examples, including both platform
@@ -159,7 +159,7 @@ python3 tools/app.py setup build/h563-storage --app examples/stm32_console \
 
 `default` expands to the board's defaults (`uart,usb,health` on the H563 and
 H755, `uart,usb` on the H503 and H533) and to nothing on host/fake, so
-`--features default,net,tcp` adds to it. DaveOS's own builds take the same
+`--features default,net,tcp` adds to it. Tasuki's own builds take the same
 list as `-Dfeatures=`.
 
 Features are resolved by `tools/target.py` from the target descriptions in
@@ -191,7 +191,7 @@ stm32h503rb has none`. `python3 tools/target.py list` shows the boards, and
 | `otp-h563` | OTP commands on real H563 OTP (read-only unless `otp_programming`) | H563, `-Dbootloader=true` |
 
 Hardware wired to a test bench is not a feature: a fixture (`target.fixture`,
-`tools/app.py --fixture`, or `-Dfixture=` for DaveOS's own builds) names one
+`tools/app.py --fixture`, or `-Dfixture=` for Tasuki's own builds) names one
 in `targets/fixtures/` (`bench-h563`: the MCP3425 at 0x68 on I2C1 and its
 `probe_V` signal; `bench-h755`: the NCA9555 on I2C4 and the PA8–PE11
 `wire loopback` resistor; `bench-h503`: the SSD1306). Its devices join the IO
@@ -205,7 +205,7 @@ separate, as an explicit switch for permanent writes.
 
 Named profiles in `meson/profiles/` give a feature list and the bootloader
 switch; `tools/app.py setup --profile NAME` uses one for an app (its
-`--features` and `--bootloader` still win), and DaveOS's own builds can layer
+`--features` and `--bootloader` still win), and Tasuki's own builds can layer
 them after the board cross file:
 
 | Profile | Features |
@@ -221,7 +221,7 @@ python3 tools/app.py setup build/hil-h563 --app examples/stm32_console --profile
 ```
 
 An STM32 app build writes `build-config.json` beside its firmware
-(`subprojects/daveos/apps/app/`), recording the app, board, bootloader,
+(`subprojects/tasuki/apps/app/`), recording the app, board, bootloader,
 logging and the resolved feature list. The HIL fixtures read
 it, and copy it into `build/hil/manifest.json` with each run.
 
@@ -240,7 +240,7 @@ regenerate with `Unknown options`. Set them up again, or delete those lines from
 
 STM32CubeH5 is pinned as a Git submodule at
 `third_party/STM32CubeH5`. Initialize its HAL and CMSIS device dependencies
-after cloning DaveOS:
+after cloning Tasuki:
 
 ```sh
 git submodule update --init third_party/STM32CubeH5
@@ -278,7 +278,7 @@ Board selection applies to the platform libraries as well as the application.
 
 The board console firmware is the full console example, an app with its own
 Meson project ([apps design](design/apps.md)); `tools/app.py` configures it for
-a board and DaveOS builds it as a subproject:
+a board and Tasuki builds it as a subproject:
 
 ```sh
 git submodule update --init third_party/STM32_USB_Device_Library
@@ -287,7 +287,7 @@ meson compile -C build/console
 ```
 
 Every board builds the same `stm32-console` target. ELF, HEX, BIN, and map
-files are written under `build/console/subprojects/daveos/apps/app/` as
+files are written under `build/console/subprojects/tasuki/apps/app/` as
 `stm32-console.*`. The board-specific CubeMX files and peripheral glue live in
 `platform/stm32/boards/<board>/`; their Meson files contribute sources,
 dependencies, compiler definitions, and a linker script to the firmware.
@@ -306,7 +306,7 @@ matched by the `usb` node's `tx_buffer` in its `board.io.yaml`).
 
 ```sh
 python3 tools/app.py setup build/h503 --app examples/stm32_console --board nucleo-h503rb \
-  --features default,ssd1306 -- -Ddaveos:probe_serial=<ST-LINK-serial>
+  --features default,ssd1306 -- -Dtasuki:probe_serial=<ST-LINK-serial>
 meson compile -C build/h503 flash-openocd
 ```
 
@@ -353,7 +353,7 @@ to avoid its allocating floating-point formatting path.
 H563 also provides the same independent USB CDC console port on
 **CN13 (USB Type-C)**, using PA11/PA12 and the USB DRD FS controller. Keep ST-LINK
 connected for power/debugging and connect CN13 to a USB host with a data cable.
-The Linux device identifies as `usb-DaveOS_DaveOS_H563_console_*-if00`.
+The Linux device identifies as `usb-Tasuki_Tasuki_H563_console_*-if00`.
 Open with DTR asserted and terminal local echo disabled; USB baud settings are
 ignored. The `uart` and `usb` features select either, both, or neither
 port, independently of logging.
@@ -383,7 +383,7 @@ Change the script rather than editing the `.ioc` in the GUI. Every board works
 this way; the dual-core NUCLEO-H755ZI-Q's script
 assigns its pins and peripherals to the Cortex-M7, and `cubemx.py` regenerates
 both `CM7/Core` and `CM4/Core`. Its `Common/Src` system file and each core's
-startup file and linker script carry DaveOS changes and are not regenerated;
+startup file and linker script carry Tasuki changes and are not regenerated;
 its `stm32h7xx_hal_conf.h` is compiled through a copy with `ETH_RX_DESC_CNT`
 set to 8 (the board directory's `meson.build`). Keep generated
 Core sources, the startup assembly, and the FLASH linker script in Git. Copied drivers and generated CMake files are ignored;
@@ -415,16 +415,16 @@ The STM32 adapter remains compiled in freestanding mode. The firmware disables
 standard-library runtime assertions to avoid their allocating stdio error path;
 host tests retain them.
 
-`daveos::platform::stm32h5::Platform` owns TIM2 and compare channel 1. Call
+`tasuki::platform::stm32h5::Platform` owns TIM2 and compare channel 1. Call
 `init(timer_kernel_hz)` after clock setup, then forward `TIM2_IRQHandler()` to
 `interrupt()`. The frequency must divide exactly to 1 MHz. The example derives
 it from the APB1 configuration with TIMPRE disabled. Reserve TIM2 in future
-CubeMX configurations and leave the clock tree unchanged while DaveOS runs.
+CubeMX configurations and leave the clock tree unchanged while Tasuki runs.
 
 The 32-bit hardware count is extended to 64-bit microseconds with the overflow
 interrupt. Long timers use intermediate compare deadlines. Critical sections
 save/restore PRIMASK and can nest; do not mask interrupts for an entire counter
-period (about 71 minutes), or call DaveOS from NMI/HardFault handlers. Logging
+period (about 71 minutes), or call Tasuki from NMI/HardFault handlers. Logging
 from an ISR receives the `core.interrupt` context automatically.
 
 Idle uses shallow WFI sleep with TIM2's sleep clock enabled, or polls when a
@@ -439,13 +439,13 @@ extended sleep/wake behavior, and injected-error stress remain in TODO.md.
 
 ## Application structure
 
-Modules use `daveos::core::Module<Derived, Event>`; platforms are statically bound.
-There are no virtual methods in DaveOS. Modules receive a non-owning
+Modules use `tasuki::core::Module<Derived, Event>`; platforms are statically bound.
+There are no virtual methods in Tasuki. Modules receive a non-owning
 `SchedulerInterface<Event>` reference backed by a fixed function-pointer table,
 so module types do not depend on all other modules or scheduler capacities.
 
 ```cpp
-namespace core = daveos::core;
+namespace core = tasuki::core;
 struct Ready {};
 using Event = std::variant<Ready>;
 
@@ -454,7 +454,7 @@ class Blinker : public core::Module<Blinker, Event> {
   static constexpr const char* name() { return "blinker"; }
 
   static constexpr auto tasks() {
-    return std::array{DAVEOS_TASK(Blinker, tick)};
+    return std::array{TASUKI_TASK(Blinker, tick)};
   }
 
   core::Status init(core::InitStage stage) {
@@ -535,7 +535,7 @@ string length, hexadecimal). Arguments may be integers of any width (64-bit
 values print in full), `bool`, `char`, strings (`const char*`, arrays,
 `std::string_view`), enums with an `enum_name()` (`lib/core/enum`), and types
 with a `void format(core::FormatSink&) const` member, such as
-`core::LogAverage`. Formatting is DaveOS's own (`core::format_to`): bounded,
+`core::LogAverage`. Formatting is Tasuki's own (`core::format_to`): bounded,
 allocation-free and safe in interrupts, without C varargs or the C formatted
 I/O library (MISRA C++:2023 rules 21.10.1 and 30.0.1); no image links a
 printf. Floating-point values are not supported; scale them to integers.
@@ -543,14 +543,14 @@ printf. Floating-point values are not supported; scale them to integers.
 With logging enabled, these macros call `this->scheduler().log(...)` and return
 its `Status`. They preserve format checking, evaluate arguments once, and use
 buffered, line-oriented logging. `F_` only selects severity; it does not halt execution.
-Outside module member functions, use `DAVEOS_LOG(scheduler, Level::info, ...)`
+Outside module member functions, use `TASUKI_LOG(scheduler, Level::info, ...)`
 for the same compile-time elision, or call `scheduler.log(...)` directly.
 
 `W_`, `E_` and `F_` also record where they were called: `LogRecord::location`
 holds the file's base name (`__FILE_NAME__` where the compiler has it) and the
 line, at the cost of two arguments per call; `D_` and `I_` narrate and leave it
-empty. Outside modules, `DAVEOS_LOG_AT(scheduler, level, ...)` records it, or
-pass `DAVEOS_HERE` to `scheduler.log(level, DAVEOS_HERE, format, ...)`.
+empty. Outside modules, `TASUKI_LOG_AT(scheduler, level, ...)` records it, or
+pass `TASUKI_HERE` to `scheduler.log(level, TASUKI_HERE, format, ...)`.
 Subscribers decide whether to show it: `core::LogLocation` formats it as
 ` (file.cpp:123)` to follow the message, the console and the host stdout sink
 show it, and `console.locations(false)` turns it off on a console.
@@ -567,7 +567,7 @@ arguments. Keep program state changes outside logging arguments. Direct `.log()`
 calls also return `ok`, but C++ still evaluates their arguments. There are no log
 buffers, formatting, or scheduler drain/flush hooks; the logger type becomes empty,
 so applications can retain the same construction code. Without Meson, consistently
-define `DAVEOS_LOGGING=0` across all translation units (default is `1`).
+define `TASUKI_LOGGING=0` across all translation units (default is `1`).
 
 An enabled build can also omit the logger attachment; calls then discard output
 successfully. An attached logger delivers one record during idle time before the
@@ -619,7 +619,7 @@ class Motor : public core::Module<Motor, Event> {
 
   static constexpr auto commands() {
     return std::array{
-        DAVEOS_COMMAND(Motor, SetSpeed, "speed", "Set motor speed",
+        TASUKI_COMMAND(Motor, SetSpeed, "speed", "Set motor speed",
                        core::arg("speed").range(0u, 100u))};
   }
 
@@ -630,7 +630,7 @@ class Motor : public core::Module<Motor, Event> {
 };
 ```
 
-`DAVEOS_COMMAND` captures `SetSpeed` as both the member-function pointer and its
+`TASUKI_COMMAND` captures `SetSpeed` as both the member-function pointer and its
 logging name. Logs from this handler identify `motor.SetSpeed`. Task and command
 arrays default to empty; command-only modules need no task. `static constexpr
 name()` is the default name for a type's instances. A type that can be registered
@@ -673,7 +673,7 @@ Strict booleans accept exactly `true` and `false`. `.friendly()` accepts
 case-insensitive `true/false`, `1/0`, `on/off`, `yes/no`, `enable/disable`,
 `high/low`, and `set/clear`; unknown values are rejected.
 
-Enums declared with `DAVEOS_ENUM` automatically provide choices for
+Enums declared with `TASUKI_ENUM` automatically provide choices for
 `core::arg("mode")`, including `std::optional<Enum>` parameters. To customize
 labels or select a subset, declare a static constexpr `std::array` of
 `core::EnumChoice{"label", Enum::value}` and use `.choices<table>()` on the
@@ -720,7 +720,7 @@ Build and run the host console example with:
 ```sh
 python3 tools/app.py setup build/console --app examples/console
 meson compile -C build/console
-./build/console/subprojects/daveos/apps/app/console
+./build/console/subprojects/tasuki/apps/app/console
 # Try: help, console echo "Hello World", console exit
 ```
 
@@ -751,8 +751,8 @@ python3 tools/app.py setup build/h755 --app examples/stm32_console --board nucle
 meson compile -C build/h755
 ```
 
-Outputs under `build/h755/subprojects/daveos/` (the console example is an app;
-DaveOS builds it as a subproject):
+Outputs under `build/h755/subprojects/tasuki/` (the console example is an app;
+Tasuki builds it as a subproject):
 
 | Core | Image | Flash base |
 | --- | --- | --- |
@@ -765,7 +765,7 @@ The M7 waits for the M4 to enter Stop during CubeMX's HSEM boot handshake, then
 releases it after clock setup. The M4 finishes HAL initialization, disables its
 SysTick, and remains in shallow WFI sleep. See ST's
 [dual-core architecture note](https://www.st.com/resource/en/application_note/an5557-stm32h745755-and-stm32h747757-lines-dualcore-architecture-stmicroelectronics.pdf)
-for the separate core power domains. DaveOS runs only on M7; its critical sections
+for the separate core power domains. Tasuki runs only on M7; its critical sections
 do not synchronize shared state with M4.
 
 Connect USART3 **PD8 TX / PD9 RX**, **1,000,000 baud, 8N1**, no flow control.
@@ -782,7 +782,7 @@ board timer 1000000
 board reset
 ```
 
-`board timer <microseconds>` starts a one-shot DaveOS timer with a positive
+`board timer <microseconds>` starts a one-shot Tasuki timer with a positive
 unsigned decimal delay. Its interrupt-time callback queues a `Timer fired` log;
 normal idle-time logging delivers it to the console outputs. Issuing the command
 again replaces the pending timer. Invalid, zero, or overflowing arguments are
@@ -841,7 +841,7 @@ physical LED/button validation remains separate.
 
 The H755 also exposes a USB CDC ACM console on **CN13 (Micro-AB)**. Connect a
 USB data cable there and keep ST-LINK connected for power/debugging. On Linux,
-select `/dev/serial/by-id/usb-DaveOS_DaveOS_H755_console_*-if00` (typically a
+select `/dev/serial/by-id/usb-Tasuki_Tasuki_H755_console_*-if00` (typically a
 second `/dev/ttyACM*`). Open it with a serial terminal that asserts DTR; its baud
 setting is ignored. Disable local echo. Commands and log records are shared
 with USART3, but each port keeps its own partial-line buffer and echo.
@@ -926,7 +926,7 @@ need to enable it in the generated HAL configuration. The demo uses ST's
 example VID/PID `0483:5740` and a per-chip serial number.
 
 The M7 uses the shared H5/H7 TIM2 adapter at 1 MHz and shallow sleep. TIM2 belongs
-exclusively to DaveOS. The example uses the internal 64 MHz HSI RC oscillator, with PLL M=4/N=50/P=2
+exclusively to Tasuki. The example uses the internal 64 MHz HSI RC oscillator, with PLL M=4/N=50/P=2
 for a nominal 400 MHz M7 and 50 MHz TIM2 kernel clock. UART baud and timer accuracy
 follow HSI accuracy; no external clock or solder-bridge changes are needed. Direct-SMPS
 power configuration is retained. The M7 stack uses all remaining DTCM, with a 16 KiB minimum-headroom check. M7 logging uses full newlib from the toolchain: newlib-nano misread `%llu`
@@ -948,7 +948,7 @@ rate; remaining validation is tracked in [TODO.md](../TODO.md).
 
 The fake platform defaults to automatic advancement. When idle it advances to the
 next task or timer deadline. `Platform::Advancement::manual` in
-`daveos::platform::fake` lets a test advance time with `advance(microseconds)` or inject an interrupt explicitly. Due timer callbacks
+`tasuki::platform::fake` lets a test advance time with `advance(microseconds)` or inject an interrupt explicitly. Due timer callbacks
 run synchronously in simulated interrupt context before advancement returns.
 An indefinite wait requires an external simulated interrupt in either mode.
 
@@ -1034,7 +1034,7 @@ Start OpenOCD with both cores and hardware reset configured:
   -f interface/stlink-dap.cfg -c 'transport select dapdirect_swd' \
   -c 'set DUAL_BANK 1; set DUAL_CORE 1' -f target/stm32h7x.cfg \
   -c 'reset_config srst_only srst_nogate connect_assert_srst'
-arm-none-eabi-gdb build/h755/subprojects/daveos/apps/app/stm32-console.elf
+arm-none-eabi-gdb build/h755/subprojects/tasuki/apps/app/stm32-console.elf
 ```
 
 In GDB, use `target extended-remote localhost:3333`, `bt`, and `continue`.
@@ -1053,7 +1053,7 @@ The logging-enabled hello, system, host console, and STM32 examples use
 `[ddd:hh:mm:ss.mmm] L module.function: message`,
 with the context left aligned in 22 columns. Names longer than that are
 ellipsized for display; records retain their full names. Days expand past three
-digits after 999 days. `daveos::core::LogPrefix<Width>` supplies the shared prefix
+digits after 999 days. `tasuki::core::LogPrefix<Width>` supplies the shared prefix
 formatter; subscribers still choose the output and line ending. Warnings, errors
 and fatal records end with their source location, ` (file.cpp:123)`
 (`core::LogLocation`), which leaves the prefix and the message where they were.
@@ -1066,14 +1066,14 @@ from a single list, with no allocation or separate string table to maintain:
 
 ```cpp
 #define APP_STATES(X) X(idle) X(running) X(failed, 10)
-DAVEOS_ENUM(State, std::uint32_t, APP_STATES)
+TASUKI_ENUM(State, std::uint32_t, APP_STATES)
 #undef APP_STATES
 // enum_name(State::failed) returns "failed" (const char*).
 ```
 
 Declare these at namespace scope. Lookup works through ADL; explicit sparse or
 negative values are supported, duplicate-value aliases are not. Values without
-a named enumerator return `"unknown"`. `daveos::core::Status` uses this mechanism,
+a named enumerator return `"unknown"`. `tasuki::core::Status` uses this mechanism,
 and command diagnostics print status names instead of numeric values.
 
 The shared H563/H755 UART console echoes the pending line from its scheduled
@@ -1128,12 +1128,12 @@ convention, not an assigned globally unique address. Hardware-init faults are
 reported without preventing other modules from running; reset retries hardware
 initialization. Cable/DHCP recovery is automatic.
 
-`lib/net/service.h` is independent of DaveOS and lwIP headers. The application owns
+`lib/net/service.h` is independent of Tasuki and lwIP headers. The application owns
 its borrowed driver and clock and calls `init()`, `poll()`, and `snapshot()`.
 One service may be active per process because NO_SYS lwIP has global state.
 Initialization is single-use; destruction stops the interface. All service
 access is serialized in one caller context, never from interrupts.
-`lib/net/module.hpp` provides the thin DaveOS adapter and `net status` command.
+`lib/net/module.hpp` provides the thin Tasuki adapter and `net status` command.
 The module polls every 1 ms, consumes at most four frames per invocation, runs
 lwIP timeouts even without traffic, and samples link status every 250 ms.
 
@@ -1197,9 +1197,9 @@ open while waiting for command output.
 
 Omitting the `tcp` feature removes this port from the console while retaining
 networking. UART, USB, and logging remain independently selectable. The port
-is the `tcp1000` node's `port` in the board description (`daveos/lwip-tcp`,
+is the `tcp1000` node's `port` in the board description (`tasuki/lwip-tcp`,
 `net::TcpStream`; [byte streams](spec/io.md#byte-streams)). `lib/net/tcp_server.h`
-exposes the DaveOS-independent, nonblocking `TcpServer` used by it. Its service
+exposes the Tasuki-independent, nonblocking `TcpServer` used by it. Its service
 must outlive it (a server built with only a port checks lwIP's interface
 instead); stop the server before stopping the service. Call both from the
 same serialized context. It uses fixed 4 KiB input and 8 KiB output buffers;
@@ -1218,7 +1218,7 @@ without UART/USB/logging and networking without the TCP console. Its UART,
 USB, Ethernet, and TCP console also pass initial hardware bring-up checks.
 
 
-Shared console helpers live in `lib/console/` under `daveos::console`, with an
+Shared console helpers live in `lib/console/` under `tasuki::console`, with an
 explicit `console_dep` Meson dependency for console ports and their tests.
 `Input` collects lines; `LineDisplay` handles terminal presentation through a
 borrowed callback context; `BufferedOutput` manages bounded asynchronous output
@@ -1284,7 +1284,7 @@ Declare an application variant and register only the payloads each module handle
 #include <cinttypes>
 #include "core/schedule/module.hpp"
 
-namespace core = daveos::core;
+namespace core = tasuki::core;
 
 struct ButtonPressed { std::uint8_t button = 0; };
 struct TemperatureChanged { float celsius = 0; };
@@ -1294,7 +1294,7 @@ struct Controller : core::Module<Controller, Event> {
   static constexpr const char* name() { return "controller"; }
 
   static constexpr auto events() {
-    return std::tuple{DAVEOS_EVENT(Controller, OnButton)};
+    return std::tuple{TASUKI_EVENT(Controller, OnButton)};
   }
 
   void OnButton(const ButtonPressed& event) {
@@ -1367,7 +1367,7 @@ range inside the handler.
 
 ## SPI/I2C HAL
 
-`daveos-hal` exposes callback-based controller/master transactions, borrowed
+`tasuki-hal` exposes callback-based controller/master transactions, borrowed
 aliased device handles, and a polling completion helper. SPI uses eight-bit
 words and GPIO chip selects; I2C uses unshifted seven-bit addresses.
 See [SPI/I2C API and wiring](spi-i2c.md) and the
@@ -1387,8 +1387,8 @@ nested task callback durations; `total_nested_duration` records that excluded
 time. Self time still includes ISR time and waiting. The statistics table
 includes both totals and the `invalid_yields`/`yield_depth_errors` counters.
 
-The optional `daveos-drivers` dependency adds peripheral drivers over the HAL.
-`lib/drivers/mcp3425.h` provides `daveos::drivers::Mcp3425`. The H563 bench
+The optional `tasuki-drivers` dependency adds peripheral drivers over the HAL.
+`lib/drivers/mcp3425.h` provides `tasuki::drivers::Mcp3425`. The H563 bench
 fixture (`-Dfixture=bench-h563`) adds it to the description with the `probe_V` signal
 (`io read probe_V`); the `io` runtime supplies `io scan`, `io stats`,
 `io reset` and the signal commands. See [SPI/I2C](spi-i2c.md) for wiring and recovery

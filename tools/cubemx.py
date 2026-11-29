@@ -11,13 +11,13 @@ there, CubeMX regenerates in place (keeping the code between USER CODE
 markers), and only Core/Inc and Core/Src come back. A dual-core board has one
 Core/ per core (CM7/Core, CM4/Core); each is handled the same way, and the
 shared Common/ directory is not taken from CubeMX. The startup file, linker
-scripts and CMake files in the board directory carry DaveOS changes and are
+scripts and CMake files in the board directory carry Tasuki changes and are
 never overwritten; CubeMX's copies stay in the scratch directory. Files come
 back with LF line endings, so regenerating an unchanged .ioc changes nothing.
 
 --user-code-from copies USER CODE blocks from another board's Core/ (same
 file names, same block names, except each file's Header), which is how a new
-board starts with DaveOS's hooks. Use it once, when creating a board's Core/;
+board starts with Tasuki's hooks. Use it once, when creating a board's Core/;
 later regenerations keep the board's own USER CODE.
 
 STM32CubeMX resolves a relative script path against its own directory, so
@@ -36,7 +36,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 
-from daveos_io import targets  # noqa: E402
+from tasuki_io import targets  # noqa: E402
 
 CUBEMX = Path(os.environ.get("CUBEMX",
                              Path.home() / "install/stmicro/STM32CubeMX/STM32CubeMX"))

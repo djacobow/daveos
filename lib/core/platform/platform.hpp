@@ -5,7 +5,7 @@
 #include "core/foundation/types.hpp"
 #include "timer_callback.hpp"
 
-namespace daveos::core {
+namespace tasuki::core {
 
 
   // All modules finish stage1 before any module begins stage2.
@@ -115,4 +115,4 @@ namespace daveos::core {
   }
 
 
-}  // namespace daveos::core
+}  // namespace tasuki::core

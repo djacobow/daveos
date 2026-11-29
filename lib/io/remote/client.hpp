@@ -1,17 +1,17 @@
 #pragma once
 
 // clang-format off
-/* daveos-io-binding/1
-# Another board's buses over the DaveOS remote-bus protocol
+/* tasuki-io-binding/1
+# Another board's buses over the Tasuki remote-bus protocol
 # (io::RemoteBus below). Finds the server named `server` by UDP broadcast,
 # or uses `address` when given, and checks its describe reply (served I2C
 # rate) against `rate`. Its lines are the server's served lines, in order.
 # Recovery is its own: a lost link or a server restart is rediscovered, so
 # give the node `auto_reset: off`.
-compatible: daveos/remote-bus
-description: DaveOS remote-bus client; provides the server's I2C bus and lines.
+compatible: tasuki/remote-bus
+description: Tasuki remote-bus client; provides the server's I2C bus and lines.
 driver:
-  type: daveos::io::RemoteBus<Platform, $i2c.size>
+  type: tasuki::io::RemoteBus<Platform, $i2c.size>
   header: io/remote/client.hpp
   init: "{platform, $net.device, \"$server\", \"$address\", $rate, {{$i2c.table}}}"
 properties:
@@ -57,7 +57,7 @@ provides:
 #include "io/remote/protocol.hpp"
 #include "net/datagram.h"
 
-namespace daveos::io {
+namespace tasuki::io {
 
 
   // Parses a dotted IPv4 address; empty or malformed gives nullopt.
@@ -860,4 +860,4 @@ namespace daveos::io {
   };
 
 
-}  // namespace daveos::io
+}  // namespace tasuki::io

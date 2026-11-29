@@ -1,10 +1,10 @@
 #pragma once
 
 // clang-format off
-/* daveos-io-binding/1
+/* tasuki-io-binding/1
 # Claims one of the stack's TCP listeners so the checker can count them; the
 # application constructs UpdateServer itself, with the same port.
-compatible: daveos/ota-tcp
+compatible: tasuki/ota-tcp
 description: The OTA upload service's TCP listener (net::UpdateServer).
 properties:
   port: {type: int, default: 1001, min: 1, max: 65535}
@@ -16,7 +16,7 @@ consumes:
 #include "tcp_server.h"
 #include "update/protocol.h"
 
-namespace daveos::net {
+namespace tasuki::net {
 
 
   // Optional TCP adapter; separate from the text console, one client only.
@@ -39,4 +39,4 @@ namespace daveos::net {
   };
 
 
-}  // namespace daveos::net
+}  // namespace tasuki::net

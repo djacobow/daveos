@@ -2,8 +2,8 @@
 #include "drivers/line_loopback.hpp"
 #include "support.hpp"
 
-namespace hal = daveos::hal;
-namespace gpio = daveos::io::gpio;
+namespace hal = tasuki::hal;
+namespace gpio = tasuki::io::gpio;
 using Level = gpio::Level;
 using Mode = gpio::Mode;
 
@@ -64,9 +64,9 @@ namespace {
     static constexpr gpio::Line::Operations kOps{Set, Get, Configure};
   };
 
-  std::optional<daveos::drivers::LineLoopback::Result> Run(Board& b) {
+  std::optional<tasuki::drivers::LineLoopback::Result> Run(Board& b) {
     board = &b;
-    daveos::drivers::LineLoopback loopback{gpio::Line{&FakePin<0>::kOps},
+    tasuki::drivers::LineLoopback loopback{gpio::Line{&FakePin<0>::kOps},
                                            gpio::Line{&FakePin<1>::kOps}};
     REQUIRE(loopback.validate() == hal::Status::ok);
     REQUIRE(loopback.init() == hal::Status::ok);
@@ -109,6 +109,6 @@ TEST_CASE("an empty line handle is inert") {
   CHECK_FALSE(line);
   CHECK(line.configure(Mode::output) == hal::Status::not_initialized);
   CHECK(line.get() == Level::low);
-  daveos::drivers::LineLoopback loopback{line, line};
+  tasuki::drivers::LineLoopback loopback{line, line};
   CHECK(loopback.validate() == hal::Status::invalid_argument);
 }

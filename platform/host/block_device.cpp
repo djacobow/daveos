@@ -6,7 +6,7 @@
 
 #include <cerrno>
 
-namespace daveos::platform::host {
+namespace tasuki::platform::host {
 
 
   FileBlockDevice::~FileBlockDevice() {
@@ -144,4 +144,4 @@ namespace daveos::platform::host {
   }
 
 
-}  // namespace daveos::platform::host
+}  // namespace tasuki::platform::host

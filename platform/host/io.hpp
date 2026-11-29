@@ -4,7 +4,7 @@
 
 #include "core/logging/log_format.hpp"
 
-namespace daveos::platform::host {
+namespace tasuki::platform::host {
 
 
   // A borrowed stdout sink with the standard prefix and one newline per record.
@@ -26,16 +26,16 @@ namespace daveos::platform::host {
   }
 
   // Run a Scheduler or Application and translate its status into a process exit
-  // code. Failure goes to stderr even when DaveOS logging is disabled.
+  // code. Failure goes to stderr even when Tasuki logging is disabled.
   template <typename Runnable>
   int run(Runnable& runnable) {
     const auto status = runnable.run();
     if (status == core::Status::ok) {
       return 0;
     }
-    std::fprintf(stderr, "DaveOS: %s\n", core::enum_name(status));
+    std::fprintf(stderr, "Tasuki: %s\n", core::enum_name(status));
     return 1;
   }
 
 
-}  // namespace daveos::platform::host
+}  // namespace tasuki::platform::host

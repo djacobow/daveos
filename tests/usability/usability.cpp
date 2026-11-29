@@ -2,7 +2,7 @@
 #include "core/command/command.hpp"
 #include "support.hpp"
 
-namespace core = daveos::core;
+namespace core = tasuki::core;
 namespace test = testing;
 namespace time_units = std::chrono;
 
@@ -46,7 +46,7 @@ TEST_CASE(
     static constexpr const char* name() { return "worker"; }
 
     static constexpr auto tasks() {
-      return std::array{DAVEOS_TASK(Worker, Work)};
+      return std::array{TASUKI_TASK(Worker, Work)};
     }
 
     core::Status init(core::InitStage stage) {
@@ -227,7 +227,7 @@ TEST_CASE("binding helper fails initialization when command routes collide") {
     static constexpr const char* command_prefix() { return "shared"; }
 
     static constexpr auto commands() {
-      return std::array{DAVEOS_COMMAND(Fixed, Go, "go", "Go")};
+      return std::array{TASUKI_COMMAND(Fixed, Go, "go", "Go")};
     }
 
     core::Status Go() { return core::Status::ok; }

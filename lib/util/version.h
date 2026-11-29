@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <limits>
 
-namespace daveos::util {
+namespace tasuki::util {
 
 
   // Diagnostic identity only. Installation counters, never version ordering,
@@ -18,4 +18,4 @@ namespace daveos::util {
   };
 
 
-}  // namespace daveos::util
+}  // namespace tasuki::util

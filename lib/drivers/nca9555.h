@@ -3,11 +3,11 @@
 // NXP NCA9555 16-bit I2C I/O expander as 16 deferred io::gpio::Pin lines.
 
 // clang-format off
-/* daveos-io-binding/1
+/* tasuki-io-binding/1
 compatible: nxp/nca9555
 description: NXP NCA9555 16-bit I2C I/O expander (two 8-bit ports), 400 kHz.
 driver:
-  type: daveos::drivers::Nca9555<Platform>
+  type: tasuki::drivers::Nca9555<Platform>
   init: "{platform, $bus.device}"
 consumes:
   bus:
@@ -38,7 +38,7 @@ provides:
 #include "hal/i2c/action.hpp"
 #include "io/gpio.hpp"
 
-namespace daveos::drivers {
+namespace tasuki::drivers {
 
 
   // Registers (command bytes); each pair auto-increments within the pair.
@@ -305,4 +305,4 @@ namespace daveos::drivers {
   };
 
 
-}  // namespace daveos::drivers
+}  // namespace tasuki::drivers

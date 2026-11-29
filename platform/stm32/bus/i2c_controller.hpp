@@ -5,14 +5,14 @@
 #include <optional>
 
 #include "core/schedule/scheduler.hpp"
-#include "hal/adapters/daveos.hpp"
+#include "hal/adapters/tasuki.hpp"
 #include "hal/controller.hpp"
 #include "hal/i2c/action.hpp"
 
-namespace daveos::platform::stm32 {
+namespace tasuki::platform::stm32 {
 
 
-  // One STM32 I2C peripheral as a DaveOS IO provider (binding st/stm32-i2c in
+  // One STM32 I2C peripheral as a Tasuki IO provider (binding st/stm32-i2c in
   // driver.h). Board-owned Hardware traits supply what the description does
   // not own (decision D1): Backend/Critical/RecoveryPins types, kName, the
   // peripheral and IRQs, the board-validated TIMINGR and its effective rate,
@@ -31,7 +31,7 @@ namespace daveos::platform::stm32 {
                   "IO description rate differs from the board's I2C timing");
     using Status = hal::Status;
     using Scheduler = core::SchedulerInterface<Event>;
-    using Clock = hal::DaveOsClock<Scheduler, Platform>;
+    using Clock = hal::TasukiClock<Scheduler, Platform>;
     using Backend = typename Hardware::Backend;
     using Critical = typename Hardware::Critical;
     using Bus = hal::Controller<Backend, Clock, Critical, N>;
@@ -130,4 +130,4 @@ namespace daveos::platform::stm32 {
   };
 
 
-}  // namespace daveos::platform::stm32
+}  // namespace tasuki::platform::stm32

@@ -3,7 +3,7 @@
 #include "util/fault.h"
 #include "watchdog/driver.h"
 
-namespace daveos::platform::stm32h7 {
+namespace tasuki::platform::stm32h7 {
 
 
   // M7 owns IWDG1; M4 remains asleep. H755 has no IWDG early-warning IRQ.
@@ -29,8 +29,8 @@ namespace daveos::platform::stm32h7 {
   [[noreturn]] void reset();
 
 
-}  // namespace daveos::platform::stm32h7
+}  // namespace tasuki::platform::stm32h7
 
-extern "C" void DaveOS_FaultCapture(const std::uint32_t* frame,
+extern "C" void Tasuki_FaultCapture(const std::uint32_t* frame,
                                     std::uint32_t exc_return,
                                     std::uint32_t kind);

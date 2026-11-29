@@ -4,14 +4,14 @@
 
 #include "core/enum/enum.h"
 
-namespace daveos::hal {
+namespace tasuki::hal {
 
   // Values are stable (the remote-bus protocol carries them). unavailable:
   // the provider is not ready or its link is down. uncertain: a write may or
   // may not have reached the device (a remote link lost after sending);
   // drivers must not blindly replay such a transaction.
 
-#define DAVEOS_HAL_STATUS_VALUES(X) \
+#define TASUKI_HAL_STATUS_VALUES(X) \
   X(ok)                             \
   X(busy)                           \
   X(invalid_argument)               \
@@ -28,8 +28,8 @@ namespace daveos::hal {
   X(aborted)                        \
   X(unavailable)                    \
   X(uncertain)
-  DAVEOS_ENUM(Status, std::uint8_t, DAVEOS_HAL_STATUS_VALUES)
-#undef DAVEOS_HAL_STATUS_VALUES
+  TASUKI_ENUM(Status, std::uint8_t, TASUKI_HAL_STATUS_VALUES)
+#undef TASUKI_HAL_STATUS_VALUES
 
 
-}  // namespace daveos::hal
+}  // namespace tasuki::hal

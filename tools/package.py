@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a streamed DaveOS OTA package from independently linked A/B binaries.
+"""Build a streamed Tasuki OTA package from independently linked A/B binaries.
 
 The target applies block-local +/- slot-displacement word patches. Unsupported
 link differences fail packaging; --fixed-slot provides the explicit fallback.

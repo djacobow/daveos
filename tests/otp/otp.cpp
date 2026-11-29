@@ -10,9 +10,9 @@
 #include "platform/stm32/families/stm32h5/otp_ecc.h"
 #include "support.hpp"
 
-namespace otp = daveos::otp;
-namespace core = daveos::core;
-using FileOtp = daveos::platform::host::FileOtp;
+namespace otp = tasuki::otp;
+namespace core = tasuki::core;
+using FileOtp = tasuki::platform::host::FileOtp;
 using Status = core::Status;
 
 namespace {
@@ -21,7 +21,7 @@ namespace {
     std::string path;
 
     File() {
-      std::string_view pattern = "/tmp/daveos-otp-XXXXXX";
+      std::string_view pattern = "/tmp/tasuki-otp-XXXXXX";
       std::copy(pattern.begin(), pattern.end(), directory.begin());
       REQUIRE(::mkdtemp(directory.data()) != nullptr);
       path = std::string(directory.data()) + "/otp.bin";
@@ -74,8 +74,8 @@ namespace {
   };
 
   void FixCrc(otp::Record& record) {
-    auto crc = daveos::util::crc32::calculate(std::span(record.bytes).first(4));
-    crc = daveos::util::crc32::update(crc, std::span(record.bytes).subspan(8));
+    auto crc = tasuki::util::crc32::calculate(std::span(record.bytes).first(4));
+    crc = tasuki::util::crc32::update(crc, std::span(record.bytes).subspan(8));
     for (std::size_t i = 0; i < 4; ++i) {
       record.bytes[4 + i] = std::byte((crc >> (8 * i)) & 0xff);
     }
@@ -435,7 +435,7 @@ TEST_CASE("OTP module reports cached serial and backend diagnostics") {
   REQUIRE(scheduler.run() == Status::ok);
   while (logger.dispatch()) {
   }
-#if DAVEOS_LOGGING
+#if TASUKI_LOGGING
   auto contains = [&](std::string_view message) {
     return std::any_of(
         sink.records.begin(), sink.records.end(),
@@ -452,7 +452,7 @@ TEST_CASE("OTP module reports cached serial and backend diagnostics") {
 
 TEST_CASE(
     "H563 ECC guards match region bank and address, never all-ones alone") {
-  namespace hw = daveos::platform::stm32h5::detail;
+  namespace hw = tasuki::platform::stm32h5::detail;
   for (std::uint32_t i = 0; i < 1024; ++i) {
     auto address = hw::kOtpBase + i * 2;
     auto flags = hw::kEccd | hw::kOtpFlag | (0x600 + i / 2);

@@ -8,12 +8,12 @@
 
 struct tcp_pcb;
 
-namespace daveos::net {
+namespace tasuki::net {
 
 
   struct TcpCallbacks;
 
-  // One-client, nonblocking byte stream. No DaveOS dependency or runtime heap.
+  // One-client, nonblocking byte stream. No Tasuki dependency or runtime heap.
   // Call only from the same context as Service::poll(). Service must be
   // initialized first and outlive this object; stop the server before stopping
   // the service. A second client is reset. FIN/error/link loss discards the
@@ -70,4 +70,4 @@ namespace daveos::net {
   };
 
 
-}  // namespace daveos::net
+}  // namespace tasuki::net

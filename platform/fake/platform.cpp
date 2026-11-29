@@ -1,6 +1,6 @@
 #include "platform/fake/platform.h"
 
-namespace daveos::platform::fake {
+namespace tasuki::platform::fake {
   void Platform::arm(core::Time delay, Callback callback, void* context) {
     std::lock_guard lock(timer_mutex_);
     if (closed_) {
@@ -84,4 +84,4 @@ namespace daveos::platform::fake {
     wait_cv_.wait(lock,
                   [&] { return sequence() != observed || now() >= deadline; });
   }
-}  // namespace daveos::platform::fake
+}  // namespace tasuki::platform::fake

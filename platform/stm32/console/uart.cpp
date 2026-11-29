@@ -4,10 +4,10 @@
 
 namespace {
   // HAL callbacks have no user context. This route owns no application state.
-  daveos::platform::stm32::UartStream* active_uart = nullptr;
+  tasuki::platform::stm32::UartStream* active_uart = nullptr;
 }  // namespace
 
-namespace daveos::platform::stm32 {
+namespace tasuki::platform::stm32 {
   bool UartStream::Driver::start(const std::uint8_t* bytes, std::size_t size) {
     return board::StartTransmit(bytes, size);
   }
@@ -105,7 +105,7 @@ namespace daveos::platform::stm32 {
       },
       true};
 
-}  // namespace daveos::platform::stm32
+}  // namespace tasuki::platform::stm32
 
 extern "C" void HAL_UART_RxCpltCallback(UART_HandleTypeDef* uart) {
   if (uart == board::kConsoleUart && active_uart) {

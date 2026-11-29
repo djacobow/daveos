@@ -3,7 +3,7 @@
 io.json is for tools that should not re-run the checker: telemetry decoders,
 test harnesses, dashboards. It follows lib/io/schema/model.schema.json:
 
-    {"_meta": {"format": "daveos-io-model/1", "inputs": [...]},
+    {"_meta": {"format": "tasuki-io-model/1", "inputs": [...]},
      "build": {"board": "nucleo-h563zi", "features": [...]},
      "nodes": [{"path", "id", "compatible", "init_index", "generated", ...}],
      "signals": [{"path", "id", "index", "direction", "kind", "channel", ...}],
@@ -22,7 +22,7 @@ from pathlib import Path
 
 from .types import show
 
-FORMAT = "daveos-io-model/1"
+FORMAT = "tasuki-io-model/1"
 
 
 @dataclass(frozen=True)
@@ -123,7 +123,7 @@ def document(model, ids: dict[str, int], signal_ids: dict[str, int], inputs: lis
                 "signals": [s.path for s in members]}
                for bus, members in model.domains.items()]
     build = {name: value for name, value in sorted(model.description.assignment.items())}
-    return {"_meta": {"format": FORMAT, "generator": "tools/daveos_io", "inputs": inputs},
+    return {"_meta": {"format": FORMAT, "generator": "tools/tasuki_io", "inputs": inputs},
             "build": build, "nodes": nodes, "signals": signals, "domains": domains}
 
 

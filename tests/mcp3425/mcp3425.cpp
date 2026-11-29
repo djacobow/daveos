@@ -5,9 +5,9 @@
 #include "support.hpp"
 
 namespace {
-  namespace hal = daveos::hal;
+  namespace hal = tasuki::hal;
   namespace i2c = hal::i2c;
-  namespace fake = daveos::platform::fake;
+  namespace fake = tasuki::platform::fake;
 
   struct Fixture {
     fake::BusClock<> clock;
@@ -15,7 +15,7 @@ namespace {
     fake::I2cBus backend;
     hal::Controller<fake::I2cBus, fake::BusClock<>, fake::BusCritical, 1> bus{
         backend, clock, critical, {{{{0x68}, 100000}}}};
-    daveos::drivers::Mcp3425 adc{bus.device<0>()};
+    tasuki::drivers::Mcp3425 adc{bus.device<0>()};
     std::array<std::uint8_t, 1> config{0x88};
     std::array<std::uint8_t, 3> receive{};
     std::uint64_t driver_offset = 0;

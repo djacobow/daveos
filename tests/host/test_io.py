@@ -15,4 +15,4 @@ def test_output(request):
     failure = subprocess.run([binary, 'fail'], capture_output=True, text=True)
     assert failure.returncode == 1
     assert failure.stdout == ''
-    assert failure.stderr == 'DaveOS: initialization_failed\n', failure.stderr
+    assert failure.stderr == 'Tasuki: initialization_failed\n', failure.stderr

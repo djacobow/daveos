@@ -1,5 +1,5 @@
 # The NUCLEO-H755ZI-Q bench's attached IO (targets/fixtures/bench-h755.yaml).
-schema: daveos-io/1
+schema: tasuki-io/1
 devices:
   # NCA9555 at 0x20 on I2C4 (PF14/PF15): A2..A0 low; P1.0 and P1.3 joined
   # through 500 ohm; INT unwired. Powered from PG8 (exp0_power below), the
@@ -7,7 +7,7 @@ devices:
   exp0: {compatible: nxp/nca9555, bus: i2c4 @ 0x20}
   # PA8 and PE11 joined through a resistor (verified by register pokes: each
   # drives the other low, high, low).
-  wire0: {compatible: daveos/line-loopback, a: mcu.PA8, b: mcu.PE11}
+  wire0: {compatible: tasuki/line-loopback, a: mcu.PA8, b: mcu.PE11}
 signals:
   # The NCA9555's supply, from an on-chip pin: driven high before any device
   # initializes (on-chip lines start first), with 10 ms for the supply and

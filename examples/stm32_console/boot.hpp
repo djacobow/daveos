@@ -17,7 +17,7 @@ namespace app {
     explicit Boot(Platform& platform)
         : flash_(&platform,
                  [](void* p) { return static_cast<Platform*>(p)->now(); }),
-          control_(flash_.driver(), daveos::boot::kLayout) {}
+          control_(flash_.driver(), tasuki::boot::kLayout) {}
 
     static constexpr const char* name() { return "boot"; }
 
@@ -33,7 +33,7 @@ namespace app {
       if (stage != core::InitStage::stage1) {
         return core::Status::ok;
       }
-      daveos::boot::Snapshot snapshot;
+      tasuki::boot::Snapshot snapshot;
       auto status = control_.status(snapshot);
       const auto slot = Slot();
       if (status != core::Status::ok) {
@@ -43,20 +43,20 @@ namespace app {
         return core::Status::incompatible;
       }
       board::reliability::set_fault_identity(
-          daveos::build::kApplicationVersion,
+          tasuki::build::kApplicationVersion,
           snapshot.images[slot].installation);
       return core::Status::ok;
     }
 
     static constexpr auto commands() {
-      return std::array{DAVEOS_COMMAND(Boot, Status, "status",
+      return std::array{TASUKI_COMMAND(Boot, Status, "status",
                                        "Show executing slot and image state"),
-                        DAVEOS_COMMAND(Boot, Confirm, "confirm",
+                        TASUKI_COMMAND(Boot, Confirm, "confirm",
                                        "Explicitly confirm this trial image")};
     }
 
     core::Status Status() {
-      daveos::boot::Snapshot snapshot;
+      tasuki::boot::Snapshot snapshot;
       auto result = control_.status(snapshot);
       if (result == core::Status::ok) {
         auto slot = Slot();
@@ -65,8 +65,8 @@ namespace app {
         }
         [[maybe_unused]] const auto state = snapshot.images[slot].state;
         I_("Slot {}: {}", static_cast<char>('A' + static_cast<int>(slot)),
-           state == daveos::boot::ImageState::confirmed ? "confirmed"
-           : state == daveos::boot::ImageState::trial   ? "trial"
+           state == tasuki::boot::ImageState::confirmed ? "confirmed"
+           : state == tasuki::boot::ImageState::trial   ? "trial"
                                                         : "not eligible");
       }
       return result;
@@ -83,7 +83,7 @@ namespace app {
    private:
     static std::uint32_t Slot() {
       for (std::uint32_t slot = 0; slot < 2; ++slot) {
-        if (SCB->VTOR == daveos::boot::kLayout.slots[slot]) {
+        if (SCB->VTOR == tasuki::boot::kLayout.slots[slot]) {
           return slot;
         }
       }
@@ -91,7 +91,7 @@ namespace app {
     }
 
     board::reliability::Flash flash_;
-    daveos::boot::Control control_;
+    tasuki::boot::Control control_;
   };
 
 

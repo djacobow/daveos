@@ -1,5 +1,5 @@
 # The NUCLEO-H563ZI bench's attached IO (targets/fixtures/bench-h563.yaml).
-schema: daveos-io/1
+schema: tasuki-io/1
 devices:
   # MCP3425 at 0x68 on I2C1 (PB8 SCL / PB9 SDA); external pull-ups.
   adc0: {compatible: microchip/mcp3425, bus: i2c1 @ 0x68}

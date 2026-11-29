@@ -14,11 +14,11 @@
 namespace app::sd {
 
 
-  using daveos::storage::sd::card;
-  using daveos::storage::sd::Card;
-  using daveos::storage::sd::crc16;
-  using daveos::storage::sd::data;
-  using daveos::storage::sd::little;
+  using tasuki::storage::sd::card;
+  using tasuki::storage::sd::Card;
+  using tasuki::storage::sd::crc16;
+  using tasuki::storage::sd::data;
+  using tasuki::storage::sd::little;
 
   struct Fat {
     const char* name;

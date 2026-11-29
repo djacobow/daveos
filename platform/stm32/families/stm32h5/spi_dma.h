@@ -5,7 +5,7 @@
 
 #include "platform/stm32/families/stm32h5/bus.h"
 
-namespace daveos::platform::stm32h5 {
+namespace tasuki::platform::stm32h5 {
 
 
   // SPI1 GPDMA1 channel 1 RX / channel 2 TX, requests 6/7. Reserve both
@@ -172,4 +172,4 @@ namespace daveos::platform::stm32h5 {
   };
 
 
-}  // namespace daveos::platform::stm32h5
+}  // namespace tasuki::platform::stm32h5

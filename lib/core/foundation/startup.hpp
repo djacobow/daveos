@@ -2,7 +2,7 @@
 
 #include <utility>
 
-namespace daveos::core {
+namespace tasuki::core {
 
 
   // A static object built when static constructors run, in zeroed storage,
@@ -28,4 +28,4 @@ namespace daveos::core {
   };
 
 
-}  // namespace daveos::core
+}  // namespace tasuki::core

@@ -1,4 +1,4 @@
-"""The Python remote-bus reference codec (tools/daveos_io/remote.py)."""
+"""The Python remote-bus reference codec (tools/tasuki_io/remote.py)."""
 from pathlib import Path
 import sys
 import unittest
@@ -6,7 +6,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 
-from daveos_io import remote  # noqa: E402
+from tasuki_io import remote  # noqa: E402
 
 
 class Codec(unittest.TestCase):

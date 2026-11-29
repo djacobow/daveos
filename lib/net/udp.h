@@ -1,16 +1,16 @@
 #pragma once
 
 // clang-format off
-/* daveos-io-binding/1
+/* tasuki-io-binding/1
 # The lwIP stack over the Ethernet MAC: UDP sockets (net::UdpSockets below),
 # one per attached consumer, bound to its port, and the `ip` port that TCP
-# listeners (daveos/lwip-tcp) are created on. Needs the `net` feature; the
+# listeners (tasuki/lwip-tcp) are created on. Needs the `net` feature; the
 # network service module polls lwIP, and sockets bind once the interface has
 # an address.
-compatible: daveos/lwip
+compatible: tasuki/lwip
 description: The lwIP Ethernet stack - UDP sockets and the base for TCP listeners.
 driver:
-  type: daveos::net::UdpSockets<$datagram.size>
+  type: tasuki::net::UdpSockets<$datagram.size>
   header: net/udp.h
   init: "{{$datagram.table}}"
 properties:
@@ -35,7 +35,7 @@ provides:
 struct udp_pcb;
 struct pbuf;
 
-namespace daveos::net {
+namespace tasuki::net {
 
 
   // One lwIP UDP socket bound to a fixed port, with a bounded receive queue.
@@ -126,4 +126,4 @@ namespace daveos::net {
   };
 
 
-}  // namespace daveos::net
+}  // namespace tasuki::net

@@ -5,7 +5,7 @@
 
 #include "platform/detail/synchronized.hpp"
 
-namespace daveos::platform::host {
+namespace tasuki::platform::host {
 
 
   // Real-time host adapter with a steady clock and one dedicated timer thread.
@@ -48,4 +48,4 @@ namespace daveos::platform::host {
   };
 
 
-}  // namespace daveos::platform::host
+}  // namespace tasuki::platform::host

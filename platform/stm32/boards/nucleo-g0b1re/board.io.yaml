@@ -1,6 +1,6 @@
-# NUCLEO-G0B1RE resources used by DaveOS IO descriptions. Pins match the
+# NUCLEO-G0B1RE resources used by Tasuki IO descriptions. Pins match the
 # CubeMX configuration (cubemx.txt) and board code.
-schema: daveos-io/1
+schema: tasuki-io/1
 devices:
   mcu: {compatible: st/stm32g0b1re}
   # The ST-LINK virtual COM port (USART2 PA2 TX / PA3 RX, UM2324 Table 8),

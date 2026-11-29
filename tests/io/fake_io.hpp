@@ -4,7 +4,7 @@
 // signals (tests/io/app.io.yaml).
 
 // clang-format off
-/* daveos-io-binding/1
+/* tasuki-io-binding/1
 compatible: test/fake-mcu
 description: Host MCU with eight simulated lines.
 driver:
@@ -20,7 +20,7 @@ provides:
 // clang-format on
 
 // clang-format off
-/* daveos-io-binding/1
+/* tasuki-io-binding/1
 compatible: test/fake-adc
 description: Host two-channel 12-bit converter; the test finishes conversions.
 driver:
@@ -45,73 +45,73 @@ provides:
 namespace testing_io {
 
   struct FakeLineState {
-    daveos::io::gpio::Mode mode = daveos::io::gpio::Mode::input;
-    daveos::io::gpio::Level latch = daveos::io::gpio::Level::low;
-    daveos::io::gpio::Level input = daveos::io::gpio::Level::low;
+    tasuki::io::gpio::Mode mode = tasuki::io::gpio::Mode::input;
+    tasuki::io::gpio::Level latch = tasuki::io::gpio::Level::low;
+    tasuki::io::gpio::Level input = tasuki::io::gpio::Level::low;
   };
 
   inline std::array<FakeLineState, 8> fake_lines{};
 
   struct FakeMcu {
     template <char Port, unsigned Index>
-    static daveos::io::gpio::Line line() {
+    static tasuki::io::gpio::Line line() {
       static_assert(Port == 'A' && Index < 8);
-      return daveos::io::gpio::Line{&kOperations<Index>};
+      return tasuki::io::gpio::Line{&kOperations<Index>};
     }
 
    private:
     template <unsigned Index>
-    static void Set(daveos::io::gpio::Level level) {
+    static void Set(tasuki::io::gpio::Level level) {
       fake_lines[Index].latch = level;
     }
 
     template <unsigned Index>
-    static daveos::io::gpio::Level Get() {
+    static tasuki::io::gpio::Level Get() {
       const auto& line = fake_lines[Index];
-      return line.mode == daveos::io::gpio::Mode::output ? line.latch
+      return line.mode == tasuki::io::gpio::Mode::output ? line.latch
                                                          : line.input;
     }
 
     template <unsigned Index>
-    static daveos::hal::Status Configure(daveos::io::gpio::Mode mode) {
+    static tasuki::hal::Status Configure(tasuki::io::gpio::Mode mode) {
       fake_lines[Index].mode = mode;
-      return daveos::hal::Status::ok;
+      return tasuki::hal::Status::ok;
     }
 
     template <unsigned Index>
-    static constexpr daveos::io::gpio::Line::Operations kOperations{
+    static constexpr tasuki::io::gpio::Line::Operations kOperations{
         Set<Index>, Get<Index>, Configure<Index>};
   };
 
   class FakeAdc {
    public:
-    daveos::io::analog::In channel(std::size_t index) {
+    tasuki::io::analog::In channel(std::size_t index) {
       return {this, index, &kOperations};
     }
 
     // Completes channel `index`'s requested conversion.
     void finish(std::size_t index, std::int32_t code, std::uint64_t at) {
       done[index] =
-          daveos::io::analog::Sample{daveos::hal::Status::ok, code, at};
+          tasuki::io::analog::Sample{tasuki::hal::Status::ok, code, at};
     }
 
     std::array<bool, 2> requested{};
-    std::array<std::optional<daveos::io::analog::Sample>, 2> done{};
+    std::array<std::optional<tasuki::io::analog::Sample>, 2> done{};
 
    private:
-    static daveos::hal::Status Request(void* owner, std::size_t index) {
+    static tasuki::hal::Status Request(void* owner, std::size_t index) {
       auto& adc = *static_cast<FakeAdc*>(owner);
       adc.requested[index] = true;
       adc.done[index].reset();
-      return daveos::hal::Status::ok;
+      return tasuki::hal::Status::ok;
     }
 
-    static std::optional<daveos::io::analog::Sample> Result(void* owner,
+    static std::optional<tasuki::io::analog::Sample> Result(void* owner,
                                                             std::size_t index) {
       return static_cast<FakeAdc*>(owner)->done[index];
     }
 
-    static constexpr daveos::io::analog::In::Operations kOperations{Request,
+    static constexpr tasuki::io::analog::In::Operations kOperations{Request,
                                                                     Result};
   };
 

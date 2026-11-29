@@ -11,8 +11,8 @@ import files
 from memory_cases import inspect_memory
 
 pytestmark = [pytest.mark.hil, pytest.mark.skipif(
-    os.environ.get('DAVEOS_HIL_FILE_TRANSFER') != '1',
-    reason='set DAVEOS_HIL_FILE_TRANSFER=1 to authorize temporary SD files')]
+    os.environ.get('TASUKI_HIL_FILE_TRANSFER') != '1',
+    reason='set TASUKI_HIL_FILE_TRANSFER=1 to authorize temporary SD files')]
 
 
 @pytest.fixture
@@ -23,7 +23,7 @@ def files_board(hil_config, request):
 
 def test_file_transfer(files_board):
     board = files_board
-    path = '/daveos-transfer-' + uuid.uuid4().hex[:12] + '.ota'
+    path = '/tasuki-transfer-' + uuid.uuid4().hex[:12] + '.ota'
     partial = path + '.partial'
     package = (board.firmware / 'application.ota').read_bytes()
 

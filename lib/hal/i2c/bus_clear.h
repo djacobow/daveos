@@ -5,7 +5,7 @@
 #include "core/state_machine/state_machine.hpp"
 #include "hal/status.h"
 
-namespace daveos::hal::i2c {
+namespace tasuki::hal::i2c {
 
 
   // Board-injected, open-drain GPIO operations. true releases a line; false
@@ -204,4 +204,4 @@ namespace daveos::hal::i2c {
   };
 
 
-}  // namespace daveos::hal::i2c
+}  // namespace tasuki::hal::i2c

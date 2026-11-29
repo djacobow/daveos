@@ -10,7 +10,7 @@ namespace app {
   class OtaNetwork {
    public:
     template <bool Files>
-    OtaNetwork(Platform& platform, daveos::net::Service& network,
+    OtaNetwork(Platform& platform, tasuki::net::Service& network,
                Ota<Files>& ota)
         : platform_(platform),
           server_(network, ota.engine(),
@@ -37,7 +37,7 @@ namespace app {
     }
 
     Platform& platform_;
-    daveos::net::UpdateServer server_;
+    tasuki::net::UpdateServer server_;
     bool reboot_requested_ = false;
     core::Time reboot_at_ = 0;
   };

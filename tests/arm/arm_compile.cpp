@@ -3,7 +3,7 @@
 #include "core/schedule/application.hpp"
 #include "core/schedule/scheduler.hpp"
 
-namespace core = daveos::core;
+namespace core = tasuki::core;
 
 namespace {
 
@@ -13,7 +13,7 @@ namespace {
 
   using Event = std::variant<SampleEvent>;
 #define ARM_MODES(X) X(start, -1) X(stop, 7)
-  DAVEOS_ENUM(Mode, std::int8_t, ARM_MODES)
+  TASUKI_ENUM(Mode, std::int8_t, ARM_MODES)
 #undef ARM_MODES
   inline constexpr std::array modes{core::EnumChoice{"start", Mode::start},
                                     core::EnumChoice{"stop", Mode::stop}};
@@ -23,12 +23,12 @@ namespace {
 
     static constexpr auto tasks() {
       return std::array{
-          DAVEOS_PERIODIC(Example, tick, std::chrono::milliseconds{1})};
+          TASUKI_PERIODIC(Example, tick, std::chrono::milliseconds{1})};
     }
 
     static constexpr auto commands() {
-      return std::array{DAVEOS_COMMAND(Example, Run, "run", "Schedule tick"),
-                        DAVEOS_COMMAND(Example, Sample, "sample", "Sample",
+      return std::array{TASUKI_COMMAND(Example, Run, "run", "Schedule tick"),
+                        TASUKI_COMMAND(Example, Sample, "sample", "Sample",
                                        core::arg("rate").range(0.5f, 100.0f),
                                        core::arg("enabled").friendly(),
                                        core::arg("mode").choices<modes>())};
@@ -44,7 +44,7 @@ namespace {
     }
 
     static constexpr auto events() {
-      return std::tuple{DAVEOS_EVENT(Example, OnSample)};
+      return std::tuple{TASUKI_EVENT(Example, OnSample)};
     }
 
     void OnSample(const SampleEvent&) {}
@@ -63,30 +63,30 @@ namespace {
 
 // Declaration-only platform: exercise core templates without any host/OS
 // dependencies.
-struct CompilePlatform : daveos::core::Platform<CompilePlatform> {
-  daveos::core::Time now() const;
+struct CompilePlatform : tasuki::core::Platform<CompilePlatform> {
+  tasuki::core::Time now() const;
   void enter();
   void leave();
-  void arm(daveos::core::Time, Callback, void*);
+  void arm(tasuki::core::Time, Callback, void*);
   void disarm();
   void quiesce();
   bool in_interrupt() const;
-  daveos::core::Context context() const;
-  void context(daveos::core::Context);
+  tasuki::core::Context context() const;
+  void context(tasuki::core::Context);
   std::uint64_t sequence() const;
   void notify();
-  void idle(daveos::core::Time, bool, std::uint64_t);
+  void idle(tasuki::core::Time, bool, std::uint64_t);
 };
 
 void Instantiate(CompilePlatform& platform) {
   Example module;
-  auto scheduler = daveos::core::make_scheduler<Event>(
-      platform, daveos::core::ModuleList{&module});
+  auto scheduler = tasuki::core::make_scheduler<Event>(
+      platform, tasuki::core::ModuleList{&module});
   core::CommandDispatcher dispatcher(core::ModuleList{&module}, scheduler);
   dispatcher.dispatch("arm_compile run");
   (void)scheduler.run();
   scheduler.snapshot();
-  daveos::core::ThreadSafeQueue<int, 8, CompilePlatform> queue(platform);
+  tasuki::core::ThreadSafeQueue<int, 8, CompilePlatform> queue(platform);
   queue.push(1);
 }
 

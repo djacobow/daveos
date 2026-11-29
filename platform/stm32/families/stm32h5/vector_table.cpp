@@ -11,6 +11,6 @@ extern "C" const std::uint32_t g_pfnVectors[];
 // meson.build patches that one line at build time). It runs before .data and
 // .bss are set up, so it touches neither, and it is built without PIC there:
 // a GOT load would read RAM that is not initialized yet.
-extern "C" void daveos_set_vector_table() {
+extern "C" void tasuki_set_vector_table() {
   SCB->VTOR = reinterpret_cast<std::uintptr_t>(g_pfnVectors);
 }

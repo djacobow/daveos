@@ -17,7 +17,7 @@
 #include "core/enum/choices.hpp"
 #include "match.hpp"
 
-namespace daveos::core {
+namespace tasuki::core {
 
 
   // Views borrow the dispatcher's line buffer until the handler returns.
@@ -249,7 +249,7 @@ namespace daveos::core {
         } else {
           static_assert(
               requires { enum_choices(T{}); },
-              "enum parameters need DAVEOS_ENUM or an explicit choices table");
+              "enum parameters need TASUKI_ENUM or an explicit choices table");
           if constexpr (requires { enum_choices(T{}); }) {
             ChoiceMetadata<T, EnumChoices<T>>(result);
           }
@@ -540,7 +540,7 @@ namespace daveos::core {
 
   // Build a homogeneous descriptor and an allocation-free typed invocation
   // thunk. The log attribution label defaults to the command name;
-  // DAVEOS_COMMAND replaces it with the C++ handler identifier.
+  // TASUKI_COMMAND replaces it with the C++ handler identifier.
   template <auto Function, typename... A>
   consteval auto command(const char* name, const char* help, A... arguments) {
     using S = detail::Signature<decltype(Function)>;
@@ -595,9 +595,9 @@ namespace daveos::core {
 
 // Capture the C++ identifier without declaring the handler or its parameters.
 // The explicit constant intermediate also supports GCC 13 in templated modules.
-#define DAVEOS_COMMAND(ModuleType, function, name, description, ...)           \
+#define TASUKI_COMMAND(ModuleType, function, name, description, ...)           \
   []() consteval {                                                             \
-    constexpr auto prototype = ::daveos::core::command<&ModuleType::function>( \
+    constexpr auto prototype = ::tasuki::core::command<&ModuleType::function>( \
         name, description __VA_OPT__(, ) __VA_ARGS__);                         \
     auto descriptor = prototype;                                               \
     descriptor.handler = #function;                                            \
@@ -606,4 +606,4 @@ namespace daveos::core {
   ()
 
 
-}  // namespace daveos::core
+}  // namespace tasuki::core

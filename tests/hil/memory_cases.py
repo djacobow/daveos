@@ -10,14 +10,14 @@ from board import ROOT
 
 
 def heap_trap_linked(board, slot='A', elf=None):
-    """Whether the image links DaveOS's heap trap (platform/stm32/memory/
+    """Whether the image links Tasuki's heap trap (platform/stm32/memory/
     no_heap.c). With nothing in the image able to allocate, the linker drops
     it, counter and all: a stronger result than a zero count."""
     nm = shutil.which('arm-none-eabi-nm') or str(
         ROOT / 'tools/external/arm-gnu-toolchain-15.2.rel1-x86_64-arm-none-eabi/bin/arm-none-eabi-nm')
     elf = elf or board.firmware / ('stm32-console.elf' if slot == 'A' else 'stm32-console-b.elf')
     symbols = subprocess.run([nm, str(elf)], capture_output=True, text=True, check=True).stdout
-    return any(line.split()[-1] == 'daveos_heap_attempts' for line in symbols.splitlines())
+    return any(line.split()[-1] == 'tasuki_heap_attempts' for line in symbols.splitlines())
 
 
 def inspect_memory(board, name, slot='A', deny_probe=False, setup='', elf=None):
@@ -26,16 +26,16 @@ def inspect_memory(board, name, slot='A', deny_probe=False, setup='', elf=None):
     linked = heap_trap_linked(board, slot, elf)
     probe = '''
 set $allocation = (void*)_sbrk(16)
-if $allocation != (void*)-1 || daveos_heap_attempts != 1 || daveos_heap_last_request != 16
+if $allocation != (void*)-1 || tasuki_heap_attempts != 1 || tasuki_heap_last_request != 16
  quit 1
 end
 ''' if deny_probe and linked else ''
     attempts_check = '''
-if daveos_heap_attempts != 0
+if tasuki_heap_attempts != 0
  quit 1
 end
 ''' if linked else ''
-    attempts_value = 'daveos_heap_attempts' if linked else '0'
+    attempts_value = 'tasuki_heap_attempts' if linked else '0'
     board.prepare_execution(f'''
 {setup}
 printf "MEMORY bottom=%u top=%u minimum=%u attempts=%u\\n", (unsigned int)&_sstack, (unsigned int)&_estack, (unsigned int)&_Min_Stack_Size, {attempts_value}
@@ -79,7 +79,7 @@ def check_memory_policy(board):
 
     family = build_config.family(board.config)
     if board.config.get('bootloader', family == 'stm32h5'):
-        boot = (build_config.daveos(board.config['build']) / 'apps/bootloader'
+        boot = (build_config.tasuki(board.config['build']) / 'apps/bootloader'
                 / build_config.board_name(board.config) / 'bootloader.elf')
         resume_m4 = ('monitor targets stm32h7x.cpu1\nmonitor resume\n'
                      'monitor targets stm32h7x.cpu0') if family == 'stm32h7' else ''

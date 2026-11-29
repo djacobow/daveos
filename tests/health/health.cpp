@@ -5,15 +5,15 @@
 #include "core/command/command.hpp"
 #include "support.hpp"
 
-namespace core = daveos::core;
-namespace util = daveos::util;
+namespace core = tasuki::core;
+namespace util = tasuki::util;
 namespace test = testing;
 
 namespace {
   // Board reliability services modelled in memory.
   struct Hardware {
     struct Watchdog {
-      daveos::watchdog::Driver driver() {
+      tasuki::watchdog::Driver driver() {
         return {nullptr,
                 [](void*, core::Time timeout) {
                   started = timeout;
@@ -52,7 +52,7 @@ namespace {
   };
 
   using Health =
-      daveos::watchdog::HealthModule<test::Event, test::Fake, Hardware>;
+      tasuki::watchdog::HealthModule<test::Event, test::Fake, Hardware>;
   constexpr util::Version kVersion{1, 2, 3};
 
   bool Logged(const std::vector<test::Record>& records, std::string_view text) {
@@ -85,7 +85,7 @@ TEST_CASE("health module starts the watchdog, feeds it and confirms an image") {
   REQUIRE(scheduler.run() == core::Status::ok);
   CHECK(Hardware::feeds > 0);
   CHECK(confirmations == 1);
-#if DAVEOS_LOGGING
+#if TASUKI_LOGGING
   CHECK(Logged(sink.records, "Previous reset: IWDG"));
   CHECK(Logged(sink.records, "No retained failure"));
   CHECK(Logged(sink.records, "Healthy for five seconds; image confirmed"));
@@ -128,7 +128,7 @@ TEST_CASE("health commands report, verify CRC and clear retained failures") {
   REQUIRE(scheduler.run() == core::Status::ok);
   util::fault::Data after;
   CHECK_FALSE(util::fault::read(Hardware::record, after));
-#if DAVEOS_LOGGING
+#if TASUKI_LOGGING
   // Stage2 reports the failure retained from before this "boot".
   CHECK(Logged(sink.records,
                "Retained failure: task_progress sensor.Poll status "

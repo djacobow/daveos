@@ -4,7 +4,7 @@
 
 #include "hal/spi/action.hpp"
 
-namespace daveos::storage::sd {
+namespace tasuki::storage::sd {
 
 
   // wire contains R1, data token, payload, then two CRC bytes. Caller supplies
@@ -29,4 +29,4 @@ namespace daveos::storage::sd {
   }
 
 
-}  // namespace daveos::storage::sd
+}  // namespace tasuki::storage::sd

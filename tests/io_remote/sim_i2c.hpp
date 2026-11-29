@@ -4,7 +4,7 @@
 // transfer synchronously (as a HAL may: before start() returns).
 
 // clang-format off
-/* daveos-io-binding/1
+/* tasuki-io-binding/1
 compatible: test/sim-i2c
 description: Host I2C controller with a simulated MCP3425 target at 0x68.
 driver:
@@ -31,8 +31,8 @@ provides:
 
 namespace testing_remote {
 
-  namespace hal = daveos::hal;
-  namespace i2c = daveos::hal::i2c;
+  namespace hal = tasuki::hal;
+  namespace i2c = tasuki::hal::i2c;
 
   // The MCP3425's one-shot protocol: a configuration write starts a
   // conversion, and reads return code, code, configuration (RDY clear once

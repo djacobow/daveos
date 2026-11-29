@@ -10,10 +10,10 @@ namespace app {
 }  // namespace app
 
 int main() {
-  daveos::platform::host::Platform platform;
+  tasuki::platform::host::Platform platform;
   auto application = app::core::make_application(
       platform, app::core::ModuleList{&app::counter});
-  const auto result = daveos::platform::host::run(application);
+  const auto result = tasuki::platform::host::run(application);
   if (result == 0) {
     std::puts("Three ticks completed");
   }

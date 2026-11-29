@@ -7,7 +7,7 @@
 #include "util/crc32.h"
 #include "util/wire.h"
 
-namespace daveos::boot {
+namespace tasuki::boot {
 
 
   namespace wire = util::wire;
@@ -474,4 +474,4 @@ namespace daveos::boot {
   }
 
 
-}  // namespace daveos::boot
+}  // namespace tasuki::boot

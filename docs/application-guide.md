@@ -11,16 +11,16 @@ callbacks run to completion.
 ```cpp
 #include "core/schedule/module.hpp"
 
-namespace core = daveos::core;
+namespace core = tasuki::core;
 using std::chrono_literals::operator""ms;
-using Event = daveos::core::NoEvent;
+using Event = tasuki::core::NoEvent;
 
 class Worker : public core::Module<Worker, Event> {
  public:
   static constexpr const char* name() { return "worker"; }
 
   static constexpr auto tasks() {
-    return std::array{DAVEOS_PERIODIC(Worker, Poll, 10ms)};
+    return std::array{TASUKI_PERIODIC(Worker, Poll, 10ms)};
   }
 
  private:
@@ -28,13 +28,13 @@ class Worker : public core::Module<Worker, Event> {
 };
 ```
 
-`DAVEOS_PERIODIC` registers and schedules the task: first at 10 ms after normal
+`TASUKI_PERIODIC` registers and schedules the task: first at 10 ms after normal
 dispatch begins, then every 10 ms. Its interval must be a positive, exact integral
 chrono duration known at compile time. Defaults are installed before any stage1
 hook; explicit schedule/cancel in either stage overrides them. Successful explicit
 scheduling/cancellation before init also wins. No callback runs during init.
 
-Use `DAVEOS_TASK` for tasks scheduled dynamically. Both macros derive
+Use `TASUKI_TASK` for tasks scheduled dynamically. Both macros derive
 the displayed name from the function identifier. Use
 `TaskDescriptor<Worker>{"custom name", &Worker::Poll}` when a different name is
 useful. The typed `schedule` and `cancel` helpers reject unregistered functions
@@ -161,14 +161,14 @@ or time out before deinitializing or destroying its controller and buffers.
 
 ## Meson consumption
 
-DaveOS exports `daveos-core`, `daveos-console`, selected platform dependencies, and
-`daveos-network` when networking is enabled. Host builds also export the fake
-platform. An app's `meson.build` uses them after calling DaveOS, as
+Tasuki exports `tasuki-core`, `tasuki-console`, selected platform dependencies, and
+`tasuki-network` when networking is enabled. Host builds also export the fake
+platform. An app's `meson.build` uses them after calling Tasuki, as
 [counter](../examples/counter/meson.build) does for its fake-time test; your
-own application tests can use the fake platform without Catch2. Pin DaveOS to a
+own application tests can use the fake platform without Catch2. Pin Tasuki to a
 tested commit in your wrap, and keep upgrades pinned to commits rather than
-branches ([example apps and DaveOS pins](testing.md#example-apps-and-daveos-pins)). For a device application, start from
-[blinky](../examples/blinky/README.md): DaveOS builds the firmware from its
+branches ([example apps and Tasuki pins](testing.md#example-apps-and-tasuki-pins)). For a device application, start from
+[blinky](../examples/blinky/README.md): Tasuki builds the firmware from its
 description and sources, with the board's CPU flags, startup, linker and HAL
 settings ([apps design](design/apps.md)). Custom boards supply their own
 equivalents.
@@ -181,7 +181,7 @@ STM32 console registration.
 ## Events with payloads
 
 Use an application-defined `std::variant` of small payload structs. A module's
-`events()` tuple registers `DAVEOS_EVENT(Module, Handler)` entries; the handler's
+`events()` tuple registers `TASUKI_EVENT(Module, Handler)` entries; the handler's
 `const Payload&` parameter selects the alternative it receives. Other alternatives
 are ignored. `scheduler().post(payload, this)` copies the value and excludes the
 sender. See [payload events](reference.md#payload-events) for a complete example,

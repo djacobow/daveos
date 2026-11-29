@@ -1,7 +1,7 @@
-# NUCLEO-H755ZI-Q resources used by DaveOS IO descriptions (M7 core). Pins and
+# NUCLEO-H755ZI-Q resources used by Tasuki IO descriptions (M7 core). Pins and
 # timing match platform/stm32/boards/nucleo-h755zi-q board code and docs/spi-i2c.md;
 # board wrapper types keep the TIMINGR and clock selection.
-schema: daveos-io/1
+schema: tasuki-io/1
 # Buses are `optional`: present only while an application device uses them.
 # C++ traits for I2C1 and I2C4 (pins, clocks, TIMINGR) used by generated code.
 headers: [platform/stm32/boards/i2c1.hpp, platform/stm32/boards/spi1.hpp, platform/stm32/boards/nucleo-h755zi-q/i2c4.hpp]
@@ -22,7 +22,7 @@ devices:
   usb: {compatible: st/stm32-usb, instance: USB2_OTG_FS, dm: PA11, dp: PA12, vbus: PA9, when: features has usb}
   # The lwIP stack over the Ethernet MAC: UDP sockets (the remote bus) and
   # TCP listeners.
-  net: {compatible: daveos/lwip, instance: ETH, optional: true, when: features has net}
+  net: {compatible: tasuki/lwip, instance: ETH, optional: true, when: features has net}
 signals:
   # B1 USER (PC13): high while pressed (external pull-down). `board button`
   # reads the same pin directly.

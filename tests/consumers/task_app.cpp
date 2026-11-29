@@ -3,7 +3,7 @@
 #include "core/schedule/application.hpp"
 #include "platform/fake/platform.h"
 
-namespace core = daveos::core;
+namespace core = tasuki::core;
 
 namespace {
   struct Worker : core::Module<Worker> {
@@ -11,7 +11,7 @@ namespace {
 
     static constexpr auto tasks() {
       return std::array{
-          DAVEOS_PERIODIC(Worker, Tick, std::chrono::milliseconds{1})};
+          TASUKI_PERIODIC(Worker, Tick, std::chrono::milliseconds{1})};
     }
 
     void Tick() {
@@ -27,7 +27,7 @@ namespace {
 }  // namespace
 
 int main() {
-  daveos::platform::fake::Platform platform;
+  tasuki::platform::fake::Platform platform;
   auto app = core::make_application(platform, core::ModuleList{&worker});
   return app.run() == core::Status::ok && worker.ticks == 3 ? 0 : 1;
 }

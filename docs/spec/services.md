@@ -26,7 +26,7 @@ are listed in the [STM32 support matrix](stm32.md#support-and-validation-matrix)
 
 ## Optional networking
 
-Networking lives outside core in `daveos::net`, with pinned lwIP 2.2.1 in
+Networking lives outside core in `tasuki::net`, with pinned lwIP 2.2.1 in
 NO_SYS mode. An application-owned service takes a driver and monotonic clock;
 a thin CRTP module polls every 1 ms, processing at most four received frames
 and servicing stack timeouts. PHY link polling occurs every 250 ms. Interrupts
@@ -55,7 +55,7 @@ Omitting the `tcp` feature removes the console without disabling networking, UAR
 
 
 Shared port-agnostic console helpers belong in `lib/console/`, namespace
-`daveos::console`, with an explicit Meson dependency. `BufferedOutput` serves
+`tasuki::console`, with an explicit Meson dependency. `BufferedOutput` serves
 asynchronous UART/USB transmission. A common CRTP console module handles task
 scheduling, dropped-line reporting, command logging/dispatch, and independent
 source/subscriber registration. `console::Console<Event, Platform, N>` (module
@@ -123,7 +123,7 @@ application, and fresh metadata/history. OTP is untouched. Ordinary OTA never
 rewrites the bootloader. Emergency application-driven bootloader rewriting is a
 future possibility, not a safe or implemented v1 update path.
 
-The bootloader stays small. Reuse DaveOS services where helpful, including the
+The bootloader stays small. Reuse Tasuki services where helpful, including the
 logger with explicit draining. UART only, matching application UART/baud, with
 bounded best-effort output; UART failure never blocks a valid boot. No USB,
 networking or command dispatcher is required in the bootloader.
@@ -272,7 +272,7 @@ size, and CRC32 header followed by its payload. The H563 record layout is:
 | 4 | CRC32: std::uint32_t | 4 bytes |
 | 8 | Payload | 56 bytes |
 
-The record totals 64 bytes. CRC32 uses the existing DaveOS CRC32 convention
+The record totals 64 bytes. CRC32 uses the existing Tasuki CRC32 convention
 and covers the type, payload length, and all 56 payload bytes, in stored order,
 excluding the CRC field itself. Fill unused payload bytes with 0xFF before
 calculating the CRC using the intended final type identifier.
@@ -381,9 +381,9 @@ described below, using the existing dispatcher tokens.
 
 ### Implementation design
 
-Keep the storage service in daveos::otp (otp/), independent of the scheduler,
+Keep the storage service in tasuki::otp (otp/), independent of the scheduler,
 logger, commands and STM32 HAL. Provide otp::Module<Event = core::NoEvent> as a
-thin optional DaveOS adapter. It owns no peripheral or global singleton: the
+thin optional Tasuki adapter. It owns no peripheral or global singleton: the
 application constructs a backend, a Store with a borrowed driver and optional
 CRC service, and then the module referring to that Store. Constructors only
 store configuration/references. Module stage1 calls Store::init(); stage2 does

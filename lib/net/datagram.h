@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <span>
 
-namespace daveos::net {
+namespace tasuki::net {
 
 
   // An IPv4 UDP endpoint. 255.255.255.255 is the local broadcast.
@@ -75,4 +75,4 @@ namespace daveos::net {
   };
 
 
-}  // namespace daveos::net
+}  // namespace tasuki::net

@@ -11,8 +11,8 @@
 
 namespace testing {
 
-  namespace hal = daveos::hal;
-  namespace i2c = daveos::hal::i2c;
+  namespace hal = tasuki::hal;
+  namespace i2c = tasuki::hal::i2c;
 
   // An I2C provider fake for bus-tool tests: one responding address,
   // optional failure at an address, a stuck flag for startup recovery.

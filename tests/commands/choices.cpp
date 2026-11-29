@@ -1,12 +1,12 @@
 #include "core/command/command.hpp"
 #include "support.hpp"
 
-namespace core = daveos::core;
+namespace core = tasuki::core;
 namespace test = testing;
 
 namespace {
 #define TEST_CHOICE_MODES(X) X(on, -7) X(once, 10) X(off, 50) X(toggle, 100)
-  DAVEOS_ENUM(Mode, std::int16_t, TEST_CHOICE_MODES)
+  TASUKI_ENUM(Mode, std::int16_t, TEST_CHOICE_MODES)
 #undef TEST_CHOICE_MODES
 
   inline constexpr std::array labels{
@@ -40,12 +40,12 @@ namespace {
 
     static constexpr auto commands() {
       return std::array{
-          DAVEOS_COMMAND(Choices, Apply, "apply", "Select modes",
+          TASUKI_COMMAND(Choices, Apply, "apply", "Select modes",
                          core::arg("mode"), core::arg("fallback")),
-          DAVEOS_COMMAND(Choices, Apply, "labels", "Custom labels",
+          TASUKI_COMMAND(Choices, Apply, "labels", "Custom labels",
                          core::arg("mode").choices<labels>(),
                          core::arg("fallback").choices<labels>()),
-          DAVEOS_COMMAND(Choices, Optional, "optional", "Optional mode",
+          TASUKI_COMMAND(Choices, Optional, "optional", "Optional mode",
                          core::arg("mode"))};
     }
   };
@@ -197,7 +197,7 @@ TEST_CASE(
     CHECK(dispatcher.dispatch("choices apply once") == core::Status::ok);
     CHECK(dispatcher.dispatch("choices help") == core::Status::ok);
   });
-#if DAVEOS_LOGGING
+#if TASUKI_LOGGING
   bool ambiguous = false, unknown = false, choice = false, handler = false;
   for (const auto& record : records) {
     ambiguous |= record.message.find("argument 'mode': ambiguous choice") !=
@@ -226,7 +226,7 @@ TEST_CASE(
           core::Status::not_found);
     CHECK(dispatcher.dispatch("unknown apply") == core::Status::not_found);
   });
-#if DAVEOS_LOGGING
+#if TASUKI_LOGGING
   REQUIRE(records.size() == 3);
   CHECK(records[0].message.find("argument 'mode': ambiguous choice") !=
         std::string::npos);

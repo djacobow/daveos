@@ -5,7 +5,7 @@
 
 #include "core/foundation/types.hpp"
 
-namespace daveos::storage {
+namespace tasuki::storage {
 
 
   inline constexpr std::size_t kSectorBytes = 512;
@@ -38,4 +38,4 @@ namespace daveos::storage {
   };
 
 
-}  // namespace daveos::storage
+}  // namespace tasuki::storage

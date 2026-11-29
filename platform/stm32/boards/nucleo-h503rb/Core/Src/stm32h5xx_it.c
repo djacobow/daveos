@@ -22,7 +22,7 @@
 #include "stm32h5xx_it.h"
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-extern void DaveOS_FlashNmi(void);
+extern void Tasuki_FlashNmi(void);
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -77,7 +77,7 @@ extern UART_HandleTypeDef huart3;
 void NMI_Handler(void)
 {
   /* USER CODE BEGIN NonMaskableInt_IRQn 0 */
-  DaveOS_FlashNmi();
+  Tasuki_FlashNmi();
   return;
 
   /* USER CODE END NonMaskableInt_IRQn 0 */

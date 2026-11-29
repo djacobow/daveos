@@ -15,20 +15,20 @@ namespace app {
   class Ota {
    private:
     board::reliability::Flash flash_;
-    daveos::update::Engine engine_;
+    tasuki::update::Engine engine_;
 
    public:
-    daveos::update::Module<Event, Files> module;
+    tasuki::update::Module<Event, Files> module;
 
-    Ota(Platform& platform, daveos::update::FileSource source = {})
+    Ota(Platform& platform, tasuki::update::FileSource source = {})
         : flash_(&platform,
                  [](void* p) { return static_cast<Platform*>(p)->now(); }),
-          engine_(flash_.driver(), daveos::boot::kLayout, 2),
+          engine_(flash_.driver(), tasuki::boot::kLayout, 2),
           module(engine_, source) {
       module.setup(this, [](void* p) {
         auto& self = *static_cast<Ota*>(p);
         for (std::uint32_t slot = 0; slot < 2; ++slot) {
-          if (SCB->VTOR == daveos::boot::kLayout.slots[slot]) {
+          if (SCB->VTOR == tasuki::boot::kLayout.slots[slot]) {
             return self.engine_.running_slot(slot);
           }
         }
@@ -36,7 +36,7 @@ namespace app {
       });
     }
 
-    daveos::update::Engine& engine() { return engine_; }
+    tasuki::update::Engine& engine() { return engine_; }
   };
 
 

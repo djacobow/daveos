@@ -8,20 +8,20 @@
 #include "core/foundation/types.hpp"
 #include "hal/status.h"
 
-namespace daveos::io::gpio {
+namespace tasuki::io::gpio {
 
 
-#define DAVEOS_IO_LEVEL_VALUES(X) \
+#define TASUKI_IO_LEVEL_VALUES(X) \
   X(low)                          \
   X(high)
-  DAVEOS_ENUM(Level, std::uint8_t, DAVEOS_IO_LEVEL_VALUES)
-#undef DAVEOS_IO_LEVEL_VALUES
+  TASUKI_ENUM(Level, std::uint8_t, TASUKI_IO_LEVEL_VALUES)
+#undef TASUKI_IO_LEVEL_VALUES
 
-#define DAVEOS_IO_DIRECTION_VALUES(X) \
+#define TASUKI_IO_DIRECTION_VALUES(X) \
   X(input)                            \
   X(output)
-  DAVEOS_ENUM(Direction, std::uint8_t, DAVEOS_IO_DIRECTION_VALUES)
-#undef DAVEOS_IO_DIRECTION_VALUES
+  TASUKI_ENUM(Direction, std::uint8_t, TASUKI_IO_DIRECTION_VALUES)
+#undef TASUKI_IO_DIRECTION_VALUES
 
   // The last successful sample of a line. `age` is measured from capture to
   // the read() call, not from when anyone looked at it.
@@ -38,14 +38,14 @@ namespace daveos::io::gpio {
     std::optional<Reading> last;
   };
 
-#define DAVEOS_IO_MODE_VALUES(X) \
+#define TASUKI_IO_MODE_VALUES(X) \
   X(input)                       \
   X(pull_up)                     \
   X(pull_down)                   \
   X(output)                      \
   X(open_drain)
-  DAVEOS_ENUM(Mode, std::uint8_t, DAVEOS_IO_MODE_VALUES)
-#undef DAVEOS_IO_MODE_VALUES
+  TASUKI_ENUM(Mode, std::uint8_t, TASUKI_IO_MODE_VALUES)
+#undef TASUKI_IO_MODE_VALUES
 
   // An immediate line (design: gpio::Line), such as an MCU pin.
   //
@@ -153,4 +153,4 @@ namespace daveos::io::gpio {
   };
 
 
-}  // namespace daveos::io::gpio
+}  // namespace tasuki::io::gpio

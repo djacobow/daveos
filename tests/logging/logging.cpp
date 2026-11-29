@@ -1,7 +1,7 @@
 #include "core/logging/log_format.hpp"
 #include "support.hpp"
 
-namespace core = daveos::core;
+namespace core = tasuki::core;
 namespace test = testing;
 
 TEST_CASE("severity macros preserve arguments status and deferred delivery") {

@@ -1,6 +1,6 @@
-# DaveOS -- why?
+# Tasuki -- why?
 
-I wrote DaveOS because I've made similar schedulers before for various
+I wrote Tasuki because I've made similar schedulers before for various
 projects at companies I worked for, and wanted a framework of my own that
 I could keep adding to and using for projects. I also wanted to work in
 C++ for strong type safety and the ability to do more generic programming
@@ -12,7 +12,7 @@ more to me than providing every possible scheduling model.
 
 ## Is it LLM-generated?
 
-Yes, DaveOS was mostly written by OpenAI's Astra. I wrote a detailed
+Yes, Tasuki was mostly written by OpenAI's Astra. I wrote a detailed
 specification based on my experience, then instructed the tool to
 interview me about unsettled details. We iterated until the specification
 was concrete enough to implement, then continued refining it as we built
@@ -35,7 +35,7 @@ peripherals, buffer ownership, timeouts, and interactions between tasks.
 I prefer to make that state explicit from the beginning.
 
 FreeRTOS can also use [cooperative scheduling](https://github.com/FreeRTOS/FreeRTOS-Kernel/blob/main/examples/template_configuration/FreeRTOSConfig.h).
-The distinction here is more specific: a DaveOS task is a callback, not
+The distinction here is more specific: a Tasuki task is a callback, not
 an independently suspended thread with its own stack. Long operations
 normally advance through a state machine over successive invocations.
 Between deliberate yield points, one scheduled callback cannot be
@@ -46,7 +46,7 @@ Hardware interrupts and DMA still operate independently. Shared data and
 borrowed buffers still need appropriate protection and lifetime rules.
 
 There are costs, too. A callback that takes too long delays other work,
-and synchronous libraries need careful adaptation. DaveOS provides a
+and synchronous libraries need careful adaptation. Tasuki provides a
 limited nested `yield()` for such cases, but it isn't a general thread
 scheduler. A nested task must return before its caller can resume, and
 must never wait for a resource held by that suspended caller. A design
@@ -56,7 +56,7 @@ But a fair part of the answer is still that I like this way of working.
 
 ## One shared stack
 
-DaveOS callbacks share the scheduler's call stack, so I don't have to
+Tasuki callbacks share the scheduler's call stack, so I don't have to
 reserve a separate stack for each task. That can make RAM budgeting less
 wasteful when different tasks need substantial temporary space at
 different times.

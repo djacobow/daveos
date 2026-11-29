@@ -6,7 +6,7 @@
 #include <string_view>
 #include <utility>
 
-namespace daveos::console {
+namespace tasuki::console {
 
 
   // Keep an extra byte so the dispatcher can diagnose an overlength line.
@@ -152,4 +152,4 @@ namespace daveos::console {
   };
 
 
-}  // namespace daveos::console
+}  // namespace tasuki::console

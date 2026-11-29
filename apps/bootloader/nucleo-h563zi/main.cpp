@@ -10,9 +10,9 @@
 #include "util/boot_version_stamp.h"
 
 namespace {
-  namespace core = daveos::core;
-  namespace boot = daveos::boot;
-  namespace h5 = daveos::platform::stm32h5;
+  namespace core = tasuki::core;
+  namespace boot = tasuki::boot;
+  namespace h5 = tasuki::platform::stm32h5;
   volatile std::uint32_t milliseconds = 0;
   constexpr core::Time kNoImageDelay = 1000000;
   constexpr std::uint32_t kUartWaitBudget = 640000;
@@ -65,7 +65,7 @@ namespace {
   auto logger = core::make_logger<2, 128>(runtime, core::SubscriberList{sink});
   h5::Flash flash{&runtime,
                   [](void* p) { return static_cast<Runtime*>(p)->now(); }};
-  daveos::util::crc32::Service crc{h5::crc32_backend()};
+  tasuki::util::crc32::Service crc{h5::crc32_backend()};
 
   template <typename... Args>
   void Log(core::Level level, core::Format<Args...> format,
@@ -130,17 +130,17 @@ extern "C" void SysTick_Handler() { milliseconds = milliseconds + 1; }
 
 extern "C" void NMI_Handler() {
   if (!h5::handle_flash_ecc()) {
-    DaveOS_FaultCapture(nullptr, 0, 0);
+    Tasuki_FaultCapture(nullptr, 0, 0);
   }
 }
 
 int main() {  // never mangled; the startup file calls it as main
   Initialize();
-  const auto& version = daveos::build::kBootloaderVersion;
+  const auto& version = tasuki::build::kBootloaderVersion;
   h5::set_fault_identity(version, 0);
-  Log(core::Level::info, "DaveOS bootloader {}.{}", version.major,
+  Log(core::Level::info, "Tasuki bootloader {}.{}", version.major,
       version.minor);
-  if (version.build == daveos::util::Version::kLocal) {
+  if (version.build == tasuki::util::Version::kLocal) {
     Log(core::Level::info, "Build local; Git {}{}", version.commit,
         version.dirty ? " dirty" : "");
   } else {
@@ -166,12 +166,12 @@ int main() {  // never mangled; the startup file calls it as main
   Log(core::Level::error, "No bootable image: {}; resetting",
       enum_name(selection.status));
   // Preserve any application failure record across fallback/no-image boots.
-  daveos::util::fault::Data previous;
-  if (!daveos::util::fault::read(h5::retained_fault(), previous)) {
-    previous.kind = daveos::util::fault::Kind::boot;
+  tasuki::util::fault::Data previous;
+  if (!tasuki::util::fault::read(h5::retained_fault(), previous)) {
+    previous.kind = tasuki::util::fault::Kind::boot;
     previous.status = static_cast<std::uint32_t>(selection.status);
     previous.version = version;
-    daveos::util::fault::save(h5::retained_fault(), previous);
+    tasuki::util::fault::save(h5::retained_fault(), previous);
   }
   auto start = runtime.now();
   while (runtime.now() - start < kNoImageDelay) {

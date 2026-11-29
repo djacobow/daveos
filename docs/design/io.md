@@ -1,4 +1,4 @@
-# DaveOS IO layer: detailed design
+# Tasuki IO layer: detailed design
 
 Status: design rationale, reviewed 2026-11-26 and revised 2026-11-27 to
 describe what was built. Phases 1 to 6 are implemented. The
@@ -9,7 +9,7 @@ differently, are collected in
 and the specification's
 [not yet implemented](../spec/io.md#not-yet-implemented) list names them too.
 
-This document describes `daveos::io`, a typed description language and a
+This document describes `tasuki::io`, a typed description language and a
 generated C++ composition layer for board IO, built on the existing
 [SPI/I2C HAL](../spec/platforms.md#spi-and-i2c-hal).
 
@@ -52,10 +52,10 @@ generated C++ composition layer for board IO, built on the existing
 3. **Bridges are uniform.** A driver talks to an *interface* (I2C, SPI, GPIO,
    analog channel...). It does not talk to a controller. Anything that provides
    that interface can back the driver: an MCU peripheral, bit-banged pins, a
-   SPI-to-I2C bridge chip, a 10BASE-T1S remote node, or another DaveOS board
+   SPI-to-I2C bridge chip, a 10BASE-T1S remote node, or another Tasuki board
    over Ethernet. A bridge is simply a device that consumes one interface and
    provides another. Nesting depth is arbitrary.
-4. **Fits DaveOS conventions.** C++20, no heap, no exceptions, passive
+4. **Fits Tasuki conventions.** C++20, no heap, no exceptions, passive
    constructors, explicit init, nonblocking async operations with the
    [F3 contract](fundamentals.md#f3-async-operation-and-ownership-contract),
    `core::StateMachine` for long operations, and
@@ -127,21 +127,21 @@ generator for embedded firmware.
  │ Application modules                                           │
  │   InputRef<Kelvin> board_temp;  OutputRef<bool> heater_on;    │
  ├───────────────────────────────────────────────────────────────┤
- │ Signal layer  (daveos::io::Signals)                           │
+ │ Signal layer  (tasuki::io::Signals)                           │
  │   binding to a channel, conversion pipeline, units, filter,   │
  │   sample periods, last good reading + age, stable IDs         │
  ├───────────────────────────────────────────────────────────────┤
- │ Channel interfaces (daveos::io)                               │
+ │ Channel interfaces (tasuki::io)                               │
  │   gpio::Line  gpio::Pin  analog::In  analog::Out  stream::Port│
  ├───────────────────────────────────────────────────────────────┤
- │ Device layer: drivers and bridges (daveos::drivers, io)       │
+ │ Device layer: drivers and bridges (tasuki::drivers, io)       │
  │   Mcp3425  Nca9555  Mcp4728  RemoteBus  BitBangI2c            │
  │   each CONSUMES interfaces and PROVIDES interfaces            │
  ├───────────────────────────────────────────────────────────────┤
- │ Transport interfaces (daveos::hal, daveos::net)               │
+ │ Transport interfaces (tasuki::hal, tasuki::net)               │
  │   i2c::Device  spi::Device  net::Datagram                     │
  ├───────────────────────────────────────────────────────────────┤
- │ Platform providers (daveos::platform::*)                      │
+ │ Platform providers (tasuki::platform::*)                      │
  │   stm32::I2cController  stm32::Gpio  UartStream  lwIP UDP/TCP │
  └───────────────────────────────────────────────────────────────┘
 ```
@@ -198,7 +198,7 @@ could be added later without touching the checker or the generator.
 ### Nodes
 
 ```yaml
-schema: daveos-io/1
+schema: tasuki-io/1
 include:
   - platform/stm32/boards/nucleo-h563zi/board.io.yaml
 
@@ -373,7 +373,7 @@ describes, so a driver and its binding cannot drift apart or be found in
 different places:
 
 - **Marker.** The block opens with a line that is exactly
-  `/* daveos-io-binding/1`, which is both the marker and the format version.
+  `/* tasuki-io-binding/1`, which is both the marker and the format version.
   The YAML follows at column 1, and `*/` closes the block on its own line.
 - **Formatting guards.** The block must sit between `// clang-format off` and
   `// clang-format on`. The repository's Google-based style reflows long
@@ -398,12 +398,12 @@ C++.
 #pragma once
 
 // clang-format off
-/* daveos-io-binding/1
+/* tasuki-io-binding/1
 compatible: nxp/sc18is604
 description: SPI to I2C bridge with 6 GPIO
 driver:
-  type: daveos::drivers::Sc18is604        # C++ type the generator instantiates
-  dependency: daveos-drivers              # Meson dependency name
+  type: tasuki::drivers::Sc18is604        # C++ type the generator instantiates
+  dependency: tasuki-drivers              # Meson dependency name
 
 properties:
   i2c_rate: {type: frequency, enum: [369 kHz, 197 kHz, 100 kHz, 7.2 kHz], default: 100 kHz}
@@ -447,12 +447,12 @@ provides:
 #pragma once
 
 // clang-format off
-/* daveos-io-binding/1
+/* tasuki-io-binding/1
 compatible: microchip/mcp3425
 description: Microchip MCP3425 16-bit delta-sigma ADC with internal 2.048 V reference.
 driver:
-  type: daveos::drivers::Mcp3425
-  dependency: daveos-drivers
+  type: tasuki::drivers::Mcp3425
+  dependency: tasuki-drivers
   init: "{$bus.device}"                   # brace initializer the generator emits
 properties:
   gain:       {type: int, enum: [1], default: 1, description: The driver fixes gain 1 (configuration 0x88).}
@@ -483,14 +483,14 @@ its attachment schema, its capability vocabulary, and how a consumer's
 `max_write` is a numeric `<=`, and `repeated_start` is an ordered enum
 `none < write_then_read_only < full`.
 
-The binding loader (`tools/daveos_io/bindings.py`) checks the schema of
+The binding loader (`tools/tasuki_io/bindings.py`) checks the schema of
 bindings themselves: known keys, property specs, and ports against
 `interfaces.yaml`. Bindings are code: a change to one is
 reviewed and tested like a driver change.
 
 ## Static checking
 
-The checker (`tools/io_check.py`, package `tools/daveos_io/`) runs at Meson
+The checker (`tools/io_check.py`, package `tools/tasuki_io/`) runs at Meson
 build time. Its errors are compiler-style: `app.io.yaml:41:9: error: ...`
 followed by notes pointing at related locations. It runs in this order, and each stage only runs if the
 previous one passed:
@@ -624,7 +624,7 @@ Every node and signal has a **path** (`sensors.diff_press_Pa`) and an
 
 ```yaml
 # io.lock: written by `tools/io_check.py check ... --update-lock`, committed
-lock: daveos-io-lock/1
+lock: tasuki-io-lock/1
 nodes:
   mcu: 1
   i2c1: 2
@@ -691,10 +691,10 @@ who implements `Device::Operations`:
 | Provider | Implements `i2c::Device::Operations` by |
 | --- | --- |
 | `stm32::I2cController` (`platform/stm32/bus/i2c_controller.hpp`), wrapping `hal::Controller` over the STM32 backend | Existing MCU path, IRQ-driven (unchanged). |
-| `BitBangI2c` (`platform/stm32/bus/bitbang.hpp`): `hal::Controller` with the `hal::i2c::BitBang<Lines, Timing>` backend | DaveOS timer steps on two immediate open-drain lines. |
+| `BitBangI2c` (`platform/stm32/bus/bitbang.hpp`): `hal::Controller` with the `hal::i2c::BitBang<Lines, Timing>` backend | Tasuki timer steps on two immediate open-drain lines. |
 | `drivers::Sc18is604` (design case, not built) | Translating each action list into SPI transactions on its consumed `spi::Device`. |
 | `drivers::Ad330x` (E2B; design case, not built) | Encoding FIFO_WRITE frames on a consumed `net::L2Endpoint`. |
-| `io::RemoteBus` (`lib/io/remote/client.hpp`) | Encoding the [DaveOS remote-bus protocol](#daveos-remote-bus-protocol) on a consumed `net::Datagram`. |
+| `io::RemoteBus` (`lib/io/remote/client.hpp`) | Encoding the [Tasuki remote-bus protocol](#tasuki-remote-bus-protocol) on a consumed `net::Datagram`. |
 | `platform::fake::ScriptedBus` | Scripted host tests (`platform/fake/bus.hpp`). |
 
 The registry-time address table also stays. Each provider is templated on the
@@ -776,7 +776,7 @@ duplicate addresses. The runtime check remains as a cheap backstop.
 
 ### GPIO: two line classes
 
-DaveOS had no GPIO abstraction before this layer. The new one must handle MCU pins
+Tasuki had no GPIO abstraction before this layer. The new one must handle MCU pins
 (cheap, synchronous, ISR-safe) and expander pins (each access is a bus
 transaction) without hiding that difference.
 
@@ -890,13 +890,13 @@ design must cover four bridge kinds, each validated against a real case:
 | Bit-banged I2C | 2 × `gpio::Line` (immediate, open-drain), a timer | `i2c` | Runs in timer callbacks, like the existing bus-clear sequence. Completion context: timer IRQ. |
 | SC18IS604 | `spi`, optional reset/IRQ lines | `i2c`, 6 × `gpio::Pin` | Multi-step sequence per I2C transaction: write buffer, trigger, poll or IRQ, read status, read buffer. |
 | AD330x E2B | `net::L2Endpoint` (EtherType 0xAAC5) | `i2c`, *or* `analog::In` set (SMC mode) | Must synthesize NACK detection from status registers and reconfigure after node power loss. |
-| DaveOS remote bus | `net::Datagram` (UDP) | `i2c`, `spi`, `gpio::Pin` | Our own protocol for reaching another DaveOS board's buses. |
+| Tasuki remote bus | `net::Datagram` (UDP) | `i2c`, `spi`, `gpio::Pin` | Our own protocol for reaching another Tasuki board's buses. |
 
-**Plan versus validation case.** Only bit-banged I2C and the DaveOS remote bus
+**Plan versus validation case.** Only bit-banged I2C and the Tasuki remote bus
 were planned for implementation, and both are built. The SC18IS604 and AD330x rows are
 **design-validation cases**: the abstractions must be able to express them.
 They are not scheduled. Hardware validation of bridging uses the local two-board
-setup described under [the remote-bus protocol](#daveos-remote-bus-protocol).
+setup described under [the remote-bus protocol](#tasuki-remote-bus-protocol).
 
 ### Translation model
 
@@ -972,13 +972,13 @@ signals bind to `e2b_sensors.sampled.N`. Choosing a mode is a build-time
 choice. This is an extension point only; nothing in phases 1 to 4 depends on
 it.
 
-### DaveOS remote-bus protocol
+### Tasuki remote-bus protocol
 
-This is a small request/response protocol over UDP. One DaveOS board runs
+This is a small request/response protocol over UDP. One Tasuki board runs
 `io::RemoteBusServer`, which exposes some of its provided ports, listed in its
 description. Another board uses `io::RemoteBus` as the provider of the served
 I2C bus and lines (a served SPI bus is designed but not built); the host
-client is `tools/daveos_io/remote.py`.
+client is `tools/tasuki_io/remote.py`.
 
 - **Frame:** `version u8 | kind u8 | flags u8 | session u16 | seq u16 | port u16 |
   op u8 | len u16 | payload | trailer_len u8 | trailer`, then CRC32 (in
@@ -1069,7 +1069,7 @@ while a provider is away, was not built; see
 ### io::Runtime module
 
 The generated composition includes one `io::Runtime` scheduler module, a
-normal DaveOS module with an instance name (default `io`). It is responsible
+normal Tasuki module with an instance name (default `io`). It is responsible
 for:
 
 - `init()`, at stage 1: `validate()` on every member, then `init(scheduler)`
@@ -1334,7 +1334,7 @@ writes go through the generated `io::Signals` member, `io.signals`:
 
 ```cpp
 namespace app::gen::signals {
-  using namespace daveos::io;
+  using namespace tasuki::io;
   inline constexpr InputRef<units::Kelvin, views::floating> board_temp_C{0};
   inline constexpr OutputRef<bool, views::level> heater_on{1};
   inline constexpr InputRef<gpio::Level, 0u> door_switch{2};
@@ -1551,7 +1551,7 @@ Consumers require buffer sizes, a `max_write` and, for devices, a baud.
 | --- | --- | --- |
 | STM32 U(S)ART | `st/stm32-usart` gains a driver | RX interrupt per byte into a ring; TX DMA from the existing double buffer. USART3 through the board's hooks; other instances need board traits, as for I2C. |
 | STM32 USB CDC | `st/stm32-usb` gains a driver | Wraps the existing CDC transport; a session starts when the host opens the port. |
-| TCP listener | `daveos/lwip-tcp`, one node per listening port, on the `ip` port of the lwIP node | Wraps `net::TcpServer` (one client; a second is reset). A session per connection. |
+| TCP listener | `tasuki/lwip-tcp`, one node per listening port, on the `ip` port of the lwIP node | Wraps `net::TcpServer` (one client; a second is reset). A session per connection. |
 | Host | None: `host::StdioStream` (`platform/host/stdio_stream.hpp`); tests: `tests/io_streams/fake_stream.hpp` | The host console over stdin/stdout, and in-process test ports. Hand-composed, not described. |
 
 ### Hardware validation without wiring
@@ -1564,7 +1564,7 @@ stays the console, so the existing HIL harness keeps working.
 
 ### Consumers
 
-- **Console** (`daveos/console`): consumes any subset of stream ports
+- **Console** (`tasuki/console`): consumes any subset of stream ports
   (`port0` to `port3`, each optional). It is one command source and one log
   subscriber: every log line goes to every connected port, and each port has
   its own line editor and echo, so a command typed on the USB port and one
@@ -1574,7 +1574,7 @@ stays the console, so the existing HIL harness keeps working.
 - **Serial devices** (not built yet): drivers that consume a port and
   require a baud, for example a line-oriented device (NMEA GPS) or Modbus
   RTU.
-- **Bridges**: `daveos/stream-bridge` copies bytes both ways between two
+- **Bridges**: `tasuki/stream-bridge` copies bytes both ways between two
   ports (a TCP listener to a UART is ser2net). Not built yet: the remote bus
   serving a stream port the same way it serves I2C (serial over the LAN).
 
@@ -1583,7 +1583,7 @@ stays the console, so the existing HIL harness keeps working.
 The console stays a hand-composed application module, constructed from
 handles the generated aggregate provides, as the SSD1306 display module is
 built from a generated device handle (decided with the user). The
-description still has a `daveos/console` node: it has no driver, so it gets
+description still has a `tasuki/console` node: it has no driver, so it gets
 no member, but the checker sees it consume its ports (a stream port has one
 consumer) and the graph shows it. For it, `io.hpp` adds a data member,
 `std::array<io::stream::Port, N> console_ports{usart3.stream(), tcp1000.stream()}`,
@@ -1605,7 +1605,7 @@ already buffers records from before that.
 
 ## Generated code
 
-The generator (`tools/daveos_io/gen_cpp.py`) reads the **checked IR** only, never the
+The generator (`tools/tasuki_io/gen_cpp.py`) reads the **checked IR** only, never the
 YAML. It stays inside F5's boundary. It emits exactly what the existing
 `examples/stm32_console/meson.build` composition already emits: includes,
 member declarations with brace initializers (for example
@@ -1704,14 +1704,14 @@ firmware = executable('stm32-console', ['appmain.cpp', io_outputs[3]] + ..., ...
   recording the IO model's hash in the resolved feature list written beside
   the firmware (F5), so that a HIL result records which topology was built.
 - Bindings name their Meson dependencies, so the generator could report
-  "node `bridge0` requires dependency `daveos-drivers`" (not built). It does
+  "node `bridge0` requires dependency `tasuki-drivers`" (not built). It does
   not add dependencies itself, because selection stays in Meson.
 
 ## The elaborated model and tooling
 
 `io.json` is the contract for every tool. It has its own JSON Schema
 (`lib/io/schema/model.schema.json`) and a format tag (`_meta.format:
-daveos-io-model/1`). The target contents are:
+tasuki-io-model/1`). The target contents are:
 
 - nodes: path, compatible, resolved properties with units, consumed and
   provided port edges, effective presence predicate, init index,
@@ -1731,7 +1731,7 @@ connections), signals (including pipeline, filter, range and views) and the
 per-bus sampling budget. Per-value source locations, the resource map and
 the git and lock hashes are not in it yet.
 
-`tools/daveos_io/elaborated.py` loads it into typed dataclasses.
+`tools/tasuki_io/elaborated.py` loads it into typed dataclasses.
 Downstream generators (protobuf, telemetry, alerts, schematic comparison,
 signal graph) consume that module and nothing else. Because each binding
 states which property is the "device" and which is the "channel", schematic
@@ -1767,7 +1767,7 @@ validation case; no SC18IS604 binding exists). The real description is
 
 ```yaml
 # app.io.yaml (sketch)
-schema: daveos-io/1
+schema: tasuki-io/1
 include: [../../platform/stm32/boards/nucleo-h563zi/board.io.yaml]   # defines i2c1, spi1, mcu
 
 devices:
@@ -1811,7 +1811,7 @@ presence: oled when features has ssd1306
 ```
 
 Moving the sensor board to MCU I2C2 is a one-line change, `bus: i2c2`. Moving it
-behind a second DaveOS board is `bus: remote0.i2c` plus a `remote0` node. The
+behind a second Tasuki board is `bus: remote0.i2c` plus a `remote0` node. The
 component file, the drivers and the signal names stay the same, and the
 checker recomputes the budget for the new bus.
 
@@ -1893,7 +1893,7 @@ hardware validation stated explicitly per [AGENTS.md](../../AGENTS.md).
    - Units, conversions, pipelines, `Sample<T>`, the sampling plan and check
      11, `io.lock`, and `io.json` with the Python model package.
 5. **Remote bus.**
-   - The DaveOS remote-bus protocol, server and the `io::RemoteBus` client
+   - The Tasuki remote-bus protocol, server and the `io::RemoteBus` client
      (I2C and MCU lines), with the security placeholders only.
    - Host loopback tests, then HIL on the local H563 + H755 Ethernet fixture,
      which needs a two-board configuration in the HIL harness.
@@ -1901,7 +1901,7 @@ hardware validation stated explicitly per [AGENTS.md](../../AGENTS.md).
      (not built).
 6. **Byte streams.**
    - The `stream` interface and `io::stream::Port`; UART, USB CDC and TCP
-     providers; one console over any ports; `daveos/stream-bridge`. See
+     providers; one console over any ports; `tasuki/stream-bridge`. See
      [byte streams](#runtime-byte-streams).
 
 **Not scheduled:** SC18IS604, AD330x E2B and SMC offload. They stay in this
@@ -1961,7 +1961,7 @@ same items.
 - **Planned.** The runtime's tick period is generated from the fastest
   requirement in the description.
 - **Built instead.** A fixed 1 ms task; nodes that need faster response use
-  their own timers (bit-banged I2C steps on DaveOS timers).
+  their own timers (bit-banged I2C steps on Tasuki timers).
 - **Needed.** A per-binding tick requirement and a generated period, if a
   build ever needs a slower tick to save power or a faster one for a
   driver.
@@ -2130,8 +2130,8 @@ commands (`net status`, `help`) over each ST-LINK UART at 1 Mbaud, 8N1.
 
 | Board | ST-LINK serial | USB CDC console (serial) | IP (DHCP) | MAC | I2C device | Identified by |
 | --- | --- | --- | --- | --- | --- | --- |
-| NUCLEO-H563ZI | `0043001A3433510E37363934` | `DaveOS H563 console` (`0064004D3332511138363236`) | 192.168.1.207 | 02:00:3d:14:5b:ab | MCP3425 @ 0x68, I2C1 | `adc` command module present |
-| NUCLEO-H755ZI-Q | `002E002D3234510233353533` | `DaveOS H755 console` (`001C00373233510C33373736`) | 192.168.1.147 | 02:00:44:06:41:41 | SSD1306 @ 0x3c, I2C1; NCA9555 @ 0x20, I2C4 | `display` command module present; user confirmed H755 |
+| NUCLEO-H563ZI | `0043001A3433510E37363934` | `Tasuki H563 console` (`0064004D3332511138363236`) | 192.168.1.207 | 02:00:3d:14:5b:ab | MCP3425 @ 0x68, I2C1 | `adc` command module present |
+| NUCLEO-H755ZI-Q | `002E002D3234510233353533` | `Tasuki H755 console` (`001C00373233510C33373736`) | 192.168.1.147 | 02:00:44:06:41:41 | SSD1306 @ 0x3c, I2C1; NCA9555 @ 0x20, I2C4 | `display` command module present; user confirmed H755 |
 
 - **Since recording.** The H563's `adc` command module was later replaced
   by the `io` runtime and the `probe_V` signal (`io read probe_V`), and
@@ -2162,8 +2162,8 @@ commands (`net status`, `help`) over each ST-LINK UART at 1 Mbaud, 8N1.
   - The header positions were in doubt: D6 is PA8, per the user.
 - **Host access.** The ST-LINK UARTs
   (`/dev/serial/by-id/usb-STMicroelectronics_STLINK-V3_<serial>-if02`, 1 Mbaud)
-  are world-accessible. The DaveOS USB CDC consoles
-  (`/dev/serial/by-id/usb-DaveOS_DaveOS_<board>_console_<serial>-if00`) are
+  are world-accessible. The Tasuki USB CDC consoles
+  (`/dev/serial/by-id/usb-Tasuki_Tasuki_<board>_console_<serial>-if00`) are
   `root:dialout 0660`, so they need `dialout` membership in the current login
   session. Both console paths were checked against `net status` and agree
   on the board-to-address mapping.

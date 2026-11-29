@@ -5,7 +5,7 @@
 #include "core/schedule/module.hpp"
 #include "input.hpp"
 
-namespace daveos::console {
+namespace tasuki::console {
 
 
   // Shared console task and registration. Derived supplies name(),
@@ -57,4 +57,4 @@ namespace daveos::console {
   };
 
 
-}  // namespace daveos::console
+}  // namespace tasuki::console

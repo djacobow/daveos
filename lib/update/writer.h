@@ -3,7 +3,7 @@
 #include "boot/flash.h"
 #include "core/state_machine/state_machine.hpp"
 
-namespace daveos::update {
+namespace tasuki::update {
 
 
   using Status = core::Status;
@@ -53,4 +53,4 @@ namespace daveos::update {
   };
 
 
-}  // namespace daveos::update
+}  // namespace tasuki::update

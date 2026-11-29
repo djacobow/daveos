@@ -12,7 +12,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from daveos_io import targets  # noqa: E402
+from tasuki_io import targets  # noqa: E402
 
 
 def flash_size(path, base, bank_size):
@@ -80,7 +80,7 @@ def main():
         layout["m4_address"] = plan["second_core_address"]
         layout["m4_reservation"] = plan["second_core_reservation"]
     (directory / "layout.json").write_text(json.dumps(layout, indent=2) + "\n")
-    header = ("#pragma once\n#include \"boot/flash.h\"\nnamespace daveos::boot {\n"
+    header = ("#pragma once\n#include \"boot/flash.h\"\nnamespace tasuki::boot {\n"
               "inline constexpr Layout kLayout{{"
               + ",".join(hex(x) for x in slots) + "},{"
               + ",".join(hex(x) for x in metadata)

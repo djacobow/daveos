@@ -9,9 +9,9 @@
 #include "io/signal.hpp"
 #include "support.hpp"
 
-namespace core = daveos::core;
-namespace hal = daveos::hal;
-namespace io = daveos::io;
+namespace core = tasuki::core;
+namespace hal = tasuki::hal;
+namespace io = tasuki::io;
 namespace gpio = io::gpio;
 namespace units = io::units;
 using Level = gpio::Level;

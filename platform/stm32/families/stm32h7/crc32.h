@@ -2,7 +2,7 @@
 
 #include "util/crc32.h"
 
-namespace daveos::platform::stm32h7 {
+namespace tasuki::platform::stm32h7 {
 
 
   // Exclusive owner of CRC peripheral configuration. All interrupt requests
@@ -11,4 +11,4 @@ namespace daveos::platform::stm32h7 {
   util::crc32::Backend crc32_backend();
 
 
-}  // namespace daveos::platform::stm32h7
+}  // namespace tasuki::platform::stm32h7

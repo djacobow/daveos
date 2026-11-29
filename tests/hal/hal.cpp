@@ -1,16 +1,16 @@
 #include <thread>
 
-#include "hal/adapters/daveos.hpp"
+#include "hal/adapters/tasuki.hpp"
 #include "hal/controller.hpp"
 #include "platform/fake/bus.hpp"
 #include "support.hpp"
 
 namespace {
 
-  namespace hal = daveos::hal;
+  namespace hal = tasuki::hal;
   namespace spi = hal::spi;
   namespace i2c = hal::i2c;
-  namespace fake = daveos::platform::fake;
+  namespace fake = tasuki::platform::fake;
   namespace chrono = std::chrono;
 
   struct Fixture {
@@ -40,7 +40,7 @@ namespace {
       while (auto callback = clock.take_due()) {
         REQUIRE(platform.interrupt(
                     [](void* p) {
-                      (*static_cast<daveos::core::TimerCallback*>(p))();
+                      (*static_cast<tasuki::core::TimerCallback*>(p))();
                     },
                     &callback) == testing::core::Status::ok);
       }
@@ -228,7 +228,7 @@ TEST_CASE(
           hal::Status::ok);
   REQUIRE(
       f.platform.interrupt(
-          [](void* p) { (*static_cast<daveos::core::TimerCallback*>(p))(); },
+          [](void* p) { (*static_cast<tasuki::core::TimerCallback*>(p))(); },
           &stale) == testing::core::Status::ok);
   REQUIRE_FALSE(done.ready());
   f.advance(100);
@@ -301,7 +301,7 @@ TEST_CASE("Automatic timeout uses effective rate and explicit pause duration") {
                                             chrono::microseconds{1},
                                             timeout) == hal::Status::ok);
   REQUIRE(timeout == 1);
-  const std::array huge{spi::idle_clocks(daveos::core::kForever - 7)};
+  const std::array huge{spi::idle_clocks(tasuki::core::kForever - 7)};
   REQUIRE(hal::detail::Timeout<spi::Action>(huge, 1, {}, timeout) ==
           hal::Status::invalid_argument);
 }
@@ -399,13 +399,13 @@ TEST_CASE("ISR completion publication is visible to a polling host task") {
 }
 
 TEST_CASE(
-    "DaveOS timer adapter rejects init-time transfers and handles a real "
+    "Tasuki timer adapter rejects init-time transfers and handles a real "
     "scheduler deadline") {
   testing::Fake platform;
   testing::TestModule module;
   auto scheduler = testing::core::make_scheduler<testing::Event>(
       platform, testing::core::ModuleList{&module});
-  hal::DaveOsClock clock{scheduler, platform};
+  hal::TasukiClock clock{scheduler, platform};
   fake::BusCritical critical;
   fake::SpiBus backend;
   hal::Controller<fake::SpiBus, decltype(clock), fake::BusCritical, 1> bus{
@@ -432,10 +432,10 @@ TEST_CASE(
     scheduler.stop();
   };
   CHECK(scheduler.schedule<&testing::TestModule::first>(
-            module, std::chrono::microseconds{0}) == daveos::core::Status::ok);
+            module, std::chrono::microseconds{0}) == tasuki::core::Status::ok);
   CHECK(scheduler.schedule<&testing::TestModule::second>(
             module, std::chrono::microseconds{101}) ==
-        daveos::core::Status::ok);
+        tasuki::core::Status::ok);
   REQUIRE(scheduler.run() == testing::core::Status::ok);
   REQUIRE(bus.statistics().timed_out == 1);
 }
@@ -465,8 +465,8 @@ TEST_CASE(
     void Fire() {}
   } a, b;
 
-  const auto ca = daveos::core::TimerCallback::bind<&Target::Fire>(a);
-  const auto cb = daveos::core::TimerCallback::bind<&Target::Fire>(b);
+  const auto ca = tasuki::core::TimerCallback::bind<&Target::Fire>(a);
+  const auto cb = tasuki::core::TimerCallback::bind<&Target::Fire>(b);
   std::atomic<bool> invalid = false;
   auto exercise = [&](const auto& callback) {
     for (std::size_t i = 0; i < 1000; ++i) {

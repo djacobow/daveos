@@ -6,7 +6,7 @@
 #include <type_traits>
 #include <variant>
 
-namespace daveos::core {
+namespace tasuki::core {
 
 
   // Default event domain for applications that do not exchange events.
@@ -113,8 +113,8 @@ namespace daveos::core {
   }  // namespace detail
 
 // Name the handler once, preserving its C++ identifier for log attribution.
-#define DAVEOS_EVENT(ModuleType, function) \
-  ::daveos::core::event_handler<&ModuleType::function>(#function)
+#define TASUKI_EVENT(ModuleType, function) \
+  ::tasuki::core::event_handler<&ModuleType::function>(#function)
 
 
-}  // namespace daveos::core
+}  // namespace tasuki::core

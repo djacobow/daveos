@@ -8,7 +8,7 @@ cpp = meson.get_compiler('cpp')
 registration_check = '''
   #include "core/command/command.hpp"
   using Event = std::variant<std::monostate>;
-  namespace core = daveos::core;
+  namespace core = tasuki::core;
   struct Example : core::Module<Example, Event> {
     static constexpr const char* name() { return "example"; }
     core::Status Run(core::CommandArguments) { return core::Status::ok; }
@@ -20,13 +20,13 @@ registration_check = '''
   static_assert(sizeof(core::CommandDispatcher<Event, List>) > 0);
 '''
 foreach descriptor, expected : {
-  'DAVEOS_COMMAND(Example, Run, "run", "Run command")': true,
-  'DAVEOS_COMMAND(Example, Run, "run", "Run"), DAVEOS_COMMAND(Example, Run, "RUN", "Duplicate")': false,
-  'DAVEOS_COMMAND(Example, Run, "HELP", "Reserved")': false,
-  'DAVEOS_COMMAND(Example, Run, "bad name", "Invalid")': false,
-  'DAVEOS_COMMAND(Example, Run, "", "Empty")': false,
+  'TASUKI_COMMAND(Example, Run, "run", "Run command")': true,
+  'TASUKI_COMMAND(Example, Run, "run", "Run"), TASUKI_COMMAND(Example, Run, "RUN", "Duplicate")': false,
+  'TASUKI_COMMAND(Example, Run, "HELP", "Reserved")': false,
+  'TASUKI_COMMAND(Example, Run, "bad name", "Invalid")': false,
+  'TASUKI_COMMAND(Example, Run, "", "Empty")': false,
   'core::CommandDescriptor<Example>{"run", "Run", nullptr, "Run"}': false,
-  'DAVEOS_COMMAND(Example, Run, "run", "")': false,
+  'TASUKI_COMMAND(Example, Run, "run", "")': false,
 }
   if cpp.compiles(registration_check.format(descriptor), dependencies: core_dep,
       name: 'command metadata ' + descriptor) != expected
@@ -36,13 +36,13 @@ endforeach
 names_check = '''
   #include "core/command/command.hpp"
   using Event = std::variant<std::monostate>;
-  namespace core = daveos::core;
+  namespace core = tasuki::core;
   template <int N> struct Example : core::Module<Example<N>, Event> {
     static constexpr const char* name() { return N == 0 ? "one" : @0@; }
     static constexpr const char* command_prefix() { return N == 0 ? "one" : @1@; }
     core::Status Run(core::CommandArguments) { return core::Status::ok; }
     static constexpr auto commands() {
-      return std::array{DAVEOS_COMMAND(Example, Run, "run", "Run")};
+      return std::array{TASUKI_COMMAND(Example, Run, "run", "Run")};
     }
   };
   using List = core::ModuleList<Example<0>, Example<1>>;
@@ -69,7 +69,7 @@ event_check = '''
   #include "core/command/command.hpp"
   #include "core/schedule/scheduler.hpp"
   #include "platform/fake/platform.h"
-  namespace core = daveos::core;
+  namespace core = tasuki::core;
   using Event = std::variant<std::monostate>;
   struct OtherPayload {};
   using Other = std::variant<OtherPayload>;
@@ -77,12 +77,12 @@ event_check = '''
     static constexpr const char* name() { return "example"; }
     void Task() {}
     static constexpr auto tasks() {
-      return std::array{DAVEOS_TASK(Example, Task)};
+      return std::array{TASUKI_TASK(Example, Task)};
     }
   };
   static_assert(!core::ModuleFor<int, Event>);
   void check(core::SchedulerInterface<Event>& interface, Example& module,
-             daveos::platform::fake::Platform& platform) {
+             tasuki::platform::fake::Platform& platform) {
     @1@;
   }
 '''
@@ -102,7 +102,7 @@ endforeach
 # Validate typed declarations at the public factory, with positive controls.
 typed_check = '''
   #include "core/command/arguments.hpp"
-  namespace core = daveos::core;
+  namespace core = tasuki::core;
   struct Example {
     @0@ Run(@1@) { @2@ }
   };
@@ -149,7 +149,7 @@ endforeach
 
 capacity_check = '''
   #include "core/command/arguments.hpp"
-  namespace core = daveos::core;
+  namespace core = tasuki::core;
   template <std::size_t... I>
   struct Example {
     core::Status Run(decltype((void)I, std::uint8_t{})...) { return core::Status::ok; }
@@ -170,17 +170,17 @@ endforeach
 choices_check = '''
   #include "core/command/arguments.hpp"
   #define MODES(X) X(on, -7) X(once, 10) X(off, 50)
-  DAVEOS_ENUM(Mode, std::int16_t, MODES)
+  TASUKI_ENUM(Mode, std::int16_t, MODES)
   #undef MODES
   enum class Plain { one, two };
-  inline constexpr std::array labels{daveos::core::EnumChoice{"start", Mode::on}};
-  inline constexpr std::array wrong{daveos::core::EnumChoice{"one", Plain::one}};
-  inline constexpr std::array duplicate{daveos::core::EnumChoice{"on", Mode::on}, daveos::core::EnumChoice{"ON", Mode::off}};
-  inline constexpr std::array empty_name{daveos::core::EnumChoice{"", Mode::on}};
-  inline constexpr std::array null_name{daveos::core::EnumChoice<Mode>{nullptr, Mode::on}};
-  inline constexpr std::array<daveos::core::EnumChoice<Mode>, 0> empty{};
-  struct Receiver { daveos::core::Status Apply(@0@) { return daveos::core::Status::ok; } };
-  constexpr auto descriptor = daveos::core::command<&Receiver::Apply>("apply", "Apply", daveos::core::arg("mode")@1@);
+  inline constexpr std::array labels{tasuki::core::EnumChoice{"start", Mode::on}};
+  inline constexpr std::array wrong{tasuki::core::EnumChoice{"one", Plain::one}};
+  inline constexpr std::array duplicate{tasuki::core::EnumChoice{"on", Mode::on}, tasuki::core::EnumChoice{"ON", Mode::off}};
+  inline constexpr std::array empty_name{tasuki::core::EnumChoice{"", Mode::on}};
+  inline constexpr std::array null_name{tasuki::core::EnumChoice<Mode>{nullptr, Mode::on}};
+  inline constexpr std::array<tasuki::core::EnumChoice<Mode>, 0> empty{};
+  struct Receiver { tasuki::core::Status Apply(@0@) { return tasuki::core::Status::ok; } };
+  constexpr auto descriptor = tasuki::core::command<&Receiver::Apply>("apply", "Apply", tasuki::core::arg("mode")@1@);
 '''
 foreach variant : [
   ['Mode', '', true],

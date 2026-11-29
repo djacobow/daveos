@@ -3,7 +3,7 @@
 #include "boot/flash.h"
 #include "core/state_machine/state_machine.hpp"
 
-namespace daveos::platform::host {
+namespace tasuki::platform::host {
 
 
   // Raw NOR-flash image, with addresses translated relative to base. Exclusive
@@ -78,4 +78,4 @@ namespace daveos::platform::host {
   };
 
 
-}  // namespace daveos::platform::host
+}  // namespace tasuki::platform::host

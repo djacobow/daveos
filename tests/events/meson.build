@@ -4,7 +4,7 @@ cpp = meson.get_compiler('cpp')
 event_check = '''
 #include "core/schedule/module.hpp"
 #include <string>
-namespace core = daveos::core;
+namespace core = tasuki::core;
 struct A { int value = 0; };
 struct B {};
 struct Throwing { Throwing() noexcept(false) {} };
@@ -22,8 +22,8 @@ void check(Receiver& r, core::SchedulerInterface<Event>& s) {
 }
 '''
 foreach variant : [
-  ['std::variant<A,B>', 'void Read(const A&) {}', 'DAVEOS_EVENT(Receiver, Read)', 's.post(A{});', true],
-  ['std::variant<A,B>', 'void Read(const A&) const noexcept {}', 'DAVEOS_EVENT(Receiver, Read)', 's.post(Event{B{}});', true],
+  ['std::variant<A,B>', 'void Read(const A&) {}', 'TASUKI_EVENT(Receiver, Read)', 's.post(A{});', true],
+  ['std::variant<A,B>', 'void Read(const A&) const noexcept {}', 'TASUKI_EVENT(Receiver, Read)', 's.post(Event{B{}});', true],
   ['std::variant<A,B>', 'void on_event(const Event&) {}', '', '', true],
   ['std::variant<A,B>', '', '', '', true],
   ['int', '', '', '', false],
@@ -31,14 +31,14 @@ foreach variant : [
   ['std::variant<std::string>', '', '', '', false],
   ['std::variant<Throwing>', '', '', '', false],
   ['std::variant<Immutable>', '', '', '', false],
-  ['std::variant<A>', '', 'DAVEOS_EVENT(Other, Read)', '', false],
-  ['std::variant<A>', 'void Read(const B&) {}', 'DAVEOS_EVENT(Receiver, Read)', '', false],
-  ['std::variant<A>', 'void Read(A) {}', 'DAVEOS_EVENT(Receiver, Read)', '', false],
-  ['std::variant<A>', 'void Read(A&) {}', 'DAVEOS_EVENT(Receiver, Read)', '', false],
-  ['std::variant<A>', 'int Read(const A&) { return 0; }', 'DAVEOS_EVENT(Receiver, Read)', '', false],
-  ['std::variant<A>', 'void Read(const A&, int) {}', 'DAVEOS_EVENT(Receiver, Read)', '', false],
-  ['std::variant<A>', 'void Read(const A&) {}', 'DAVEOS_EVENT(Receiver, Read), DAVEOS_EVENT(Receiver, Read)', '', false],
-  ['std::variant<A>', 'void Read(const A&) {} void on_event(const Event&) {}', 'DAVEOS_EVENT(Receiver, Read)', '', false],
+  ['std::variant<A>', '', 'TASUKI_EVENT(Other, Read)', '', false],
+  ['std::variant<A>', 'void Read(const B&) {}', 'TASUKI_EVENT(Receiver, Read)', '', false],
+  ['std::variant<A>', 'void Read(A) {}', 'TASUKI_EVENT(Receiver, Read)', '', false],
+  ['std::variant<A>', 'void Read(A&) {}', 'TASUKI_EVENT(Receiver, Read)', '', false],
+  ['std::variant<A>', 'int Read(const A&) { return 0; }', 'TASUKI_EVENT(Receiver, Read)', '', false],
+  ['std::variant<A>', 'void Read(const A&, int) {}', 'TASUKI_EVENT(Receiver, Read)', '', false],
+  ['std::variant<A>', 'void Read(const A&) {}', 'TASUKI_EVENT(Receiver, Read), TASUKI_EVENT(Receiver, Read)', '', false],
+  ['std::variant<A>', 'void Read(const A&) {} void on_event(const Event&) {}', 'TASUKI_EVENT(Receiver, Read)', '', false],
   ['std::variant<A>', 'void on_event(Event) {}', '', '', false],
   ['std::variant<A>', 'void Read(const A&) {}', 'core::event_handler<&Receiver::Read>("")', '', false],
   ['std::variant<A>', '', '', 's.post(B{});', false],

@@ -7,7 +7,7 @@ comment in the C++ header it describes (decision D6), so the two cannot be
 separated:
 
     // clang-format off
-    /* daveos-io-binding/1
+    /* tasuki-io-binding/1
     compatible: microchip/mcp3425
     ...
     */
@@ -32,7 +32,7 @@ from .units import ROOT
 from .yaml_strict import Mapping, Node, Scalar, load_file, loads
 
 INTERFACES_FILE = ROOT / "lib/io/interfaces.yaml"
-BINDING_FORMAT = "daveos-io-binding/1"
+BINDING_FORMAT = "tasuki-io-binding/1"
 BINDING_MARKER = "/* " + BINDING_FORMAT
 HEADER_SUFFIXES = (".h", ".hpp")
 GUARD_OFF, GUARD_ON = "// clang-format off", "// clang-format on"
@@ -79,8 +79,8 @@ def load_interfaces(path: Path = INTERFACES_FILE) -> dict[str, Interface]:
     root = mapping(load_file(path, display(path)), "interfaces file")
     known_keys(root, ("schema", "interfaces"), "interfaces file")
     fmt = root.get("schema")
-    if fmt is None or scalar(fmt).value != "daveos-io-interfaces/1":
-        raise error(root.location, "interfaces file needs 'schema: daveos-io-interfaces/1'")
+    if fmt is None or scalar(fmt).value != "tasuki-io-interfaces/1":
+        raise error(root.location, "interfaces file needs 'schema: tasuki-io-interfaces/1'")
     result: dict[str, Interface] = {}
     for name, node in mapping(root.get("interfaces") or Mapping(root.location)).entries:
         body = mapping(node, f"interface '{name.value}'")
@@ -218,7 +218,7 @@ def extract_blocks(path: Path) -> list[tuple[int, str]]:
     index = 0
     while index < len(lines):
         line = lines[index]
-        if "daveos-io-binding" not in line:
+        if "tasuki-io-binding" not in line:
             index += 1
             continue
         here = Location(shown, index + 1, 1)
@@ -274,7 +274,7 @@ def load_binding_text(text: str, shown: str, first_line: int,
     return load_binding_mapping(root, shown, interfaces, header)
 
 
-CHIP_FORMAT = "daveos-chip/1"
+CHIP_FORMAT = "tasuki-chip/1"
 
 
 def is_chip_description(path: Path) -> bool:

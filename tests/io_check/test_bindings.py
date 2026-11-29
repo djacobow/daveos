@@ -8,10 +8,10 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 
-from daveos_io.bindings import (discover, extract_blocks, load_header, repository_dirs,  # noqa: E402
+from tasuki_io.bindings import (discover, extract_blocks, load_header, repository_dirs,  # noqa: E402
                                 load_interfaces)
-from daveos_io.diagnostics import IoError  # noqa: E402
-from daveos_io.units import format_quantity  # noqa: E402
+from tasuki_io.diagnostics import IoError  # noqa: E402
+from tasuki_io.units import format_quantity  # noqa: E402
 
 WORK = ROOT / "build" / "io_check_bindings"
 INTERFACES = load_interfaces()
@@ -19,7 +19,7 @@ INTERFACES = load_interfaces()
 GOOD = """
     compatible: microchip/mcp3425
     description: 16-bit delta-sigma ADC
-    driver: {type: daveos::drivers::Mcp3425, dependency: daveos-drivers}
+    driver: {type: tasuki::drivers::Mcp3425, dependency: tasuki-drivers}
     properties:
       gain: {type: int, enum: [1, 2, 4, 8], default: 1}
       resolution: {type: int, enum: [12, 14, 16], default: 16}
@@ -51,7 +51,7 @@ def write(case, name, text):
 
 def header(case, name, *bindings):
     """A C++ header with each YAML binding embedded after #pragma once."""
-    body = "".join("// clang-format off\n/* daveos-io-binding/1\n"
+    body = "".join("// clang-format off\n/* tasuki-io-binding/1\n"
                    + textwrap.dedent(text).strip("\n") + "\n*/\n// clang-format on\n\n"
                    for text in bindings)
     return write(case, name, "#pragma once\n\n" + body + "namespace x {}\n")
@@ -89,7 +89,7 @@ class Interfaces(unittest.TestCase):
                          ["deferred", "immediate"])
 
     def test_bad_interfaces(self):
-        base = "schema: daveos-io-interfaces/1\ninterfaces:\n"
+        base = "schema: tasuki-io-interfaces/1\ninterfaces:\n"
         cases = {
             "no key": "  x: {multiplicity: multi_drop, attachment: {a: {type: int}}}\n",
             "bad multiplicity": "  x: {multiplicity: lots}\n",
@@ -112,7 +112,7 @@ class Bindings(unittest.TestCase):
     def test_good_binding(self):
         binding = load("good", "mcp3425.h", GOOD)
         self.assertEqual(binding.compatible, "microchip/mcp3425")
-        self.assertEqual(binding.driver.type, "daveos::drivers::Mcp3425")
+        self.assertEqual(binding.driver.type, "tasuki::drivers::Mcp3425")
         self.assertEqual(binding.properties["gain"].default, 1)
         bus = binding.consumes["bus"]
         self.assertEqual(bus.attachment["address"].minimum, 0x68)
@@ -252,7 +252,7 @@ class DesignExamples(unittest.TestCase):
         import re
         text = (ROOT / "docs/design/io.md").read_text(encoding="utf-8")
         examples = [match.group(1) for match in re.finditer(r"```cpp\n(.*?)```", text, re.S)
-                    if "/* daveos-io-binding/1" in match.group(1)]
+                    if "/* tasuki-io-binding/1" in match.group(1)]
         self.assertGreaterEqual(len(examples), 2)
         for index, example in enumerate(examples):
             with self.subTest(index):
@@ -282,19 +282,19 @@ class Embedding(unittest.TestCase):
         self.assertIn("interface: i3c", line)
 
     def test_marker_errors(self):
-        block = "/* daveos-io-binding/1\ncompatible: a/b\n*/\n"
+        block = "/* tasuki-io-binding/1\ncompatible: a/b\n*/\n"
         cases = {
             "no guard before": ("#pragma once\n" + block + "// clang-format on\n",
                                 "must follow '// clang-format off'"),
             "no guard after": ("// clang-format off\n" + block + "int x;\n",
                                "must be followed by '// clang-format on'"),
-            "unterminated": ("// clang-format off\n/* daveos-io-binding/1\ncompatible: a/b\n",
+            "unterminated": ("// clang-format off\n/* tasuki-io-binding/1\ncompatible: a/b\n",
                              "unterminated binding block"),
-            "inline close": ("// clang-format off\n/* daveos-io-binding/1\ncompatible: a/b */\n"
+            "inline close": ("// clang-format off\n/* tasuki-io-binding/1\ncompatible: a/b */\n"
                              "// clang-format on\n", "'*/' must be alone"),
-            "malformed marker": ("// clang-format off\n/*daveos-io-binding/1\n*/\n"
+            "malformed marker": ("// clang-format off\n/*tasuki-io-binding/1\n*/\n"
                                  "// clang-format on\n", "malformed binding marker"),
-            "future version": ("// clang-format off\n/* daveos-io-binding/2\n*/\n"
+            "future version": ("// clang-format off\n/* tasuki-io-binding/2\n*/\n"
                                "// clang-format on\n", "malformed binding marker"),
         }
         for name, (text, message) in cases.items():
@@ -331,11 +331,11 @@ class RepositoryBindings(unittest.TestCase):
         chips = {f"st/{path.stem}" for path in (ROOT / "targets/chips").glob("*.yaml")}
         self.assertLessEqual(chips, set(found))
         self.assertEqual(sorted(name for name in found if name not in chips), [
-            "daveos/console", "daveos/file-transfer-tcp", "daveos/i2c-bitbang",
-            "daveos/line-loopback", "daveos/lwip", "daveos/lwip-tcp", "daveos/ota-tcp",
-            "daveos/remote-bus", "daveos/remote-bus-server", "daveos/sd-spi", "daveos/stream-bridge",
             "microchip/mcp3425", "microchip/mcp4728", "nxp/nca9555", "solomon/ssd1306",
-            "st/stm32-i2c", "st/stm32-spi", "st/stm32-usart", "st/stm32-usb"])
+            "st/stm32-i2c", "st/stm32-spi", "st/stm32-usart", "st/stm32-usb",
+            "tasuki/console", "tasuki/file-transfer-tcp", "tasuki/i2c-bitbang",
+            "tasuki/line-loopback", "tasuki/lwip", "tasuki/lwip-tcp", "tasuki/ota-tcp",
+            "tasuki/remote-bus", "tasuki/remote-bus-server", "tasuki/sd-spi", "tasuki/stream-bridge"])
         self.assertEqual(len(found["st/stm32h563zi"].pins), 114)
         self.assertIn("PB8", found["st/stm32h755zi"].provides["gpio"].names)
         self.assertEqual(found["solomon/ssd1306"].consumes["bus"].requires["max_write"].value, 129)
@@ -347,7 +347,7 @@ class RepositoryBindings(unittest.TestCase):
             for path in (ROOT / directory).rglob("*"):
                 if path.suffix not in (".h", ".hpp") or "third_party" in path.parts:
                     continue
-                if "/* daveos-io-binding" not in path.read_text(encoding="utf-8",
+                if "/* tasuki-io-binding" not in path.read_text(encoding="utf-8",
                                                                  errors="replace"):
                     continue
                 with self.subTest(str(path.relative_to(ROOT))):

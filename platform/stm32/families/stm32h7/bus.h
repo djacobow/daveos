@@ -7,7 +7,7 @@
 
 // clang-format on
 
-namespace daveos::platform::stm32h7 {
+namespace tasuki::platform::stm32h7 {
 
 
   using BusCritical = stm32::detail::BusCritical;
@@ -19,4 +19,4 @@ namespace daveos::platform::stm32h7 {
   using I2cBus = stm32::detail::I2cBus;
 
 
-}  // namespace daveos::platform::stm32h7
+}  // namespace tasuki::platform::stm32h7

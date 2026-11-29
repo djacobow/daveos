@@ -9,7 +9,7 @@ foreach declaration : [
   'enum class State { idle }; struct Machine : core::StateMachine<Machine, State, State::idle, 1> {};',
   'enum class State { idle }; struct Machine : core::StateMachine<Machine, State, State::idle, 1> { int Step(State, State&) { return 0; } };',
 ]
-  if cpp.compiles('#include "core/state_machine/state_machine.hpp"\nnamespace core = daveos::core;\n' + declaration + '\nint main() { Machine m; (void)m.tick(); }',
+  if cpp.compiles('#include "core/state_machine/state_machine.hpp"\nnamespace core = tasuki::core;\n' + declaration + '\nint main() { Machine m; (void)m.tick(); }',
       dependencies: core_dep, name: 'reject invalid state machine declaration')
     error('Invalid state machine declaration unexpectedly compiled')
   endif

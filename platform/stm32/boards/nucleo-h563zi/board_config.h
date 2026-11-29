@@ -13,9 +13,9 @@ extern "C" UART_HandleTypeDef huart3;
 namespace board {
 
 
-  namespace reliability = daveos::platform::stm32h5;
+  namespace reliability = tasuki::platform::stm32h5;
 
-  using Platform = daveos::platform::stm32h5::Platform;
+  using Platform = tasuki::platform::stm32h5::Platform;
   inline constexpr const char* kName = "STM32H563";
   inline constexpr auto kDmaIrq = GPDMA1_Channel0_IRQn;
   // The console USART (platform/stm32/console/uart.cpp): CubeMX's handle

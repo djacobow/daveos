@@ -48,7 +48,7 @@ def test_read_only_filesystem(spi_board, hil_config):
     board.query(board.uart, 'fs mount', 'Filesystem mounted read-only', timeout=15)
     board.query(board.uart, 'sd probe', r'busy', timeout=5)
     board.query(board.uart, 'fs ls', 'Filesystem request complete', timeout=30)
-    board.query(board.uart, 'fs read /daveos-nonexistent-test.txt', 'Filesystem: no_file', timeout=15)
+    board.query(board.uart, 'fs read /tasuki-nonexistent-test.txt', 'Filesystem: no_file', timeout=15)
     board.query(board.uart, 'health status', 'Watchdog running')
     board.query(board.uart, 'health fault', 'No retained failure')
     board.query(board.uart, 'fs unmount', 'Filesystem unmounted')
@@ -60,13 +60,13 @@ def test_read_only_filesystem(spi_board, hil_config):
 def test_create_file_opt_in(spi_board, hil_config):
     """Only writes when the operator supplies a new path explicitly."""
     import os
-    name = os.environ.get('DAVEOS_HIL_SD_WRITE_PATH')
+    name = os.environ.get('TASUKI_HIL_SD_WRITE_PATH')
     if not name:
-        pytest.skip('set DAVEOS_HIL_SD_WRITE_PATH to authorize new-file creation')
+        pytest.skip('set TASUKI_HIL_SD_WRITE_PATH to authorize new-file creation')
     assert re.fullmatch(r'[A-Za-z0-9_-]+\.txt', name), 'use a simple root-level .txt name'
     build_config.require(hil_config['build'], 'fatfs')
     board = spi_board
-    text = 'DaveOS SD write test: create, sync, close, remount, and verify.'
+    text = 'Tasuki SD write test: create, sync, close, remount, and verify.'
     board.query(board.uart, 'sd probe', r'SD ready: SPI1 1000000 Hz', timeout=15)
     board.query(board.uart, 'fs mount', 'Filesystem mounted read-only')
     board.query(board.uart, f'fs create "{name}" "{text}"', 'Filesystem: write_protected')
@@ -171,9 +171,9 @@ def test_sd_foreign_update_opt_in(spi_board, hil_config):
     """Reject an operator-supplied package for a different product, read-only."""
     import os
     import struct
-    path = os.environ.get('DAVEOS_HIL_SD_FOREIGN_PATH')
+    path = os.environ.get('TASUKI_HIL_SD_FOREIGN_PATH')
     if not path:
-        pytest.skip('set DAVEOS_HIL_SD_FOREIGN_PATH to a foreign-board package')
+        pytest.skip('set TASUKI_HIL_SD_FOREIGN_PATH to a foreign-board package')
     assert '"' not in path and '\r' not in path and '\n' not in path
     board = spi_board
     board.query(board.uart, 'sd probe', 'SD ready', timeout=15)
@@ -198,9 +198,9 @@ def test_sd_update_opt_in(spi_board, hil_config):
     import ota
     from flash import tcl_word
 
-    path = os.environ.get('DAVEOS_HIL_SD_UPDATE_PATH')
+    path = os.environ.get('TASUKI_HIL_SD_UPDATE_PATH')
     if not path:
-        pytest.skip('copy application.ota to SD and set DAVEOS_HIL_SD_UPDATE_PATH')
+        pytest.skip('copy application.ota to SD and set TASUKI_HIL_SD_UPDATE_PATH')
     if not hil_config.get('bootloader', False):
         pytest.skip('requires bootloader=true')
     assert '"' not in path and '\r' not in path and '\n' not in path
@@ -231,7 +231,7 @@ def test_sd_update_opt_in(spi_board, hil_config):
         board.query(board.uart, f'ota init "{path}"', 'read-only mount')
         board.query(board.uart, 'fs unmount', 'Filesystem unmounted')
         board.query(board.uart, 'fs mount', 'Filesystem mounted read-only')
-        board.query(board.uart, 'ota init /daveos-missing.ota', 'OTA SD failed: not_found')
+        board.query(board.uart, 'ota init /tasuki-missing.ota', 'OTA SD failed: not_found')
         board.query(board.uart, 'fs ls', 'Filesystem request complete', timeout=30)
         if expected_package is None:
             expected_package = _card_package(board, path)

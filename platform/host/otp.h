@@ -2,7 +2,7 @@
 
 #include "otp/driver.h"
 
-namespace daveos::platform::host {
+namespace tasuki::platform::host {
 
 
   // Persistent, write-once OTP model. init opens the borrowed path;
@@ -59,4 +59,4 @@ namespace daveos::platform::host {
   };
 
 
-}  // namespace daveos::platform::host
+}  // namespace tasuki::platform::host

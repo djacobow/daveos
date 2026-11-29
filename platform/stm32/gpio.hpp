@@ -8,7 +8,7 @@
 #include "hal/status.h"
 #include "io/gpio.hpp"
 
-namespace daveos::platform::stm32 {
+namespace tasuki::platform::stm32 {
 
 
   // Port letter and pin index, as an IO description names them (PB8 ->
@@ -234,4 +234,4 @@ namespace daveos::platform::stm32 {
   };
 
 
-}  // namespace daveos::platform::stm32
+}  // namespace tasuki::platform::stm32

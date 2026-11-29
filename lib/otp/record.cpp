@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-namespace daveos::otp {
+namespace tasuki::otp {
 
 
   namespace {
@@ -69,4 +69,4 @@ namespace daveos::otp {
   }
 
 
-}  // namespace daveos::otp
+}  // namespace tasuki::otp

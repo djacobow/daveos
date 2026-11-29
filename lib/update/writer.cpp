@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-namespace daveos::update {
+namespace tasuki::update {
 
 
   Status Writer::begin(std::uint32_t slot, std::uint32_t offset,
@@ -105,4 +105,4 @@ namespace daveos::update {
   }
 
 
-}  // namespace daveos::update
+}  // namespace tasuki::update

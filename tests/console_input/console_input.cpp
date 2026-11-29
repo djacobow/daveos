@@ -8,10 +8,10 @@
 
 namespace {
   // Every complete line in `bytes`, consumed as a console would.
-  std::vector<std::string> Feed(daveos::console::Input& input,
+  std::vector<std::string> Feed(tasuki::console::Input& input,
                                 std::string_view bytes) {
     std::vector<std::string> lines;
-    daveos::console::Line line;
+    tasuki::console::Line line;
     while (!bytes.empty()) {
       const auto consumed = input.consume(bytes, line);
       bytes.remove_prefix(consumed.bytes);
@@ -26,7 +26,7 @@ namespace {
 }  // namespace
 
 TEST_CASE("lines accept CR, LF and CRLF without duplicate commands") {
-  daveos::console::Input input;
+  tasuki::console::Input input;
   CHECK(Feed(input, "one\rtwo\nthree\r\nfour") == Lines{"one", "two", "three"});
   CHECK(Feed(input, "\n") == Lines{"four"});
   // A CRLF split between chunks is one terminator.
@@ -35,8 +35,8 @@ TEST_CASE("lines accept CR, LF and CRLF without duplicate commands") {
 }
 
 TEST_CASE("overlength input remains one rejected line") {
-  daveos::console::Input input;
-  daveos::console::Line line;
+  tasuki::console::Input input;
+  tasuki::console::Line line;
   const std::string longer(400, 'x');
   CHECK_FALSE(input.consume(longer, line).complete);
   const auto consumed = input.consume(std::string_view{"\nhelp\n"}, line);
@@ -46,7 +46,7 @@ TEST_CASE("overlength input remains one rejected line") {
 }
 
 TEST_CASE("a receive error discards the damaged line through its terminator") {
-  daveos::console::Input input;
+  tasuki::console::Input input;
   CHECK(Feed(input, "board led ").empty());
   input.error();
   input.error();
@@ -56,7 +56,7 @@ TEST_CASE("a receive error discards the damaged line through its terminator") {
 }
 
 TEST_CASE("the preview tracks editing and clears after Return or an error") {
-  daveos::console::Input input;
+  tasuki::console::Input input;
   CHECK(Feed(input, "helx\bp\x7fp").empty());
   CHECK(input.preview().view() == "help");
   CHECK(Feed(input, "\r\n") == Lines{"help"});
@@ -67,7 +67,7 @@ TEST_CASE("the preview tracks editing and clears after Return or an error") {
 }
 
 TEST_CASE("a reset discards the partial line and parser state") {
-  daveos::console::Input input;
+  tasuki::console::Input input;
   CHECK(Feed(input, "partial").empty());
   input.error();
   input.reset();
@@ -79,7 +79,7 @@ TEST_CASE("a reset discards the partial line and parser state") {
 }
 
 TEST_CASE("separate inputs keep interleaved commands independent") {
-  daveos::console::Input uart, usb;
+  tasuki::console::Input uart, usb;
   CHECK(Feed(uart, "board ").empty());
   CHECK(Feed(usb, "help\n") == Lines{"help"});
   CHECK(Feed(uart, "stats\n") == Lines{"board stats"});
@@ -87,8 +87,8 @@ TEST_CASE("separate inputs keep interleaved commands independent") {
 
 TEST_CASE(
     "Chunk consumption stops at one line and retains partial CRLF state") {
-  daveos::console::Input input;
-  daveos::console::Line line;
+  tasuki::console::Input input;
+  tasuki::console::Line line;
   std::string_view bytes = "one\r\ntwo\nthree\rfour";
   for (auto expected : {"one", "two", "three"}) {
     const auto result = input.consume(bytes, line);
@@ -116,9 +116,9 @@ namespace {
 
 TEST_CASE("UART echo clears on submit and preserves input around log output") {
   terminal_output.clear();
-  daveos::console::LineDisplay display(
+  tasuki::console::LineDisplay display(
       nullptr, [](void*, std::string_view text) { TerminalWrite(text); });
-  daveos::console::Line line;
+  tasuki::console::Line line;
   line.bytes[0] = 'h';
   line.size = 1;
   display.show(line);

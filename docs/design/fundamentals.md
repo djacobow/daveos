@@ -23,7 +23,7 @@ qualification claim.
 | F8 | Compile-time metadata machinery | **Keep**; drop `__PRETTY_FUNCTION__` parsing | Low |
 
 Also found while probing (not a fundamental, but fix with F4):
-`starters/*/subprojects/daveos.wrap` pin `88f03b5`, about 40 commits behind
+`starters/*/subprojects/tasuki.wrap` pin `88f03b5`, about 40 commits behind
 HEAD. CI builds the starters against the local checkout, so the stale pin is
 invisible to tests.
 
@@ -78,11 +78,11 @@ another consumer relying on type identity.
 
 - `boot/flash.h`, `otp/driver.h`, `watchdog/driver.h`,
   `watchdog/confirmation.h`, `storage/read_file.h`,
-  `hal/adapters/daveos.hpp` and `core/state_machine/state_machine.hpp`
+  `hal/adapters/tasuki.hpp` and `core/state_machine/state_machine.hpp`
   include the platform contract only to name `Time`/`Status`.
 - Code size, H563 starter rebuilt against HEAD: 92,316 B text, 22,272 B bss.
   By symbol origin: ST HAL/USB ≈ 34.5 KB, newlib (printf family, `_dtoa_r`,
-  malloc) ≈ 26.3 KB, DaveOS and application symbols a few KB. Full console
+  malloc) ≈ 26.3 KB, Tasuki and application symbols a few KB. Full console
   image: 190,372 B text.
 
 **Decision.**
@@ -94,7 +94,7 @@ another consumer relying on type identity.
 - **Keep** command metadata in `module.hpp`. Splitting saves at most about
   0.4 s of a 1.1 s parse and nothing measurable at `-O2`; `<chrono>` dominates
   and is a deliberate choice (see F6). No size cost was attributable to it.
-- **Not a DaveOS structure issue:** newlib's formatter is the largest
+- **Not a Tasuki structure issue:** newlib's formatter is the largest
   controllable code cost. That is the existing TODO for an allocation-free log
   formatter, not a layering change.
 
@@ -277,9 +277,9 @@ components, including those never initialized, with pending HAL I/O.
 
 **Question.** Is the template machinery paying for itself?
 
-**Evidence.** No DaveOS size cost was attributable to typed commands in the
+**Evidence.** No Tasuki size cost was attributable to typed commands in the
 H563 starter (F2). `HandlerName()` parses `__PRETTY_FUNCTION__` only to label
-direct `core::command<&F>()` descriptors; `DAVEOS_COMMAND` overwrites the label
+direct `core::command<&F>()` descriptors; `TASUKI_COMMAND` overwrites the label
 with `#function`. Direct callers exist only in tests
 (`tests/commands/*.cpp`, `tests/arm/arm_compile.cpp`).
 
@@ -309,7 +309,7 @@ One reviewable commit per item; never mix moves with behavior changes.
 
 ## Reproducing the measurements
 
-- Parse cost: `g++ -std=c++20 -I. -Iplatform -Icore -DDAVEOS_LOGGING=1
+- Parse cost: `g++ -std=c++20 -I. -Iplatform -Icore -DTASUKI_LOGGING=1
   -fsyntax-only -H file.cpp` on a one-line file including the header.
 - Starter size: `python3 -B tests/starter/stm32.py $PWD <work> h563`, then
   `arm-none-eabi-size` and `arm-none-eabi-nm -S --size-sort -C` on

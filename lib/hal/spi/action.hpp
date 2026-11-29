@@ -2,7 +2,7 @@
 
 #include "hal/transaction.hpp"
 
-namespace daveos::hal::spi {
+namespace tasuki::hal::spi {
 
 
   enum class Operation : std::uint8_t {
@@ -94,4 +94,4 @@ namespace daveos::hal::spi {
   using Completion = hal::Completion<Action>;
 
 
-}  // namespace daveos::hal::spi
+}  // namespace tasuki::hal::spi

@@ -8,12 +8,12 @@
 #include "platform/fake/bus.hpp"
 #include "support.hpp"
 
-namespace core = daveos::core;
+namespace core = tasuki::core;
 namespace test = testing;
 
 namespace {
 #define TEST_ALLOCATION_CHOICES(X) X(on) X(off) X(toggle)
-  DAVEOS_ENUM(Choice, std::uint8_t, TEST_ALLOCATION_CHOICES)
+  TASUKI_ENUM(Choice, std::uint8_t, TEST_ALLOCATION_CHOICES)
 #undef TEST_ALLOCATION_CHOICES
   thread_local bool counting = false;
   std::atomic<unsigned> allocations = 0;
@@ -70,7 +70,7 @@ TEST_CASE(
   counting = false;
   CHECK(status == core::Status::ok);
   CHECK(allocations == 0);
-  CHECK(logs == unsigned(DAVEOS_LOGGING));
+  CHECK(logs == unsigned(TASUKI_LOGGING));
   CHECK(statistics.tasks[0].executions == 1);
 }
 
@@ -81,10 +81,10 @@ TEST_CASE(
 
     static constexpr auto commands() {
       return std::array{
-          DAVEOS_COMMAND(Commands, Run, "run", "Run command"),
-          DAVEOS_COMMAND(Commands, Choose, "choose", "Choose mode",
+          TASUKI_COMMAND(Commands, Run, "run", "Run command"),
+          TASUKI_COMMAND(Commands, Choose, "choose", "Choose mode",
                          core::arg("mode")),
-          DAVEOS_COMMAND(Commands, Typed, "typed", "Typed command",
+          TASUKI_COMMAND(Commands, Typed, "typed", "Typed command",
                          core::arg("rate").range(0.5f, 100.0f),
                          core::arg("count").min(1u),
                          core::arg("enabled").friendly())};
@@ -149,7 +149,7 @@ TEST_CASE("duration helpers and bound timers allocate no C++ heap storage") {
     static constexpr const char* name() { return "worker"; }
 
     static constexpr auto tasks() {
-      return std::array{DAVEOS_TASK(Worker, Start)};
+      return std::array{TASUKI_TASK(Worker, Start)};
     }
 
     core::Status init(core::InitStage stage) {
@@ -199,11 +199,11 @@ TEST_CASE(
 
     static constexpr auto tasks() {
       return std::array{
-          DAVEOS_PERIODIC(Worker, Poll, std::chrono::milliseconds{1})};
+          TASUKI_PERIODIC(Worker, Poll, std::chrono::milliseconds{1})};
     }
 
     static constexpr auto commands() {
-      return std::array{DAVEOS_COMMAND(Worker, Go, "go", "record invocation")};
+      return std::array{TASUKI_COMMAND(Worker, Go, "go", "record invocation")};
     }
 
     core::Status Go(core::CommandArguments) {
@@ -242,7 +242,7 @@ TEST_CASE(
   CHECK(worker.dispatched == core::Status::ok);
   CHECK(worker.stopped == core::Status::ok);
   CHECK(worker.calls == 1);
-  CHECK(logs == unsigned(DAVEOS_LOGGING));
+  CHECK(logs == unsigned(TASUKI_LOGGING));
 }
 
 TEST_CASE(
@@ -257,7 +257,7 @@ TEST_CASE(
     static constexpr const char* name() { return "receiver"; }
 
     static constexpr auto events() {
-      return std::tuple{DAVEOS_EVENT(Receiver, Receive)};
+      return std::tuple{TASUKI_EVENT(Receiver, Receive)};
     }
 
     void Receive(const Payload& payload) {
@@ -291,8 +291,8 @@ TEST_CASE(
 TEST_CASE(
     "Bus submission, interrupt completion and statistics allocate no heap "
     "storage") {
-  namespace hal = daveos::hal;
-  namespace fake = daveos::platform::fake;
+  namespace hal = tasuki::hal;
+  namespace fake = tasuki::platform::fake;
   fake::BusClock<> clock;
   fake::BusCritical critical;
   fake::SpiBus backend;
@@ -323,7 +323,7 @@ TEST_CASE("nested task yielding allocates no heap storage") {
     static constexpr const char* name() { return "yield"; }
 
     static constexpr auto tasks() {
-      return std::array{DAVEOS_TASK(Module, Outer), DAVEOS_TASK(Module, Inner)};
+      return std::array{TASUKI_TASK(Module, Outer), TASUKI_TASK(Module, Inner)};
     }
 
     core::Status yielded = core::Status::empty;

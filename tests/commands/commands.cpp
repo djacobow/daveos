@@ -1,7 +1,7 @@
 #include "core/command/command.hpp"
 #include "support.hpp"
 
-namespace core = daveos::core;
+namespace core = tasuki::core;
 namespace test = testing;
 
 namespace {
@@ -11,10 +11,10 @@ namespace {
 
     static constexpr auto commands() {
       return std::array{
-          DAVEOS_COMMAND(Motor, SetSpeed, "speed", "Set motor speed"),
-          DAVEOS_COMMAND(Motor, Special, "special", "Special operation"),
-          DAVEOS_COMMAND(Motor, Set, "set", "Set value"),
-          DAVEOS_COMMAND(Motor, Settings, "settings", "Show settings")};
+          TASUKI_COMMAND(Motor, SetSpeed, "speed", "Set motor speed"),
+          TASUKI_COMMAND(Motor, Special, "special", "Special operation"),
+          TASUKI_COMMAND(Motor, Set, "set", "Set value"),
+          TASUKI_COMMAND(Motor, Settings, "settings", "Show settings")};
     }
 
     std::function<core::Status(core::CommandArguments)> action;
@@ -164,7 +164,7 @@ TEST_CASE("help dumps the tree and supports only the agreed forms") {
     CHECK(f.dispatcher.dispatch("motor help extra") ==
           core::Status::invalid_argument);
   });
-#if DAVEOS_LOGGING
+#if TASUKI_LOGGING
   int headings = 0, descriptions = 0;
   for (const auto& record : f.sink.records) {
     CHECK(record.module == "core");
@@ -214,7 +214,7 @@ TEST_CASE(
           core::Status::invalid_argument);
     f.scheduler.log(core::Level::info, "restored");
   });
-#if DAVEOS_LOGGING
+#if TASUKI_LOGGING
   REQUIRE(f.sink.records.size() == 5);
   CHECK(f.sink.records[0].module == "motor");
   CHECK(f.sink.records[0].task == "SetSpeed");
@@ -239,7 +239,7 @@ TEST_CASE(
     static constexpr const char* command_prefix() { return "console"; }
 
     static constexpr auto commands() {
-      return std::array{DAVEOS_COMMAND(OnlyCommands, Exit, "exit", "Stop")};
+      return std::array{TASUKI_COMMAND(OnlyCommands, Exit, "exit", "Stop")};
     }
 
     std::function<void()> action;
@@ -271,7 +271,7 @@ TEST_CASE("logging overflow does not replace command results") {
     }
     CHECK(f.dispatcher.dispatch("motor special") == core::Status::full);
   });
-  CHECK((f.logger.counters().dropped > 0) == bool(DAVEOS_LOGGING));
+  CHECK((f.logger.counters().dropped > 0) == bool(TASUKI_LOGGING));
 }
 
 TEST_CASE("Independent console sources share parsing and command dispatch") {

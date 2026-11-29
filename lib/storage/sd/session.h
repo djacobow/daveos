@@ -16,7 +16,7 @@
 #include "storage/block_device.h"
 #include "transport.h"
 
-namespace daveos::storage::sd {
+namespace tasuki::storage::sd {
 
 
   // One SPI SD card's lifecycle over an injected bus: initialize, read the CSD,
@@ -447,4 +447,4 @@ namespace daveos::storage::sd {
   };
 
 
-}  // namespace daveos::storage::sd
+}  // namespace tasuki::storage::sd

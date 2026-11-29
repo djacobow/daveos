@@ -10,7 +10,7 @@
 // Byte streams (docs/spec/io.md, "Byte streams"): UARTs, USB CDC and TCP
 // listeners provide them; consoles, serial devices and bridges consume them
 // without knowing which kind of port they have.
-namespace daveos::io::stream {
+namespace tasuki::io::stream {
 
 
   struct Counters {
@@ -153,4 +153,4 @@ namespace daveos::io::stream {
   };
 
 
-}  // namespace daveos::io::stream
+}  // namespace tasuki::io::stream

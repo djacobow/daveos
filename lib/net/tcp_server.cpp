@@ -8,12 +8,12 @@ extern "C" {
 #include "lwip/tcp.h"
 }
 
-// The daveos/lwip binding's `listeners: 4` (lib/net/udp.h) lets the IO
+// The tasuki/lwip binding's `listeners: 4` (lib/net/udp.h) lets the IO
 // checker count TCP listeners; it must match the pool.
 static_assert(MEMP_NUM_TCP_PCB_LISTEN == 4,
-              "update the daveos/lwip binding's listeners capability");
+              "update the tasuki/lwip binding's listeners capability");
 
-namespace daveos::net {
+namespace tasuki::net {
 
 
   struct TcpCallbacks {
@@ -169,4 +169,4 @@ namespace daveos::net {
   }
 
 
-}  // namespace daveos::net
+}  // namespace tasuki::net

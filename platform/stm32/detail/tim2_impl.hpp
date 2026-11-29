@@ -5,7 +5,7 @@
 
 #include "platform/stm32/detail/tim2.hpp"
 
-namespace daveos::platform::detail {
+namespace tasuki::platform::detail {
   template <typename Derived>
   [[noreturn]] core::Status Stm32Tim2<Derived>::reset() {
     NVIC_SystemReset();
@@ -205,4 +205,4 @@ namespace daveos::platform::detail {
     // Awake waiting returns to the scheduler to check queues and deadlines
     // again.
   }
-}  // namespace daveos::platform::detail
+}  // namespace tasuki::platform::detail

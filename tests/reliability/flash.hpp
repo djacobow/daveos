@@ -9,7 +9,7 @@
 namespace reliability {
 
 
-  namespace boot = daveos::boot;
+  namespace boot = tasuki::boot;
   using Status = boot::Status;
 
   // Stateful fake hardware: mutations happen on poll, including partial writes

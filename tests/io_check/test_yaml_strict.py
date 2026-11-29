@@ -8,8 +8,8 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 
-from daveos_io.diagnostics import IoError  # noqa: E402
-from daveos_io.yaml_strict import Mapping, Scalar, loads, to_python  # noqa: E402
+from tasuki_io.diagnostics import IoError  # noqa: E402
+from tasuki_io.yaml_strict import Mapping, Scalar, loads, to_python  # noqa: E402
 
 try:  # Optional differential check against a full YAML implementation.
     import yaml as reference_yaml
@@ -23,12 +23,12 @@ def parse(text):
 
 ACCEPTED = {
     "block mapping and nesting": ("""
-        schema: daveos-io/1
+        schema: tasuki-io/1
         devices:
           i2c1:
             compatible: st/stm32-i2c   # trailing comment
             rate: 100 kHz
-        """, {"schema": "daveos-io/1",
+        """, {"schema": "tasuki-io/1",
               "devices": {"i2c1": {"compatible": "st/stm32-i2c", "rate": "100 kHz"}}}),
     "sequence at parent indent": ("""
         include:

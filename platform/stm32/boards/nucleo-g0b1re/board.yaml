@@ -2,7 +2,7 @@
 # been attached. The UART console on the ST-LINK virtual COM port comes first;
 # the board has no user USB connector (USB would need PA11/PA12 wired from the
 # morpho header).
-schema: daveos-board/1
+schema: tasuki-board/1
 board: nucleo-g0b1re
 chip: stm32g0b1re
 leds:
@@ -19,7 +19,7 @@ features:
     ssd1306: I2C not brought up on the G0
     i2c-bitbang: I2C not brought up on the G0
 bootloader: false
-# The board's code for the build (paths relative to this directory); DaveOS
+# The board's code for the build (paths relative to this directory); Tasuki
 # adds the family's HAL driver (docs/design/targets.md, "Board builds").
 # system_stm32g0xx.c leaves VTOR alone (no USER_VECT_TAB_ADDRESS), so it is
 # compiled as CubeMX wrote it; the vector-table patch is for A/B images.

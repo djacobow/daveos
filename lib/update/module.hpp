@@ -5,11 +5,11 @@
 #include "file.h"
 #include "protocol.h"
 
-namespace daveos::update {
+namespace tasuki::update {
 
 
   // Optional scheduler/command adapter. The engine and transport remain usable
-  // without DaveOS. Transport polling is supplied after passive construction.
+  // without Tasuki. Transport polling is supplied after passive construction.
   template <typename Event = core::NoEvent, bool Files = false>
   class Module : public core::Module<Module<Event, Files>, Event> {
    public:
@@ -24,30 +24,30 @@ namespace daveos::update {
     static constexpr auto tasks() {
       if constexpr (Files) {
         return std::array{
-            DAVEOS_PERIODIC(Module, Poll, std::chrono::milliseconds{1}),
-            DAVEOS_TASK(Module, FilePoll)};
+            TASUKI_PERIODIC(Module, Poll, std::chrono::milliseconds{1}),
+            TASUKI_TASK(Module, FilePoll)};
       } else {
         return std::array{
-            DAVEOS_PERIODIC(Module, Poll, std::chrono::milliseconds{1})};
+            TASUKI_PERIODIC(Module, Poll, std::chrono::milliseconds{1})};
       }
     }
 
     static constexpr auto commands() {
       constexpr auto common = std::array{
-          DAVEOS_COMMAND(Module, Enable, "enable",
+          TASUKI_COMMAND(Module, Enable, "enable",
                          "Enable firmware uploads until reset"),
-          DAVEOS_COMMAND(Module, Disable, "disable",
+          TASUKI_COMMAND(Module, Disable, "disable",
                          "Disable uploads and abort incomplete installation"),
-          DAVEOS_COMMAND(Module, Report, "status",
+          TASUKI_COMMAND(Module, Report, "status",
                          "Report firmware update progress")};
       if constexpr (Files) {
         return std::array{
             common[0], common[1], common[2],
-            DAVEOS_COMMAND(
+            TASUKI_COMMAND(
                 Module, Prepare, "init",
                 "Validate and reserve an SD package (mount read-only first)",
                 core::arg("path")),
-            DAVEOS_COMMAND(
+            TASUKI_COMMAND(
                 Module, Install, "install",
                 "Install the prepared SD package; reset explicitly afterward")};
       } else {
@@ -200,4 +200,4 @@ namespace daveos::update {
   };
 
 
-}  // namespace daveos::update
+}  // namespace tasuki::update

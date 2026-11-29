@@ -12,7 +12,7 @@
 // One connection per listener, plus one spare for a refused or closing client.
 #define MEMP_NUM_TCP_PCB 5
 // Console, OTA, file service and the stream bridge may listen simultaneously.
-// The daveos/lwip binding (lib/net/udp.h) declares the same number, so the
+// The tasuki/lwip binding (lib/net/udp.h) declares the same number, so the
 // IO checker rejects a description with more TCP listeners.
 #define MEMP_NUM_TCP_PCB_LISTEN 4
 #define MEMP_NUM_TCP_SEG 24
@@ -44,12 +44,12 @@
 #define LWIP_STATS 1
 #define MEM_STATS 1
 #define MEMP_STATS 1
-#define LWIP_RAND() daveos_net_random()
+#define LWIP_RAND() tasuki_net_random()
 #include <stdint.h>
 #ifdef __cplusplus
 extern "C" {
 #endif
-uint32_t daveos_net_random(void);
+uint32_t tasuki_net_random(void);
 #ifdef __cplusplus
 }
 #endif

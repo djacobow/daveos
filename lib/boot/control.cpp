@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-namespace daveos::boot {
+namespace tasuki::boot {
 
 
   Status Control::verify(std::uint32_t slot, const Image& image) const {
@@ -95,4 +95,4 @@ namespace daveos::boot {
   }
 
 
-}  // namespace daveos::boot
+}  // namespace tasuki::boot

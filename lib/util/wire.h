@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <span>
 
-namespace daveos::util::wire {
+namespace tasuki::util::wire {
 
 
   // Internal fixed-format helpers. Callers validate the enclosing record size
@@ -36,4 +36,4 @@ namespace daveos::util::wire {
   }
 
 
-}  // namespace daveos::util::wire
+}  // namespace tasuki::util::wire

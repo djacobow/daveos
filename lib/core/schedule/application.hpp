@@ -6,7 +6,7 @@
 #include "core/command/source.hpp"
 #include "scheduler.hpp"
 
-namespace daveos::core {
+namespace tasuki::core {
 
 
   // Compile-time storage sizes, independent of optional logging/commands.
@@ -154,7 +154,7 @@ namespace daveos::core {
             typename... M, typename L>
     requires LoggerFor<L, P>
   auto make_application(P& platform, ModuleList<M...> modules, L& logger) {
-#if DAVEOS_LOGGING
+#if TASUKI_LOGGING
     return Application<Event, ModuleList<M...>, LogService<L>, P,
                        detail::NoCommandSources, Capacity.events,
                        Capacity.timers>(
@@ -171,7 +171,7 @@ namespace daveos::core {
     requires LoggerFor<L, P>
   auto make_application(P& platform, ModuleList<M...> modules, L& logger,
                         CommandSourceList<Sources> sources) {
-#if DAVEOS_LOGGING
+#if TASUKI_LOGGING
     return Application<Event, ModuleList<M...>, LogService<L>, P,
                        CommandSourceList<Sources>, Capacity.events,
                        Capacity.timers, Capacity.line, Capacity.arguments>(
@@ -194,4 +194,4 @@ namespace daveos::core {
   }
 
 
-}  // namespace daveos::core
+}  // namespace tasuki::core

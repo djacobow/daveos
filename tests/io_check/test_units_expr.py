@@ -7,9 +7,9 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 
-from daveos_io.diagnostics import IoError, Location  # noqa: E402
-from daveos_io.expr import evaluate  # noqa: E402
-from daveos_io.units import Quantity, UnitTable, table  # noqa: E402
+from tasuki_io.diagnostics import IoError, Location  # noqa: E402
+from tasuki_io.expr import evaluate  # noqa: E402
+from tasuki_io.units import Quantity, UnitTable, table  # noqa: E402
 
 UNITS = table()
 

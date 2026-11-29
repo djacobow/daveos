@@ -14,13 +14,13 @@ meson configure build/host -Dfeatures=fatfs
 meson test -C build/host storage --print-errorlogs
 ```
 
-`daveos-storage` provides an application-owned `storage::Volume` and optional
+`tasuki-storage` provides an application-owned `storage::Volume` and optional
 `storage::Module<Event>` command worker. Both receive a borrowed
 `storage::BlockDevice`; neither depends on STM32 or a particular bus. The module's
 commands route as `fs`. For more than one volume, name each instance, e.g.
 `storage::Module<Event> card(sd, "sd"), internal(flash, "flash");`, and use
 `sd mount`, `flash ls /` and so on. Each instance serializes only its own requests.
-`daveos-file-block` supplies a host file backend opened read-only by default (`open(path, true)` opts into writes).
+`tasuki-file-block` supplies a host file backend opened read-only by default (`open(path, true)` opts into writes).
 The source is FatFs R0.16 patch 2 from the Zephyr mirror, pinned as a submodule.
 Only its generic filesystem and Unicode sources are compiled; no Zephyr runtime
 or disk driver is used.
@@ -107,12 +107,12 @@ There is no hot-plug automount or card-detect pin contract.
 
 ### Reusable SD initialization
 
-`lib/storage/sd/initializer.h` provides `daveos::storage::sd::Initializer`,
-independently of FatFs or an application module. It uses `daveos-hal` and the
+`lib/storage/sd/initializer.h` provides `tasuki::storage::sd::Initializer`,
+independently of FatFs or an application module. It uses `tasuki-hal` and the
 shared state-machine helper; construction only stores a SPI device handle.
 
 ```cpp
-namespace sd = daveos::storage::sd;
+namespace sd = tasuki::storage::sd;
 sd::Initializer initializer{spi_device};
 // After power has settled, configure mode 0, 8-bit MSB-first, SCK <=400 kHz.
 auto status = initializer.request();
@@ -150,7 +150,7 @@ fault checks passed, with zero heap attempts and 3,576 observed stack bytes
 
 ### SD session
 
-`lib/storage/sd/session.h` provides `daveos::storage::sd::Session`: the whole card
+`lib/storage/sd/session.h` provides `tasuki::storage::sd::Session`: the whole card
 lifecycle over an injected SPI device, with no logging and no board code. It
 initializes the card, reads the CSD, switches to its 1 MHz data rate and then
 exposes the card through `block_device()` for FatFs. `request()` and `reset()`
@@ -158,7 +158,7 @@ return `busy` while a probe or reset runs or while the block device is leased;
 a failed probe, read or write clears readiness until the next `request()`.
 
 ```cpp
-namespace sd = daveos::storage::sd;
+namespace sd = tasuki::storage::sd;
 sd::Session session{spi_device,
                     {&board, SetRate, ActualRate},      // Speed hooks
                     {&controller, StartControllerReset}, // Reset hook
@@ -183,7 +183,7 @@ partition table. Host tests drive the session against a model card
 ```text
 fs unmount
 fs mount rw
-fs create "new-file.txt" "Hello from DaveOS"
+fs create "new-file.txt" "Hello from Tasuki"
 fs unmount
 fs mount
 fs read "new-file.txt"
@@ -295,7 +295,7 @@ Hardware test (explicitly opts into replacing the inactive firmware slot,
 without writing SD files or OTP):
 
 ```sh
-DAVEOS_HIL_SD_UPDATE_PATH=/application.ota build/hil-venv/bin/python -B -m pytest \
+TASUKI_HIL_SD_UPDATE_PATH=/application.ota build/hil-venv/bin/python -B -m pytest \
   --hil --hil-config local/hil/nucleo-h755zi-q-spi.toml \
   tests/hil/nucleo-h755zi-q/test_sd.py -k sd_update_opt_in
 ```
@@ -397,11 +397,11 @@ on hardware (fragmented-file coverage remains in the host tests). No card data
 was written. Card-removal recovery and large-directory workloads remain open.
 
 The opt-in write HIL case subsequently created
-`daveos-write-test-20260921-c.txt`, synced/closed it, refused a second creation
+`tasuki-write-test-20260921-c.txt`, synced/closed it, refused a second creation
 of the same name, remounted read-only and verified all 63 bytes. Read-only
 mounting rejected creation as expected. Watchdog/fault checks passed; the stack
 watermark was 3,488 bytes with zero heap requests. Two initial attempts left
-empty `daveos-write-test-20260921.txt` and `daveos-write-test-20260921-b.txt`
+empty `tasuki-write-test-20260921.txt` and `tasuki-write-test-20260921-b.txt`
 files when the first busy-release byte was 0x03. The writer now clocks an
 eight-byte ready window and checks its final byte; the partial-byte case is
 covered by a scripted regression test. The empty files were left intact.
@@ -410,7 +410,7 @@ Host write tests cover remount/readback across clusters, preservation of an
 existing file, create-only semantics, empty files, disk-full short writes,
 write/sync failures, read-only enforcement and copied command arguments.
 Scripted SPI tests reject command/data/status errors and a still-busy card.
-Write HIL is opt-in through `DAVEOS_HIL_SD_WRITE_PATH`; ordinary HIL runs do not
+Write HIL is opt-in through `TASUKI_HIL_SD_WRITE_PATH`; ordinary HIL runs do not
 create files. The current opt-in case also removes its newly created file,
 remounts and verifies absence. It never selects an existing file for deletion.
 This is initial write validation, not power-loss qualification.
@@ -425,7 +425,7 @@ Removal validation passed in ASan/UBSan and logging-disabled storage tests:
 subdirectory/long-name removal, persistence across remount, preservation of
 another file, rejection of directories/root/read-only/open-handle operations,
 missing/invalid paths, sync-error propagation and borrowed command-path copying.
-On H563 the opt-in cycle created and removed `daveos-rm-test-20260921.txt`,
+On H563 the opt-in cycle created and removed `tasuki-rm-test-20260921.txt`,
 then remounted and confirmed `no_file`. Read-only and root-path rejection,
 watchdog health and retained-fault checks also passed. Only that newly created
 test file was removed; previous files remain. Formatting and lint passed.
@@ -456,7 +456,7 @@ The card now resides on H755, so H563 received build coverage only in this
 bring-up phase; its earlier SD hardware results above remain historical.
 
 The H755 opt-in write HIL case subsequently passed: it created
-`daveos-h755-20260921-203034.txt`, synced/closed it, verified the exact contents
+`tasuki-h755-20260921-203034.txt`, synced/closed it, verified the exact contents
 after remount, and removed that same file. It verified overwrite refusal,
 read-only mount protections, root-directory removal rejection and absence
 after a final remount. Create took about 1.09 s and removal 0.55 s in this run;
@@ -468,7 +468,7 @@ written. This was one write cycle, not endurance or power-loss qualification.
 The incremental-read / H755 DMA follow-up passed all three SD HIL cases:
 five probes (60 CRC-checked sector reads), read-only filesystem checks, and a
 new-file create/sync/close/remount/exact-readback/remove cycle. Only
-`daveos-dma-20260921-205112.txt` was created/removed. Creation took 93 ms and
+`tasuki-dma-20260921-205112.txt` was created/removed. Creation took 93 ms and
 removal 50 ms, versus approximately 1.09 s / 0.55 s before this change on the
 same card. Most of this improvement removes unnecessary read clocks; it is
 not a DMA-only throughput comparison.

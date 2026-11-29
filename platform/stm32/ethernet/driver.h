@@ -2,7 +2,7 @@
 
 #include "net/service.h"
 
-namespace daveos::net::stm32 {
+namespace tasuki::net::stm32 {
 
 
   // Single Ethernet MAC owned by the application. DMA buffers are placed in the
@@ -11,4 +11,4 @@ namespace daveos::net::stm32 {
   Config board_network_config();
 
 
-}  // namespace daveos::net::stm32
+}  // namespace tasuki::net::stm32

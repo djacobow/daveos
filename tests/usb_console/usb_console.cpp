@@ -20,7 +20,7 @@ namespace {
     return room;
   }
 
-  std::string Read(daveos::io::stream::Port port) {
+  std::string Read(tasuki::io::stream::Port port) {
     std::string text;
     for (auto bytes = port.peek(); !bytes.empty(); bytes = port.peek()) {
       text.append(bytes.data(), bytes.size());
@@ -58,12 +58,12 @@ TEST_CASE("USB callback routing borrows one live application-owned provider") {
   board::Platform platform;
   starts = stops = 0;
   init_ok = true;
-  daveos::platform::stm32::UsbStream first(platform), second(platform);
+  tasuki::platform::stm32::UsbStream first(platform), second(platform);
   const auto port = first.stream();
   CHECK(port.session() == 0);  // not started
-  REQUIRE(first.init() == daveos::hal::Status::ok);
-  REQUIRE(first.init() != daveos::hal::Status::ok);
-  REQUIRE(second.init() != daveos::hal::Status::ok);
+  REQUIRE(first.init() == tasuki::hal::Status::ok);
+  REQUIRE(first.init() != tasuki::hal::Status::ok);
+  REQUIRE(second.init() != tasuki::hal::Status::ok);
   CHECK(starts == 1);
   const auto session = port.session();
   CHECK(session != 0);
@@ -84,7 +84,7 @@ TEST_CASE("USB callback routing borrows one live application-owned provider") {
   ready = true;
   first.deinit();
   Feed("unrouted\n");
-  REQUIRE(second.init() == daveos::hal::Status::ok);
+  REQUIRE(second.init() == tasuki::hal::Status::ok);
   Feed("second\n");
   CHECK(Read(second.stream()) == "second\n");
   first.deinit();  // Stopping a former owner cannot stop the current owner.
@@ -97,11 +97,11 @@ TEST_CASE("USB callback routing borrows one live application-owned provider") {
 TEST_CASE("USB initialization failure releases the callback route") {
   board::Platform platform;
   init_ok = false;
-  daveos::platform::stm32::UsbStream failed(platform), next(platform);
-  REQUIRE(failed.init() != daveos::hal::Status::ok);
+  tasuki::platform::stm32::UsbStream failed(platform), next(platform);
+  REQUIRE(failed.init() != tasuki::hal::Status::ok);
   init_ok = true;
-  REQUIRE(failed.init() != daveos::hal::Status::ok);
-  REQUIRE(next.init() == daveos::hal::Status::ok);
+  REQUIRE(failed.init() != tasuki::hal::Status::ok);
+  REQUIRE(next.init() == tasuki::hal::Status::ok);
   failed.deinit();
   Feed("next\n");
   CHECK(Read(next.stream()) == "next\n");
@@ -110,8 +110,8 @@ TEST_CASE("USB initialization failure releases the callback route") {
 TEST_CASE(
     "USB reception pauses before the ring overflows and resumes on room") {
   board::Platform platform;
-  daveos::platform::stm32::UsbStream usb(platform);
-  REQUIRE(usb.init() == daveos::hal::Status::ok);
+  tasuki::platform::stm32::UsbStream usb(platform);
+  REQUIRE(usb.init() == tasuki::hal::Status::ok);
   const auto port = usb.stream();
   REQUIRE(port.session() != 0);
   paused = false;

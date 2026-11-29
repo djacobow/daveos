@@ -8,7 +8,7 @@
 #include "version.h"
 #include "wire.h"
 
-namespace daveos::util::fault {
+namespace tasuki::util::fault {
 
 
   enum class Kind : std::uint32_t {
@@ -52,4 +52,4 @@ namespace daveos::util::fault {
   void clear(Record& record);
 
 
-}  // namespace daveos::util::fault
+}  // namespace tasuki::util::fault

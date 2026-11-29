@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-namespace daveos::update {
+namespace tasuki::update {
 
 
   Status FileUpdate::prepare(std::string_view path) {
@@ -283,4 +283,4 @@ namespace daveos::update {
   }
 
 
-}  // namespace daveos::update
+}  // namespace tasuki::update

@@ -6,8 +6,8 @@
 #include "fake_stream.hpp"
 #include "support.hpp"
 
-namespace core = daveos::core;
-namespace io = daveos::io;
+namespace core = tasuki::core;
+namespace io = tasuki::io;
 namespace test = testing;
 using testing_streams::FakeStream;
 
@@ -50,9 +50,9 @@ TEST_CASE("one console takes lines from every port and logs to all of them") {
   test::Fake platform;
   FakeStream uart, tcp;
   tcp.echo = false;
-  daveos::console::Console<test::Event, test::Fake, 2> console{
+  tasuki::console::Console<test::Event, test::Fake, 2> console{
       platform, {uart.port(), tcp.port()}};
-  daveos::console::Line line;
+  tasuki::console::Line line;
   CHECK_FALSE(console.poll_line(line));
   uart.type("he");
   CHECK_FALSE(console.poll_line(line));
@@ -83,9 +83,9 @@ TEST_CASE(
     "a new session drops the partial line; a disconnected port is skipped") {
   test::Fake platform;
   FakeStream usb, tcp;
-  daveos::console::Console<test::Event, test::Fake, 2> console{
+  tasuki::console::Console<test::Event, test::Fake, 2> console{
       platform, {usb.port(), tcp.port()}};
-  daveos::console::Line line;
+  tasuki::console::Line line;
   tcp.type("rese");
   CHECK_FALSE(console.poll_line(line));
   tcp.reconnect();
@@ -103,7 +103,7 @@ TEST_CASE("warnings show where they were logged, unless turned off") {
   test::Fake platform;
   FakeStream tcp;
   tcp.echo = false;
-  daveos::console::Console<test::Event, test::Fake, 1> console{platform,
+  tasuki::console::Console<test::Event, test::Fake, 1> console{platform,
                                                                {tcp.port()}};
   core::LogRecord record{0, core::Level::warning, "test", "task", "careful"};
   record.location = {"careful.cpp", 12};
@@ -122,7 +122,7 @@ TEST_CASE("a log line that does not fit is dropped whole") {
   test::Fake platform;
   FakeStream uart;
   uart.capacity = 10;
-  daveos::console::Console<test::Event, test::Fake, 1> console{platform,
+  tasuki::console::Console<test::Event, test::Fake, 1> console{platform,
                                                                {uart.port()}};
   console.output(Record("a message longer than ten bytes"));
   CHECK(uart.output.empty());  // never a fragment
@@ -132,9 +132,9 @@ TEST_CASE("a log line that does not fit is dropped whole") {
 TEST_CASE("ports are polled round robin, one line per tick") {
   test::Fake platform;
   FakeStream a, b;
-  daveos::console::Console<test::Event, test::Fake, 2> console{
+  tasuki::console::Console<test::Event, test::Fake, 2> console{
       platform, {a.port(), b.port()}};
-  daveos::console::Line line;
+  tasuki::console::Line line;
   a.type("a1\na2\n");
   b.type("b1\n");
   std::vector<std::string> lines;
@@ -146,8 +146,8 @@ TEST_CASE("ports are polled round robin, one line per tick") {
 
 TEST_CASE("a console with no ports is valid") {
   test::Fake platform;
-  daveos::console::Console<test::Event, test::Fake, 0> console{platform, {}};
-  daveos::console::Line line;
+  tasuki::console::Console<test::Event, test::Fake, 0> console{platform, {}};
+  tasuki::console::Line line;
   CHECK_FALSE(console.poll_line(line));
   console.output(Record("nobody listens"));
 }
@@ -157,7 +157,7 @@ TEST_CASE("a console with no ports is valid") {
 TEST_CASE("a bridge copies both ways and waits while a side is full or gone") {
   FakeStream tcp, usb;
   tcp.echo = false;
-  daveos::io::StreamBridge bridge{tcp.port(), usb.port()};
+  tasuki::io::StreamBridge bridge{tcp.port(), usb.port()};
   tcp.type("hello");
   usb.type("world");
   bridge.tick(0);
@@ -186,9 +186,9 @@ TEST_CASE("a bridge copies both ways and waits while a side is full or gone") {
 TEST_CASE("a receive error on a port discards the line being typed") {
   test::Fake platform;
   FakeStream uart;
-  daveos::console::Console<test::Event, test::Fake, 1> console{platform,
+  tasuki::console::Console<test::Event, test::Fake, 1> console{platform,
                                                                {uart.port()}};
-  daveos::console::Line line;
+  tasuki::console::Line line;
   uart.type("board led ");
   CHECK_FALSE(console.poll_line(line));
   ++uart.counters.line_errors;  // a framing error in the next bytes

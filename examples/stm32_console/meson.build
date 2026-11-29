@@ -2,7 +2,7 @@
 # composes itself from the resolved features: its module list
 # (composition.hpp) and interrupt-route sources depend on them, so it reads
 # the target tools/app.py resolved (machine-file properties in
-# BUILD/daveos-target.ini) before handing its sources to DaveOS, which links
+# BUILD/tasuki-target.ini) before handing its sources to Tasuki, which links
 # the libraries and builds the images.
 #
 #   python3 tools/app.py setup build/console --app examples/stm32_console \
@@ -10,21 +10,21 @@
 #   meson compile -C build/console
 project('stm32-console', ['c', 'cpp'], meson_version: '>=1.3',
   default_options: ['cpp_std=c++20', 'cpp_eh=none', 'warning_level=3', 'buildtype=debug'])
-if meson.get_external_property('daveos_platform', '') == ''
+if meson.get_external_property('tasuki_platform', '') == ''
   error('Configure this example with tools/app.py setup (it resolves the target)')
 endif
-board = meson.get_external_property('daveos_target_board')
-platform = meson.get_external_property('daveos_platform')
-features = meson.get_external_property('daveos_features')
-fixture_has = meson.get_external_property('daveos_fixture_has')
-bootloader = meson.get_external_property('daveos_bootloader')
+board = meson.get_external_property('tasuki_target_board')
+platform = meson.get_external_property('tasuki_platform')
+features = meson.get_external_property('tasuki_features')
+fixture_has = meson.get_external_property('tasuki_fixture_has')
+bootloader = meson.get_external_property('tasuki_bootloader')
 
 # One entry per component, in declaration order (later members may refer to
 # earlier ones). Components come from the resolved feature list, plus boot
 # with the bootloader and ota-net when both ota and net are selected.
 # Fields: sources, include, members, modules, consoles, and one-line calls for
 # the composition's early/failure/stop hooks. Behavior belongs in the C++
-# types; DaveOS links the libraries each feature needs.
+# types; Tasuki links the libraries each feature needs.
 sd_dma = 'sd-dma' in features
 file_ota = 'ota' in features and 'fatfs' in features
 components = {
@@ -40,7 +40,7 @@ components = {
   # (app.io.yaml `console`: USART3, USB, TCP 1000, each with its feature).
   'console': {
     'include': ['console/console.hpp'],
-    'members': ['daveos::console::Console<Event, Platform, std::tuple_size_v<decltype(gen::Io::console_ports)>> terminal{platform, io.console_ports};'],
+    'members': ['tasuki::console::Console<Event, Platform, std::tuple_size_v<decltype(gen::Io::console_ports)>> terminal{platform, io.console_ports};'],
     'consoles': ['terminal'],
   },
   # I2C1 users: IRQ routing and the I2cBus alias. Bus commands are `io
@@ -56,7 +56,7 @@ components = {
   'ssd1306': {
     'include': ['display.hpp', 'debug_display.hpp'],
     'members': ['Display display{io.i2c1, I2cBus::device<gen::kOledBus>(io.i2c1)};',
-                'DebugDisplay debug_display{platform, display, daveos::build::kApplicationVersion, {nullptr, DebugDisplayLine}};'],
+                'DebugDisplay debug_display{platform, display, tasuki::build::kApplicationVersion, {nullptr, DebugDisplayLine}};'],
     'modules': ['display', 'debug_display'],
   },
   'nca9555': {
@@ -87,12 +87,12 @@ components = {
     'modules': ['sd'],
   },
   'fatfs': {'include': ['storage/module.hpp'],
-    'members': ['daveos::storage::Module<Event> filesystem{sd.block_device()};'],
+    'members': ['tasuki::storage::Module<Event> filesystem{sd.block_device()};'],
     'modules': ['filesystem'],
   },
   'health': {
     'include': ['platform/stm32/boards/health.hpp', 'util/version_stamp.h'],
-    'members': ['stm32::Health<Event> health{platform, daveos::build::kApplicationVersion};'],
+    'members': ['stm32::Health<Event> health{platform, tasuki::build::kApplicationVersion};'],
     'modules': ['health'],
     'early': (bootloader ? ['boot.attach(health);'] : [])
              + ['health.early(scheduler);'],
@@ -106,9 +106,9 @@ components = {
     'modules': ['otp.module'],
   },
   'otp-h563': {'include': ['otp_hardware.hpp'],
-    # DaveOS defines DAVEOS_OTP_PROGRAMMING from its explicit otp_programming
+    # Tasuki defines TASUKI_OTP_PROGRAMMING from its explicit otp_programming
     # option (never set for automated HIL).
-    'members': ['HardwareOtp otp{platform, DAVEOS_OTP_PROGRAMMING != 0};'],
+    'members': ['HardwareOtp otp{platform, TASUKI_OTP_PROGRAMMING != 0};'],
     'modules': ['otp.module', 'otp'],
   },
   'ota': {'include': ['ota.hpp'],
@@ -127,7 +127,7 @@ components = {
   },
   'file-transfer': {
     'include': ['net/file_transfer.hpp'],
-    'members': ['daveos::net::FileTransferModule<Platform, Event> files{platform, network.service, filesystem.file_access()};'],
+    'members': ['tasuki::net::FileTransferModule<Platform, Event> files{platform, network.service, filesystem.file_access()};'],
     'modules': ['files'],
   },
   # The uart, usb and tcp features select the console's ports in the
@@ -195,15 +195,15 @@ composition.set('FAILURE', '\n'.join(component_failure))
 configure_file(input: 'composition.hpp.in', output: 'composition.hpp', configuration: composition)
 
 # The IO description: i2c-bitbang selects an overlay that replaces I2C1's
-# provider. DaveOS adds the board's and fixture's descriptions.
+# provider. Tasuki adds the board's and fixture's descriptions.
 io_description = 'i2c-bitbang' in features ? 'bitbang.io.yaml' : 'app.io.yaml'
-meson.override_dependency('daveos-app', declare_dependency(
+meson.override_dependency('tasuki-app', declare_dependency(
   sources: files('appmain.cpp') + component_sources,
   include_directories: include_directories('.')))
-daveos = subproject('daveos', default_options: [
+tasuki = subproject('tasuki', default_options: [
   'app_name=stm32-console',
   'app_description=' + meson.current_source_dir() / io_description,
 ])
-foreach name, command : daveos.get_variable('programming_commands')
+foreach name, command : tasuki.get_variable('programming_commands')
   run_target(name, command: command)
 endforeach

@@ -13,8 +13,8 @@
 #include "util/wire.h"
 
 namespace {
-  namespace storage = daveos::storage;
-  namespace core = daveos::core;
+  namespace storage = tasuki::storage;
+  namespace core = tasuki::core;
   using Sector = std::array<std::uint8_t, 512>;
 
   void Put(Sector& b, std::size_t offset, std::uint32_t value,
@@ -31,7 +31,7 @@ namespace {
     char directory[40] = "storage-XXXXXX";
     std::filesystem::path path;
     std::fstream file;
-    daveos::platform::host::FileBlockDevice device;
+    tasuki::platform::host::FileBlockDevice device;
     std::array<std::uint8_t, 700> contents{};
 
     Image() {
@@ -298,7 +298,7 @@ TEST_CASE("two named filesystem modules mount separate volumes by route") {
   CHECK(scheduler.schedule<&testing::TestModule::third>(
             control, std::chrono::microseconds{100000}) == core::Status::ok);
   REQUIRE(scheduler.run() == core::Status::ok);
-#if DAVEOS_LOGGING
+#if TASUKI_LOGGING
   // The only error is the deliberately unknown "fs" route.
   CHECK(std::count_if(sink.records.begin(), sink.records.end(),
                       [](const auto& r) {
@@ -356,7 +356,7 @@ TEST_CASE(
   CHECK(scheduler.schedule<&testing::TestModule::third>(
             control, std::chrono::microseconds{100000}) == core::Status::ok);
   REQUIRE(scheduler.run() == core::Status::ok);
-#if DAVEOS_LOGGING
+#if TASUKI_LOGGING
   CHECK(std::none_of(
       sink.records.begin(), sink.records.end(),
       [](const auto& r) { return r.severity == core::Level::error; }));
@@ -618,8 +618,8 @@ TEST_CASE("filesystem remove command copies its path before dispatch returns") {
 TEST_CASE(
     "SD update commands reserve a real file-backed FatFs volume through "
     "installation") {
-  namespace update = daveos::update;
-  namespace boot = daveos::boot;
+  namespace update = tasuki::update;
+  namespace boot = tasuki::boot;
   Image image;
   REQUIRE(image.device.close());
   REQUIRE(image.device.open(image.path.c_str(), true));
@@ -639,11 +639,11 @@ TEST_CASE(
     REQUIRE(volume.unmount() == FR_OK);
   }
   testing::Fake platform;
-  daveos::platform::host::FileFlash flash(
+  tasuki::platform::host::FileFlash flash(
       &platform, [](void* p) { return static_cast<testing::Fake*>(p)->now(); });
   auto flash_path = std::filesystem::path(image.directory) / "flash.bin";
   REQUIRE(flash.open(flash_path.c_str(), {0, 4096, 512},
-                     daveos::platform::host::FileFlash::OpenMode::create) ==
+                     tasuki::platform::host::FileFlash::OpenMode::create) ==
           core::Status::ok);
   boot::Layout layout{{1024, 3072}, {0, 512}, 1024, 512, 16, 1, 1};
   boot::Snapshot factory;
@@ -702,7 +702,7 @@ TEST_CASE(
   CHECK(scheduler.schedule<&testing::TestModule::third>(
             control, std::chrono::microseconds{100000}) == core::Status::ok);
   REQUIRE(scheduler.run() == core::Status::ok);
-#if DAVEOS_LOGGING
+#if TASUKI_LOGGING
   CHECK(
       std::any_of(sink.records.begin(), sink.records.end(), [](const auto& r) {
         return std::string_view(r.message).find("OTA SD prepared") !=
@@ -717,7 +717,7 @@ TEST_CASE(
 }
 
 namespace {
-  namespace wire = daveos::util::wire;
+  namespace wire = tasuki::util::wire;
   using Transfer = storage::FileTransfer;
   using TS = storage::TransferStatus;
 
@@ -841,7 +841,7 @@ TEST_CASE(
   for (std::size_t i = 0; i < contents.size(); ++i) {
     contents[i] = std::byte(i & 255);
   }
-  const auto crc = daveos::util::crc32::calculate(contents);
+  const auto crc = tasuki::util::crc32::calculate(contents);
   fixture.Send(
       Frame(Transfer::Op::upload, Bytes("transfer.bin"), contents.size(), crc));
   CHECK(fixture.fs.Unmount() == core::Status::busy);
@@ -999,7 +999,7 @@ TEST_CASE("failed upload cleanup reports the orphan and releases its lease") {
   Transfers fixture;
   const auto data = Bytes("not durable");
   fixture.Send(Frame(Transfer::Op::upload, Bytes("orphan.bin"), data.size(),
-                     daveos::util::crc32::calculate(data)));
+                     tasuki::util::crc32::calculate(data)));
   fixture.Send(Frame(Transfer::Op::write, data));
   fixture.fail_write = true;
   fixture.Send(Frame(Transfer::Op::finish), TS::cleanup_failed);

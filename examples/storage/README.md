@@ -1,6 +1,6 @@
 # Storage: an SD card and FAT commands
 
-A Nucleo app built only from DaveOS libraries: the UART console (from
+A Nucleo app built only from Tasuki libraries: the UART console (from
 generated IO) with the board commands, an SPI SD card, and read-only FAT
 commands. It is laid out like your own application would be
 ([apps design](../../docs/design/apps.md)):
@@ -10,13 +10,13 @@ commands. It is laid out like your own application would be
 | `app.io.yaml` | The description: the board, the console on `vcp`, and `sd` and `fatfs` (the SD card has no IO binding yet, so these are listed rather than implied). |
 | `card.hpp` | A module probing the SD card, which `app.io.yaml` declares (`sd0`, a generated `storage::sd::SpiCard` on the generated SPI1 controller); it probes the card when dispatch starts and offers `card probe`. |
 | `appmain.cpp` | The console, board commands, the card, `storage::Module` (`fs mount`, `fs ls`, `fs read`, `fs unmount`) and the SPI1 interrupt route. |
-| `meson.build` | Hands the sources and description to DaveOS and defines the programming targets. |
+| `meson.build` | Hands the sources and description to Tasuki and defines the programming targets. |
 
 SD payloads use interrupts, not DMA, so one interrupt handler serves both
 boards; the full console example shows the DMA variant.
 
 Only the NUCLEO-H563ZI and NUCLEO-H755ZI-Q support `sd`: configuring for
-another board stops with DaveOS's reason (for example `Feature sd is not
+another board stops with Tasuki's reason (for example `Feature sd is not
 supported on nucleo-h533re: no SD fixture or board code`). Wire an SDHC/SDXC
 card to SPI1: H563 PA5/PG9/PB5 (SCK/MISO/MOSI), H755 PA5/PA6/PB5, and PD14 as
 chip select on both. Initialize the board's vendor submodules as described for

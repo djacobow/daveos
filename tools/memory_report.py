@@ -116,7 +116,7 @@ def report(elf, nm, objdump, map_file=None):
     return dict(elf=str(elf), regions=regions, stack_bottom=table['_sstack'], stack_top=table['_estack'],
                 stack_bytes=capacity, minimum_stack_bytes=table['_Min_Stack_Size'],
                 reserved_heap_bytes=table['_Min_Heap_Size'],
-                heap_attempt_counter=table.get('daveos_heap_attempts'),
+                heap_attempt_counter=table.get('tasuki_heap_attempts'),
                 allocators=sorted(name for name in table if allocator(name)),
                 allocation_calls=call_sites(disassembly),
                 caveat='Linked paths may be dormant. This report does not prove absence of allocation attempts; verify the _sbrk policy and runtime counters.')

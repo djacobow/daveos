@@ -1,10 +1,10 @@
 #include "support.hpp"
 
-namespace core = daveos::core;
+namespace core = tasuki::core;
 namespace test = testing;
 
 TEST_CASE("disabled macros do not evaluate or require their arguments") {
-  static_assert(!DAVEOS_LOGGING);
+  static_assert(!TASUKI_LOGGING);
   int calls = 0;
   CHECK(D_("{}", ++calls) == core::Status::ok);
   CHECK(I_("{}", ++calls) == core::Status::ok);
@@ -12,7 +12,7 @@ TEST_CASE("disabled macros do not evaluate or require their arguments") {
   CHECK(E_("{}", ++calls) == core::Status::ok);
   CHECK(F_("{}", ++calls) == core::Status::ok);
   // Even an unavailable target/function must disappear at preprocessing time.
-  CHECK(DAVEOS_LOG(unavailable_target(), core::Level::info, "{}", missing()) ==
+  CHECK(TASUKI_LOG(unavailable_target(), core::Level::info, "{}", missing()) ==
         core::Status::ok);
   CHECK(calls == 0);
   core::SchedulerInterface<test::Event> interface;

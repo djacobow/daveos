@@ -4,7 +4,7 @@
 #include "flash.h"
 #include "util/version.h"
 
-namespace daveos::boot {
+namespace tasuki::boot {
 
 
   // Persistent image eligibility, changed only through committed snapshots.
@@ -106,4 +106,4 @@ namespace daveos::boot {
   };
 
 
-}  // namespace daveos::boot
+}  // namespace tasuki::boot

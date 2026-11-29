@@ -6,7 +6,7 @@
 
 #include "hal/transaction.hpp"
 
-namespace daveos::hal::detail {
+namespace tasuki::hal::detail {
 
 
   // Host uses lock-free 64-bit atomics. On 32-bit MCUs the supplied critical
@@ -77,4 +77,4 @@ namespace daveos::hal::detail {
   };
 
 
-}  // namespace daveos::hal::detail
+}  // namespace tasuki::hal::detail

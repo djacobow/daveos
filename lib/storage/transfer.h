@@ -3,7 +3,7 @@
 #include "core/state_machine/state_machine.hpp"
 #include "volume.h"
 
-namespace daveos::storage {
+namespace tasuki::storage {
 
 
   // Borrowed filesystem lease. reserve(write) excludes commands and other file
@@ -18,7 +18,7 @@ namespace daveos::storage {
     explicit operator bool() const { return volume && reserve && release; }
   };
 
-#define DAVEOS_TRANSFER_STATUS(X) \
+#define TASUKI_TRANSFER_STATUS(X) \
   X(ok)                           \
   X(invalid)                      \
   X(busy)                         \
@@ -31,8 +31,8 @@ namespace daveos::storage {
   X(timeout)                      \
   X(cleanup_failed)               \
   X(denied)
-  DAVEOS_ENUM(TransferStatus, std::uint32_t, DAVEOS_TRANSFER_STATUS)
-#undef DAVEOS_TRANSFER_STATUS
+  TASUKI_ENUM(TransferStatus, std::uint32_t, TASUKI_TRANSFER_STATUS)
+#undef TASUKI_TRANSFER_STATUS
 
   // DOSF v1, described in docs/file-transfer.md. One stop-and-wait request at a
   // time; fixed buffers, no network dependency. feed() only copies input;
@@ -127,4 +127,4 @@ namespace daveos::storage {
   };
 
 
-}  // namespace daveos::storage
+}  // namespace tasuki::storage

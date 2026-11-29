@@ -6,7 +6,7 @@
 #include "ethernet_board.h"
 #include "lan8742.h"
 
-namespace net = daveos::net;
+namespace net = tasuki::net;
 
 namespace {
 
@@ -230,7 +230,7 @@ namespace {
   }
 }  // namespace
 
-namespace daveos::net::stm32 {
+namespace tasuki::net::stm32 {
 
 
   net::Driver ethernet_driver() {
@@ -260,7 +260,7 @@ namespace daveos::net::stm32 {
   }
 
 
-}  // namespace daveos::net::stm32
+}  // namespace tasuki::net::stm32
 
 extern "C" void ETH_IRQHandler() { HAL_ETH_IRQHandler(&eth); }
 

@@ -5,7 +5,7 @@
 
 #include "util/wire.h"
 
-namespace daveos::otp {
+namespace tasuki::otp {
 
 
   namespace {
@@ -223,4 +223,4 @@ namespace daveos::otp {
   }
 
 
-}  // namespace daveos::otp
+}  // namespace tasuki::otp

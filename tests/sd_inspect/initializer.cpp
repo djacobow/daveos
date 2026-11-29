@@ -3,9 +3,9 @@
 #include "support.hpp"
 
 namespace {
-  namespace hal = daveos::hal;
+  namespace hal = tasuki::hal;
   namespace spi = hal::spi;
-  namespace sd = daveos::storage::sd;
+  namespace sd = tasuki::storage::sd;
 
   struct Card {
     std::span<const spi::Action> pending;

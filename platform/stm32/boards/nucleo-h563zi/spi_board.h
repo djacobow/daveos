@@ -8,9 +8,9 @@
 namespace board {
 
 
-  using SpiBackend = daveos::platform::stm32h5::SpiBus;
-  using SpiCritical = daveos::platform::stm32h5::BusCritical;
-  using Spi1DmaEngine = daveos::platform::stm32h5::Spi1Dma;
+  using SpiBackend = tasuki::platform::stm32h5::SpiBus;
+  using SpiCritical = tasuki::platform::stm32h5::BusCritical;
+  using Spi1DmaEngine = tasuki::platform::stm32h5::Spi1Dma;
 
   // GPDMA staging for SPI1 (SRAM is DMA-accessible on the H5).
   inline Spi1DmaEngine::Buffers spi1_dma_storage;

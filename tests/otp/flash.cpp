@@ -10,14 +10,14 @@
 #include "support.hpp"
 
 namespace {
-  namespace otp = daveos::otp;
-  namespace boot = daveos::boot;
-  using Status = daveos::core::Status;
-  using FileFlash = daveos::platform::host::FileFlash;
+  namespace otp = tasuki::otp;
+  namespace boot = tasuki::boot;
+  using Status = tasuki::core::Status;
+  using FileFlash = tasuki::platform::host::FileFlash;
   constexpr std::uint32_t kBase = 0x08100000;
 
   struct Fixture {
-    char directory[32] = "/tmp/daveos-flashotp-XXXXXX";
+    char directory[32] = "/tmp/tasuki-flashotp-XXXXXX";
     std::string path;
     FileFlash file;
     boot::Flash raw = file.driver();

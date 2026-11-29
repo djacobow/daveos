@@ -1,10 +1,10 @@
 # CubeMX configuration for the NUCLEO-H503RB board directory, replayed by
-# tools/cubemx.py (headless STM32CubeMX). It sets only what DaveOS uses:
+# tools/cubemx.py (headless STM32CubeMX). It sets only what Tasuki uses:
 # the user LED and button, the instruction cache, the read-only-area MPU
 # region (mpu-cache-preconfig), and HSI -> PLL1 at 250 MHz with the APB
 # buses at 62.5 MHz (TIM2 at 125 MHz) and USB on HSI48, and the ST-LINK
 # virtual COM port (USART3 PA4 TX / PA3 RX) at 1 Mbaud with GPDMA1 channel 0
-# transmit, as on the H563. USB and I2C are set up by DaveOS code.
+# transmit, as on the H563. USB and I2C are set up by Tasuki code.
 load STM32H503RBTx mpu-cache-preconfig=true
 set pin PA5 GPIO_Output
 set gpio parameters PA5 GPIO_Label LD2

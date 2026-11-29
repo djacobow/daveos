@@ -104,7 +104,7 @@ def _run_planted(board, halfword, bkpt_required=True):
 
 
 def check_fault_capture(board):
-    """A fault (UDF in a task: a usage fault, whose handler DaveOS enables) is
+    """A fault (UDF in a task: a usage fault, whose handler Tasuki enables) is
     captured and retained across the reset it causes."""
     _run_planted(board, 0xde00)  # udf #0
     usb = board.usb_ready()
@@ -159,7 +159,7 @@ def check_display(board, label):
     for _ in range(5):
         update('display pattern')
         update('display clear')
-        update(f'display text "DaveOS {label}"')
+        update(f'display text "Tasuki {label}"')
     after = counters()
     assert after[0] - before[0] == 258  # as on the H755: same driver and panel
     assert after[2:] == (111, 0)  # only the 111 unoccupied scan addresses NACK

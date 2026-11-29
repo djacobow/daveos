@@ -9,7 +9,7 @@
 namespace app {
 
 
-  namespace stm32 = daveos::platform::stm32;
+  namespace stm32 = tasuki::platform::stm32;
   using Board = stm32::Board<Event>;
 
   struct Components {

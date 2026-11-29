@@ -2,7 +2,7 @@
 
 #include <atomic>
 
-namespace daveos::util::fault {
+namespace tasuki::util::fault {
 
 
   namespace {
@@ -92,4 +92,4 @@ namespace daveos::util::fault {
   }
 
 
-}  // namespace daveos::util::fault
+}  // namespace tasuki::util::fault

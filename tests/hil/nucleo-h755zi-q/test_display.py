@@ -39,7 +39,7 @@ def test_display(hil_config, request):
     for _ in range(5):
         update(board.uart, 'display pattern')
         update(board.uart, 'display clear')
-        update(usb, 'display text "DaveOS H755"')
+        update(usb, 'display text "Tasuki H755"')
     after = counters()
     assert after[0] - before[0] == 258
     assert after[2:] == (111, 0)  # Only the 111 unoccupied scan addresses NACK.

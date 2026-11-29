@@ -1,15 +1,15 @@
 # Storage: an SPI SD card and FAT commands on a Nucleo board, built only from
-# DaveOS libraries. A UART console with the board commands, `card probe`, and
+# Tasuki libraries. A UART console with the board commands, `card probe`, and
 # `fs mount`, `fs ls`, `fs read`, `fs unmount`.
 #
 # The console's `vcp` port turns on `uart` and the SD card `sd`; `fatfs` (the
 # filesystem, which no device names) is listed. Only boards whose description
 # has SPI1 support SD cards here (the NUCLEO-H563ZI and NUCLEO-H755ZI-Q).
-schema: daveos-io/1
+schema: tasuki-io/1
 target: {board: nucleo-h563zi, features: [fatfs]}
 headers: [platform/stm32/app_types.hpp]
 devices:
-  console: {compatible: daveos/console, port0: vcp}
+  console: {compatible: tasuki/console, port0: vcp}
   # The SD card on SPI1 with chip select PD14 (the bench's reader), starting
   # at 400 kHz; the card raises its rate once it reports its maximum.
-  sd0: {compatible: daveos/sd-spi, bus: {from: spi1, cs: mcu.PD14, mode: 0, rate: 400 kHz}}
+  sd0: {compatible: tasuki/sd-spi, bus: {from: spi1, cs: mcu.PD14, mode: 0, rate: 400 kHz}}

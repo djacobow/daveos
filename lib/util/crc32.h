@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <span>
 
-namespace daveos::util::crc32 {
+namespace tasuki::util::crc32 {
 
 
   // CRC-32/ISO-HDLC, with the same initial-zero/external-state convention as
@@ -60,4 +60,4 @@ namespace daveos::util::crc32 {
   };
 
 
-}  // namespace daveos::util::crc32
+}  // namespace tasuki::util::crc32

@@ -1,10 +1,10 @@
 #pragma once
 
 // clang-format off
-/* daveos-io-binding/1
+/* tasuki-io-binding/1
 # Claims one of the stack's TCP listeners so the checker can count them; the
 # application constructs FileTransferModule itself, with the same port.
-compatible: daveos/file-transfer-tcp
+compatible: tasuki/file-transfer-tcp
 description: The file service's TCP listener (net::FileTransferModule).
 properties:
   port: {type: int, default: 1002, min: 1, max: 65535}
@@ -18,7 +18,7 @@ consumes:
 #include "storage/transfer.h"
 #include "tcp_server.h"
 
-namespace daveos::net {
+namespace tasuki::net {
 
 
   // Optional file service. Kept separate from the console and OTA engine.
@@ -41,7 +41,7 @@ namespace daveos::net {
     static constexpr const char* name() { return "files"; }
 
     static constexpr auto tasks() {
-      return std::array{DAVEOS_TASK(FileTransferModule, Poll)};
+      return std::array{TASUKI_TASK(FileTransferModule, Poll)};
     }
 
     core::Status init(core::InitStage stage) {
@@ -113,4 +113,4 @@ namespace daveos::net {
   };
 
 
-}  // namespace daveos::net
+}  // namespace tasuki::net

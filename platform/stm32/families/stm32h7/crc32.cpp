@@ -2,7 +2,7 @@
 
 #include "stm32h755xx.h"
 
-namespace daveos::platform::stm32h7 {
+namespace tasuki::platform::stm32h7 {
 
 
   namespace {
@@ -32,4 +32,4 @@ namespace daveos::platform::stm32h7 {
   }
 
 
-}  // namespace daveos::platform::stm32h7
+}  // namespace tasuki::platform::stm32h7

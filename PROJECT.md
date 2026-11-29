@@ -1,4 +1,4 @@
-# DaveOS: concept and core facilities
+# Tasuki: concept and core facilities
 
 ## Specification map
 
@@ -20,7 +20,7 @@ changes, and link to it rather than duplicating requirements.
 - [Language and Tools](#language-and-tools)
 - [Namespaces](#namespaces)
 - [Design](#design)
-- [DaveOS timers](#daveos-timers)
+- [Tasuki timers](#tasuki-timers)
 - [Queues](#queues)
 - [Events](#events)
 - [Logging](#logging)
@@ -58,27 +58,27 @@ network listeners beyond the current single-client TCP console.
 
 | Namespace | Contents |
 | --- | --- |
-| `daveos::core` | Scheduler, module interface, task descriptors, events, timers, queues, optional logging, command descriptors and dispatch, name matching, status enums, and the platform contract. |
-| `daveos::hal` | Portable SPI/I2C HAL shared status and helpers; see the [HAL specification](docs/spec/platforms.md#spi-and-i2c-hal). |
-| `daveos::hal::spi` / `daveos::hal::i2c` | Portable bus interfaces, transaction actions, and configuration contracts. |
-| `daveos::platform::host` | Real-time host platform and simulated interrupts. |
-| `daveos::platform::stm32h5` | STM32H5 platform implementation. |
-| `daveos::platform::stm32h7` | STM32H7 platform implementation (H755 M7). |
-| `daveos::platform::fake` | Fake clock, timer, and sleep implementation. |
-| `daveos::console` | Shared line collection, display, buffered output, CRTP console module, and the byte-stream `Console`/`PortSet`. |
-| `daveos::storage` / `daveos::storage::sd` | Optional FatFs volume (read-only by default), filesystem module, and the SPI SD initializer, transport and card session; see [storage](docs/storage.md). |
-| `daveos::watchdog` | Watchdog controller, trial-image confirmation and the `HealthModule` scheduler module; see [services](docs/spec/services.md#watchdog-and-application-health). |
-| `daveos::net` | Optional standalone lwIP service, TCP server and byte stream, UDP datagrams, and thin module adapter. |
-| `daveos::net::stm32` | Shared H5/H7 Ethernet driver and board network configuration. |
-| `daveos::io` | IO runtime module for generated provider aggregates, byte streams (`io::stream`) and signals; see [IO descriptions](docs/spec/io.md). |
+| `tasuki::core` | Scheduler, module interface, task descriptors, events, timers, queues, optional logging, command descriptors and dispatch, name matching, status enums, and the platform contract. |
+| `tasuki::hal` | Portable SPI/I2C HAL shared status and helpers; see the [HAL specification](docs/spec/platforms.md#spi-and-i2c-hal). |
+| `tasuki::hal::spi` / `tasuki::hal::i2c` | Portable bus interfaces, transaction actions, and configuration contracts. |
+| `tasuki::platform::host` | Real-time host platform and simulated interrupts. |
+| `tasuki::platform::stm32h5` | STM32H5 platform implementation. |
+| `tasuki::platform::stm32h7` | STM32H7 platform implementation (H755 M7). |
+| `tasuki::platform::fake` | Fake clock, timer, and sleep implementation. |
+| `tasuki::console` | Shared line collection, display, buffered output, CRTP console module, and the byte-stream `Console`/`PortSet`. |
+| `tasuki::storage` / `tasuki::storage::sd` | Optional FatFs volume (read-only by default), filesystem module, and the SPI SD initializer, transport and card session; see [storage](docs/storage.md). |
+| `tasuki::watchdog` | Watchdog controller, trial-image confirmation and the `HealthModule` scheduler module; see [services](docs/spec/services.md#watchdog-and-application-health). |
+| `tasuki::net` | Optional standalone lwIP service, TCP server and byte stream, UDP datagrams, and thin module adapter. |
+| `tasuki::net::stm32` | Shared H5/H7 Ethernet driver and board network configuration. |
+| `tasuki::io` | IO runtime module for generated provider aggregates, byte streams (`io::stream`) and signals; see [IO descriptions](docs/spec/io.md). |
 
-The core platform contract belongs in `daveos::core`; concrete implementations
-belong under `daveos::platform`. Application modules and event payload types use
+The core platform contract belongs in `tasuki::core`; concrete implementations
+belong under `tasuki::platform`. Application modules and event payload types use
 application-owned namespaces.
 
 ## Design
 
-DaveOS has a hardware-independent core with platform support injected at
+Tasuki has a hardware-independent core with platform support injected at
 construction. The core depends only on permitted C++ standard library facilities.
 Platform implementations may depend on an OS or other libraries. The injected
 [platform contract](docs/spec/platforms.md#platform-interface) defines the boundary.
@@ -224,12 +224,12 @@ preventing a subsequent run.
 cannot be restarted: another `run()` call returns an error without restarting
 dispatch or initialization.
 
-On host shutdown, disarm the platform timer and discard pending DaveOS timers,
+On host shutdown, disarm the platform timer and discard pending Tasuki timers,
 including the scheduler's reserved timer. Complete any timer callback already in
 progress and prevent further timer callbacks before returning from `run()`.
 Flush buffered logs to subscribers after timer shutdown and before `run()` returns,
 without dispatching further tasks or events.
-Control returns to the application with DaveOS execution stopped; this does not
+Control returns to the application with Tasuki execution stopped; this does not
 undo application state changes made while it ran.
 
 ### Task scheduling
@@ -320,7 +320,7 @@ Use explicit status returns rather than exceptions, with a success value for
 operations that complete normally. Distinguish error conditions such as repeated
 initialization, module initialization failure, invalid repeat interval, event
 queue overflow, timer overflow, and `not_running`. The shared type is
-`daveos::core::Status`, declared with `Time` in `lib/core/foundation/types.hpp`;
+`tasuki::core::Status`, declared with `Time` in `lib/core/foundation/types.hpp`;
 commands use it too. Foundation headers (`types.hpp`, `duration.hpp`) depend on no
 platform, scheduler or logging code, so state machines and injected drivers can use
 them alone. `tests/consumers/` checks that boundary.
@@ -373,9 +373,9 @@ This applies to posts from both module callbacks and interrupt handlers. If the
 interrupt handoff design introduces a bounded scheduling-request buffer, exhaustion
 must likewise fail explicitly and be recorded.
 
-## DaveOS timers
+## Tasuki timers
 
-DaveOS provides multiple simultaneous logical timers over the single platform
+Tasuki provides multiple simultaneous logical timers over the single platform
 timer. Each logical timer takes a delay and callback. The timer layer tracks
 pending due times and arms the platform timer for the earliest one. When the
 platform timer fires, the layer processes due timers, finds the next due time,
@@ -392,16 +392,16 @@ arbitrary argument payload is introduced. Callback storage is three pointers.
 `TimerCallback::bind<&Type::Function>(object)` creates an explicit bound callback;
 the scheduler interface and module provide typed timer/cancellation helpers.
 
-DaveOS timer requests require a strictly positive delay. A zero-delay request
+Tasuki timer requests require a strictly positive delay. A zero-delay request
 returns an error without creating a timer or modifying an existing timer.
 
 Timer requests with valid delay arguments made before the scheduler starts normal
 dispatch return `not_running` and otherwise do nothing, including requests during initialization.
 They do not reserve a slot, arm the platform timer, or carry forward into execution.
 Applications needing timers
-during initialization must arrange them outside the DaveOS timer API.
+during initialization must arrange them outside the Tasuki timer API.
 This intentionally differs from task scheduling: tasks may be registered for later
-dispatch during startup, while DaveOS interrupt-time timers are a running-scheduler
+dispatch during startup, while Tasuki interrupt-time timers are a running-scheduler
 facility and do not provide initialization-time timing services.
 
 Requesting a timer for a callback that already has a pending timer replaces that
@@ -423,7 +423,7 @@ slot is released before invoking its callback, making that slot available for
 rearming even when all other application timer slots are occupied.
 
 Scheduler timed waits share this single platform timer through the timer layer.
-DaveOS timer callbacks execute in interrupt context (simulated interrupt context
+Tasuki timer callbacks execute in interrupt context (simulated interrupt context
 on the host). A timer callback that needs task-context execution schedules a task
 for later dispatch by the scheduler.
 Application timer capacity is a template parameter defaulting to 16. Timer storage
@@ -475,7 +475,7 @@ storage must independently remain valid through delivery. Each queue slot reserv
 space for the largest alternative plus variant and delivery metadata.
 
 Modules may return a constexpr tuple from `events()` containing
-`DAVEOS_EVENT(Module, Handler)` descriptors. Each handler has the signature
+`TASUKI_EVENT(Module, Handler)` descriptors. Each handler has the signature
 `void Handler(const Payload&)`; const and noexcept members are also supported.
 The payload is inferred from the member function. Registration rejects mismatched
 module owners, payloads absent from the variant, duplicate handlers for a payload,
@@ -609,7 +609,7 @@ name for logging while keeping the public command name explicit:
 ```cpp
 Status Timer(std::uint32_t microseconds);
 // Inside the module's constexpr commands() array:
-DAVEOS_COMMAND(Board, Timer, "timer", "Start a timer",
+TASUKI_COMMAND(Board, Timer, "timer", "Start a timer",
                arg("microseconds").range(1u, 60'000'000u))
 ```
 
@@ -673,7 +673,7 @@ actual board commands against fake GPIO and retain host console smoke coverage.
 ### Enum choices
 
 Enum command parameters (including trailing `std::optional<Enum>`) use the
-ADL-visible `enum_choices(Enum{})` table generated by `DAVEOS_ENUM`.
+ADL-visible `enum_choices(Enum{})` table generated by `TASUKI_ENUM`.
 `core::arg("action")` needs no additional metadata for such enums. The enum helper
 continues to generate `enum_name()` and now also exposes a constexpr
 `std::array<core::EnumChoice<Enum>, N>` of names and actual values. Preserve sparse,
@@ -714,7 +714,7 @@ full 114-case parser hardware campaign above remains H563-specific.
 
 ### Dispatcher
 
-Provide an allocation-free dispatcher in `daveos::core`, separate from scheduler
+Provide an allocation-free dispatcher in `tasuki::core`, separate from scheduler
 internals. The application passes the same `ModuleList` used by its scheduler and
 its `SchedulerInterface<Event>&`. `dispatch(std::string_view)` returns `Status`.
 Calls before normal dispatch starts or after shutdown return `not_running`; calls
@@ -725,7 +725,7 @@ the application. All input shares one command stream; all output uses logging.
 
 Modules expose constexpr command descriptor arrays containing command names,
 short help strings, member-function callbacks, and C++ handler names. The
-`DAVEOS_COMMAND(ModuleType, function, command, description, ...)` macro captures
+`TASUKI_COMMAND(ModuleType, function, command, description, ...)` macro captures
 the callback and C++ function name from one identifier. Handlers return `Status`
 and receive either validated typed parameters or `CommandArguments` containing
 only arguments after the module prefix and command. Raw argument views and typed
@@ -832,7 +832,7 @@ echo should be disabled; wrapped-line editing is outside the initial scope.
 
 ## Application convenience APIs
 
-`DAVEOS_TASK(Type, Function)` names a task using its C++ function identifier.
+`TASUKI_TASK(Type, Function)` names a task using its C++ function identifier.
 Existing explicitly named task descriptors remain supported. A module can call
 `schedule<&Type::Function>(delay, mode)` and `cancel<&Type::Function>()`; the
 scheduler interface additionally takes the target module. These typed forms
@@ -870,9 +870,9 @@ must reserve that name. Direct application wiring remains supported.
 
 The `examples/counter` app supplies one application module, a real-time host
 binary, and a fake-time test, as a standalone Meson project that hands its
-sources to DaveOS (docs/design/apps.md). Export `daveos-core`, `daveos-console`, the selected adapter
-(`daveos-host`/`daveos-fake`/`daveos-stm32h5`/`daveos-stm32h7`), and optional
-`daveos-network`. The host configuration also exports the fake adapter. Consumers
+sources to Tasuki (docs/design/apps.md). Export `tasuki-core`, `tasuki-console`, the selected adapter
+(`tasuki-host`/`tasuki-fake`/`tasuki-stm32h5`/`tasuki-stm32h7`), and optional
+`tasuki-network`. The host configuration also exports the fake adapter. Consumers
 can disable framework examples/tests and pin the wrap revision independently.
 
 ## Application composition and periodic tasks
@@ -935,7 +935,7 @@ Declare a periodic task with:
 
 ```cpp
 static constexpr auto tasks() {
-  return std::array{DAVEOS_PERIODIC(Worker, Poll, 10ms)};
+  return std::array{TASUKI_PERIODIC(Worker, Poll, 10ms)};
 }
 ```
 
@@ -1013,15 +1013,15 @@ Colocate headers and implementations by component: shared console helpers live
 under `lib/console/`, core facilities live under
 `lib/core/{foundation,schedule,command,event,logging,queue,platform,enum,state_machine}/`, and adapters under
 `platform/{host,fake,stm32h5,stm32h7}/`, with shared adapter details in
-`platform/detail/`. Optional networking lives in `lib/net/` (`daveos::net`), with
+`platform/detail/`. Optional networking lives in `lib/net/` (`tasuki::net`), with
 shared STM32 Ethernet support in `platform/stm32/ethernet/`
-(`daveos::net::stm32`). Reusable libraries live under `lib/`, executable
+(`tasuki::net::stm32`). Reusable libraries live under `lib/`, executable
 bootloaders under `apps/bootloader/`, and vendor submodules under `third_party/`.
 Platform adapters, examples and tests remain separate top-level groups.
 Meson exposes both `lib/` and the repository root as include roots: library
 includes retain spellings such as `"core/schedule/scheduler.hpp"`, and platform
 includes retain `"platform/host/platform.h"`.
-Core/platform namespaces remain `daveos::core` and `daveos::platform::*`. No separate include
+Core/platform namespaces remain `tasuki::core` and `tasuki::platform::*`. No separate include
 and source trees are needed. Headers defining templates use `.hpp`, other
 headers use `.h`, and C++ translation units use `.cpp`. Vendor and generated
 file naming is retained. Meson definitions live with their components/targets.

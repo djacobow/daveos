@@ -2,7 +2,7 @@
 //
 // The M0+ has no LDREX/STREX, so GCC turns std::atomic read-modify-write
 // operations into calls to these library functions (plain loads and stores
-// stay inline). arm-none-eabi ships no libatomic, so DaveOS provides them.
+// stay inline). arm-none-eabi ships no libatomic, so Tasuki provides them.
 // The G0 is single-core: masking interrupts with PRIMASK for the few
 // instructions of each operation makes it atomic against interrupt handlers,
 // which are the only other contexts. PRIMASK is saved and restored, so these
@@ -28,7 +28,7 @@ static inline uint32_t atomic_enter(void) {
 
 static inline void atomic_leave(uint32_t mask) { __set_PRIMASK(mask); }
 
-#define DAVEOS_ATOMIC_EXCHANGE(N, T)                                         \
+#define TASUKI_ATOMIC_EXCHANGE(N, T)                                         \
   T __atomic_exchange_##N(volatile void* address, T value, int order) {      \
     (void)order;                                                             \
     volatile T* target = (volatile T*)address;                               \
@@ -60,7 +60,7 @@ static inline void atomic_leave(uint32_t mask) { __set_PRIMASK(mask); }
   }
 
 // fetch_<op> returns the old value, <op>_fetch the new one.
-#define DAVEOS_ATOMIC_OPERATION(N, T, NAME, EXPRESSION)                       \
+#define TASUKI_ATOMIC_OPERATION(N, T, NAME, EXPRESSION)                       \
   T __atomic_fetch_##NAME##_##N(volatile void* address, T value, int order) { \
     (void)order;                                                              \
     volatile T* target = (volatile T*)address;                                \
@@ -81,18 +81,18 @@ static inline void atomic_leave(uint32_t mask) { __set_PRIMASK(mask); }
     return result;                                                            \
   }
 
-#define DAVEOS_ATOMIC_SIZE(N, T)                  \
-  DAVEOS_ATOMIC_EXCHANGE(N, T)                    \
-  DAVEOS_ATOMIC_OPERATION(N, T, add, old + value) \
-  DAVEOS_ATOMIC_OPERATION(N, T, sub, old - value) \
-  DAVEOS_ATOMIC_OPERATION(N, T, and, old& value)  \
-  DAVEOS_ATOMIC_OPERATION(N, T, or, old | value)  \
-  DAVEOS_ATOMIC_OPERATION(N, T, xor, old ^ value) \
-  DAVEOS_ATOMIC_OPERATION(N, T, nand, ~(old & value))
+#define TASUKI_ATOMIC_SIZE(N, T)                  \
+  TASUKI_ATOMIC_EXCHANGE(N, T)                    \
+  TASUKI_ATOMIC_OPERATION(N, T, add, old + value) \
+  TASUKI_ATOMIC_OPERATION(N, T, sub, old - value) \
+  TASUKI_ATOMIC_OPERATION(N, T, and, old& value)  \
+  TASUKI_ATOMIC_OPERATION(N, T, or, old | value)  \
+  TASUKI_ATOMIC_OPERATION(N, T, xor, old ^ value) \
+  TASUKI_ATOMIC_OPERATION(N, T, nand, ~(old & value))
 
-DAVEOS_ATOMIC_SIZE(1, uint8_t)
-DAVEOS_ATOMIC_SIZE(2, uint16_t)
-DAVEOS_ATOMIC_SIZE(4, uint32_t)
+TASUKI_ATOMIC_SIZE(1, uint8_t)
+TASUKI_ATOMIC_SIZE(2, uint16_t)
+TASUKI_ATOMIC_SIZE(4, uint32_t)
 
 // std::atomic_flag::test_and_set.
 bool __atomic_test_and_set(volatile void* address, int order) {

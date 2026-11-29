@@ -5,12 +5,12 @@ only (no function bodies):
 
     namespace <ns>::gen {
       inline constexpr std::size_t kAdc0Bus = 0;          // consumer indexes
-      inline constexpr std::array<daveos::io::NodeInfo, 5> kNodes{...};
+      inline constexpr std::array<tasuki::io::NodeInfo, 5> kNodes{...};
       struct Io {                                          // an aggregate
         using I2c1 = <driver type>;
         Platform& platform;
         I2c1 i2c1{<driver init>};                          // provider-first
-        daveos::io::Runtime<Event, Platform, I2c1> runtime{"io", kNodes, kEdges, platform, i2c1};
+        tasuki::io::Runtime<Event, Platform, I2c1> runtime{"io", kNodes, kEdges, platform, i2c1};
       };
     }
 
@@ -213,7 +213,7 @@ def _bus_port(model: Model, path: str, port: str, location) -> str:
     connection = device.connections.get(port)
     if connection is None or connection.provider is None:
         return "{}"
-    return f"daveos::io::BusPort::of({identifier(connection.provider.node)})"
+    return f"tasuki::io::BusPort::of({identifier(connection.provider.node)})"
 
 
 def generate(model: Model, ids: dict[str, int], namespace: str, lock_path: str | None,
@@ -250,12 +250,12 @@ def generate(model: Model, ids: dict[str, int], namespace: str, lock_path: str |
                 out.append(f"  inline constexpr std::size_t k{camel(consumer)}"
                            f"{camel(consumer_port)} = {index};  // {path}.{port}{shown}\n")
     out.append("\n  // Every node present in this build, in init order.\n")
-    out.append(f"  inline constexpr std::array<daveos::io::NodeInfo, {len(model.order)}> "
+    out.append(f"  inline constexpr std::array<tasuki::io::NodeInfo, {len(model.order)}> "
                "kNodes{{\n")
     for path in model.order:
         device = model.devices[path]
         member = str(members.index(path)) if path in members else \
-            "daveos::io::NodeInfo::kNoMember"
+            "tasuki::io::NodeInfo::kNoMember"
         entry = device.node.entries.get("auto_reset")
         backoff, cap = recovery_policy(entry.value) if entry else DEFAULT_RECOVERY
         out.append(f'      {{"{path}", "{device.compatible}", {ids.get(path, 0)}, {member}, '
@@ -266,7 +266,7 @@ def generate(model: Model, ids: dict[str, int], namespace: str, lock_path: str |
                     for connection in model.devices[path].connections.values()
                     if connection.provider and connection.provider.node in members})
     out.append("  // Member dependencies (consumer, provider), for readiness propagation.\n")
-    out.append(f"  inline constexpr std::array<daveos::io::Edge, {len(edges)}> kEdges{{{{")
+    out.append(f"  inline constexpr std::array<tasuki::io::Edge, {len(edges)}> kEdges{{{{")
     out.append("".join(f"{{{c}, {p}}}, " for c, p in edges).rstrip(", ") + "}};\n\n")
     if model.signals:
         out.append(_signal_table(model, signal_ids or {}))
@@ -290,22 +290,22 @@ def generate(model: Model, ids: dict[str, int], namespace: str, lock_path: str |
         ports = [name for name, connection in device.connections.items()
                  if connection.provider is not None]
         out.append(f"    // Handles for the application's `{path}` ({device.compatible}).\n")
-        out.append(f"    std::array<daveos::io::stream::Port, {len(ports)}> "
+        out.append(f"    std::array<tasuki::io::stream::Port, {len(ports)}> "
                    f"{identifier(path)}_ports{{{{")
         out.append(", ".join(_device_handle(model, path, name, device.binding.location)
                              for name in ports) + "}};\n")
     if model.signals:
         count = len(model.signals)
-        out.append(f"    std::array<daveos::io::Channel, {count}> channels{{{{\n")
+        out.append(f"    std::array<tasuki::io::Channel, {count}> channels{{{{\n")
         for signal in model.signals.values():
-            out.append(f"        daveos::io::Channel{{{_channel(model, signal)}}},  // "
+            out.append(f"        tasuki::io::Channel{{{_channel(model, signal)}}},  // "
                        f"{signal.path}\n")
         out.append("    }};\n")
-        out.append(f"    std::array<daveos::io::SignalState, {count}> signal_state{{}};\n")
-        out.append("    daveos::io::Signals<Platform> signals{kSignals, channels, signal_state, "
+        out.append(f"    std::array<tasuki::io::SignalState, {count}> signal_state{{}};\n")
+        out.append("    tasuki::io::Signals<Platform> signals{kSignals, channels, signal_state, "
                    "platform};\n")
         signals_arg = ", &signals"
-    out.append(f"    daveos::io::Runtime<Event, Platform{types}> runtime{{\"io\", kNodes, kEdges, "
+    out.append(f"    tasuki::io::Runtime<Event, Platform{types}> runtime{{\"io\", kNodes, kEdges, "
                f"platform{signals_arg}{names}}};\n")
     out.append("  };\n\n")
     out.append(f"}}  // namespace {namespace}::gen\n")
@@ -323,13 +323,13 @@ _VIEWS = {"raw": "raw", "volts": "volts", "float": "floating", "level": "level",
 def _native(signal) -> str:
     from .conversions import dimension_cpp
     if signal.kind == "quantity":
-        return f"daveos::io::units::Quantity<{dimension_cpp(signal.unit.dimension)}>"
-    return {"level": "daveos::io::gpio::Level", "bool": "bool", "uint": "std::uint32_t",
+        return f"tasuki::io::units::Quantity<{dimension_cpp(signal.unit.dimension)}>"
+    return {"level": "tasuki::io::gpio::Level", "bool": "bool", "uint": "std::uint32_t",
             "int": "std::int32_t"}[signal.kind]
 
 
 def _views(signal) -> str:
-    names = [f"daveos::io::views::{_VIEWS[view]}" for view in signal.views]
+    names = [f"tasuki::io::views::{_VIEWS[view]}" for view in signal.views]
     return " | ".join(names) if names else "0u"
 
 
@@ -340,12 +340,12 @@ def _float(value) -> str:
 
 def _signal_table(model: Model, signal_ids: dict[str, int]) -> str:
     out = ["  // Signals in declaration order; handles index this table.\n",
-           f"  inline constexpr std::array<daveos::io::SignalInfo, {len(model.signals)}> "
+           f"  inline constexpr std::array<tasuki::io::SignalInfo, {len(model.signals)}> "
            "kSignals{{\n"]
     for signal in model.signals.values():
         fields = [f'.path = "{signal.path}"', f".id = {signal_ids.get(signal.path, 0)}",
-                  f".direction = daveos::io::Direction::{signal.direction}",
-                  f".kind = daveos::io::Kind::{_KINDS[signal.kind]}"]
+                  f".direction = tasuki::io::Direction::{signal.direction}",
+                  f".kind = tasuki::io::Kind::{_KINDS[signal.kind]}"]
         if signal.period is not None:
             fields.append(f".period_us = {round(signal.period * 1000000)}")
         fields.append(f".views = {_views(signal)}")
@@ -355,7 +355,7 @@ def _signal_table(model: Model, signal_ids: dict[str, int]) -> str:
         if mode is None and signal.direction == "out" and signal.interface == "gpio":
             mode = "output"
         if mode is not None:
-            fields += [".configure_line = true", f".line_mode = daveos::io::gpio::Mode::{mode}"]
+            fields += [".configure_line = true", f".line_mode = tasuki::io::gpio::Mode::{mode}"]
         if signal.channel.line is not None:  # an on-chip (MCU) line
             fields.append(".early = true")
         if signal.start is not None:
@@ -366,9 +366,9 @@ def _signal_table(model: Model, signal_ids: dict[str, int]) -> str:
             fields.append(f".volts_per_code = {_float(signal.volts_per_code)}")
         if signal.stages:
             stages = ", ".join(stage.cpp() for stage in signal.stages)
-            fields.append(f".convert = &daveos::io::convert::Run<{stages}>")
+            fields.append(f".convert = &tasuki::io::convert::Run<{stages}>")
             if signal.interface == "analog-out" and signal.readback:
-                fields.append(f".inverse = &daveos::io::convert::Inverse<{stages}>")
+                fields.append(f".inverse = &tasuki::io::convert::Inverse<{stages}>")
         if signal.max_code is not None:
             fields.append(f".max_code = {signal.max_code}")
         if signal.filter is not None:
@@ -388,7 +388,7 @@ def _signal_table(model: Model, signal_ids: dict[str, int]) -> str:
     out.append("  namespace signals {\n")
     for signal in model.signals.values():
         ref = _REFS[signal.direction]
-        out.append(f"    inline constexpr daveos::io::{ref}<{_native(signal)}, {_views(signal)}> "
+        out.append(f"    inline constexpr tasuki::io::{ref}<{_native(signal)}, {_views(signal)}> "
                    f"{identifier(signal.path)}{{{signal.index}}};\n")
     out.append("  }  // namespace signals\n\n")
     return "".join(out)

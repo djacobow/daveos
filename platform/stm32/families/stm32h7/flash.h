@@ -2,7 +2,7 @@
 
 #include "boot/flash.h"
 
-namespace daveos::platform::stm32h7 {
+namespace tasuki::platform::stm32h7 {
 
 
   // M7-owned asynchronous flash for the fixed A/B layout. VTOR in sector zero
@@ -37,4 +37,4 @@ namespace daveos::platform::stm32h7 {
   };
 
 
-}  // namespace daveos::platform::stm32h7
+}  // namespace tasuki::platform::stm32h7

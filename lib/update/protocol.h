@@ -3,7 +3,7 @@
 #include "core/state_machine/state_machine.hpp"
 #include "engine.h"
 
-namespace daveos::update {
+namespace tasuki::update {
 
 
   inline constexpr std::uint32_t kProtocolMagic = 0x54534f44;
@@ -74,4 +74,4 @@ namespace daveos::update {
   };
 
 
-}  // namespace daveos::update
+}  // namespace tasuki::update

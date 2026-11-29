@@ -5,7 +5,7 @@ io_signatures = custom_target('io-signatures',
   command: [python, meson.project_source_root() / 'tools/io_check.py', 'signatures',
     '--out', '@OUTPUT@'],
   depend_files: [meson.project_source_root() / 'lib/io/convert.hpp',
-    meson.project_source_root() / 'tools/daveos_io/conversions.py'])
+    meson.project_source_root() / 'tools/tasuki_io/conversions.py'])
 exe = executable('test-io-units', ['units.cpp', io_signatures],
   dependencies: [test_support_dep, io_dep])
 test('io-units', exe, suite: 'unit', timeout: 20)
@@ -22,7 +22,7 @@ foreach body : [
   'float f = convert::Run<convert::Divider{}, convert::Divider{}>(1.0f);',
   'float f = convert::Run<convert::NtcBeta{}, convert::Divider{}>(1.0f);',
 ]
-  if cpp.compiles('#include "io/convert.hpp"\nusing namespace daveos::io;\nvoid f() { '
+  if cpp.compiles('#include "io/convert.hpp"\nusing namespace tasuki::io;\nvoid f() { '
       + body + ' }', dependencies: io_dep, args: ['-std=c++20'],
       name: 'reject dimension error')
     error('Dimension error unexpectedly compiled: ' + body)
@@ -31,8 +31,8 @@ endforeach
 
 # The handle type is the direction and the views: misuse does not compile.
 signal_prelude = '''#include "io/signal.hpp"
-using namespace daveos::io;
-struct Clock { daveos::core::Time now() const { return 0; } };
+using namespace tasuki::io;
+struct Clock { tasuki::core::Time now() const { return 0; } };
 void f(Signals<Clock>& s) { '''
 foreach body : [
   's.write(InputRef<gpio::Level>{0}, gpio::Level::high);',

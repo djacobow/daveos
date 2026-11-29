@@ -11,11 +11,11 @@
 #include "util/wire.h"
 
 namespace {
-  namespace update = daveos::update;
-  namespace boot = daveos::boot;
-  namespace crc = daveos::util::crc32;
-  using Status = daveos::core::Status;
-  using FileFlash = daveos::platform::host::FileFlash;
+  namespace update = tasuki::update;
+  namespace boot = tasuki::boot;
+  namespace crc = tasuki::util::crc32;
+  using Status = tasuki::core::Status;
+  using FileFlash = tasuki::platform::host::FileFlash;
 
   std::vector<std::byte> Read(const std::filesystem::path& path) {
     std::ifstream f(path, std::ios::binary | std::ios::ate);
@@ -381,9 +381,9 @@ TEST_CASE(
   update::Protocol protocol(f.engine);
   for (auto op : {1u, 2u, 3u, 4u, 5u}) {
     std::array<std::byte, 16> header{};
-    daveos::util::wire::write32(header, 0, update::kProtocolMagic);
-    daveos::util::wire::write32(header, 4, 1);
-    daveos::util::wire::write32(header, 8, op);
+    tasuki::util::wire::write32(header, 0, update::kProtocolMagic);
+    tasuki::util::wire::write32(header, 4, 1);
+    tasuki::util::wire::write32(header, 8, op);
     protocol.reset();
     protocol.tick();
     std::size_t used = 0;
@@ -391,9 +391,9 @@ TEST_CASE(
       used += protocol.tick(std::span(header).subspan(used));
     }
     REQUIRE_FALSE(protocol.reply().empty());
-    CHECK(daveos::util::wire::read32(protocol.reply(), 16) ==
+    CHECK(tasuki::util::wire::read32(protocol.reply(), 16) ==
           static_cast<std::uint32_t>(Status::busy));
-    CHECK(daveos::util::wire::read32(protocol.reply(), 24) == 0);
+    CHECK(tasuki::util::wire::read32(protocol.reply(), 24) == 0);
     CHECK(f.reserved);
     CHECK(f.file.state() == update::FileUpdate::State::prepared);
   }

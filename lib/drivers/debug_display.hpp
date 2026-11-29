@@ -7,7 +7,7 @@
 #include "core/schedule/module.hpp"
 #include "util/version.h"
 
-namespace daveos::drivers {
+namespace tasuki::drivers {
 
 
   inline constexpr std::size_t kDisplayColumns = 21;
@@ -46,7 +46,7 @@ namespace daveos::drivers {
 
     static constexpr auto tasks() {
       return std::array{
-          DAVEOS_PERIODIC(DebugDisplay, Update, std::chrono::seconds{1})};
+          TASUKI_PERIODIC(DebugDisplay, Update, std::chrono::seconds{1})};
     }
 
     void Update() {
@@ -55,7 +55,7 @@ namespace daveos::drivers {
       }
       DisplayLines frame{};
       const auto seconds = platform_.now() / 1000000;
-      ::daveos::core::format_to(
+      ::tasuki::core::format_to(
           frame[0], "Up:{}d {02}:{02}:{02}",
           static_cast<std::uint32_t>(seconds / 86400),
           static_cast<std::uint32_t>((seconds / 3600) % 24),
@@ -66,13 +66,13 @@ namespace daveos::drivers {
       }
       DisplayLine serial{};
       Fill(5, serial);
-      ::daveos::core::format_to(frame[6], "SN:{.18}",
+      ::tasuki::core::format_to(frame[6], "SN:{.18}",
                                 serial[0] ? serial.data() : "(none)");
       if (version_.build == util::Version::kLocal) {
-        ::daveos::core::format_to(frame[7], "FW:{}.{} local", version_.major,
+        ::tasuki::core::format_to(frame[7], "FW:{}.{} local", version_.major,
                                   version_.minor);
       } else {
-        ::daveos::core::format_to(frame[7], "FW:{}.{}.{}", version_.major,
+        ::tasuki::core::format_to(frame[7], "FW:{}.{}.{}", version_.major,
                                   version_.minor, version_.build);
       }
       (void)target_.show(frame);
@@ -102,4 +102,4 @@ namespace daveos::drivers {
   };
 
 
-}  // namespace daveos::drivers
+}  // namespace tasuki::drivers

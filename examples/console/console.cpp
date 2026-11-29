@@ -6,12 +6,12 @@
 #include "platform/host/platform.h"
 #include "platform/host/stdio_stream.hpp"
 
-namespace core = daveos::core;
+namespace core = tasuki::core;
 
 namespace app {
 
-  using Event = daveos::core::NoEvent;
-  using Platform = daveos::platform::host::Platform;
+  using Event = tasuki::core::NoEvent;
+  using Platform = tasuki::platform::host::Platform;
 
   // The application's commands. Input and log output belong to the shared
   // console (`terminal` below), the same one a board runs over its UART, USB
@@ -22,8 +22,8 @@ namespace app {
 
     static constexpr auto commands() {
       return std::array{
-          DAVEOS_COMMAND(Console, Echo, "echo", "Log the supplied arguments"),
-          DAVEOS_COMMAND(Console, Exit, "exit", "Stop the host program")};
+          TASUKI_COMMAND(Console, Echo, "echo", "Log the supplied arguments"),
+          TASUKI_COMMAND(Console, Exit, "exit", "Stop the host program")};
     }
 
     core::Status init(core::InitStage stage) {
@@ -51,9 +51,9 @@ namespace app {
   // Passive application state; the stdin reader and the scheduler start in
   // main.
   Platform platform;
-  daveos::platform::host::StdioStream stdio;
+  tasuki::platform::host::StdioStream stdio;
   Console console;
-  daveos::console::Console<Event, Platform, 1> terminal{platform,
+  tasuki::console::Console<Event, Platform, 1> terminal{platform,
                                                         {stdio.stream()}};
 }  // namespace app
 
@@ -65,7 +65,7 @@ int main() {
       app::platform, modules, logger,
       core::CommandSourceList{app::terminal.command_source()});
   app::stdio.init();
-  const int code = daveos::platform::host::run(application);
+  const int code = tasuki::platform::host::run(application);
   app::stdio.deinit();
   return code;
 }

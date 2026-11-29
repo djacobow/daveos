@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Upload a DaveOS package over its dedicated binary TCP port (never UART)."""
+"""Upload a Tasuki package over its dedicated binary TCP port (never UART)."""
 import argparse
 import binascii
 from pathlib import Path

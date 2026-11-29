@@ -10,7 +10,7 @@
 #include "hal/spi/action.hpp"
 #include "protocol.h"
 
-namespace daveos::storage::sd {
+namespace tasuki::storage::sd {
 
 
   // Nonblocking SPI initialization for SDHC/SDXC cards. No scheduler,
@@ -201,4 +201,4 @@ namespace daveos::storage::sd {
   };
 
 
-}  // namespace daveos::storage::sd
+}  // namespace tasuki::storage::sd

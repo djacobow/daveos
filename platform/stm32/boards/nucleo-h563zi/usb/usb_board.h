@@ -4,7 +4,7 @@
 
 #include "stm32h5xx_hal.h"
 
-#define USB_PRODUCT_NAME "DaveOS H563 console"
+#define USB_PRODUCT_NAME "Tasuki H563 console"
 #define USB_CRS_SOURCE RCC_CRS_SYNC_SOURCE_USB
 #define USB_RESET_ON_SUSPEND 1
 

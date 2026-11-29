@@ -10,11 +10,11 @@
 #include "util/crc32.h"
 
 namespace {
-  namespace core = daveos::core;
-  namespace boot = daveos::boot;
-  namespace update = daveos::update;
-  namespace crc = daveos::util::crc32;
-  using FileFlash = daveos::platform::host::FileFlash;
+  namespace core = tasuki::core;
+  namespace boot = tasuki::boot;
+  namespace update = tasuki::update;
+  namespace crc = tasuki::util::crc32;
+  using FileFlash = tasuki::platform::host::FileFlash;
 
   struct Files {
     char directory[32] = "file-flash-XXXXXX";

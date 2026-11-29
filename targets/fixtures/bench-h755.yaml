@@ -1,7 +1,7 @@
 # The NUCLEO-H755ZI-Q bench: an SSD1306 on I2C1, an NCA9555 expander on I2C4,
 # a PA8-PE11 loopback resistor and an SD card on SPI1. The NCA9555 is powered
 # from PG8 (bench-h755.io.yaml, exp0_power).
-schema: daveos-fixture/1
+schema: tasuki-fixture/1
 fixture: bench-h755
 board: nucleo-h755zi-q
 io: bench-h755.io.yaml

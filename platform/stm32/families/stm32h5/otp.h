@@ -4,7 +4,7 @@
 #include "otp_ecc.h"
 #include "reliability.h"
 
-namespace daveos::platform::stm32h5 {
+namespace tasuki::platform::stm32h5 {
 
 
   // Scheduler-thread-only real OTP adapter. Default is read-only, including
@@ -46,4 +46,4 @@ namespace daveos::platform::stm32h5 {
   };
 
 
-}  // namespace daveos::platform::stm32h5
+}  // namespace tasuki::platform::stm32h5

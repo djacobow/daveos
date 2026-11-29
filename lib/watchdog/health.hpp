@@ -12,7 +12,7 @@
 #include "util/version.h"
 #include "watchdog.hpp"
 
-namespace daveos::watchdog {
+namespace tasuki::watchdog {
 
 
   // Watchdog supervision as a scheduler module: a heartbeat task and a
@@ -69,18 +69,18 @@ namespace daveos::watchdog {
 
     static constexpr auto tasks() {
       return std::array{
-          DAVEOS_PERIODIC(HealthModule, Heartbeat, kHeartbeatPeriod),
-          DAVEOS_PERIODIC(HealthModule, Check, kHealthPeriod)};
+          TASUKI_PERIODIC(HealthModule, Heartbeat, kHeartbeatPeriod),
+          TASUKI_PERIODIC(HealthModule, Check, kHealthPeriod)};
     }
 
     static constexpr auto commands() {
-      return std::array{DAVEOS_COMMAND(HealthModule, Status, "status",
+      return std::array{TASUKI_COMMAND(HealthModule, Status, "status",
                                        "Watchdog and confirmation health"),
-                        DAVEOS_COMMAND(HealthModule, Fault, "fault",
+                        TASUKI_COMMAND(HealthModule, Fault, "fault",
                                        "Show retained failure diagnostics"),
-                        DAVEOS_COMMAND(HealthModule, Clear, "clear",
+                        TASUKI_COMMAND(HealthModule, Clear, "clear",
                                        "Clear retained failure diagnostics"),
-                        DAVEOS_COMMAND(HealthModule, Crc, "crc",
+                        TASUKI_COMMAND(HealthModule, Crc, "crc",
                                        "Compare hardware and software CRC32",
                                        core::arg("text"))};
     }
@@ -271,4 +271,4 @@ namespace daveos::watchdog {
   };
 
 
-}  // namespace daveos::watchdog
+}  // namespace tasuki::watchdog

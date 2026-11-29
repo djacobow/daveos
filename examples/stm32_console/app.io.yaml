@@ -1,7 +1,7 @@
 # STM32 console IO. The build generates io.hpp (gen::Io) from this file; the
 # I2C1 controller and its device table come from here.
-schema: daveos-io/1
-# The board's description and the fixture's join from DaveOS. Features are
+schema: tasuki-io/1
+# The board's description and the fixture's join from Tasuki. Features are
 # listed (default: the board's own set; tools/app.py --features replaces it)
 # rather than derived: nodes below are selected by `when:` conditions.
 target: {board: nucleo-h563zi, features: [default], derive_features: false}
@@ -12,25 +12,25 @@ devices:
   oled: {compatible: solomon/ssd1306, bus: i2c1 @ 0x3c, when: features has ssd1306}
   # The console: commands and logs on every byte-stream port this build has
   # (each port is present with its feature: uart, usb, tcp).
-  console: {compatible: daveos/console, port0: vcp, port1: usb, port2: tcp1000}
+  console: {compatible: tasuki/console, port0: vcp, port1: usb, port2: tcp1000}
   # Feature sd: the SD card on SPI1 with chip select PD14 (the bench's
   # reader), starting at 400 kHz; sd-dma turns on SPI1's DMA (overlay below).
-  sd0: {compatible: daveos/sd-spi, bus: {from: spi1, cs: mcu.PD14, mode: 0, rate: 400 kHz}, when: features has sd}
+  sd0: {compatible: tasuki/sd-spi, bus: {from: spi1, cs: mcu.PD14, mode: 0, rate: 400 kHz}, when: features has sd}
   # The TCP console port, on the board's lwIP stack.
-  tcp1000: {compatible: daveos/lwip-tcp, port: 1000, net: net, when: features has tcp}
+  tcp1000: {compatible: tasuki/lwip-tcp, port: 1000, net: net, when: features has tcp}
   # TCP listeners outside the IO layer, counted against the stack's pool.
-  ota_tcp: {compatible: daveos/ota-tcp, net: net, when: features has ota and features has net}
-  files_tcp: {compatible: daveos/file-transfer-tcp, net: net, when: features has file-transfer}
+  ota_tcp: {compatible: tasuki/ota-tcp, net: net, when: features has ota and features has net}
+  files_tcp: {compatible: tasuki/file-transfer-tcp, net: net, when: features has file-transfer}
   # Feature stream-bridge: TCP 2000 bridged to the USB CDC port (ser2net
   # style). The console then keeps USART3 and TCP 1000 (overlay below).
-  tcp2000: {compatible: daveos/lwip-tcp, port: 2000, net: net, when: features has stream-bridge}
-  bridge: {compatible: daveos/stream-bridge, a: tcp2000, b: usb, when: features has stream-bridge}
+  tcp2000: {compatible: tasuki/lwip-tcp, port: 2000, net: net, when: features has stream-bridge}
+  bridge: {compatible: tasuki/stream-bridge, a: tcp2000, b: usb, when: features has stream-bridge}
   # Remote bus (feature remote-bus, docs/spec/io.md "Remote bus"): each board
   # serves its I2C1 and LD3 on UDP 5701 and uses the other's from 5702.
-  serve563: {compatible: daveos/remote-bus-server, name: h563, net: net @ 5701, i2c: i2c1, line0: mcu.PG4, when: features has remote-bus and board == nucleo-h563zi}
-  serve755: {compatible: daveos/remote-bus-server, name: h755, net: net @ 5701, i2c: i2c1, line0: mcu.PB14, when: features has remote-bus and board == nucleo-h755zi-q}
-  h755: {compatible: daveos/remote-bus, server: h755, rate: 80 kHz, net: net @ 5702, auto_reset: off, when: features has remote-bus and board == nucleo-h563zi}
-  h563: {compatible: daveos/remote-bus, server: h563, rate: 80 kHz, net: net @ 5702, auto_reset: off, when: features has remote-bus and board == nucleo-h755zi-q}
+  serve563: {compatible: tasuki/remote-bus-server, name: h563, net: net @ 5701, i2c: i2c1, line0: mcu.PG4, when: features has remote-bus and board == nucleo-h563zi}
+  serve755: {compatible: tasuki/remote-bus-server, name: h755, net: net @ 5701, i2c: i2c1, line0: mcu.PB14, when: features has remote-bus and board == nucleo-h755zi-q}
+  h755: {compatible: tasuki/remote-bus, server: h755, rate: 80 kHz, net: net @ 5702, auto_reset: off, when: features has remote-bus and board == nucleo-h563zi}
+  h563: {compatible: tasuki/remote-bus, server: h563, rate: 80 kHz, net: net @ 5702, auto_reset: off, when: features has remote-bus and board == nucleo-h755zi-q}
   # The H563's MCP3425, read from the H755; the H755's SSD1306, driven from the H563.
   radc: {compatible: microchip/mcp3425, bus: h563 @ 0x68, when: features has remote-bus and board == nucleo-h755zi-q}
   roled: {compatible: solomon/ssd1306, bus: h755 @ 0x3c, when: features has remote-bus and board == nucleo-h563zi}
@@ -40,7 +40,7 @@ signals:
   remote_led: {to: h563.gpio.0, active: high, readback: true, sample: {period: 100 ms}, when: features has remote-bus and board == nucleo-h755zi-q}
   remote_led755: {to: h755.gpio.0, active: high, readback: true, sample: {period: 100 ms}, when: features has remote-bus and board == nucleo-h563zi}
 overlays:
-  - replace: {node: console, with: {compatible: daveos/console, port0: vcp, port2: tcp1000}}
+  - replace: {node: console, with: {compatible: tasuki/console, port0: vcp, port2: tcp1000}}
     when: features has stream-bridge
   - set: {node: spi1, dma: true}
     when: features has sd-dma

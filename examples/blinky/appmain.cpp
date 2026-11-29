@@ -11,7 +11,7 @@
 #include "platform/stm32/console/console.hpp"
 
 namespace app {
-  namespace stm32 = daveos::platform::stm32;
+  namespace stm32 = tasuki::platform::stm32;
   using std::chrono_literals::operator""ms;
 
   class Blink final : public core::Module<Blink, Event> {
@@ -21,7 +21,7 @@ namespace app {
     static constexpr const char* name() { return "blink"; }
 
     static constexpr auto tasks() {
-      return std::array{DAVEOS_PERIODIC(Blink, Toggle, 500ms)};
+      return std::array{TASUKI_PERIODIC(Blink, Toggle, 500ms)};
     }
 
    private:
@@ -39,7 +39,7 @@ namespace app {
   Platform platform;
   // Built at startup, not stored as a mostly-zero image (core::Static).
   core::Static<gen::Io> io{platform};
-  daveos::console::Console<Event, Platform,
+  tasuki::console::Console<Event, Platform,
                            std::tuple_size_v<decltype(gen::Io::console_ports)>>
       terminal{platform, io.console_ports};
   stm32::Console console{terminal};

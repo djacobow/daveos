@@ -1,5 +1,5 @@
 # CubeMX configuration for the NUCLEO-G0B1RE board directory, replayed by
-# tools/cubemx.py (headless STM32CubeMX). It sets only what DaveOS uses: the
+# tools/cubemx.py (headless STM32CubeMX). It sets only what Tasuki uses: the
 # user LED and button, USART2 on the ST-LINK virtual COM port (PA2/PA3) at
 # 1 Mbaud with DMA transmit and its interrupts, and HSI16 -> PLL at 64 MHz
 # with APB at 64 MHz (TIM2 at 64 MHz).

@@ -10,12 +10,12 @@ fake-time platform. It is laid out like your own application
 | `app.io.yaml` | The description: `target: {platform: host}`, no board and no devices. |
 | `counter.hpp`, `main.cpp` | The application: the module, and a `main()` that runs it. |
 | `counter_test.cpp` | A fake-time test of the module. |
-| `meson.build` | Registers `main.cpp` as `daveos-app` and hands it to DaveOS, which builds the program; defines the test itself, against DaveOS's `daveos-fake`. |
-| `subprojects/daveos` | DaveOS. Here, a symlink to this repository; in your project, a wrap. |
+| `meson.build` | Registers `main.cpp` as `tasuki-app` and hands it to Tasuki, which builds the program; defines the test itself, against Tasuki's `tasuki-fake`. |
+| `subprojects/tasuki` | Tasuki. Here, a symlink to this repository; in your project, a wrap. |
 
 Module constructors are passive; the scheduler runs stage1 for every module
 before any stage2 callback. The Counter declares its 1 ms repeat with
-`DAVEOS_PERIODIC`, and `make_application` owns the scheduler and handles
+`TASUKI_PERIODIC`, and `make_application` owns the scheduler and handles
 initialization. Add a borrowed logger, CommandSourceList, or both as factory
 arguments when needed.
 
@@ -27,13 +27,13 @@ From the repository root, with Meson, Ninja, Python 3 and a C++20 compiler:
 python3 tools/app.py setup build/counter --app examples/counter
 meson compile -C build/counter
 meson test -C build/counter
-./build/counter/subprojects/daveos/apps/app/counter
+./build/counter/subprojects/tasuki/apps/app/counter
 ```
 
-The test is the app's own: `meson.build` defines it after DaveOS, as an
+The test is the app's own: `meson.build` defines it after Tasuki, as an
 ordinary Meson test. That is the general rule: your `meson.build` stays an
 ordinary Meson project (your libraries, other subprojects, your tests), and
-DaveOS builds the program from what you hand it.
+Tasuki builds the program from what you hand it.
 
 ## Start your own project from it
 
@@ -41,16 +41,16 @@ Copy the directory and replace the symlink with a wrap pinned to a commit:
 
 ```sh
 cp -a examples/counter ~/my-app
-rm ~/my-app/subprojects/daveos
-cat > ~/my-app/subprojects/daveos.wrap <<'WRAP'
+rm ~/my-app/subprojects/tasuki
+cat > ~/my-app/subprojects/tasuki.wrap <<'WRAP'
 [wrap-git]
-url = https://github.com/djacobow/daveos.git
+url = https://github.com/djacobow/tasuki.git
 revision = <full commit hash>
 depth = 1
 WRAP
 cd ~/my-app
 meson subprojects download
-python3 subprojects/daveos/tools/app.py setup build
+python3 subprojects/tasuki/tools/app.py setup build
 meson compile -C build && meson test -C build
 ```
 

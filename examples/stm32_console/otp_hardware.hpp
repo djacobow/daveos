@@ -11,11 +11,11 @@ namespace app {
   // Explicit hardware composition. No startup programming or locking.
   class HardwareOtp : public core::Module<HardwareOtp, Event> {
    private:
-    daveos::platform::stm32h5::Otp backend_;
-    daveos::otp::Store store_;
+    tasuki::platform::stm32h5::Otp backend_;
+    tasuki::otp::Store store_;
 
    public:
-    daveos::otp::Module<Event> module;
+    tasuki::otp::Module<Event> module;
 
     HardwareOtp(Platform& platform, bool provisioning)
         : backend_(
@@ -28,7 +28,7 @@ namespace app {
     static constexpr const char* name() { return "otp_hw"; }
 
     static constexpr auto commands() {
-      return std::array{DAVEOS_COMMAND(
+      return std::array{TASUKI_COMMAND(
           HardwareOtp, Inspect, "inspect",
           "Read one physical OTP block; counts and fingerprint only",
           core::arg("block").range(0u, 31u))};
@@ -37,7 +37,7 @@ namespace app {
    private:
     core::Status Inspect(std::uint32_t index) {
       auto driver = backend_.driver();
-      daveos::otp::Block block;
+      tasuki::otp::Block block;
       auto status = driver.inspect(driver.context, index, block);
       if (status != core::Status::ok) {
         return status;

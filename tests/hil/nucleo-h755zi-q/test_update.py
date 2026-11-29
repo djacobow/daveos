@@ -31,8 +31,8 @@ def install_confirmed(board, slot, full_metadata=False):
     import factory
 
     build = Path(board.config['build'])
-    layout = json.loads((build_config.daveos(build) / 'apps/bootloader/nucleo-h755zi-q/layout.json').read_text())
-    version = json.loads((build_config.daveos(build) / 'lib/util/version.json').read_text())
+    layout = json.loads((build_config.tasuki(build) / 'apps/bootloader/nucleo-h755zi-q/layout.json').read_text())
+    version = json.loads((build_config.tasuki(build) / 'lib/util/version.json').read_text())
     application = (board.firmware / ('stm32-console-b.bin' if slot else 'stm32-console.bin')).read_bytes()
     record = bytearray(factory.metadata(application, layout, version))
     if slot:
@@ -172,14 +172,14 @@ def test_bootloader_watchdog(board):
     from pathlib import Path
     if not board.config.get('bootloader', False):
         pytest.skip('requires H755 bootloader build')
-    boot = build_config.daveos(board.config['build']) / 'apps/bootloader/nucleo-h755zi-q/bootloader.elf'
+    boot = build_config.tasuki(board.config['build']) / 'apps/bootloader/nucleo-h755zi-q/bootloader.elf'
     board.uart.drain()
     board.prepare_execution(f'''file {boot}
 monitor reset halt
 monitor targets stm32h7x.cpu1
 monitor resume
 monitor targets stm32h7x.cpu0
-hbreak daveos::boot::Control::select
+hbreak tasuki::boot::Control::select
 continue
 delete breakpoints
 set $pc = Default_Handler''')

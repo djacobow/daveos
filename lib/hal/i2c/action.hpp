@@ -2,7 +2,7 @@
 
 #include "hal/transaction.hpp"
 
-namespace daveos::hal::i2c {
+namespace tasuki::hal::i2c {
 
 
   enum class Operation : std::uint8_t { write, read, probe };
@@ -40,4 +40,4 @@ namespace daveos::hal::i2c {
   using Completion = hal::Completion<Action>;
 
 
-}  // namespace daveos::hal::i2c
+}  // namespace tasuki::hal::i2c

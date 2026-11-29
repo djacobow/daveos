@@ -1,16 +1,16 @@
 #pragma once
 
 // clang-format off
-/* daveos-io-binding/1
+/* tasuki-io-binding/1
 # An SD card (SDHC/SDXC) on an SPI bus, driven by storage::sd::Session. The
 # attachment's rate is the startup rate (at most 400 kHz); the session raises
 # it to the card's data rate once the card reports it.
-compatible: daveos/sd-spi
+compatible: tasuki/sd-spi
 description: SD card on SPI (SDHC/SDXC), read and written by sector.
 driver:
-  type: daveos::storage::sd::SpiCard<Event, $bus.type, $bus.slot>
+  type: tasuki::storage::sd::SpiCard<Event, $bus.type, $bus.slot>
   header: storage/sd/card.hpp
-  dependency: daveos-storage
+  dependency: tasuki-storage
   init: "{$bus.provider}"
 consumes:
   bus: {interface: spi, attachment: {mode: {enum: [0]}, rate: {max: 400 kHz}}}
@@ -24,7 +24,7 @@ consumes:
 #include "hal/status.h"
 #include "session.h"
 
-namespace daveos::storage::sd {
+namespace tasuki::storage::sd {
 
 
   // A generated IO member owning one SD card's session over a slot of an SPI
@@ -114,4 +114,4 @@ namespace daveos::storage::sd {
   };
 
 
-}  // namespace daveos::storage::sd
+}  // namespace tasuki::storage::sd

@@ -7,7 +7,7 @@ The complete hardware contract and qualification sequence are in
 the [OTP service specification](spec/services.md#otp-storage-agreed-behavior-and-implementation-design)
 and [STM32 OTP integration](spec/stm32.md#otp-integration).
 
-`daveos::otp::Store` uses an injected synchronous `otp::Driver`. It scans 32
+`tasuki::otp::Store` uses an injected synchronous `otp::Driver`. It scans 32
 64-byte records into a fixed RAM cache during `init()`. Read access never touches
 the backend. Constructors do no I/O, and all operations belong on the scheduler
 thread. The driver and any injected CRC backend must outlive the store.
@@ -21,7 +21,7 @@ erase API.
 
 ## Composition
 
-Link the Meson dependency `daveos-file-otp` for the host model, or `daveos-otp`
+Link the Meson dependency `tasuki-file-otp` for the host model, or `tasuki-otp`
 for the store and optional module with another driver. Within this repository,
 the corresponding dependency variables are `file_otp_dep` and `otp_dep`.
 
@@ -29,8 +29,8 @@ the corresponding dependency variables are `file_otp_dep` and `otp_dep`.
 #include "otp/module.hpp"
 #include "platform/host/otp.h"
 
-namespace otp = daveos::otp;
-namespace host = daveos::platform::host;
+namespace otp = tasuki::otp;
+namespace host = tasuki::platform::host;
 
 // The path and objects must outlive their borrowers. Create mode is exclusive:
 // use OpenMode::existing to reopen this file on subsequent runs.

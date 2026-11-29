@@ -48,7 +48,7 @@ CONFIG = {
         "map": {"default": False},
     },
     "code_search_paths": {
-        "daveos": {
+        "tasuki": {
             "repo": {"default": True, "include": ["."], "exclude": EXCLUDE},
             "lib": {"default": False, "include": ["lib"]},
             "apps": {"default": False, "include": ["apps"]},

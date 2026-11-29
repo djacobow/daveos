@@ -8,7 +8,7 @@
 #include "read.h"
 #include "storage/block_device.h"
 
-namespace daveos::storage::sd {
+namespace tasuki::storage::sd {
 
 
   // CMD17/CMD24 adapter for an initialized SDHC/SDXC card. Does not own
@@ -238,4 +238,4 @@ namespace daveos::storage::sd {
   };
 
 
-}  // namespace daveos::storage::sd
+}  // namespace tasuki::storage::sd

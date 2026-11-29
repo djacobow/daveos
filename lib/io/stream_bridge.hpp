@@ -1,13 +1,13 @@
 #pragma once
 
 // clang-format off
-/* daveos-io-binding/1
+/* tasuki-io-binding/1
 # Copies bytes both ways between two byte-stream ports (io::StreamBridge
 # below): a TCP listener to a UART is ser2net.
-compatible: daveos/stream-bridge
+compatible: tasuki/stream-bridge
 description: Joins two byte-stream ports, copying bytes both ways.
 driver:
-  type: daveos::io::StreamBridge
+  type: tasuki::io::StreamBridge
   header: io/stream_bridge.hpp
   init: "{$a.device, $b.device}"
 consumes:
@@ -23,7 +23,7 @@ consumes:
 
 #include "io/stream.hpp"
 
-namespace daveos::io {
+namespace tasuki::io {
 
 
   // Each tick moves what one side has buffered to the other, in writes of
@@ -71,4 +71,4 @@ namespace daveos::io {
   };
 
 
-}  // namespace daveos::io
+}  // namespace tasuki::io

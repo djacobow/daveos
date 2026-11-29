@@ -2,7 +2,7 @@
 
 #include <limits>
 
-namespace daveos::otp {
+namespace tasuki::otp {
 
 
   Store::Kind Store::Classify(const Block& block) const {
@@ -152,4 +152,4 @@ namespace daveos::otp {
   }
 
 
-}  // namespace daveos::otp
+}  // namespace tasuki::otp

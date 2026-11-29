@@ -1,6 +1,6 @@
 # Images are target objects: Meson builds them before invoking the programmer.
 erase_args = get_option('bootloader') ? ['--erase-all'] : []
-# By name. DaveOS's own builds define the run targets here; an app build
+# By name. Tasuki's own builds define the run targets here; an app build
 # exports the commands and the app's project defines the targets, so they
 # carry the plain names in its build directory (docs/design/apps.md: Meson
 # does not resolve an alias_target to a run target inside a subproject).

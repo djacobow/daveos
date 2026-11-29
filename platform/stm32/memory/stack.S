@@ -4,11 +4,11 @@
 /* Called immediately after loading MSP, before any stack-using calls.
  * No data/BSS dependencies; also covers constructors and initialization.
  * Each core/image paints only its own linked stack, never retained RAM. */
-.section .text.daveos_stack_paint,"ax",%progbits
-.global daveos_stack_paint
-.type daveos_stack_paint, %function
+.section .text.tasuki_stack_paint,"ax",%progbits
+.global tasuki_stack_paint
+.type tasuki_stack_paint, %function
 .thumb_func
-daveos_stack_paint:
+tasuki_stack_paint:
   ldr r0, =_sstack
   ldr r1, =_estack
   ldr r2, =0xa5a5a5a5
@@ -20,4 +20,4 @@ daveos_stack_paint:
   b 1b
 2:
   bx lr
-.size daveos_stack_paint, .-daveos_stack_paint
+.size tasuki_stack_paint, .-tasuki_stack_paint

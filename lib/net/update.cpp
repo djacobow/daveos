@@ -1,6 +1,6 @@
 #include "update.h"
 
-namespace daveos::net {
+namespace tasuki::net {
 
 
   void UpdateServer::stop() {
@@ -43,4 +43,4 @@ namespace daveos::net {
   }
 
 
-}  // namespace daveos::net
+}  // namespace tasuki::net

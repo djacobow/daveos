@@ -153,7 +153,7 @@ static uint8_t* String(const char* text, uint16_t* size) {
 
 static uint8_t* Manufacturer(USBD_SpeedTypeDef speed, uint16_t* size) {
   (void)speed;
-  return String("DaveOS", size);
+  return String("Tasuki", size);
 }
 
 static uint8_t* Product(USBD_SpeedTypeDef speed, uint16_t* size) {

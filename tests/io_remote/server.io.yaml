@@ -1,8 +1,8 @@
 # The serving board (like the H563): an MCP3425 on I2C1 and a served LED line.
-schema: daveos-io/1
+schema: tasuki-io/1
 headers: [remote_types.hpp]
 devices:
   mcu: {compatible: test/fake-mcu}
   bus: {compatible: test/sim-i2c, instance: I2C1, rate: 100 kHz}
   net: {compatible: test/loopback-udp, address: 10.0.0.1, instance: ETH}
-  server: {compatible: daveos/remote-bus-server, name: h563, net: net @ 5701, i2c: bus, line0: mcu.PA1}
+  server: {compatible: tasuki/remote-bus-server, name: h563, net: net @ 5701, i2c: bus, line0: mcu.PA1}

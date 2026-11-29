@@ -3,14 +3,14 @@
 #include "core/command/command.hpp"
 #include "support.hpp"
 
-namespace core = daveos::core;
+namespace core = tasuki::core;
 namespace test = testing;
 
 TEST_CASE(
     "real board commands validate typed arguments before touching hardware") {
   test::Fake platform;
   test::TestModule runner;
-  daveos::platform::stm32::Board<test::Event> module(platform, [](auto&) {});
+  tasuki::platform::stm32::Board<test::Event> module(platform, [](auto&) {});
   board::leds = {};
   board::writes = 0;
   auto modules = core::ModuleList{&module, &runner};

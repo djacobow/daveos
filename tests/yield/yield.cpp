@@ -4,7 +4,7 @@
 #include "core/schedule/wait.hpp"
 #include "support.hpp"
 
-namespace core = daveos::core;
+namespace core = tasuki::core;
 namespace test = testing;
 
 TEST_CASE(
@@ -180,7 +180,7 @@ TEST_CASE(
     core::Status Try() { return scheduler().yield(); }
 
     static constexpr auto commands() {
-      return std::array{DAVEOS_COMMAND(CommandModule, Try, "try", "test")};
+      return std::array{TASUKI_COMMAND(CommandModule, Try, "try", "test")};
     }
   } command;
 
@@ -252,7 +252,7 @@ TEST_CASE("nested callback time counts once and log attribution restores") {
   CHECK(stats.tasks[0].total_nested_duration == 5);
   CHECK(stats.tasks[1].total_duration == 5);
   CHECK(stats.tasks[1].total_self_duration == 2);
-#if DAVEOS_LOGGING
+#if TASUKI_LOGGING
   REQUIRE(sink.records.size() == 4);
   CHECK(sink.records[0].task == "first");
   CHECK(sink.records[1].task == "third");
@@ -315,7 +315,7 @@ TEST_CASE("logging and idle callbacks cannot yield") {
   };
   scheduler.log(core::Level::info, "test");
   CHECK(scheduler.run() == core::Status::ok);
-  CHECK(scheduler.snapshot().invalid_yields == (DAVEOS_LOGGING ? 2 : 1));
+  CHECK(scheduler.snapshot().invalid_yields == (TASUKI_LOGGING ? 2 : 1));
 }
 
 TEST_CASE(

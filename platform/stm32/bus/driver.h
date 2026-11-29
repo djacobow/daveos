@@ -1,7 +1,7 @@
 #pragma once
 
 // clang-format off
-/* daveos-io-binding/1
+/* tasuki-io-binding/1
 # STM32 I2C controller (H5 and H7 backends below). Generated code instantiates
 # I2cController with board traits board::io::<instance>Traits (pins, clocks,
 # the board-validated TIMINGR and its rate) from a header the board
@@ -9,7 +9,7 @@
 compatible: st/stm32-i2c
 description: STM32 I2C controller, interrupt driven, 7-bit addressing.
 driver:
-  type: daveos::platform::stm32::I2cController<Event, Platform, board::io::$instanceTraits, $rate, $i2c.count>
+  type: tasuki::platform::stm32::I2cController<Event, Platform, board::io::$instanceTraits, $rate, $i2c.count>
   header: platform/stm32/bus/i2c_controller.hpp
   init: "{platform, {{$i2c.table}}}"
 properties:
@@ -34,7 +34,7 @@ provides:
 // clang-format on
 
 // clang-format off
-/* daveos-io-binding/1
+/* tasuki-io-binding/1
 # STM32 SPI controller. Generated code instantiates SpiController
 # (platform/stm32/bus/spi_controller.hpp) with board traits
 # board::io::<instance>Traits (clocks, pins, reset, DMA staging) from a
@@ -43,7 +43,7 @@ provides:
 compatible: st/stm32-spi
 description: STM32 SPI controller with GPIO chip selects and optional DMA.
 driver:
-  type: daveos::platform::stm32::SpiController<Event, Platform, board::io::$instanceTraits, $spi.count>
+  type: tasuki::platform::stm32::SpiController<Event, Platform, board::io::$instanceTraits, $spi.count>
   header: platform/stm32/bus/spi_controller.hpp
   init: "{platform, $dma, {{$spi.table}}}"
 properties:
@@ -71,7 +71,7 @@ provides:
 #include "hal/i2c/bus_clear.h"
 #include "spi_dma.h"
 
-namespace daveos::platform::stm32::detail {
+namespace tasuki::platform::stm32::detail {
 
 
   // Per-controller critical domain. Interrupt masking nests and never waits;
@@ -755,4 +755,4 @@ namespace daveos::platform::stm32::detail {
   };
 
 
-}  // namespace daveos::platform::stm32::detail
+}  // namespace tasuki::platform::stm32::detail

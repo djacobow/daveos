@@ -1,7 +1,7 @@
-# NUCLEO-H503RB resources used by DaveOS IO descriptions. Pins and timing
+# NUCLEO-H503RB resources used by Tasuki IO descriptions. Pins and timing
 # match platform/stm32/boards/nucleo-h503rb board code; board wrapper types keep the
 # TIMINGR and clock selection.
-schema: daveos-io/1
+schema: tasuki-io/1
 # Buses are `optional`: present only while an application device uses them.
 # C++ traits for I2C1 (pins, clocks, TIMINGR) used by generated code.
 headers: [platform/stm32/boards/i2c1.hpp]

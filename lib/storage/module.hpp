@@ -10,12 +10,12 @@
 #include "transfer.h"
 #include "volume.h"
 
-namespace daveos::storage {
+namespace tasuki::storage {
 
 
-#define DAVEOS_MOUNT_MODES(X) X(ro) X(rw)
-  DAVEOS_ENUM(MountMode, std::uint8_t, DAVEOS_MOUNT_MODES)
-#undef DAVEOS_MOUNT_MODES
+#define TASUKI_MOUNT_MODES(X) X(ro) X(rw)
+  TASUKI_ENUM(MountMode, std::uint8_t, TASUKI_MOUNT_MODES)
+#undef TASUKI_MOUNT_MODES
 
   // FatFs commands over a borrowed BlockDevice. Name each instance when
   // mounting more than one volume; its commands then route by that name (e.g.
@@ -50,27 +50,27 @@ namespace daveos::storage {
     static constexpr const char* name() { return "fs"; }
 
     static constexpr auto tasks() {
-      return std::array{DAVEOS_TASK(Module, Poll)};
+      return std::array{TASUKI_TASK(Module, Poll)};
     }
 
     static constexpr auto commands() {
       return std::array{
-          DAVEOS_COMMAND(Module, Mount, "mount",
+          TASUKI_COMMAND(Module, Mount, "mount",
                          "Mount media (default ro); the media must be ready",
                          core::arg("mode")),
-          DAVEOS_COMMAND(
+          TASUKI_COMMAND(
               Module, Create, "create",
               "Create a new text file, sync and close (rw mount required)",
               core::arg("path"), core::arg("text")),
-          DAVEOS_COMMAND(Module, Remove, "rm",
+          TASUKI_COMMAND(Module, Remove, "rm",
                          "Remove a file (rw mount required; no directories)",
                          core::arg("path")),
-          DAVEOS_COMMAND(Module, Unmount, "unmount",
+          TASUKI_COMMAND(Module, Unmount, "unmount",
                          "Unmount and release media"),
-          DAVEOS_COMMAND(Module, List, "ls",
+          TASUKI_COMMAND(Module, List, "ls",
                          "List directory (up to 256 entries)",
                          core::arg("path")),
-          DAVEOS_COMMAND(Module, Read, "read",
+          TASUKI_COMMAND(Module, Read, "read",
                          "Hex/ASCII file preview (default 128 bytes)",
                          core::arg("path"), core::arg("offset"),
                          core::arg("count").range(1u, kMaximumRead))};
@@ -436,4 +436,4 @@ namespace daveos::storage {
   };
 
 
-}  // namespace daveos::storage
+}  // namespace tasuki::storage

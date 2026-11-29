@@ -19,50 +19,50 @@
 // The signal layer (docs/spec/io.md, "Signals"): typed, named values above
 // the device layer. A signal names one provider channel (an MCU line, an
 // expander pin, an analog input); no device can name a signal.
-namespace daveos::io {
+namespace tasuki::io {
 
 
-#define DAVEOS_IO_SAMPLE_STATUS_VALUES(X) \
+#define TASUKI_IO_SAMPLE_STATUS_VALUES(X) \
   X(ok)                                   \
   X(not_attempted)                        \
   X(device_error)                         \
   X(out_of_range)                         \
   X(absent)                               \
   X(inactive)
-  DAVEOS_ENUM(SampleStatus, std::uint8_t, DAVEOS_IO_SAMPLE_STATUS_VALUES)
-#undef DAVEOS_IO_SAMPLE_STATUS_VALUES
+  TASUKI_ENUM(SampleStatus, std::uint8_t, TASUKI_IO_SAMPLE_STATUS_VALUES)
+#undef TASUKI_IO_SAMPLE_STATUS_VALUES
 
   // Signal-layer request outcomes; not transport statuses (hal::Status).
-#define DAVEOS_IO_STATUS_VALUES(X) \
+#define TASUKI_IO_STATUS_VALUES(X) \
   X(ok)                            \
   X(busy)                          \
   X(invalid_argument)              \
   X(wrong_mode)                    \
   X(unavailable)
-  DAVEOS_ENUM(Status, std::uint8_t, DAVEOS_IO_STATUS_VALUES)
-#undef DAVEOS_IO_STATUS_VALUES
+  TASUKI_ENUM(Status, std::uint8_t, TASUKI_IO_STATUS_VALUES)
+#undef TASUKI_IO_STATUS_VALUES
 
-#define DAVEOS_IO_DIRECTION_VALUES(X) \
+#define TASUKI_IO_DIRECTION_VALUES(X) \
   X(in)                               \
   X(out)                              \
   X(inout)
-  DAVEOS_ENUM(Direction, std::uint8_t, DAVEOS_IO_DIRECTION_VALUES)
-#undef DAVEOS_IO_DIRECTION_VALUES
+  TASUKI_ENUM(Direction, std::uint8_t, TASUKI_IO_DIRECTION_VALUES)
+#undef TASUKI_IO_DIRECTION_VALUES
 
-#define DAVEOS_IO_KIND_VALUES(X) \
+#define TASUKI_IO_KIND_VALUES(X) \
   X(level)                       \
   X(boolean)                     \
   X(uint)                        \
   X(sint)                        \
   X(quantity)
-  DAVEOS_ENUM(Kind, std::uint8_t, DAVEOS_IO_KIND_VALUES)
-#undef DAVEOS_IO_KIND_VALUES
+  TASUKI_ENUM(Kind, std::uint8_t, TASUKI_IO_KIND_VALUES)
+#undef TASUKI_IO_KIND_VALUES
 
-#define DAVEOS_IO_MODE_VALUES(X) \
+#define TASUKI_IO_MODE_VALUES(X) \
   X(in)                          \
   X(out)
-  DAVEOS_ENUM(Mode, std::uint8_t, DAVEOS_IO_MODE_VALUES)
-#undef DAVEOS_IO_MODE_VALUES
+  TASUKI_ENUM(Mode, std::uint8_t, TASUKI_IO_MODE_VALUES)
+#undef TASUKI_IO_MODE_VALUES
 
   // A quantity in SI units; the signal's descriptor knows its dimension and
   // display unit.
@@ -209,15 +209,15 @@ namespace daveos::io {
   inline void FormatValue(char* out, std::size_t size, const SignalInfo& info,
                           const Value& value) {
     if (const auto* level = std::get_if<gpio::Level>(&value)) {
-      ::daveos::core::format_to(std::span<char>(out, size), "{}",
+      ::tasuki::core::format_to(std::span<char>(out, size), "{}",
                                 enum_name(*level));
     } else if (const auto* flag = std::get_if<bool>(&value)) {
-      ::daveos::core::format_to(std::span<char>(out, size), "{}",
+      ::tasuki::core::format_to(std::span<char>(out, size), "{}",
                                 *flag ? "true" : "false");
     } else if (const auto* u = std::get_if<std::uint32_t>(&value)) {
-      ::daveos::core::format_to(std::span<char>(out, size), "{}", *u);
+      ::tasuki::core::format_to(std::span<char>(out, size), "{}", *u);
     } else if (const auto* s = std::get_if<std::int32_t>(&value)) {
-      ::daveos::core::format_to(std::span<char>(out, size), "{}", *s);
+      ::tasuki::core::format_to(std::span<char>(out, size), "{}", *s);
     } else if (const auto* q = std::get_if<QuantityValue>(&value)) {
       const float shown = (q->si - info.unit_offset) / info.unit_scale;
       const char* sign = shown < 0 ? "-" : "";
@@ -228,14 +228,14 @@ namespace daveos::io {
         power /= 10;
       }
       if (magnitude >= 4e9f) {
-        ::daveos::core::format_to(std::span<char>(out, size), "{}>4e9 {}", sign,
+        ::tasuki::core::format_to(std::span<char>(out, size), "{}>4e9 {}", sign,
                                   info.unit);
         return;
       }
       const auto scaled = static_cast<std::uint32_t>(
           std::lround(magnitude * static_cast<float>(power)));
       if (digits == 0) {
-        ::daveos::core::format_to(std::span<char>(out, size), "{}{} {}", sign,
+        ::tasuki::core::format_to(std::span<char>(out, size), "{}{} {}", sign,
                                   scaled, info.unit);
       } else {
         // The fraction, zero-padded to `digits` places (at most six).
@@ -245,7 +245,7 @@ namespace daveos::io {
           fraction[i - 1] = static_cast<char>('0' + rest % 10);
           rest /= 10;
         }
-        ::daveos::core::format_to(
+        ::tasuki::core::format_to(
             std::span<char>(out, size), "{}{}.{} {}", sign, scaled / power,
             std::string_view(fraction.data(), digits), info.unit);
       }
@@ -931,4 +931,4 @@ namespace daveos::io {
   };
 
 
-}  // namespace daveos::io
+}  // namespace tasuki::io

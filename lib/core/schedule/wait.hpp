@@ -2,7 +2,7 @@
 
 #include "core/foundation/duration.hpp"
 
-namespace daveos::core {
+namespace tasuki::core {
 
 
   // Wait until borrowed buffers are released, NOT merely until a deadline.
@@ -39,4 +39,4 @@ namespace daveos::core {
   }
 
 
-}  // namespace daveos::core
+}  // namespace tasuki::core

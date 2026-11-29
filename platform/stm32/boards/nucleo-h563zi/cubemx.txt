@@ -4,7 +4,7 @@
 # the read-only-area MPU region (mpu-cache-preconfig), the ST-LINK virtual COM
 # port (USART3 PD8 TX / PD9 RX) at 1 Mbaud with GPDMA1 channel 0 transmit, and
 # HSI -> PLL1 at 250 MHz with the APB buses at 62.5 MHz (TIM2 at 125 MHz).
-# Ethernet, USB, I2C, SPI and SD are set up by DaveOS code.
+# Ethernet, USB, I2C, SPI and SD are set up by Tasuki code.
 load STM32H563ZITx mpu-cache-preconfig=true
 set pin PB0 GPIO_Output
 set gpio parameters PB0 GPIO_Label LD1

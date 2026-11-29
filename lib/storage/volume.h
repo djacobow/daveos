@@ -7,7 +7,7 @@
 #include "config.h"
 #include "ff.h"
 
-namespace daveos::storage {
+namespace tasuki::storage {
 
 
   // Application-owned, nonmoving volume. Explicit attach() reserves
@@ -97,4 +97,4 @@ namespace daveos::storage {
   const char* result_name(FRESULT result);
 
 
-}  // namespace daveos::storage
+}  // namespace tasuki::storage

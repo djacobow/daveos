@@ -1,7 +1,7 @@
 #include "core/command/arguments.hpp"
 #include "support.hpp"
 
-namespace core = daveos::core;
+namespace core = tasuki::core;
 
 namespace {
   template <typename T>

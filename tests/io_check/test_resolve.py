@@ -8,10 +8,10 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 
-from daveos_io import predicate as pred  # noqa: E402
-from daveos_io.diagnostics import IoError, Location  # noqa: E402
-from daveos_io.resolve import parse_assignments, resolve  # noqa: E402
-from daveos_io.yaml_strict import to_python  # noqa: E402
+from tasuki_io import predicate as pred  # noqa: E402
+from tasuki_io.diagnostics import IoError, Location  # noqa: E402
+from tasuki_io.resolve import parse_assignments, resolve  # noqa: E402
+from tasuki_io.yaml_strict import to_python  # noqa: E402
 
 WORK = ROOT / "build" / "io_check_resolve"
 
@@ -31,7 +31,7 @@ def values(node):
 
 
 BOARD = """
-    schema: daveos-io/1
+    schema: tasuki-io/1
     variables:
       board_rev: {kind: build, values: [a, b, c]}
       zone: {kind: runtime, values: [north, south]}
@@ -56,7 +56,7 @@ class Resolution(unittest.TestCase):
         directory = files("basic", board_dot_io_dot_yaml=BOARD,
                           parts__sensors_dot_io_dot_yaml=SENSORS,
                           app_dot_io_dot_yaml="""
-            schema: daveos-io/1
+            schema: tasuki-io/1
             include: [board.io.yaml]
             devices:
               extra: {compatible: microchip/mcp3425, bus: i2c1 @ 0x69}
@@ -83,7 +83,7 @@ class Resolution(unittest.TestCase):
     def test_build_presence(self):
         directory = files("presence", board_dot_io_dot_yaml=BOARD,
                           sensors_dot_io_dot_yaml=SENSORS, app_dot_io_dot_yaml="""
-            schema: daveos-io/1
+            schema: tasuki-io/1
             include: [board.io.yaml]
             instances:
               s: {component: sensors.io.yaml, bus: i2c1, when: features has sensors}
@@ -107,7 +107,7 @@ class Resolution(unittest.TestCase):
 
     def test_conditional_overlays(self):
         directory = files("conditional", board_dot_io_dot_yaml=BOARD, app_dot_io_dot_yaml="""
-            schema: daveos-io/1
+            schema: tasuki-io/1
             include: [board.io.yaml]
             overlays:
               - set: {node: i2c1, rate: 400 kHz}
@@ -125,7 +125,7 @@ class Resolution(unittest.TestCase):
     def test_overlays(self):
         directory = files("overlays", board_dot_io_dot_yaml=BOARD,
                           sensors_dot_io_dot_yaml=SENSORS, app_dot_io_dot_yaml="""
-            schema: daveos-io/1
+            schema: tasuki-io/1
             include: [board.io.yaml]
             instances:
               s: {component: sensors.io.yaml, bus: i2c1}
@@ -152,27 +152,27 @@ class Resolution(unittest.TestCase):
         self.assertEqual(len(description.nodes["s.adc"].entries["bus"].overlays), 1)
 
     def test_errors(self):
-        app = "schema: daveos-io/1\ninclude: [board.io.yaml]\n"
+        app = "schema: tasuki-io/1\ninclude: [board.io.yaml]\n"
         cases = {
             "missing schema": ({"app.io.yaml": "devices: {}\n"}, "starts with 'schema"),
-            "include missing": ({"app.io.yaml": "schema: daveos-io/1\ninclude: [x.io.yaml]\n"},
+            "include missing": ({"app.io.yaml": "schema: tasuki-io/1\ninclude: [x.io.yaml]\n"},
                                 "included file not found"),
-            "cycle": ({"app.io.yaml": "schema: daveos-io/1\ninclude: [b.io.yaml]\n",
-                       "b.io.yaml": "schema: daveos-io/1\ninclude: [app.io.yaml]\n"},
+            "cycle": ({"app.io.yaml": "schema: tasuki-io/1\ninclude: [b.io.yaml]\n",
+                       "b.io.yaml": "schema: tasuki-io/1\ninclude: [app.io.yaml]\n"},
                       "include cycle"),
             "duplicate node": ({"app.io.yaml": app + "devices:\n  mcu: {compatible: a/b}\n"},
                                "duplicate node 'mcu'"),
-            "bad label": ({"app.io.yaml": "schema: daveos-io/1\ndevices:\n  Mcu: {compatible: a/b}\n"},
+            "bad label": ({"app.io.yaml": "schema: tasuki-io/1\ndevices:\n  Mcu: {compatible: a/b}\n"},
                           "invalid label 'Mcu'"),
-            "no compatible": ({"app.io.yaml": "schema: daveos-io/1\ndevices:\n  m: {x: 1}\n"},
+            "no compatible": ({"app.io.yaml": "schema: tasuki-io/1\ndevices:\n  m: {x: 1}\n"},
                               "has no compatible"),
-            "groups not yet": ({"app.io.yaml": "schema: daveos-io/1\ngroups: {}\n"},
+            "groups not yet": ({"app.io.yaml": "schema: tasuki-io/1\ngroups: {}\n"},
                                "not implemented yet"),
             "duplicate signal": ({"app.io.yaml": app + "signals:\n  s: {from: mcu.PA0}\n",
-                                  "board.io.yaml": "schema: daveos-io/1\n"
+                                  "board.io.yaml": "schema: tasuki-io/1\n"
                                   "signals:\n  s: {from: mcu.PA1}\n"},
                                  "duplicate signal 's'"),
-            "bad signal name": ({"app.io.yaml": "schema: daveos-io/1\nsignals:\n  S: {from: x}\n"},
+            "bad signal name": ({"app.io.yaml": "schema: tasuki-io/1\nsignals:\n  S: {from: x}\n"},
                                 "invalid signal name 'S'"),
             "unknown overlay node": ({"app.io.yaml": app + "overlays:\n  - set: {node: nope, x: 1}\n"},
                                      "unknown node 'nope'"),
@@ -218,8 +218,8 @@ class Resolution(unittest.TestCase):
                 self.assertIn(message, diagnostic.message)
 
     def test_cycle_notes_show_the_chain(self):
-        directory = files("cycle", a_dot_io_dot_yaml="schema: daveos-io/1\ninclude: [b.io.yaml]\n",
-                          b_dot_io_dot_yaml="schema: daveos-io/1\ninclude: [a.io.yaml]\n")
+        directory = files("cycle", a_dot_io_dot_yaml="schema: tasuki-io/1\ninclude: [b.io.yaml]\n",
+                          b_dot_io_dot_yaml="schema: tasuki-io/1\ninclude: [a.io.yaml]\n")
         with self.assertRaises(IoError) as raised:
             resolve(directory / "a.io.yaml")
         text = str(raised.exception)
@@ -228,7 +228,7 @@ class Resolution(unittest.TestCase):
 
     def test_set_errors(self):
         directory = files("set", app_dot_io_dot_yaml="""
-            schema: daveos-io/1
+            schema: tasuki-io/1
             variables:
               rev: {kind: runtime, values: [a]}
             devices: {}

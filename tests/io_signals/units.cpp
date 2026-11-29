@@ -4,7 +4,7 @@
 #include "signatures.hpp"  // compile-time check of lib/io/conversions.yaml
 #include "support.hpp"
 
-namespace io = daveos::io;
+namespace io = tasuki::io;
 namespace units = io::units;
 namespace convert = io::convert;
 

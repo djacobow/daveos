@@ -3,7 +3,7 @@
 #include "boot/flash.h"
 #include "driver.h"
 
-namespace daveos::otp {
+namespace tasuki::otp {
 
 
   // Write-once record emulation in one externally reserved 8 KiB sector.
@@ -43,4 +43,4 @@ namespace daveos::otp {
   };
 
 
-}  // namespace daveos::otp
+}  // namespace tasuki::otp

@@ -2,7 +2,7 @@
 
 **Status: phases 1 to 3 done.** Phase 1's five steps are implemented: `targets/`
 holds family, chip and board descriptions and the feature requirements;
-`tools/target.py` (module `tools/daveos_io/targets.py`, in the IO checker's
+`tools/target.py` (module `tools/tasuki_io/targets.py`, in the IO checker's
 package) checks them and resolves each build for Meson; the chip files are
 the MCU bindings the IO checker reads; the generated `target.hpp` gives
 board code its LEDs, button and names; test fixtures add bench hardware
@@ -103,7 +103,7 @@ the build read the same pins and instances.
 
 ```yaml
 # targets/chips/stm32g0b1re.yaml  (DS13560 Rev 6, RM0444 Rev 6)
-schema: daveos-chip/1
+schema: tasuki-chip/1
 chip: stm32g0b1re
 family: stm32g0
 cores:
@@ -123,7 +123,7 @@ pins: [PA0-PA15, PB0-PB15, PC0-PC15, PD0-PD6, PD8-PD9, PF0-PF2]   # 60 I/Os, LQF
 ```yaml
 # platform/stm32/boards/nucleo-g0b1re/board.yaml (beside the board's code
 # and its board.io.yaml)
-schema: daveos-board/1
+schema: tasuki-board/1
 board: nucleo-g0b1re
 chip: stm32g0b1re
 leds: [{name: LD4, pin: PA5, active: high}]  # UM2324 6.10
@@ -193,7 +193,7 @@ keeps today's workflow.
 USB output size, replacing those `board_config.h` constants. Peripheral
 presence stays on CMSIS (`#if defined(I2C3)`), which is already correct and
 needs no generated flags. Architecture capabilities become
-`DAVEOS_ARCH_HAS_*` macros from the family layer (see below).
+`TASUKI_ARCH_HAS_*` macros from the family layer (see below).
 
 **Tools and tests.** Programming, boot layout, starters and the checker tests
 read the chip and board files instead of their own `h563`/`h755` maps.
@@ -224,7 +224,7 @@ and resolves the section for the selected features into `board_*` lines:
 the base part, then each selected feature's part. `platform/stm32/boards/meson.build`
 is the one recipe for every board. It adds what every board of a family gets:
 the family's platform library, HAL driver and fault handlers
-(`<family>_board_sources`), the console, and the DaveOS dependency of each
+(`<family>_board_sources`), the console, and the Tasuki dependency of each
 selected feature (the USB console, the Ethernet driver). Defines apply to the
 whole firmware, as a dependency's compile arguments do.
 
@@ -236,7 +236,7 @@ CubeMX's `hal_conf.h` (Ethernet descriptor count).
 
 This is also the contract an application's own board would meet; that
 boards outside the repository are not supported yet is a TODO.md item (Meson's
-sandbox keeps DaveOS from compiling an app's files, so the board's sources
+sandbox keeps Tasuki from compiling an app's files, so the board's sources
 would be handed over as a dependency, as an app's are).
 
 ## The Cortex-M0+ family layer
@@ -291,7 +291,7 @@ three places, and now each lives there:
 | Input | Belongs to | Where |
 | --- | --- | --- |
 | Flash base, bank size, sector size, programming unit (16 bytes H5, 32 bytes H7, 8 bytes G0), banks, operation timeout (5 s for the H7's 128 KiB sectors) | Chip | `memory.flash` in `targets/chips/` |
-| Scheme: the bootloader area rounds up to whole sectors; each bank holds a metadata sector, then one slot; bank B's leading area holds the OTP emulator or a second core's image | A rule on the geometry | `boot_layout()` in `tools/daveos_io/targets.py` |
+| Scheme: the bootloader area rounds up to whole sectors; each bank holds a metadata sector, then one slot; bank B's leading area holds the OTP emulator or a second core's image | A rule on the geometry | `boot_layout()` in `tools/tasuki_io/targets.py` |
 | Bootloader reservation (32 KiB), product ID, OTP-emulator size, second-core image | Board policy (the product ID is a product property; it stays with the board until applications describe products) | `bootloader:` in the board's `board.yaml` |
 
 `tools/boot_layout.py --board <name>` applies the rule and writes the same
@@ -410,7 +410,7 @@ components key on:
 
 ```yaml
 # targets/fixtures/bench-h755.yaml
-schema: daveos-fixture/1
+schema: tasuki-fixture/1
 fixture: bench-h755
 board: nucleo-h755zi-q
 io: bench-h755.io.yaml        # an IO description: exp0 on I2C4, wire0 on PA8/PE11
@@ -491,7 +491,7 @@ feature, on the I2C1 pins the board file gives.
 3. **CubeMX projects for the small boards.** The H503 and H533 board
    directories were adapted by hand from the H563's CubeMX output and ST's
    templates, so they have no `.ioc` and CubeMX cannot regenerate them.
-   Create `.ioc` projects for both, regenerate `Core/`, and keep DaveOS's
+   Create `.ioc` projects for both, regenerate `Core/`, and keep Tasuki's
    additions (the startup stack paint, the read-only-area MPU region, the
    fault and NMI hooks) where regeneration preserves them. Settle the open
    question of where CubeMX output lives at the same time.
@@ -502,18 +502,18 @@ feature, on the I2C1 pins the board file gives.
    `tools/cubemx.py configure` replays it into `<board>.ioc`, and
    `tools/cubemx.py generate` regenerates `Core/` in a scratch copy, so
    CubeMX keeps the USER CODE blocks and never touches the board's startup
-   file, linker script or CMake files. DaveOS's `main.c` and interrupt hooks
+   file, linker script or CMake files. Tasuki's `main.c` and interrupt hooks
    live in USER CODE blocks, taken once from the H563 with
    `--user-code-from`; the MPU region is now CubeMX's own. Regenerating an
    unchanged `.ioc` changes nothing. `system_stm32h5xx.c` stays as CubeMX
    writes it on every H5 board (the H563's hand edit is gone): the build
-   swaps its vector-table line for a call to `daveos_set_vector_table()`,
+   swaps its vector-table line for a call to `tasuki_set_vector_table()`,
    built without PIC because it runs before `.data` (and so the GOT) is
    initialized, and linked from a library so slot A and slot B keep one
    layout. The H563 and H755 later moved to scripts too
    (each board's `cubemx.txt`); `cubemx.py`
    regenerates each core's `Core/` on the dual-core H755, whose shared
-   `Common/` system file stays DaveOS-maintained.
+   `Common/` system file stays Tasuki-maintained.
 4. **Boot options for small parts.** Done: measured today's bootloader and a
    minimal single-slot loader, and decided the H503 has no bootloader. The
    resident updater is deferred until a part needs it. See
@@ -547,7 +547,7 @@ feature, on the I2C1 pins the board file gives.
    to them, as committed fixture descriptions plus a local file for serials
    and paths (see [test fixtures](#test-fixtures)).
 5. **One tool package.** Targets live in the IO checker's package
-   (`tools/daveos_io/targets.py`, entry point `tools/target.py`), and chip
+   (`tools/tasuki_io/targets.py`, entry point `tools/target.py`), and chip
    files double as the MCU bindings, so the build and the IO checker share
    one model of each chip.
 6. **A board is one directory** (decided after the apps work):

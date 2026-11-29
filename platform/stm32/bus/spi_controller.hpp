@@ -5,15 +5,15 @@
 #include <optional>
 
 #include "core/schedule/scheduler.hpp"
-#include "hal/adapters/daveos.hpp"
+#include "hal/adapters/tasuki.hpp"
 #include "hal/controller.hpp"
 #include "hal/spi/action.hpp"
 #include "platform/stm32/gpio.hpp"
 
-namespace daveos::platform::stm32 {
+namespace tasuki::platform::stm32 {
 
 
-  // One STM32 SPI peripheral as a DaveOS IO provider, the SPI counterpart of
+  // One STM32 SPI peripheral as a Tasuki IO provider, the SPI counterpart of
   // I2cController. Board-owned Hardware traits supply what the description
   // does not own: Backend/Critical/Dma types, kName, kIrq, kKernelHz, the
   // peripheral, the DMA staging buffers, and Prepare()/Reset() (clocks and
@@ -31,7 +31,7 @@ namespace daveos::platform::stm32 {
   class SpiController {
     using Status = hal::Status;
     using Scheduler = core::SchedulerInterface<Event>;
-    using Clock = hal::DaveOsClock<Scheduler, Platform>;
+    using Clock = hal::TasukiClock<Scheduler, Platform>;
     using Backend = typename Hardware::Backend;
     using Critical = typename Hardware::Critical;
     using Dma = typename Hardware::Dma;
@@ -135,4 +135,4 @@ namespace daveos::platform::stm32 {
   };
 
 
-}  // namespace daveos::platform::stm32
+}  // namespace tasuki::platform::stm32

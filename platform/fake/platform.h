@@ -2,7 +2,7 @@
 
 #include "platform/detail/synchronized.hpp"
 
-namespace daveos::platform::fake {
+namespace tasuki::platform::fake {
 
 
   // Deterministic host adapter with a clock initially at zero and no timer
@@ -63,4 +63,4 @@ namespace daveos::platform::fake {
   };
 
 
-}  // namespace daveos::platform::fake
+}  // namespace tasuki::platform::fake

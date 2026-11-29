@@ -7,7 +7,7 @@
 
 // Value types shared by the kernel, services and standalone drivers. Nothing
 // here depends on the platform contract, the scheduler or logging.
-namespace daveos::core {
+namespace tasuki::core {
 
 
   // Monotonic microseconds: timestamps, delays, and measured durations.
@@ -17,7 +17,7 @@ namespace daveos::core {
 // Shared operation results. Failures normally leave the requested work
 // unchanged; truncated is the exception: the shortened log record has been
 // accepted.
-#define DAVEOS_STATUS_VALUES(X) \
+#define TASUKI_STATUS_VALUES(X) \
   X(ok)                         \
   X(not_running)                \
   X(already_initialized)        \
@@ -45,8 +45,8 @@ namespace daveos::core {
   X(counter_exhausted)          \
   X(invalid_context)            \
   X(depth_limit)
-  DAVEOS_ENUM(Status, std::int32_t, DAVEOS_STATUS_VALUES)
-#undef DAVEOS_STATUS_VALUES
+  TASUKI_ENUM(Status, std::int32_t, TASUKI_STATUS_VALUES)
+#undef TASUKI_STATUS_VALUES
 
 
-}  // namespace daveos::core
+}  // namespace tasuki::core

@@ -8,7 +8,7 @@
 #include "lwip/pbuf.h"
 #include "lwip/udp.h"
 
-namespace daveos::net {
+namespace tasuki::net {
 
 
   namespace {
@@ -111,4 +111,4 @@ namespace daveos::net {
   }
 
 
-}  // namespace daveos::net
+}  // namespace tasuki::net

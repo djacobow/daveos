@@ -1,6 +1,6 @@
 #include "platform/host/platform.h"
 
-namespace daveos::platform::host {
+namespace tasuki::platform::host {
   Platform::Platform() : timer_thread_([this] { TimerLoop(); }) {}
 
   Platform::~Platform() {
@@ -104,4 +104,4 @@ namespace daveos::platform::host {
       }
     }
   }
-}  // namespace daveos::platform::host
+}  // namespace tasuki::platform::host

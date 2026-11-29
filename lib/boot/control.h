@@ -3,7 +3,7 @@
 #include "journal.h"
 #include "util/crc32.h"
 
-namespace daveos::boot {
+namespace tasuki::boot {
 
 
   struct Selection {
@@ -36,4 +36,4 @@ namespace daveos::boot {
   };
 
 
-}  // namespace daveos::boot
+}  // namespace tasuki::boot

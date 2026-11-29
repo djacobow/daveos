@@ -67,7 +67,7 @@ jobs:
           git -C third_party/STM32CubeH5 submodule update --init --recursive Drivers/CMSIS/Device/ST/STM32H5xx Drivers/STM32H5xx_HAL_Driver
           git -C third_party/STM32CubeH7 submodule update --init --recursive Drivers/CMSIS/Device/ST/STM32H7xx Drivers/STM32H7xx_HAL_Driver
           git -C third_party/STM32CubeG0 submodule update --init Drivers/CMSIS/Device/ST/STM32G0xx Drivers/STM32G0xx_HAL_Driver
-      - name: DaveOS's own STM32 build (libraries and ARM compile checks) on each family
+      - name: Tasuki's own STM32 build (libraries and ARM compile checks) on each family
         run: |
           meson setup build/arm --cross-file meson/stm32.ini
           meson compile -C build/arm
@@ -93,7 +93,7 @@ jobs:
           meson compile -C build/console-nucleo-h533re flash-plan
           console nucleo-g0b1re
           meson compile -C build/console-nucleo-g0b1re flash-plan
-          console nucleo-g0b1re -- -Ddaveos:logging=false
+          console nucleo-g0b1re -- -Dtasuki:logging=false
       - name: Build console feature combinations on both STM32 families
         run: |
           console() {
@@ -103,10 +103,10 @@ jobs:
           }
           for board in nucleo-h563zi nucleo-h755zi-q; do
             for features in uart,health usb,health health default,net,tcp default,net health,net,tcp; do
-              console "$board" --features "$features" -- -Ddaveos:logging=true
+              console "$board" --features "$features" -- -Dtasuki:logging=true
             done
-            console "$board" --features health,net,tcp -- -Ddaveos:logging=false
-            console "$board" --features default,sd,sd-dma,fatfs,ota --bootloader -- -Ddaveos:logging=true
+            console "$board" --features health,net,tcp -- -Dtasuki:logging=false
+            console "$board" --features default,sd,sd-dma,fatfs,ota --bootloader -- -Dtasuki:logging=true
             # Each board's bench: the H563's MCP3425, the H755's expander and wire.
             fixture=bench-h755
             if [ "$board" = nucleo-h563zi ]; then fixture=bench-h563; fi
@@ -120,12 +120,12 @@ jobs:
         run: |
           for board in nucleo-h563zi nucleo-h755zi-q; do
             python tools/app.py setup "build/hil-$board" --app examples/stm32_console --board "$board" \
-              --features uart,usb,health,net,tcp,ota --bootloader -- -Ddaveos:version_build="$GITHUB_RUN_NUMBER"
+              --features uart,usb,health,net,tcp,ota --bootloader -- -Dtasuki:version_build="$GITHUB_RUN_NUMBER"
             meson compile -C "build/hil-$board" -j 2
             meson compile -C "build/hil-$board" flash-plan
             python tools/verify_version.py --build "build/hil-$board" --number "$GITHUB_RUN_NUMBER"
             # The bootloader and application without logging (silent, but built).
-            meson configure "build/hil-$board" -Ddaveos:logging=false
+            meson configure "build/hil-$board" -Dtasuki:logging=false
             meson compile -C "build/hil-$board" -j 2
           done
       - name: Build the blinky app on every board (docs/design/apps.md)
@@ -144,11 +144,11 @@ jobs:
           done
       # Each ARM build directory's memory summary (its last configuration),
       # in the job summary, and every image's JSON report as an artifact. App
-      # builds keep DaveOS's outputs under subprojects/daveos.
+      # builds keep Tasuki's outputs under subprojects/tasuki.
       - name: Publish memory reports
         if: always()
         run: |
-          for summary in build/*/tools/memory/memory-summary.md build/*/subprojects/daveos/tools/memory/memory-summary.md; do
+          for summary in build/*/tools/memory/memory-summary.md build/*/subprojects/tasuki/tools/memory/memory-summary.md; do
             if [ -f "$summary" ]; then
               { cat "$summary"; echo; } >> "$GITHUB_STEP_SUMMARY"
             fi
@@ -159,5 +159,5 @@ jobs:
           name: memory-reports
           path: |
             build/*/tools/memory/
-            build/*/subprojects/daveos/tools/memory/
+            build/*/subprojects/tasuki/tools/memory/
           if-no-files-found: ignore

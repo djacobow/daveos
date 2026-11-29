@@ -12,7 +12,7 @@ from sd_cases import spi_board
 
 pytestmark = [
     pytest.mark.hil,
-    pytest.mark.skipif(os.environ.get('DAVEOS_HIL_SD_FAULT') != '1',
+    pytest.mark.skipif(os.environ.get('TASUKI_HIL_SD_FAULT') != '1',
                        reason='opt-in fault injection may require SD power cycling'),
 ]
 

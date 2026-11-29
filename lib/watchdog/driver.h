@@ -2,7 +2,7 @@
 
 #include "core/foundation/types.hpp"
 
-namespace daveos::watchdog {
+namespace tasuki::watchdog {
 
 
   // Borrowed hardware driver, independent of scheduler/module templates.
@@ -13,4 +13,4 @@ namespace daveos::watchdog {
   };
 
 
-}  // namespace daveos::watchdog
+}  // namespace tasuki::watchdog

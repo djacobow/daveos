@@ -14,7 +14,7 @@
 #include "core/logging/log.hpp"
 #include "core/platform/platform.hpp"
 
-namespace daveos::core {
+namespace tasuki::core {
 
 
   // Event compatibility at registration/call boundaries, after M is complete.
@@ -47,13 +47,13 @@ namespace daveos::core {
   }
 
 // Register and repeat, first due one interval after normal dispatch starts.
-#define DAVEOS_PERIODIC(ModuleType, function, interval)                       \
-  ::daveos::core::periodic_task<ModuleType>(#function, &ModuleType::function, \
+#define TASUKI_PERIODIC(ModuleType, function, interval)                       \
+  ::tasuki::core::periodic_task<ModuleType>(#function, &ModuleType::function, \
                                             interval)
 
 // Register a task using its C++ function identifier as the displayed name.
-#define DAVEOS_TASK(ModuleType, function)      \
-  ::daveos::core::TaskDescriptor<ModuleType> { \
+#define TASUKI_TASK(ModuleType, function)      \
+  ::tasuki::core::TaskDescriptor<ModuleType> { \
 #function, &ModuleType::function           \
   }
 
@@ -99,7 +99,7 @@ namespace daveos::core {
       Status (*yield)(void*);
       void (*reset)(void*);
       void (*log_statistics)(void*);
-#if DAVEOS_LOGGING
+#if TASUKI_LOGGING
       Status (*log)(void*, Level, SourceLocation, const FormatArgs&);
 #endif
       Status (*invoke)(void*, Context, Status (*)(void*), void*);
@@ -131,7 +131,7 @@ namespace daveos::core {
             [](void* self) { return static_cast<Impl*>(self)->yield(); },
             [](void* self) { static_cast<Impl*>(self)->reset_statistics(); },
             [](void* self) { static_cast<Impl*>(self)->log_statistics(); },
-#if DAVEOS_LOGGING
+#if TASUKI_LOGGING
             [](void* self, Level level, SourceLocation location,
                const FormatArgs& message) {
               return static_cast<Impl*>(self)->LogArgs(level, location,
@@ -251,11 +251,11 @@ namespace daveos::core {
       return log(level, SourceLocation{}, format, args...);
     }
 
-    // As above, recording where the call was made (DAVEOS_HERE; W_, E_, F_).
+    // As above, recording where the call was made (TASUKI_HERE; W_, E_, F_).
     template <typename... Args>
     Status log(Level level, SourceLocation location, Format<Args...> format,
                const Args&... args) {
-#if DAVEOS_LOGGING
+#if TASUKI_LOGGING
       const auto message = make_format_args<Args...>(format, args...);
       return operations_->log(object_, level, location, message.view());
 #else
@@ -481,4 +481,4 @@ namespace daveos::core {
   ModuleList(Modules*...) -> ModuleList<Modules...>;
 
 
-}  // namespace daveos::core
+}  // namespace tasuki::core

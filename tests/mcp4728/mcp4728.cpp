@@ -8,10 +8,10 @@
 #include "support.hpp"
 
 namespace {
-  namespace hal = daveos::hal;
+  namespace hal = tasuki::hal;
   namespace i2c = hal::i2c;
-  using daveos::drivers::Mcp4728;
-  using daveos::drivers::Mcp4728Reference;
+  using tasuki::drivers::Mcp4728;
+  using tasuki::drivers::Mcp4728Reference;
 
   // The device's volatile registers and its readback stream; transfers
   // complete synchronously, as a HAL may.

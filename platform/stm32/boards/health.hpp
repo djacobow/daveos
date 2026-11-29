@@ -3,7 +3,7 @@
 #include "board_config.h"
 #include "watchdog/health.hpp"
 
-namespace daveos::platform::stm32 {
+namespace tasuki::platform::stm32 {
 
 
   // Nucleo reliability services (IWDG, retained fault record, hardware CRC)
@@ -37,4 +37,4 @@ namespace daveos::platform::stm32 {
   using Health = watchdog::HealthModule<Event, board::Platform, HealthHardware>;
 
 
-}  // namespace daveos::platform::stm32
+}  // namespace tasuki::platform::stm32

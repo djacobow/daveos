@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""Configure a DaveOS application's build (docs/design/apps.md).
+"""Configure a Tasuki application's build (docs/design/apps.md).
 
     app.py setup BUILD [--app DIRECTORY] [--board BOARD] [--fixture FIXTURE]
                        [--features A,B] [--bootloader] [--profile NAME]
                        [-- MESON-SETUP-ARGUMENTS...]
 
 Reads `target:` from the app's app.io.yaml (DIRECTORY defaults to the current
-directory), and for an STM32 board writes BUILD/daveos-board.ini: the board's
+directory), and for an STM32 board writes BUILD/tasuki-board.ini: the board's
 CPU and float-ABI flags as global compile and link arguments, so every
-project in the build (the app's own libraries, other subprojects, DaveOS) is
+project in the build (the app's own libraries, other subprojects, Tasuki) is
 compiled for the board's core. Then runs `meson setup BUILD DIRECTORY` with
-DaveOS's toolchain cross file and that one, or reconfigures an existing build.
+Tasuki's toolchain cross file and that one, or reconfigures an existing build.
 Meson keeps the flags a build was first configured with, so a board change
 deletes BUILD and configures it afresh (pass any -D options again).
 
@@ -18,18 +18,18 @@ deletes BUILD and configures it afresh (pass any -D options again).
 feature list (`default` is the board's own set) and --bootloader builds an
 A/B image. --profile takes both from meson/profiles/NAME.ini (hil, network,
 console, storage, full); --features and --bootloader still win. The script resolves the target as
-DaveOS will (tools/target.py), passes the result to DaveOS (-Ddaveos:...), and
-writes it to BUILD/daveos-target.ini as machine-file properties
-(daveos_platform, daveos_target_board, daveos_fixture, daveos_fixture_has,
-daveos_features, daveos_bootloader), for an app whose own meson.build composes
-itself from the features: meson.get_external_property('daveos_features').
+Tasuki will (tools/target.py), passes the result to Tasuki (-Dtasuki:...), and
+writes it to BUILD/tasuki-target.ini as machine-file properties
+(tasuki_platform, tasuki_target_board, tasuki_fixture, tasuki_fixture_has,
+tasuki_features, tasuki_bootloader), for an app whose own meson.build composes
+itself from the features: meson.get_external_property('tasuki_features').
 Meson re-reads the file on reconfigure. Further arguments after `--` go to meson
-setup, for example `-Ddaveos:probe_serial=...`.
+setup, for example `-Dtasuki:probe_serial=...`.
 
-In your own project, run it from DaveOS once DaveOS is in subprojects/:
+In your own project, run it from Tasuki once Tasuki is in subprojects/:
 
     meson subprojects download
-    python3 subprojects/daveos/tools/app.py setup build
+    python3 subprojects/tasuki/tools/app.py setup build
     meson compile -C build
 """
 import argparse
@@ -44,8 +44,8 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 
-from daveos_io import targets  # noqa: E402
-from daveos_io.diagnostics import IoError  # noqa: E402
+from tasuki_io import targets  # noqa: E402
+from tasuki_io.diagnostics import IoError  # noqa: E402
 import target as target_tool  # noqa: E402  (tools/target.py)
 
 TOOLCHAIN = ROOT / "meson/arm-none-eabi.ini"
@@ -68,7 +68,7 @@ def cross_file(board_name: str, loaded) -> str:
             f"c_link_args = {quoted(flags)}\n"
             f"cpp_link_args = {quoted(flags)}\n\n"
             f"[properties]\n"
-            f"daveos_board = '{board.name}'\n")
+            f"tasuki_board = '{board.name}'\n")
 
 
 def profile(name: str) -> tuple[list[str], bool]:
@@ -109,22 +109,22 @@ def setup(args) -> int:
              if line.split(" ", 1)[0] in ("platform", "board")}
     properties = ("# Written by tools/app.py: the resolved target, for the app's meson.build.\n"
                   "[properties]\n"
-                  f"daveos_platform = '{value['platform']}'\n"
-                  f"daveos_target_board = '{value.get('board', '')}'\n"
-                  f"daveos_fixture = '{fixture}'\n"
-                  f"daveos_fixture_has = {quoted([line.split(' ', 1)[1] for line in facts if line.startswith('fixture_has ')])}\n"
-                  f"daveos_features = {quoted(features)}\n"
-                  f"daveos_bootloader = {'true' if bootloader else 'false'}\n")
+                  f"tasuki_platform = '{value['platform']}'\n"
+                  f"tasuki_target_board = '{value.get('board', '')}'\n"
+                  f"tasuki_fixture = '{fixture}'\n"
+                  f"tasuki_fixture_has = {quoted([line.split(' ', 1)[1] for line in facts if line.startswith('fixture_has ')])}\n"
+                  f"tasuki_features = {quoted(features)}\n"
+                  f"tasuki_bootloader = {'true' if bootloader else 'false'}\n")
     build = Path(args.build).resolve()
     existing = (build / "meson-private/coredata.dat").exists()
     command = ["meson", "setup"]
-    cross = build / "daveos-board.ini"
+    cross = build / "tasuki-board.ini"
     text = None
     if request.platform == "stm32":
         if board not in loaded.boards:
             raise SystemExit(f"unknown board '{board}' (one of: {', '.join(sorted(loaded.boards))})")
         text = cross_file(board, loaded)
-    resolved = build / "daveos-target.ini"
+    resolved = build / "tasuki-target.ini"
     if existing and ((text is not None and (not cross.is_file() or cross.read_text() != text))
                      or not resolved.is_file()):
         print(f"board changed: deleting {build} to configure it afresh", flush=True)
@@ -140,11 +140,11 @@ def setup(args) -> int:
         if not existing:
             command += ["--cross-file", str(TOOLCHAIN), "--cross-file", str(cross),
                         "--cross-file", str(resolved)]
-        command.append(f"-Ddaveos:board={board}")
+        command.append(f"-Dtasuki:board={board}")
     elif not existing:
         command += ["--native-file", str(resolved)]
-    command += [f"-Ddaveos:fixture={fixture}", f"-Ddaveos:features={','.join(features)}",
-                f"-Ddaveos:bootloader={'true' if bootloader else 'false'}"]
+    command += [f"-Dtasuki:fixture={fixture}", f"-Dtasuki:features={','.join(features)}",
+                f"-Dtasuki:bootloader={'true' if bootloader else 'false'}"]
     command += args.meson
     print(shlex.join(command), flush=True)
     return subprocess.run(command, check=False).returncode

@@ -9,9 +9,9 @@
 #include "platform/fake/bus.hpp"
 #include "support.hpp"
 
-namespace hal = daveos::hal;
-namespace i2c = daveos::hal::i2c;
-namespace fake = daveos::platform::fake;
+namespace hal = tasuki::hal;
+namespace i2c = tasuki::hal::i2c;
+namespace fake = tasuki::platform::fake;
 
 namespace {
   // An I2C target that reacts to the levels on the wire.
@@ -194,7 +194,7 @@ namespace {
     }
 
     hal::Status arm(std::uint64_t due,
-                    const daveos::core::TimerCallback& callback) {
+                    const tasuki::core::TimerCallback& callback) {
       advance(1);  // the timer reads the clock again, a moment later
       return fake::BusClock<>::arm(due, callback);
     }
@@ -213,7 +213,7 @@ namespace {
     Fixture() {
       lines.clock = &clock;
       backend.wake(
-          daveos::core::TimerCallback::bind<&Fixture<Clock>::Wake>(*this));
+          tasuki::core::TimerCallback::bind<&Fixture<Clock>::Wake>(*this));
       REQUIRE(bus.init() == hal::Status::ok);
     }
 
@@ -347,7 +347,7 @@ TEST_CASE("bit-banged bus clear recovers a target stuck mid-read") {
 TEST_CASE("the MCP3425 driver behaves the same over the bit-banged bus") {
   Fixture<> f;
   f.lines.target.to_read = {0x12, 0x34, 0x08};  // ready, 16-bit, gain 1
-  daveos::drivers::Mcp3425 adc{f.bus.device<0>()};
+  tasuki::drivers::Mcp3425 adc{f.bus.device<0>()};
   REQUIRE(adc.request() == hal::Status::ok);
   for (int i = 0; i < 400 && !adc.result(); ++i) {
     f.run(100);

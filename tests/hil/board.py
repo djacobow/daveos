@@ -43,9 +43,9 @@ class Board:
     def health_heartbeat(self):
         """GDB location of the health module's heartbeat task on this board."""
         family = build_config.family(self.config)
-        return ("'daveos::watchdog::HealthModule<std::variant<std::monostate>, "
-                f"daveos::platform::{family}::Platform, "
-                "daveos::platform::stm32::HealthHardware>::Heartbeat()'")
+        return ("'tasuki::watchdog::HealthModule<std::variant<std::monostate>, "
+                f"tasuki::platform::{family}::Platform, "
+                "tasuki::platform::stm32::HealthHardware>::Heartbeat()'")
 
     def control(self, command):
         script = f'if {{[catch {{{command}}} result]}} {{return "FAILED: $result"}}; return "OK: $result"'
@@ -106,7 +106,7 @@ class Board:
             self.usb_ready()
             return
         if build_config.family(self.config) == 'stm32h7' and not self.config.get('bootloader', False):
-            self.uart.watch_for('DaveOS STM32H755 M7; type help', timeout=35)
+            self.uart.watch_for('Tasuki STM32H755 M7; type help', timeout=35)
             self.ip = self.uart.watch_for(r'ready, link .*IP ((?!0\.0\.0\.0)\d+\.\d+\.\d+\.\d+)', timeout=15)[1]
             # Survive a complete watchdog interval before declaring ready.
             time.sleep(5)
@@ -147,7 +147,7 @@ class Board:
             self.control(f'targets stm32h7x.cpu0; reset halt; flash erase_address 0x08000000 0x200000; flash write_image {image}; verify_image {image}')
         else:
             # H755 standalone factory state includes both the sleeping M4 and M7.
-            m4 = tcl_word(str(build_config.daveos(self.config['build']) / 'platform/stm32/boards/nucleo-h755zi-q/CM4/stm32h755-sleep-m4.elf'))
+            m4 = tcl_word(str(build_config.tasuki(self.config['build']) / 'platform/stm32/boards/nucleo-h755zi-q/CM4/stm32h755-sleep-m4.elf'))
             m7 = tcl_word(str(self.firmware / 'stm32-console.elf'))
             self.control(f'targets stm32h7x.cpu0; reset halt; flash erase_address 0x08000000 0x200000; flash write_image {m4}; verify_image {m4}; flash write_image {m7}; verify_image {m7}')
         # Flash erase does not clear retained RAM; start with no old fault record.

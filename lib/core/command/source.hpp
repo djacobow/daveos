@@ -5,7 +5,7 @@
 
 #include "core/schedule/module.hpp"
 
-namespace daveos::core {
+namespace tasuki::core {
 
 
   // A non-owning complete-line input endpoint, registered with bind_sources()
@@ -55,4 +55,4 @@ namespace daveos::core {
   CommandSourceList(Sources&...) -> CommandSourceList<sizeof...(Sources)>;
 
 
-}  // namespace daveos::core
+}  // namespace tasuki::core

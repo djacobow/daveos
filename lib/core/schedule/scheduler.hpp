@@ -11,7 +11,7 @@
 #include "core/state_machine/state_machine.hpp"
 #include "progress.h"
 
-namespace daveos::core {
+namespace tasuki::core {
 
 
   // Completed task iterations since reset. Durations/lateness are microseconds;
@@ -577,7 +577,7 @@ namespace daveos::core {
     // Queue an info-level snapshot table; it may be filtered, truncated or
     // dropped.
     void log_statistics() {
-#if DAVEOS_LOGGING
+#if TASUKI_LOGGING
       auto stats = snapshot();
       this->log(Level::info,
                 "Module/task | calls late | lateness min max avg | self-total "
@@ -962,7 +962,7 @@ namespace daveos::core {
     requires LoggerFor<L, P>
   auto make_scheduler(P& platform, ModuleList<Modules...> modules, L& logger,
                       std::size_t yield_depth = 4) {
-#if DAVEOS_LOGGING
+#if TASUKI_LOGGING
     return Scheduler<Event, ModuleList<Modules...>, LogService<L>, P, Events,
                      Timers>(platform, modules, LogService<L>(logger),
                              yield_depth);
@@ -974,4 +974,4 @@ namespace daveos::core {
   }
 
 
-}  // namespace daveos::core
+}  // namespace tasuki::core

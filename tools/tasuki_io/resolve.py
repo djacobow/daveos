@@ -1,6 +1,6 @@
 """Resolve descriptions into the IR: includes, components, overlays, when:.
 
-Description files (`schema: daveos-io/1`) may contain:
+Description files (`schema: tasuki-io/1`) may contain:
     include:    paths relative to this file, loaded first, depth-first, once
     variables:  presence variables {name: {kind: build|runtime, values: [...]}}
     devices:    {label: {compatible: vendor/part, when: ..., optional: true,
@@ -36,7 +36,7 @@ from .types import boolean, known_keys, mapping, scalar, sequence
 from .units import ROOT
 from .yaml_strict import Mapping, Node, Scalar, load_file
 
-DESCRIPTION_FORMAT = "daveos-io/1"
+DESCRIPTION_FORMAT = "tasuki-io/1"
 _LABEL = re.compile(r"[a-z][a-z0-9_]*$")
 _SIGNAL = re.compile(r"[a-z][A-Za-z0-9_]*$")    # unit suffixes: probe_V, temp_degC
 _PATH = re.compile(r"[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$")

@@ -5,7 +5,7 @@
 #include "util/crc32.h"
 #include "writer.h"
 
-namespace daveos::update {
+namespace tasuki::update {
 
 
   // Transport-independent OTA owner. Public mutators submit requests; tick()
@@ -154,4 +154,4 @@ namespace daveos::update {
   };
 
 
-}  // namespace daveos::update
+}  // namespace tasuki::update

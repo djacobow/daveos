@@ -8,7 +8,7 @@ namespace app {
 
 
   // `wire` commands over the generated loopback (wire0: PA8 <-> PE11).
-  using Wire = daveos::drivers::WireModule<Event>;
+  using Wire = tasuki::drivers::WireModule<Event>;
 
 
 }  // namespace app

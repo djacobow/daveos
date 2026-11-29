@@ -2,9 +2,9 @@
 #include "platform/stm32/families/stm32h5/platform.h"
 #include "stm32h563xx.h"
 
-using daveos::core::Status;
-using daveos::core::Time;
-using daveos::platform::stm32h5::Platform;
+using tasuki::core::Status;
+using tasuki::core::Time;
+using tasuki::platform::stm32h5::Platform;
 
 namespace {
   struct Fixture {

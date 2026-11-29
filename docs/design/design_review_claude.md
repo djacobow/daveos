@@ -1,4 +1,4 @@
-# DaveOS Design Review
+# Tasuki Design Review
 
 Whole-project review focused on concept, usability, simplicity, expandability, and
 organization, with prioritized recommendations. Grounded in the repository as of
@@ -133,8 +133,8 @@ Other expandability notes:
 
 ## Organization
 
-**The dependency-graph shape is right**: separate Meson deps (`daveos-core`,
-`daveos-console`, `daveos-network`, `daveos-hal`), and `PROJECT.md` was split
+**The dependency-graph shape is right**: separate Meson deps (`tasuki-core`,
+`tasuki-console`, `tasuki-network`, `tasuki-hal`), and `PROJECT.md` was split
 into `docs/spec/*.md` at the right moment (at roughly 1800 lines).
 
 Concerns:
@@ -168,7 +168,7 @@ Concerns:
 ## Top recommendations, prioritized
 
 1. **Write a one-page concept/mental-model doc** (and put it first in the
-   README) — what DaveOS is, the module/scheduler/dispatcher/HAL relationship
+   README) — what Tasuki is, the module/scheduler/dispatcher/HAL relationship
    as one diagram, and explicitly state the project's identity (minimal kernel
    vs batteries-included OS vs reference architecture). This is cheap and
    unblocks most of the organization/concept issues, which are really "no map

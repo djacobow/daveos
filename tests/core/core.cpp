@@ -5,7 +5,7 @@
 #include "core/foundation/startup.hpp"
 #include "support.hpp"
 
-namespace core = daveos::core;
+namespace core = tasuki::core;
 namespace test = testing;
 
 TEST_CASE("scheduler construction does not require constructed modules") {
@@ -101,7 +101,7 @@ TEST_CASE("initialization failure discards work and flushes diagnostics") {
   CHECK(failure.status == core::Status::initialization_failed);
   CHECK(std::string_view(failure.module) == "module");
   CHECK(failure.stage == core::InitStage::stage1);
-#if DAVEOS_LOGGING
+#if TASUKI_LOGGING
   REQUIRE(sink.records.size() == 2);
   CHECK(sink.records[0].message == "startup failed");
   CHECK(sink.records[1].message ==
@@ -296,7 +296,7 @@ TEST_CASE("CRTP modules and platforms have no virtual dispatch") {
 }
 
 TEST_CASE("thread-safe queue falls back to critical sections without a mutex") {
-  struct CriticalOnly : daveos::core::Platform<CriticalOnly> {
+  struct CriticalOnly : tasuki::core::Platform<CriticalOnly> {
     unsigned depth = 0;
 
     void enter() { ++depth; }
@@ -314,7 +314,7 @@ TEST_CASE("thread-safe queue falls back to critical sections without a mutex") {
 
 namespace enum_test {
 #define TEST_VALUES(X) X(negative, -4) X(zero, 0) X(next) X(sparse, 100)
-  DAVEOS_ENUM(Value, std::int32_t, TEST_VALUES)
+  TASUKI_ENUM(Value, std::int32_t, TEST_VALUES)
 #undef TEST_VALUES
   static_assert(std::string_view(enum_name(Value::negative)) == "negative");
   static_assert(static_cast<int>(Value::next) == 1);
@@ -337,7 +337,7 @@ TEST_CASE(
 
 TEST_CASE(
     "Fake platform reports unsupported hardware reset without changing time") {
-  daveos::platform::fake::Platform platform;
+  tasuki::platform::fake::Platform platform;
   platform.advance(123);
   CHECK(platform.reset() == core::Status::unsupported);
   CHECK(platform.now() == 123);
@@ -356,7 +356,7 @@ namespace {
   // A static Static, and a static pointer to one of its members: the
   // member's address is a constant, so the pointer is valid before and
   // after the object is built.
-  daveos::core::Static<Composed> composed{owner_value};
+  tasuki::core::Static<Composed> composed{owner_value};
   constinit int* marker_address = &composed.marker;
 }  // namespace
 

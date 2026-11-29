@@ -17,7 +17,7 @@
   movs r2, #\kind
   ldr r3, =0x20000800
   msr msp, r3
-  b DaveOS_FaultCapture
+  b Tasuki_FaultCapture
 .size \name, .-\name
 .endm
 

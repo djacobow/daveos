@@ -5,7 +5,7 @@
 
 #include "core/foundation/types.hpp"
 
-namespace daveos::storage {
+namespace tasuki::storage {
 
   // Borrowed, synchronous file operations, called only from a task. read/seek/
   // close may cooperatively yield, but must release all I/O buffer ownership
@@ -26,4 +26,4 @@ namespace daveos::storage {
   };
 
 
-}  // namespace daveos::storage
+}  // namespace tasuki::storage

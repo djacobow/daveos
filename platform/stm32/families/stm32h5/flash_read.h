@@ -2,7 +2,7 @@
 
 #include "otp_ecc.h"
 
-namespace daveos::platform::stm32h5::detail {
+namespace tasuki::platform::stm32h5::detail {
 
 
   // Internal single-core interrupt bridge. Accesses are synchronous and are
@@ -16,4 +16,4 @@ namespace daveos::platform::stm32h5::detail {
   Halfword read_otp(std::uint32_t address);
 
 
-}  // namespace daveos::platform::stm32h5::detail
+}  // namespace tasuki::platform::stm32h5::detail

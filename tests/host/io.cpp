@@ -4,8 +4,8 @@
 #include "core/schedule/application.hpp"
 #include "platform/fake/platform.h"
 
-namespace core = daveos::core;
-namespace host = daveos::platform::host;
+namespace core = tasuki::core;
+namespace host = tasuki::platform::host;
 using Event = std::variant<std::monostate>;
 
 struct Hello : core::Module<Hello, Event> {
@@ -13,7 +13,7 @@ struct Hello : core::Module<Hello, Event> {
 
   static constexpr auto tasks() {
     return std::array{
-        DAVEOS_PERIODIC(Hello, Poll, std::chrono::milliseconds{1})};
+        TASUKI_PERIODIC(Hello, Poll, std::chrono::milliseconds{1})};
   }
 
   void Poll() {
@@ -30,7 +30,7 @@ int main(int argc, char**) {
 
     return host::run(failure);
   }
-  daveos::platform::fake::Platform platform;
+  tasuki::platform::fake::Platform platform;
   Hello hello;
   auto logger = core::make_logger(
       platform, core::SubscriberList{host::stdout_subscriber()});

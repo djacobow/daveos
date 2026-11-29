@@ -1,5 +1,5 @@
 # Conversion and filter signatures for signal pipelines (docs/spec/io.md,
-# "Signals"). Read by tools/daveos_io/conversions.py; the C++ function
+# "Signals"). Read by tools/tasuki_io/conversions.py; the C++ function
 # objects are in lib/io/convert.hpp, and tests/io_signals checks every entry
 # here against them.
 #
@@ -16,12 +16,12 @@
 #   one_unknown  args of which exactly one is `unknown`
 #   inverse   true when the stage can be inverted (readback of outputs)
 # Filters run after the pipeline on the signal's own dimension (S).
-schema: daveos-io-conversions/1
+schema: tasuki-io-conversions/1
 
 conversions:
   linear:
     description: y = gain * x + offset.
-    cpp: daveos::io::convert::Linear<$X, $Y>
+    cpp: tasuki::io::convert::Linear<$X, $Y>
     input: X
     output: Y
     args:
@@ -31,7 +31,7 @@ conversions:
 
   scale:
     description: y = factor * x.
-    cpp: daveos::io::convert::Scale<$X, $Y>
+    cpp: tasuki::io::convert::Scale<$X, $Y>
     input: X
     output: Y
     args:
@@ -42,7 +42,7 @@ conversions:
     # Measured at the midpoint of a divider from v_ref to ground; gives the
     # one resistor marked unknown.
     description: Resistive divider to resistance.
-    cpp: daveos::io::convert::Divider
+    cpp: tasuki::io::convert::Divider
     input: voltage
     output: resistance
     args:
@@ -54,7 +54,7 @@ conversions:
 
   ntc_beta:
     description: NTC thermistor resistance to temperature, beta model.
-    cpp: daveos::io::convert::NtcBeta
+    cpp: tasuki::io::convert::NtcBeta
     input: resistance
     output: temperature
     args:
@@ -66,7 +66,7 @@ conversions:
 filters:
   ewma:
     description: Exponentially weighted moving average; max_step limits one step.
-    cpp: daveos::io::convert::Ewma
+    cpp: tasuki::io::convert::Ewma
     args:
       alpha: {type: dimensionless, required: true, min: 0, max: 1}
       max_step: {type: S, default: 0}

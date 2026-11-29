@@ -5,7 +5,7 @@
 
 #include "core/foundation/types.hpp"
 
-namespace daveos::boot {
+namespace tasuki::boot {
 
 
   using Status = core::Status;
@@ -55,4 +55,4 @@ namespace daveos::boot {
   };
 
 
-}  // namespace daveos::boot
+}  // namespace tasuki::boot

@@ -5,7 +5,7 @@
 
 #include "platform/stm32/detail/tim2.hpp"
 
-namespace daveos::platform::stm32h7 {
+namespace tasuki::platform::stm32h7 {
 
 
   // Single-core TIM2 adapter; see detail::Stm32Tim2 for the peripheral
@@ -14,4 +14,4 @@ namespace daveos::platform::stm32h7 {
   class Platform final : public detail::Stm32Tim2<Platform> {};
 
 
-}  // namespace daveos::platform::stm32h7
+}  // namespace tasuki::platform::stm32h7

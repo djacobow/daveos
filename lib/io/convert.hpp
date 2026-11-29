@@ -11,7 +11,7 @@
 // these types. Every stage is a structural aggregate of SI floats, so the
 // generator can pass it as a template argument: a pipeline is
 // Run<Stage{...}, Stage{...}> with static dispatch and no conversion enum.
-namespace daveos::io::convert {
+namespace tasuki::io::convert {
 
   using units::Dimension;
   using units::Quantity;
@@ -175,4 +175,4 @@ namespace daveos::io::convert {
   }
 
 
-}  // namespace daveos::io::convert
+}  // namespace tasuki::io::convert

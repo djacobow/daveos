@@ -6,7 +6,7 @@
 
 #include "core/platform/platform.hpp"
 
-namespace daveos::core {
+namespace tasuki::core {
 
 
   // Fixed-capacity FIFO with no synchronization or dynamic storage.
@@ -150,4 +150,4 @@ namespace daveos::core {
   };
 
 
-}  // namespace daveos::core
+}  // namespace tasuki::core

@@ -12,7 +12,7 @@ extern "C" {
 #include "netif/ethernet.h"
 }
 
-namespace daveos::net {
+namespace tasuki::net {
 
 
   const char* state_name(State state) {
@@ -82,7 +82,7 @@ namespace daveos::net {
       interface->flags = NETIF_FLAG_BROADCAST | NETIF_FLAG_ETHARP;
       interface->output = etharp_output;
       interface->linkoutput = Transmit;
-      interface->hostname = "daveos";
+      interface->hostname = "tasuki";
       return ERR_OK;
     }
 
@@ -236,12 +236,12 @@ namespace daveos::net {
   }
 
 
-}  // namespace daveos::net
+}  // namespace tasuki::net
 
-extern "C" std::uint32_t sys_now() { return daveos::net::stack.Now(); }
+extern "C" std::uint32_t sys_now() { return tasuki::net::stack.Now(); }
 
-extern "C" std::uint32_t daveos_net_random() {
-  auto& x = daveos::net::stack.random;
+extern "C" std::uint32_t tasuki_net_random() {
+  auto& x = tasuki::net::stack.random;
   x ^= x << 13;
   x ^= x >> 17;
   x ^= x << 5;

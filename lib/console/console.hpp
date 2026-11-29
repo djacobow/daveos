@@ -1,12 +1,12 @@
 #pragma once
 
 // clang-format off
-/* daveos-io-binding/1
+/* tasuki-io-binding/1
 # A console over up to four byte-stream ports (console::Console below). The
 # application builds it from the generated <node>_ports handles (only the
 # connected ports, in port order); the node reserves the ports, so no other
 # consumer can take them.
-compatible: daveos/console
+compatible: tasuki/console
 description: One console (commands and logs) over any subset of byte-stream ports.
 handles: true
 consumes:
@@ -24,7 +24,7 @@ consumes:
 #include "io/stream.hpp"
 #include "module.hpp"
 
-namespace daveos::console {
+namespace tasuki::console {
 
   // The console behavior over any subset of byte-stream ports (UART, USB
   // CDC, TCP, ...; docs/spec/io.md "Byte streams"), without the module:
@@ -96,7 +96,7 @@ namespace daveos::console {
         [[maybe_unused]] core::SchedulerInterface<Event>& scheduler) {
       for (std::size_t index = 0; index < N; ++index) {
         [[maybe_unused]] const auto c = ports_[index].port.counters();
-        DAVEOS_LOG(scheduler, core::Level::info,
+        TASUKI_LOG(scheduler, core::Level::info,
                    "console port{}: rx {} tx {} bytes, {}"
                    " dropped input bytes, {} dropped writes, {}"
                    " line errors",
@@ -218,4 +218,4 @@ namespace daveos::console {
   };
 
 
-}  // namespace daveos::console
+}  // namespace tasuki::console

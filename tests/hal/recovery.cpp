@@ -4,9 +4,9 @@
 #include "support.hpp"
 
 namespace {
-  namespace hal = daveos::hal;
+  namespace hal = tasuki::hal;
   namespace i2c = hal::i2c;
-  namespace fake = daveos::platform::fake;
+  namespace fake = tasuki::platform::fake;
   namespace chrono = std::chrono;
 
   struct Pins {

@@ -4,10 +4,10 @@
 #include "core/schedule/module.hpp"
 #include "service.h"
 
-namespace daveos::net {
+namespace tasuki::net {
 
 
-  // Optional DaveOS adapter. The service, its clock, and driver remain
+  // Optional Tasuki adapter. The service, its clock, and driver remain
   // application owned. Hardware faults never fail initialization of unrelated
   // modules.
   template <typename Event>
@@ -27,7 +27,7 @@ namespace daveos::net {
     }
 
     static constexpr auto commands() {
-      return std::array{DAVEOS_COMMAND(Module, Status, "status",
+      return std::array{TASUKI_COMMAND(Module, Status, "status",
                                        "Ethernet link, IPv4, and counters")};
     }
 
@@ -85,4 +85,4 @@ namespace daveos::net {
   };
 
 
-}  // namespace daveos::net
+}  // namespace tasuki::net

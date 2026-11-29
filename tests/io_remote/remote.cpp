@@ -2,7 +2,7 @@
 // (server.io.yaml, client.io.yaml) on separate simulated boards, joined by a
 // loopback UDP network. The client runs the real MCP3425 driver and signals
 // against the server's simulated MCP3425. Also checks the protocol codec
-// against tests/io_remote/vectors.txt (shared with tools/daveos_io/remote.py).
+// against tests/io_remote/vectors.txt (shared with tools/tasuki_io/remote.py).
 #include <fstream>
 #include <functional>
 #include <map>
@@ -15,10 +15,10 @@
 #include "server_io.hpp"
 #include "support.hpp"
 
-namespace core = daveos::core;
-namespace hal = daveos::hal;
-namespace io = daveos::io;
-namespace remote = daveos::io::remote;
+namespace core = tasuki::core;
+namespace hal = tasuki::hal;
+namespace io = tasuki::io;
+namespace remote = tasuki::io::remote;
 namespace test = testing;
 
 namespace {
@@ -64,7 +64,7 @@ namespace {
 
     static constexpr auto tasks() {
       return std::array{
-          DAVEOS_PERIODIC(Driver, Check, std::chrono::milliseconds{1})};
+          TASUKI_PERIODIC(Driver, Check, std::chrono::milliseconds{1})};
     }
 
     void Check() {
@@ -379,10 +379,10 @@ TEST_CASE("io scan and reset reach the served bus") {
        },
        5000},
       {"map", nullptr,
-       [&] { return !DAVEOS_LOGGING || b.logged("I2C scan complete"); }},
+       [&] { return !TASUKI_LOGGING || b.logged("I2C scan complete"); }},
   });
   CHECK(failed.empty());
-#if DAVEOS_LOGGING
+#if TASUKI_LOGGING
   CHECK(b.logged("h563 reset: ok"));
   CHECK(b.logged("h563 ACK map"));
   CHECK(b.logged("60                 *"));
@@ -416,7 +416,7 @@ TEST_CASE(
          exchange(remote::Kind::request, 1, {});
        },
        [&] {
-         daveos::net::Endpoint from;
+         tasuki::net::Endpoint from;
          while (const auto size = socket.receive(rx, from)) {
            replies.emplace_back(rx.begin(), rx.begin() + size);
          }

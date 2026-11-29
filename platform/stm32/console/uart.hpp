@@ -1,7 +1,7 @@
 #pragma once
 
 // clang-format off
-/* daveos-io-binding/1
+/* tasuki-io-binding/1
 # The board's console U(S)ART as a byte stream (stm32::UartStream below):
 # the ST-LINK virtual COM port (USART3 on the H563 and H755, USART2 on the
 # G0B1RE). Its pins, clocks, DMA and baud are set by board code (main.c);
@@ -10,7 +10,7 @@
 compatible: st/stm32-usart
 description: The board's console USART as a byte stream; RX interrupt per byte, TX DMA.
 driver:
-  type: daveos::platform::stm32::UartStream
+  type: tasuki::platform::stm32::UartStream
   header: platform/stm32/console/uart.hpp
   init: "{platform}"
 properties:
@@ -31,8 +31,8 @@ provides:
 #include "hal/status.h"
 #include "io/stream.hpp"
 
-namespace daveos::platform::stm32 {
-  namespace core = daveos::core;
+namespace tasuki::platform::stm32 {
+  namespace core = tasuki::core;
   using Platform = board::Platform;
 
   // The board's console USART as an io::stream::Port. init() starts reception;
@@ -120,4 +120,4 @@ namespace daveos::platform::stm32 {
     UartStream uart_;
     console::PortSet<Platform, 1> ports_;
   };
-}  // namespace daveos::platform::stm32
+}  // namespace tasuki::platform::stm32

@@ -9,18 +9,18 @@
 
 // Non-Meson consumers default to logging enabled. This setting must agree
 // across every translation unit in an application.
-#ifndef DAVEOS_LOGGING
-#define DAVEOS_LOGGING 1
+#ifndef TASUKI_LOGGING
+#define TASUKI_LOGGING 1
 #endif
 
 // The source file of a log call: the base name where the compiler provides
 // one (GCC 12+, Clang), so records carry no build-directory paths.
 #if defined(__FILE_NAME__)
-#define DAVEOS_FILE_NAME __FILE_NAME__
+#define TASUKI_FILE_NAME __FILE_NAME__
 #else
-#define DAVEOS_FILE_NAME __FILE__
+#define TASUKI_FILE_NAME __FILE__
 #endif
-#define DAVEOS_HERE (::daveos::core::SourceLocation{DAVEOS_FILE_NAME, __LINE__})
+#define TASUKI_HERE (::tasuki::core::SourceLocation{TASUKI_FILE_NAME, __LINE__})
 
 // General shorthand and module severity aliases. Disabled macros evaluate
 // neither the target nor any arguments; their result remains Status::ok.
@@ -29,38 +29,38 @@
 // and evaluate arguments once, even when filtered at runtime. F_ sets severity
 // only; it never halts. W_, E_ and F_ also record where they were called
 // (LogRecord::location), which output may show; D_ and I_ narrate and do not.
-#if DAVEOS_LOGGING
-#define DAVEOS_LOG(target, level, ...) ((target).log(level, __VA_ARGS__))
-#define DAVEOS_LOG_AT(target, level, ...) \
-  ((target).log(level, DAVEOS_HERE, __VA_ARGS__))
+#if TASUKI_LOGGING
+#define TASUKI_LOG(target, level, ...) ((target).log(level, __VA_ARGS__))
+#define TASUKI_LOG_AT(target, level, ...) \
+  ((target).log(level, TASUKI_HERE, __VA_ARGS__))
 #else
 // A call rather than the bare value, so a disabled log statement is not
 // flagged as having no effect (-Wunused-value).
-#define DAVEOS_LOG(target, level, ...) (::daveos::core::LogDisabled())
-#define DAVEOS_LOG_AT(target, level, ...) (::daveos::core::LogDisabled())
+#define TASUKI_LOG(target, level, ...) (::tasuki::core::LogDisabled())
+#define TASUKI_LOG_AT(target, level, ...) (::tasuki::core::LogDisabled())
 
-namespace daveos::core {
+namespace tasuki::core {
   constexpr Status LogDisabled() { return Status::ok; }
-}  // namespace daveos::core
+}  // namespace tasuki::core
 #endif
 #define D_(...) \
-  DAVEOS_LOG(this->scheduler(), ::daveos::core::Level::debug, __VA_ARGS__)
+  TASUKI_LOG(this->scheduler(), ::tasuki::core::Level::debug, __VA_ARGS__)
 #define I_(...) \
-  DAVEOS_LOG(this->scheduler(), ::daveos::core::Level::info, __VA_ARGS__)
+  TASUKI_LOG(this->scheduler(), ::tasuki::core::Level::info, __VA_ARGS__)
 #define W_(...) \
-  DAVEOS_LOG_AT(this->scheduler(), ::daveos::core::Level::warning, __VA_ARGS__)
+  TASUKI_LOG_AT(this->scheduler(), ::tasuki::core::Level::warning, __VA_ARGS__)
 #define E_(...) \
-  DAVEOS_LOG_AT(this->scheduler(), ::daveos::core::Level::error, __VA_ARGS__)
+  TASUKI_LOG_AT(this->scheduler(), ::tasuki::core::Level::error, __VA_ARGS__)
 #define F_(...) \
-  DAVEOS_LOG_AT(this->scheduler(), ::daveos::core::Level::fatal, __VA_ARGS__)
+  TASUKI_LOG_AT(this->scheduler(), ::tasuki::core::Level::fatal, __VA_ARGS__)
 
-namespace daveos::core {
+namespace tasuki::core {
 
 
   // Ordered severity threshold; fatal has no special control-flow behavior.
   enum class Level { debug, info, warning, error, fatal };
 
-  // Where a log call was made (DAVEOS_HERE); file is null when unknown. The
+  // Where a log call was made (TASUKI_HERE); file is null when unknown. The
   // file name is a string literal with static storage.
   struct SourceLocation {
     const char* file = nullptr;
@@ -126,7 +126,7 @@ namespace daveos::core {
   concept LoggerFor =
       requires(L& logger, const P& platform, Level level,
                SourceLocation location, const FormatArgs& message) {
-#if DAVEOS_LOGGING
+#if TASUKI_LOGGING
         { logger.uses_platform(platform) } -> std::same_as<bool>;
 #endif
         { logger.write(level, location, message) } -> std::same_as<Status>;
@@ -163,4 +163,4 @@ namespace daveos::core {
   };
 
 
-}  // namespace daveos::core
+}  // namespace tasuki::core

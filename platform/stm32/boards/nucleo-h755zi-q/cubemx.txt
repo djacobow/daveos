@@ -5,8 +5,8 @@
 # 1 Mbaud with DMA1 stream 0 transmit, TIM1 and TIM2 reserved for the M7, the
 # MPU/cache preset, and HSI -> PLL1 at 400 MHz with AHB at 50 MHz and APB1 at
 # 25 MHz (TIM2 at 50 MHz). The M4 only sleeps. Common/Src (the dual-core
-# system file) carries a DaveOS change and is not taken from CubeMX.
-# Ethernet, USB, I2C, SPI and SD are set up by DaveOS code.
+# system file) carries a Tasuki change and is not taken from CubeMX.
+# Ethernet, USB, I2C, SPI and SD are set up by Tasuki code.
 load STM32H755ZITx
 set pin PB0 GPIO_Output
 set gpio parameters PB0 GPIO_Label LD1
@@ -31,7 +31,7 @@ nvic1 enable FPU_IRQn
 set context CortexM7 TIM1
 set context CortexM7 TIM2
 # platform/stm32/ethernet/driver.cpp expects 8 RX and 4 TX descriptors (the
-# MAC itself is set up by DaveOS code, not CubeMX).
+# MAC itself is set up by Tasuki code, not CubeMX).
 set ip parameters ETH ETH_RX_DESC_CNT 8
 # HSE stays disabled, so hal_conf.h keeps CubeMX's 25 MHz HSE_VALUE although
 # the board's HSE input is the ST-LINK's 8 MHz MCO; nothing runs from HSE.

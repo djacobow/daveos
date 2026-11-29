@@ -1,6 +1,6 @@
 # Builds an application for its own Meson project (docs/design/apps.md). The
 # app registers its sources (and include directory) as the dependency
-# `daveos-app`, then calls subproject('daveos', default_options: [...]) with
+# `tasuki-app`, then calls subproject('tasuki', default_options: [...]) with
 # its name and description (app.io.yaml); meson.build has already resolved the
 # description's target into board, fixture and features.
 #
@@ -20,7 +20,7 @@ endif
 app_directory = fs.parent(app_description)
 fs.read(app_description)  # reconfigure when the description changes
 app_has_devices = target.get('app_devices', ['0'])[0] != '0'
-app_user_deps = [dependency('daveos-app')]
+app_user_deps = [dependency('tasuki-app')]
 foreach name : get_option('app_dependencies')
   app_user_deps += dependency(name)
 endforeach
@@ -37,7 +37,7 @@ if not is_stm32
   subdir_done()
 endif
 
-# DaveOS libraries by feature: what an app's code needs to link for each
+# Tasuki libraries by feature: what an app's code needs to link for each
 # resolved feature (the composition of modules is the app's own). Features
 # with no entry need only the board support every app gets.
 app_feature_deps = {
@@ -110,10 +110,10 @@ app_firmware = executable(app_name, app_sources + [app_io[1]],
   # libstdc++ assertion reporting pulls in allocating stdio on this toolchain.
   override_options: ['b_ndebug=true'],
   c_args: board_args,
-  # DAVEOS_OTP_PROGRAMMING: the explicit, board-altering otp_programming option.
+  # TASUKI_OTP_PROGRAMMING: the explicit, board-altering otp_programming option.
   cpp_args: board_args + ['-D_GLIBCXX_NO_ASSERTIONS', '-fno-freestanding', '-fno-rtti',
                           '-fstack-usage',
-                          '-DDAVEOS_OTP_PROGRAMMING=' + (get_option('otp_programming') ? '1' : '0')],
+                          '-DTASUKI_OTP_PROGRAMMING=' + (get_option('otp_programming') ? '1' : '0')],
   link_args: app_link_args + ['-Wl,--print-memory-usage',
               '-Wl,-Map=' + meson.current_build_dir() / app_name + '.map'],
   link_depends: app_linker)

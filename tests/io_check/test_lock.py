@@ -7,8 +7,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from daveos_io import lock as io_lock  # noqa: E402
-from daveos_io.diagnostics import IoError  # noqa: E402
+from tasuki_io import lock as io_lock  # noqa: E402
+from tasuki_io.diagnostics import IoError  # noqa: E402
 from model_cases import WORK, model  # noqa: E402
 
 APP = """
@@ -67,11 +67,11 @@ class Lock(unittest.TestCase):
     def test_bad_lock_files(self):
         cases = {
             "format": ("nodes: {}\n", "starts with 'lock:"),
-            "duplicate id": ("lock: daveos-io-lock/1\nnodes: {a: 1, b: 1}\n", "assigned twice"),
-            "retired in use": ("lock: daveos-io-lock/1\nnodes: {a: 1}\nretired: {nodes: [1]}\n",
+            "duplicate id": ("lock: tasuki-io-lock/1\nnodes: {a: 1, b: 1}\n", "assigned twice"),
+            "retired in use": ("lock: tasuki-io-lock/1\nnodes: {a: 1}\nretired: {nodes: [1]}\n",
                                "still assigned"),
-            "bad id": ("lock: daveos-io-lock/1\nnodes: {a: 0}\n", "integer from 1"),
-            "unknown key": ("lock: daveos-io-lock/1\nids: {}\n", "unknown key 'ids'"),
+            "bad id": ("lock: tasuki-io-lock/1\nnodes: {a: 0}\n", "integer from 1"),
+            "unknown key": ("lock: tasuki-io-lock/1\nids: {}\n", "unknown key 'ids'"),
         }
         for name, (text, message) in cases.items():
             with self.subTest(name):

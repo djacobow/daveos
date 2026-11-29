@@ -1,11 +1,11 @@
 #pragma once
 
 // clang-format off
-/* daveos-io-binding/1
-compatible: daveos/line-loopback
+/* tasuki-io-binding/1
+compatible: tasuki/line-loopback
 description: Two immediate lines joined by a resistor, for loopback tests.
 driver:
-  type: daveos::drivers::LineLoopback
+  type: tasuki::drivers::LineLoopback
   init: "{$a.device, $b.device}"
 consumes:
   # Immediate lines only: a deferred expander pin here is a build error.
@@ -22,7 +22,7 @@ consumes:
 #include "hal/status.h"
 #include "io/gpio.hpp"
 
-namespace daveos::drivers {
+namespace tasuki::drivers {
 
 
   // Checks a resistor between two lines: for each direction it makes one an
@@ -143,4 +143,4 @@ namespace daveos::drivers {
   };
 
 
-}  // namespace daveos::drivers
+}  // namespace tasuki::drivers

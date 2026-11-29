@@ -4,7 +4,7 @@
 #include "platform/fake/platform.h"
 
 int main() {
-  daveos::platform::fake::Platform platform;
+  tasuki::platform::fake::Platform platform;
   app::Counter counter;
   auto application =
       app::core::make_application(platform, app::core::ModuleList{&counter});

@@ -1,10 +1,10 @@
-# DaveOS design review — Astra
+# Tasuki design review — Astra
 
 Reviewed against `ef4ef78` and the working tree on 2026-09-22.
 
 ## Assessment and scope
 
-DaveOS has a coherent reason to exist: small cooperative embedded applications,
+Tasuki has a coherent reason to exist: small cooperative embedded applications,
 explicit state machines, predictable ownership, fixed storage, and useful host
 models. Its strongest property is that application behavior and peripheral
 lifetime are usually visible in ordinary C++ instead of being hidden behind
@@ -27,7 +27,7 @@ limits. I did not use the separate Claude review as an input.
 ## What should remain
 
 - **The execution model.** Run-to-completion callbacks and explicit state
-  machines fit the intended applications. Do not turn DaveOS into a partial
+  machines fit the intended applications. Do not turn Tasuki into a partial
   preemptive RTOS.
 - **Passive construction and two-stage initialization.** Application-owned
   objects can live at file scope without requiring hardware to be ready during
@@ -41,7 +41,7 @@ limits. I did not use the separate Claude review as an input.
   implementation in C++. Keep the underlying functions accessible.
 - **The independent-service pattern.** `net::Service` and its small module
   adapter are a strong example. Inject hardware/time into reusable logic; adapt
-  that logic to DaveOS separately.
+  that logic to Tasuki separately.
 - **The testing split.** Fake time, file-backed flash/OTP, sanitizers,
   compile-failure tests, real protocol tests, and explicitly opted-in HIL solve
   different problems. Preserve that distinction.
@@ -51,7 +51,7 @@ limits. I did not use the separate Claude review as an input.
 
 ## 1. Concept: state the product boundary more sharply
 
-### Present DaveOS as a kernel plus optional libraries
+### Present Tasuki as a kernel plus optional libraries
 
 `README.md` is approachable, and `RATIONALE.md` explains the intended style well.
 The implementation already supports considerable separation. Make the public
@@ -365,4 +365,4 @@ behavior changes into one large commit.
 
 The most useful next milestone is a second small application that consumes the
 libraries without copying the full console demo. Use that application to judge
-whether each proposed abstraction actually makes DaveOS easier to use.
+whether each proposed abstraction actually makes Tasuki easier to use.

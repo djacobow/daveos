@@ -9,7 +9,7 @@
 
 #include "core/foundation/types.hpp"
 
-namespace daveos::core {
+namespace tasuki::core {
 
 
   struct StateStatistics {
@@ -134,4 +134,4 @@ namespace daveos::core {
   };
 
 
-}  // namespace daveos::core
+}  // namespace tasuki::core

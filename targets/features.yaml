@@ -11,15 +11,15 @@
 #     description (docs/design/apps.md) turns it on by using such a device
 # Bench hardware (an attached ADC, expander, loopback wire) is not a feature:
 # it comes from the selected fixture (targets/fixtures/, -Dfixture=).
-schema: daveos-features/1
+schema: tasuki-features/1
 default_host: []
 features:
   uart: {stm32: true, implied_by: [st/stm32-usart]}
   usb: {stm32: true, implied_by: [st/stm32-usb]}
-  net: {requires: {peripherals: [ETH]}, implied_by: [daveos/lwip]}
-  tcp: {requires: {features: [net]}, implied_by: [daveos/lwip-tcp]}
+  net: {requires: {peripherals: [ETH]}, implied_by: [tasuki/lwip]}
+  tcp: {requires: {features: [net]}, implied_by: [tasuki/lwip-tcp]}
   health: {stm32: true, requires: {peripherals: [IWDG]}}
-  sd: {stm32: true, implied_by: [daveos/sd-spi]}
+  sd: {stm32: true, implied_by: [tasuki/sd-spi]}
   sd-dma: {stm32: true, requires: {features: [sd]}}
   # On STM32 the example mounts the SD card; host builds use file images.
   fatfs: {stm32_requires: {features: [sd]}}

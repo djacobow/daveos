@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Basic file and directory operations over DaveOS TCP port 1002."""
+"""Basic file and directory operations over Tasuki TCP port 1002."""
 import argparse
 import binascii
 from pathlib import Path

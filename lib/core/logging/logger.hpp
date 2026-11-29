@@ -1,11 +1,11 @@
 #pragma once
 
 #include "core/logging/log.hpp"
-#if DAVEOS_LOGGING
+#if TASUKI_LOGGING
 #include "core/queue/queue.hpp"
 #endif
 
-namespace daveos::core {
+namespace tasuki::core {
 
 
   // Application-owned bounded log buffer. MessageSize includes the terminating
@@ -18,7 +18,7 @@ namespace daveos::core {
   template <std::size_t Capacity, std::size_t MessageSize,
             std::size_t Subscribers, typename P>
   class Logger {
-#if DAVEOS_LOGGING
+#if TASUKI_LOGGING
     static_assert(MessageSize > 0);
 
     struct Stored {
@@ -170,4 +170,4 @@ namespace daveos::core {
   }
 
 
-}  // namespace daveos::core
+}  // namespace tasuki::core

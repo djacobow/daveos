@@ -4,7 +4,7 @@
 #include "core/schedule/module.hpp"
 #include "store.h"
 
-namespace daveos::otp {
+namespace tasuki::otp {
 
 
   // Optional scheduler/console adapter. Store and its backend remain borrowed.
@@ -18,10 +18,10 @@ namespace daveos::otp {
     static constexpr const char* name() { return "otp"; }
 
     static constexpr auto commands() {
-      return std::array{DAVEOS_COMMAND(Module, Serial, "serial",
+      return std::array{TASUKI_COMMAND(Module, Serial, "serial",
                                        "serial: read; serial set <value> "
                                        "<confirmation>: strings must match"),
-                        DAVEOS_COMMAND(Module, Report, "status",
+                        TASUKI_COMMAND(Module, Report, "status",
                                        "OTP backend and storage health")};
     }
 
@@ -77,4 +77,4 @@ namespace daveos::otp {
   };
 
 
-}  // namespace daveos::otp
+}  // namespace tasuki::otp

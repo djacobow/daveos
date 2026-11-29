@@ -6,7 +6,7 @@
 #include "util/crc32.h"
 #include "util/wire.h"
 
-namespace daveos::update {
+namespace tasuki::update {
 
 
   namespace wire = util::wire;
@@ -182,4 +182,4 @@ namespace daveos::update {
   }
 
 
-}  // namespace daveos::update
+}  // namespace tasuki::update

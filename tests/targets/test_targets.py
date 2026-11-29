@@ -8,9 +8,9 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 
-from daveos_io import targets  # noqa: E402
-from daveos_io.bindings import discover, load_chip, load_interfaces  # noqa: E402
-from daveos_io.diagnostics import IoError  # noqa: E402
+from tasuki_io import targets  # noqa: E402
+from tasuki_io.bindings import discover, load_chip, load_interfaces  # noqa: E402
+from tasuki_io.diagnostics import IoError  # noqa: E402
 
 WORK = ROOT / "build" / "targets_test"
 LOADED = targets.load()
@@ -263,7 +263,7 @@ class ChipBindings(unittest.TestCase):
         self.assertNotIn("PB9", h503.pins)
         self.assertIn("I3C1", h503.instances)
         self.assertEqual(h503.path, "targets/chips/stm32h503rb.yaml")
-        self.assertEqual(h503.driver.type, "daveos::platform::stm32::Gpio")
+        self.assertEqual(h503.driver.type, "tasuki::platform::stm32::Gpio")
 
     def test_errors_point_into_the_chip_file(self):
         text = (ROOT / "targets/chips/stm32h503rb.yaml").read_text().replace("PD2,", "PD99X,")
@@ -390,37 +390,37 @@ class Applications(unittest.TestCase):
 
     def test_target_section(self):
         path = self.write("""\
-            schema: daveos-io/1
+            schema: tasuki-io/1
             target: {board: nucleo-h533re, fixture: bench-h533, features: [health]}
             """)
         request = targets.app_request(path)
         self.assertEqual((request.platform, request.board, request.fixture, request.features),
                          ("stm32", "nucleo-h533re", "bench-h533", ["health"]))
-        host = targets.app_request(self.write("schema: daveos-io/1\ntarget: {platform: host}\n"))
+        host = targets.app_request(self.write("schema: tasuki-io/1\ntarget: {platform: host}\n"))
         self.assertEqual((host.platform, host.board), ("host", None))
 
     def test_target_is_required_and_checked(self):
         with self.assertRaises(IoError):
-            targets.app_request(self.write("schema: daveos-io/1\n"))
+            targets.app_request(self.write("schema: tasuki-io/1\n"))
         with self.assertRaises(IoError):
-            targets.app_request(self.write("schema: daveos-io/1\ntarget: {board: x, colour: red}\n"))
+            targets.app_request(self.write("schema: tasuki-io/1\ntarget: {board: x, colour: red}\n"))
 
     def test_features_follow_devices_and_references(self):
         path = self.write("""\
-            schema: daveos-io/1
+            schema: tasuki-io/1
             target: {board: nucleo-h533re}
             devices:
-              console: {compatible: daveos/console, port0: vcp, port1: usb}
+              console: {compatible: tasuki/console, port0: vcp, port1: usb}
               oled: {compatible: solomon/ssd1306, bus: i2c1 @ 0x3c}
             """)
         board = LOADED.boards["nucleo-h533re"]
         self.assertEqual(targets.implied_features(LOADED, path, board, None),
                          ["uart", "usb", "ssd1306"])
         console_only = self.write("""\
-            schema: daveos-io/1
+            schema: tasuki-io/1
             target: {board: nucleo-h533re}
             devices:
-              console: {compatible: daveos/console, port0: vcp}
+              console: {compatible: tasuki/console, port0: vcp}
             """)
         self.assertEqual(targets.implied_features(LOADED, console_only, board, None), ["uart"])
 
@@ -429,10 +429,10 @@ class Applications(unittest.TestCase):
         import argparse
         import target  # tools/target.py
         path = self.write("""\
-            schema: daveos-io/1
+            schema: tasuki-io/1
             target: {board: nucleo-h533re}
             devices:
-              console: {compatible: daveos/console, port0: vcp}
+              console: {compatible: tasuki/console, port0: vcp}
             """)
         args = argparse.Namespace(app=path, board="", fixture="", features="default",
                                   bootloader=False)
@@ -454,7 +454,7 @@ class AppSetup(unittest.TestCase):
         self.assertIn("c_args = ['-mcpu=cortex-m0plus', '-mthumb', '-mfloat-abi=soft']", text)
         self.assertIn("cpp_link_args = ['-mcpu=cortex-m0plus', '-mthumb', '-mfloat-abi=soft']",
                       text)
-        self.assertIn("daveos_board = 'nucleo-g0b1re'", text)
+        self.assertIn("tasuki_board = 'nucleo-g0b1re'", text)
         h563 = app.cross_file("nucleo-h563zi", LOADED)
         self.assertIn("'-mfpu=fpv5-sp-d16'", h563)
         self.assertIn("'-mfloat-abi=hard'", h563)

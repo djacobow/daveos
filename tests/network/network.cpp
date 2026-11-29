@@ -20,8 +20,8 @@ extern "C" {
 }
 
 
-namespace net = daveos::net;
-namespace core = daveos::core;
+namespace net = tasuki::net;
+namespace core = tasuki::core;
 
 namespace {
   bool track_heap = false;
@@ -336,11 +336,11 @@ TEST_CASE("Network configuration is acquired during stage1") {
 
   using Event = std::variant<std::monostate>;
   Fake driver;
-  daveos::platform::fake::Platform platform;
+  tasuki::platform::fake::Platform platform;
   net::Service service(driver.driver(), driver.clock());
   static int configured = 0;
   configured = 0;
-  daveos::net::Module<Event> network(service, [] {
+  tasuki::net::Module<Event> network(service, [] {
     ++configured;
     auto config = Static();
     config.mac = peer;
@@ -363,10 +363,10 @@ TEST_CASE("Networking hardware failure leaves unrelated module running") {
   Fake driver;
   driver.init_ok = false;
   net::Service s(driver.driver(), driver.clock());
-  daveos::platform::fake::Platform platform;
-  daveos::net::Module<Event> network(s);
+  tasuki::platform::fake::Platform platform;
+  tasuki::net::Module<Event> network(s);
 
-  struct Other : daveos::core::Module<Other, Event> {
+  struct Other : tasuki::core::Module<Other, Event> {
     bool called = false;
     core::CommandSource source;
     core::Status status_result{}, extra_result{};
@@ -375,7 +375,7 @@ TEST_CASE("Networking hardware failure leaves unrelated module running") {
 
     static constexpr auto tasks() {
       return std::array{
-          daveos::core::TaskDescriptor<Other>{"run", &Other::Run}};
+          tasuki::core::TaskDescriptor<Other>{"run", &Other::Run}};
     }
 
     void Run() {
@@ -391,8 +391,8 @@ TEST_CASE("Networking hardware failure leaves unrelated module running") {
   core::CommandDispatcher dispatcher(modules, scheduler);
   dispatcher.bind_sources(core::CommandSourceList{other.source});
   REQUIRE(scheduler.schedule<&Other::Run>(
-              other, std::chrono::microseconds{1}) == daveos::core::Status::ok);
-  REQUIRE(scheduler.run() == daveos::core::Status::ok);
+              other, std::chrono::microseconds{1}) == tasuki::core::Status::ok);
+  REQUIRE(scheduler.run() == tasuki::core::Status::ok);
   CHECK(other.called);
   CHECK(other.status_result == core::Status::ok);
   CHECK(other.extra_result == core::Status::invalid_argument);
@@ -533,28 +533,28 @@ TEST_CASE("TCP server isolates clients and bounds session buffers") {
 
 namespace {
   using ConsoleEvent = std::variant<std::monostate>;
-  using TestPlatform = daveos::platform::fake::Platform;
+  using TestPlatform = tasuki::platform::fake::Platform;
 
-  struct Receiver : daveos::core::Module<Receiver, ConsoleEvent> {
+  struct Receiver : tasuki::core::Module<Receiver, ConsoleEvent> {
     explicit Receiver(TestPlatform& p) : platform(p) {}
 
     static constexpr const char* name() { return "sink"; }
 
     static constexpr auto commands() {
       return std::array{
-          DAVEOS_COMMAND(Receiver, Add, "add", "Record invocation")};
+          TASUKI_COMMAND(Receiver, Add, "add", "Record invocation")};
     }
 
-    daveos::core::Status Add(daveos::core::CommandArguments) {
+    tasuki::core::Status Add(tasuki::core::CommandArguments) {
       times.at(count++) = platform.now();
       if (count == times.size()) {
         scheduler().stop();
       }
-      return daveos::core::Status::ok;
+      return tasuki::core::Status::ok;
     }
 
     TestPlatform& platform;
-    std::array<daveos::core::Time, 3> times{};
+    std::array<tasuki::core::Time, 3> times{};
     std::size_t count = 0;
   };
 }  // namespace
@@ -566,12 +566,12 @@ TEST_CASE(
   REQUIRE(service.init());
   service.poll();
   TestPlatform platform;
-  // A TCP listener stream (as generated for daveos/lwip-tcp) under the
+  // A TCP listener stream (as generated for tasuki/lwip-tcp) under the
   // console: the listener opens when lwIP's interface has an address.
   net::TcpStream tcp{1000};
-  daveos::console::Console<ConsoleEvent, TestPlatform, 1> console(
+  tasuki::console::Console<ConsoleEvent, TestPlatform, 1> console(
       platform, {tcp.stream()});
-  daveos::console::Line line;
+  tasuki::console::Line line;
   tcp.tick(0);  // Open listener.
   REQUIRE_FALSE(console.poll_line(line));
   f.queue(Arp());
@@ -598,13 +598,13 @@ TEST_CASE(
 }
 
 TEST_CASE("Network stop and reconnect cannot abort a local update owner") {
-  namespace update = daveos::update;
+  namespace update = tasuki::update;
   reliability::MemoryFlash flash;
   auto layout = flash.layout();
-  daveos::boot::Snapshot factory;
+  tasuki::boot::Snapshot factory;
   factory.counter = 1;
-  factory.images[0] = {1, 16, 0, daveos::boot::ImageState::confirmed, 1, 1};
-  daveos::boot::Journal journal(flash.driver(), layout);
+  factory.images[0] = {1, 16, 0, tasuki::boot::ImageState::confirmed, 1, 1};
+  tasuki::boot::Journal journal(flash.driver(), layout);
   REQUIRE(journal.commit(factory, 1000000, true) == core::Status::ok);
   std::ifstream package(REFERENCE_PACKAGE, std::ios::binary);
   std::array<std::byte, 128> header{};
@@ -643,7 +643,7 @@ TEST_CASE("Network stop and reconnect cannot abort a local update owner") {
 }
 
 TEST_CASE("console, files, OTA and a bridge can listen and connect at once") {
-  // Four listeners: the pool the daveos/lwip binding declares (lib/net/udp.h).
+  // Four listeners: the pool the tasuki/lwip binding declares (lib/net/udp.h).
   Fake f;
   net::Service service(f.driver(), f.clock(), Static());
   REQUIRE(service.init());

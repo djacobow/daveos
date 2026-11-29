@@ -3,7 +3,7 @@
 
 int main() {
   // An unbound device rejects work; construction and request stay passive.
-  daveos::hal::i2c::Device device{};
-  daveos::drivers::Mcp3425 adc(device);
+  tasuki::hal::i2c::Device device{};
+  tasuki::drivers::Mcp3425 adc(device);
   return adc.busy() ? 1 : 0;
 }

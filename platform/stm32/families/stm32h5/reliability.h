@@ -4,7 +4,7 @@
 #include "util/fault.h"
 #include "watchdog/driver.h"
 
-namespace daveos::platform::stm32h5 {
+namespace tasuki::platform::stm32h5 {
 
 
   // Caller-owned flash driver. The injected clock is valid before scheduling;
@@ -62,8 +62,8 @@ namespace daveos::platform::stm32h5 {
   [[noreturn]] void reset();
 
 
-}  // namespace daveos::platform::stm32h5
+}  // namespace tasuki::platform::stm32h5
 
-extern "C" void DaveOS_FaultCapture(const std::uint32_t* frame,
+extern "C" void Tasuki_FaultCapture(const std::uint32_t* frame,
                                     std::uint32_t exc_return,
                                     std::uint32_t kind);

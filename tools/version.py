@@ -33,7 +33,7 @@ def main():
     except subprocess.CalledProcessError:
         commit, dirty = "unknown", False
     content = ("#pragma once\n\n#include \"util/version.h\"\n\n"
-               "namespace daveos::build {\n"
+               "namespace tasuki::build {\n"
                f"inline constexpr util::Version k{args.component.title()}Version{{"
                f"{args.major}u, {args.minor}u, {args.build}u, "
                f"{json.dumps(commit)}, {'true' if dirty else 'false'}"

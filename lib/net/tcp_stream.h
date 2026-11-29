@@ -1,13 +1,13 @@
 #pragma once
 
 // clang-format off
-/* daveos-io-binding/1
+/* tasuki-io-binding/1
 # A TCP listener as a byte stream (net::TcpStream below): one client at a
 # time (a second is reset), a session per connection. One node per port.
-compatible: daveos/lwip-tcp
+compatible: tasuki/lwip-tcp
 description: A TCP listening port over the lwIP Ethernet service, as a byte stream.
 driver:
-  type: daveos::net::TcpStream
+  type: tasuki::net::TcpStream
   header: net/tcp_stream.h
   init: "{$port}"
 properties:
@@ -27,7 +27,7 @@ provides:
 #include "io/stream.hpp"
 #include "tcp_server.h"
 
-namespace daveos::net {
+namespace tasuki::net {
 
 
   // net::TcpServer as an io::stream::Port. tick() runs the listener (lwIP
@@ -98,4 +98,4 @@ namespace daveos::net {
       false};
 
 
-}  // namespace daveos::net
+}  // namespace tasuki::net

@@ -11,7 +11,7 @@ For host output, use the standard sink rather than writing a printf callback:
 #include "platform/host/io.hpp"
 
 auto logger = core::make_logger(platform, core::SubscriberList{
-    daveos::platform::host::stdout_subscriber()});
+    tasuki::platform::host::stdout_subscriber()});
 auto app = core::make_application<Event>(platform, modules, logger);
 ```
 
@@ -26,7 +26,7 @@ Declare commands on the module that implements them:
 
 ```cpp
 static constexpr auto commands() {
-  return std::array{DAVEOS_COMMAND(Greeter, Hello, "hello", "Print a greeting")};
+  return std::array{TASUKI_COMMAND(Greeter, Hello, "hello", "Print a greeting")};
 }
 
 core::Status Hello() {
@@ -45,7 +45,7 @@ core::Status Sample(float rate, std::optional<std::uint32_t> count) {
 }
 
 // In commands():
-DAVEOS_COMMAND(Sampler, Sample, "sample", "Collect samples",
+TASUKI_COMMAND(Sampler, Sample, "sample", "Collect samples",
                core::arg("rate").range(0.5f, 1000.0f),
                core::arg("count").min(1u))
 ```
@@ -68,7 +68,7 @@ names. Declare the enum at namespace scope:
 
 ```cpp
 #define APP_ACTIONS(X) X(on) X(off) X(toggle)
-DAVEOS_ENUM(Action, std::uint8_t, APP_ACTIONS)
+TASUKI_ENUM(Action, std::uint8_t, APP_ACTIONS)
 #undef APP_ACTIONS
 ```
 
@@ -78,7 +78,7 @@ Then declare a typed handler and its command inside the module:
 core::Status Led(std::uint8_t index, Action action);
 
 // In commands():
-DAVEOS_COMMAND(Board, Led, "led", "Control a LED",
+TASUKI_COMMAND(Board, Led, "led", "Control a LED",
                core::arg("index").range(1u, 3u), core::arg("action"))
 ```
 
@@ -99,7 +99,7 @@ core::arg("action").choices<actions>()
 
 Table enum types must match the handler; empty tables and duplicate/empty labels
 fail compilation. Help displays available labels. An explicit table also works
-with an ordinary `enum class` that was not declared through `DAVEOS_ENUM`.
+with an ordinary `enum class` that was not declared through `TASUKI_ENUM`.
 
 For unusual syntax, retain a `core::CommandArguments` handler and omit argument
 metadata. It validates its own input. Raw argument views and typed
@@ -123,7 +123,7 @@ Try the [interactive host console](../examples/console/console.cpp):
 ```sh
 python3 tools/app.py setup build/console --app examples/console
 meson compile -C build/console
-./build/console/subprojects/daveos/apps/app/console
+./build/console/subprojects/tasuki/apps/app/console
 ```
 
 Enter `help`, `console echo "hello world"`, then `console exit`.

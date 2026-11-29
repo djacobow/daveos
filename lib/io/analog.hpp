@@ -7,7 +7,7 @@
 #include "core/foundation/types.hpp"
 #include "hal/status.h"
 
-namespace daveos::io::analog {
+namespace tasuki::io::analog {
 
 
   // One finished conversion (or readback): the raw code and when it was
@@ -104,4 +104,4 @@ namespace daveos::io::analog {
   };
 
 
-}  // namespace daveos::io::analog
+}  // namespace tasuki::io::analog

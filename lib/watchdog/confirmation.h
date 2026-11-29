@@ -5,7 +5,7 @@
 #include "core/foundation/types.hpp"
 #include "core/state_machine/state_machine.hpp"
 
-namespace daveos::watchdog {
+namespace tasuki::watchdog {
 
 
   // Optional application policy: one confirmation attempt after an
@@ -88,4 +88,4 @@ namespace daveos::watchdog {
   };
 
 
-}  // namespace daveos::watchdog
+}  // namespace tasuki::watchdog

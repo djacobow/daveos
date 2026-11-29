@@ -18,12 +18,12 @@ namespace app {
 
     static constexpr auto tasks() {
       return std::array{
-          DAVEOS_PERIODIC(Card, Report, std::chrono::milliseconds{1})};
+          TASUKI_PERIODIC(Card, Report, std::chrono::milliseconds{1})};
     }
 
     static constexpr auto commands() {
       return std::array{
-          DAVEOS_COMMAND(Card, Probe, "probe", "Initialize the SD card")};
+          TASUKI_COMMAND(Card, Probe, "probe", "Initialize the SD card")};
     }
 
     core::Status init(core::InitStage stage) {
@@ -32,7 +32,7 @@ namespace app {
 
     core::Status Probe() {
       reported_ = false;
-      return card_.session().request() == daveos::hal::Status::ok
+      return card_.session().request() == tasuki::hal::Status::ok
                  ? core::Status::ok
                  : core::Status::busy;
     }

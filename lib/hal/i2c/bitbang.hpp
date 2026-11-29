@@ -11,11 +11,11 @@
 #include "hal/i2c/bus_clear.h"
 #include "hal/status.h"
 
-namespace daveos::hal::i2c {
+namespace tasuki::hal::i2c {
 
 
   // A software I2C controller backend for hal::Controller: two open-drain
-  // lines toggled from DaveOS timer callbacks (three per bit), so
+  // lines toggled from Tasuki timer callbacks (three per bit), so
   // the controller, device handles, deadlines, probe, statistics and bus-clear
   // recovery are the same code as for a hardware I2C peripheral.
   //
@@ -464,4 +464,4 @@ namespace daveos::hal::i2c {
   };
 
 
-}  // namespace daveos::hal::i2c
+}  // namespace tasuki::hal::i2c

@@ -2,7 +2,7 @@
 
 #include "core/platform/platform.hpp"
 
-namespace daveos::platform::detail {
+namespace tasuki::platform::detail {
 
 
   // Owns TIM2 and channel 1. The application forwards TIM2_IRQHandler to
@@ -11,7 +11,7 @@ namespace daveos::platform::detail {
   // remain constant while initialized. TIM2 continues in shallow sleep; deep
   // sleep/Stop modes are unsupported. SysTick remains available to the HAL.
   // Critical sections mask configurable interrupts: NMI/HardFault must not call
-  // DaveOS. Run the scheduler in thread mode with interrupts enabled.
+  // Tasuki. Run the scheduler in thread mode with interrupts enabled.
   template <typename Derived>
   class Stm32Tim2 : public core::Platform<Derived> {
    public:
@@ -78,4 +78,4 @@ namespace daveos::platform::detail {
   };
 
 
-}  // namespace daveos::platform::detail
+}  // namespace tasuki::platform::detail

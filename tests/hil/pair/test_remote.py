@@ -27,7 +27,7 @@ def address(board):
 
 def link_up(board, node, generation=1, timeout=15):
     deadline = time.monotonic() + timeout
-    pattern = rf'#\d+ id \d+ {node} daveos/remote-bus (\w+) gen (\d+)'
+    pattern = rf'#\d+ id \d+ {node} tasuki/remote-bus (\w+) gen (\d+)'
     while True:
         match = board.query(board.uart, 'io tree', pattern)
         if match[1] == 'ready' and int(match[2]) >= generation:

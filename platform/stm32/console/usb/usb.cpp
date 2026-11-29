@@ -6,10 +6,10 @@ namespace {
   // The STM32 C middleware offers no user-context parameter for these
   // callbacks. This pointer routes them to an application-owned provider; it
   // owns no state.
-  daveos::platform::stm32::UsbStream* active_usb = nullptr;
+  tasuki::platform::stm32::UsbStream* active_usb = nullptr;
 }  // namespace
 
-namespace daveos::platform::stm32 {
+namespace tasuki::platform::stm32 {
 
 
   UsbStream::UsbStream(Platform& platform)
@@ -120,7 +120,7 @@ namespace daveos::platform::stm32 {
       true};
 
 
-}  // namespace daveos::platform::stm32
+}  // namespace tasuki::platform::stm32
 
 extern "C" bool UsbReceive(const std::uint8_t* bytes, std::uint32_t size) {
   return active_usb ? active_usb->receive(bytes, size) : true;

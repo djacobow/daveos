@@ -1,4 +1,4 @@
-// Partial initialization and explicit cleanup. DaveOS has no Module::stop()
+// Partial initialization and explicit cleanup. Tasuki has no Module::stop()
 // hook: after a failed init the application stops its own components, in
 // reverse order, including ones that never initialized, and lets in-flight
 // hardware work finish or time out before tearing down the bus.
@@ -12,10 +12,10 @@
 #include "platform/stm32/console/console.hpp"
 #include "support.hpp"
 
-namespace core = daveos::core;
-namespace hal = daveos::hal;
+namespace core = tasuki::core;
+namespace hal = tasuki::hal;
 namespace spi = hal::spi;
-namespace fake = daveos::platform::fake;
+namespace fake = tasuki::platform::fake;
 namespace test = testing;
 
 namespace {
@@ -71,10 +71,10 @@ namespace {
   };
 
   // A console module that records its lifecycle.
-  class Console : public daveos::console::Module<Console, test::Event> {
+  class Console : public tasuki::console::Module<Console, test::Event> {
    public:
     Console(TransportState& state, const char* name)
-        : daveos::console::Module<Console, test::Event>(name), state_(state) {}
+        : tasuki::console::Module<Console, test::Event>(name), state_(state) {}
 
     static constexpr const char* name() { return "serial"; }
 
@@ -88,7 +88,7 @@ namespace {
     // Must be safe whether or not init() ran.
     void stop() { state_.stops.push_back(state_.id); }
 
-    bool poll_line(daveos::console::Line&) { return false; }
+    bool poll_line(tasuki::console::Line&) { return false; }
 
     std::uint32_t take_dropped() { return 0; }
 
@@ -136,7 +136,7 @@ TEST_CASE(
   Step failing{"failing", log, Stage::stage1};
   Step later{"later", log};
   Console uart{uart_state, "uart"}, usb{usb_state, "usb"};
-  daveos::platform::stm32::Console console{uart, usb};
+  tasuki::platform::stm32::Console console{uart, usb};
   test::Sink sink;
   auto logger = core::make_logger(hardware.platform,
                                   core::SubscriberList{sink.subscriber()});
@@ -159,7 +159,7 @@ TEST_CASE(
   // and its buffer is still borrowed.
   CHECK_FALSE(sensor.completion.ready());
   CHECK(hardware.backend.selected);
-#if DAVEOS_LOGGING
+#if TASUKI_LOGGING
   CHECK(std::any_of(sink.records.begin(), sink.records.end(), [](auto& r) {
     return r.message ==
            "Initialization failed: initialization_failed (failing, stage 1)";
@@ -188,7 +188,7 @@ TEST_CASE(
   TransportState uart_state{false, stops, 1};
   Step a{"a", log}, b{"b", log, Stage::stage2}, c{"c", log};
   Console uart{uart_state, "uart"};
-  daveos::platform::stm32::Console console{uart};
+  tasuki::platform::stm32::Console console{uart};
   auto app = core::make_application<test::Event>(
       platform, console.modules(a, b, c), console.sources());
 

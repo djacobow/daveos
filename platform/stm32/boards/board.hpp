@@ -5,16 +5,16 @@
 #include "core/schedule/module.hpp"
 #include "util/version_stamp.h"
 
-namespace daveos::platform::stm32 {
-  namespace core = daveos::core;
+namespace tasuki::platform::stm32 {
+  namespace core = tasuki::core;
   using Platform = board::Platform;
 
-#define DAVEOS_LED_ACTIONS(X) X(on) X(off) X(toggle)
-  DAVEOS_ENUM(LedAction, std::uint8_t, DAVEOS_LED_ACTIONS)
-#undef DAVEOS_LED_ACTIONS
+#define TASUKI_LED_ACTIONS(X) X(on) X(off) X(toggle)
+  TASUKI_ENUM(LedAction, std::uint8_t, TASUKI_LED_ACTIONS)
+#undef TASUKI_LED_ACTIONS
 
   template <typename Event>
-  class Board final : public daveos::core::Module<Board<Event>, Event> {
+  class Board final : public tasuki::core::Module<Board<Event>, Event> {
    public:
     Board(Platform& platform,
           void (*log_transports)(core::SchedulerInterface<Event>&),
@@ -27,30 +27,30 @@ namespace daveos::platform::stm32 {
 
     static constexpr auto commands() {
       return std::array{
-          DAVEOS_COMMAND(Board, Led, "led", "Set LED on/off or toggle",
+          TASUKI_COMMAND(Board, Led, "led", "Set LED on/off or toggle",
                          core::arg("led").range(
                              1u, static_cast<unsigned>(board::kLedCount)),
                          core::arg("action")),
-          DAVEOS_COMMAND(Board, Button, "button", "Read button level"),
-          DAVEOS_COMMAND(Board, Version, "version",
+          TASUKI_COMMAND(Board, Button, "button", "Read button level"),
+          TASUKI_COMMAND(Board, Version, "version",
                          "Show application build identity"),
-          DAVEOS_COMMAND(Board, Stats, "stats", "Log scheduler statistics"),
-          DAVEOS_COMMAND(Board, Timer, "timer", "Start a timer",
+          TASUKI_COMMAND(Board, Stats, "stats", "Log scheduler statistics"),
+          TASUKI_COMMAND(Board, Timer, "timer", "Start a timer",
                          core::arg("microseconds").min(1u)),
-          DAVEOS_COMMAND(Board, Reset, "reset", "Reset the MCU immediately")};
+          TASUKI_COMMAND(Board, Reset, "reset", "Reset the MCU immediately")};
     }
 
     core::Status init(core::InitStage stage) {
       if (stage == core::InitStage::stage1) {
-        I_("DaveOS {}; type help", board::kName);
+        I_("Tasuki {}; type help", board::kName);
       }
       return core::Status::ok;
     }
 
    private:
     core::Status Version() {
-      const auto& version = daveos::build::kApplicationVersion;
-      if (version.build == daveos::util::Version::kLocal) {
+      const auto& version = tasuki::build::kApplicationVersion;
+      if (version.build == tasuki::util::Version::kLocal) {
         I_("Application {}.{}.local; Git {}{}", version.major, version.minor,
            version.commit, version.dirty ? " dirty" : "");
       } else {
@@ -96,4 +96,4 @@ namespace daveos::platform::stm32 {
     void (*log_transports_)(core::SchedulerInterface<Event>&);
   };
 
-}  // namespace daveos::platform::stm32
+}  // namespace tasuki::platform::stm32

@@ -9,7 +9,7 @@
 #include "core/state_machine/state_machine.hpp"
 #include "io/gpio.hpp"
 
-namespace daveos::drivers {
+namespace tasuki::drivers {
 
 
   // Console commands for an I/O expander that provides io::gpio::Pin lines
@@ -41,24 +41,24 @@ namespace daveos::drivers {
 
     static constexpr auto tasks() {
       return std::array{
-          DAVEOS_PERIODIC(ExpanderModule, Tick, std::chrono::milliseconds{1})};
+          TASUKI_PERIODIC(ExpanderModule, Tick, std::chrono::milliseconds{1})};
     }
 
     static constexpr auto commands() {
       return std::array{
-          DAVEOS_COMMAND(ExpanderModule, Status, "status",
+          TASUKI_COMMAND(ExpanderModule, Status, "status",
                          "Show expander health and every line"),
-          DAVEOS_COMMAND(ExpanderModule, Dir, "dir",
+          TASUKI_COMMAND(ExpanderModule, Dir, "dir",
                          "Set a line's direction (output needs a level)",
                          core::arg("line").range(0u, 15u),
                          core::arg("direction"), core::arg("level")),
-          DAVEOS_COMMAND(ExpanderModule, Write, "write",
+          TASUKI_COMMAND(ExpanderModule, Write, "write",
                          "Set an output line's level",
                          core::arg("line").range(0u, 15u), core::arg("level")),
-          DAVEOS_COMMAND(ExpanderModule, Read, "read",
+          TASUKI_COMMAND(ExpanderModule, Read, "read",
                          "Show a line's last sample and its age",
                          core::arg("line").range(0u, 15u)),
-          DAVEOS_COMMAND(ExpanderModule, Loopback, "loopback",
+          TASUKI_COMMAND(ExpanderModule, Loopback, "loopback",
                          "Check two lines joined by a resistor, both ways",
                          core::arg("out").range(0u, 15u),
                          core::arg("in").range(0u, 15u))};
@@ -234,4 +234,4 @@ namespace daveos::drivers {
   };
 
 
-}  // namespace daveos::drivers
+}  // namespace tasuki::drivers

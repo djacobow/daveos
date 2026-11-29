@@ -11,7 +11,7 @@
 #include "core/foundation/duration.hpp"
 #include "hal/status.h"
 
-namespace daveos::hal {
+namespace tasuki::hal {
 
 
   // Positive, exact microseconds. Invalid conversions remain invalid instead
@@ -203,4 +203,4 @@ namespace daveos::hal {
   };
 
 
-}  // namespace daveos::hal
+}  // namespace tasuki::hal

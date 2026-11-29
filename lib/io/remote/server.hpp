@@ -1,14 +1,14 @@
 #pragma once
 
 // clang-format off
-/* daveos-io-binding/1
-# Serves local buses and lines to other boards over the DaveOS remote-bus
+/* tasuki-io-binding/1
+# Serves local buses and lines to other boards over the Tasuki remote-bus
 # protocol (io::RemoteBusServer below). Port 1 is the served I2C bus, port 2
 # the served lines (line0-line3, in order). Answers discovery by `name`.
-compatible: daveos/remote-bus-server
-description: DaveOS remote-bus server over UDP.
+compatible: tasuki/remote-bus-server
+description: Tasuki remote-bus server over UDP.
 driver:
-  type: daveos::io::RemoteBusServer<Platform>
+  type: tasuki::io::RemoteBusServer<Platform>
   header: io/remote/server.hpp
   init: "{platform, $net.device, \"$name\", $i2c.bus, {$line0.device, $line1.device, $line2.device, $line3.device}}"
 properties:
@@ -37,7 +37,7 @@ consumes:
 #include "io/remote/protocol.hpp"
 #include "net/datagram.h"
 
-namespace daveos::io {
+namespace tasuki::io {
 
 
   // A served I2C provider, type-erased: any member with transfer(), probe(),
@@ -493,4 +493,4 @@ namespace daveos::io {
   };
 
 
-}  // namespace daveos::io
+}  // namespace tasuki::io

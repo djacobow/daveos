@@ -8,10 +8,10 @@ import textwrap
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 
-from daveos_io.bindings import discover, load_interfaces, repository_dirs  # noqa: E402
-from daveos_io.diagnostics import IoError  # noqa: E402
-from daveos_io.model import build  # noqa: E402
-from daveos_io.resolve import resolve  # noqa: E402
+from tasuki_io.bindings import discover, load_interfaces, repository_dirs  # noqa: E402
+from tasuki_io.diagnostics import IoError  # noqa: E402
+from tasuki_io.model import build  # noqa: E402
+from tasuki_io.resolve import resolve  # noqa: E402
 
 WORK = ROOT / "build" / "io_check_model"
 INTERFACES = load_interfaces()
@@ -19,7 +19,7 @@ BINDINGS = discover(repository_dirs("stm32h5") + [ROOT / "platform/stm32/familie
                                                   ROOT / "tests/io_check/fixtures"], INTERFACES)
 
 BOARD = """
-    schema: daveos-io/1
+    schema: tasuki-io/1
     devices:
       mcu: {compatible: st/stm32h563zi}
       i2c1: {compatible: st/stm32-i2c, instance: I2C1, scl: PB8, sda: PB9, rate: 80 kHz}
@@ -31,7 +31,7 @@ def model(app, assignment=None, **extra):
     directory = WORK / "case"
     shutil.rmtree(directory, ignore_errors=True)
     directory.mkdir(parents=True)
-    contents = {"board.io.yaml": BOARD, "app.io.yaml": "schema: daveos-io/1\n"
+    contents = {"board.io.yaml": BOARD, "app.io.yaml": "schema: tasuki-io/1\n"
                 "include: [board.io.yaml]\n" + textwrap.dedent(app).lstrip("\n")}
     contents.update({name.replace("_dot_", "."): text for name, text in extra.items()})
     for name, text in contents.items():

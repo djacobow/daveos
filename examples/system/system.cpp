@@ -5,15 +5,15 @@
 #include "core/logging/logger.hpp"
 #include "core/schedule/scheduler.hpp"
 #include "platform/host/io.hpp"
-#ifdef DAVEOS_FAKE
+#ifdef TASUKI_FAKE
 #include "platform/fake/platform.h"
-using Platform = daveos::platform::fake::Platform;
+using Platform = tasuki::platform::fake::Platform;
 #else
 #include "platform/host/platform.h"
-using Platform = daveos::platform::host::Platform;
+using Platform = tasuki::platform::host::Platform;
 #endif
 
-namespace core = daveos::core;
+namespace core = tasuki::core;
 
 namespace app {
 
@@ -80,7 +80,7 @@ namespace app {
     }
 
     static constexpr auto events() {
-      return std::tuple{DAVEOS_EVENT(Consumer, OnPulse)};
+      return std::tuple{TASUKI_EVENT(Consumer, OnPulse)};
     }
 
     void OnPulse(const Pulse& pulse) {
@@ -104,11 +104,11 @@ namespace app {
 
 int main() {
   Platform platform;
-  auto logger = daveos::core::make_logger(
-      platform, daveos::core::SubscriberList{
-                    daveos::platform::host::stdout_subscriber()});
-  auto scheduler = daveos::core::make_scheduler<app::Event>(
-      platform, daveos::core::ModuleList{&app::producer, &app::consumer},
+  auto logger = tasuki::core::make_logger(
+      platform, tasuki::core::SubscriberList{
+                    tasuki::platform::host::stdout_subscriber()});
+  auto scheduler = tasuki::core::make_scheduler<app::Event>(
+      platform, tasuki::core::ModuleList{&app::producer, &app::consumer},
       logger);
-  return daveos::platform::host::run(scheduler);
+  return tasuki::platform::host::run(scheduler);
 }

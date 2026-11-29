@@ -3,7 +3,7 @@
 // Nucleo I2C1 on port B, AF4 open-drain, no internal pull-ups. The board's
 // board_config.h names the pins: PB8 SCL / PB9 SDA (Arduino header) on
 // NUCLEO-H563ZI and NUCLEO-H755ZI-Q, PB6 SCL / PB7 SDA on NUCLEO-H503RB.
-// Board-owned traits for daveos::platform::stm32::I2cController (pin-mux and
+// Board-owned traits for tasuki::platform::stm32::I2cController (pin-mux and
 // clocks stay in board code, decision D1); named by IO descriptions through
 // `headers:`.
 #include <cstdint>
@@ -37,7 +37,7 @@ namespace board::io {
                                     {GPIOB, board::kI2c1SdaPin}};
     }
 
-    static daveos::hal::Status Prepare() {
+    static tasuki::hal::Status Prepare() {
       __HAL_RCC_GPIOB_CLK_ENABLE();
       __HAL_RCC_I2C1_CONFIG(RCC_I2C1CLKSOURCE_HSI);
       __HAL_RCC_I2C1_CLK_ENABLE();
@@ -48,7 +48,7 @@ namespace board::io {
       gpio.Speed = GPIO_SPEED_FREQ_LOW;
       gpio.Alternate = GPIO_AF4_I2C1;
       HAL_GPIO_Init(GPIOB, &gpio);
-      return daveos::hal::Status::ok;
+      return tasuki::hal::Status::ok;
     }
 
     static void Reset() {

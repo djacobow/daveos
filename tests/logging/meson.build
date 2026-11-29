@@ -10,9 +10,9 @@ format_check = '''
   #include "core/schedule/module.hpp"
   using Event = std::variant<std::monostate>;
   template <typename E>
-  struct Example : daveos::core::Module<Example<E>, E> {
+  struct Example : tasuki::core::Module<Example<E>, E> {
     void check() {
-      this->scheduler().log(daveos::core::Level::info, "{} {x}", @0@);
+      this->scheduler().log(tasuki::core::Level::info, "{} {x}", @0@);
       D_("{} {x}", @0@);
       I_("{} {x}", @0@);
       W_("{} {x}", @0@);
@@ -35,7 +35,7 @@ if get_option('logging')
   platform_check = '''
     // uses_platform takes the logger's concrete platform type directly.
     #include "core/logging/logger.hpp"
-    namespace core = daveos::core;
+    namespace core = tasuki::core;
     struct TestPlatform {};
     struct Other {};
     void check(core::Logger<32, 128, 0, TestPlatform>& logger, @0@& platform) {

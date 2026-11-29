@@ -6,7 +6,7 @@
 #include "hal/i2c/action.hpp"
 #include "hal/spi/action.hpp"
 
-namespace daveos::hal::detail {
+namespace tasuki::hal::detail {
 
 
   inline constexpr std::uint64_t kTimeoutMinimumUs = 10000;
@@ -226,4 +226,4 @@ namespace daveos::hal::detail {
   }
 
 
-}  // namespace daveos::hal::detail
+}  // namespace tasuki::hal::detail

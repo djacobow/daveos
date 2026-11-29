@@ -6,7 +6,7 @@
 
 #include "core/foundation/types.hpp"
 
-namespace daveos::core {
+namespace tasuki::core {
 
 
   // Locale-independent ASCII folding; argument text is never folded.
@@ -95,4 +95,4 @@ namespace daveos::core {
   }
 
 
-}  // namespace daveos::core
+}  // namespace tasuki::core

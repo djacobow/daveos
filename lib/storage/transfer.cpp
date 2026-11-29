@@ -5,7 +5,7 @@
 #include "util/crc32.h"
 #include "util/wire.h"
 
-namespace daveos::storage {
+namespace tasuki::storage {
 
 
   TransferStatus FileTransfer::Map(FRESULT result) {
@@ -286,4 +286,4 @@ namespace daveos::storage {
   }
 
 
-}  // namespace daveos::storage
+}  // namespace tasuki::storage

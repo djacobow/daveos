@@ -48,7 +48,7 @@ concurrent-close regression test. Both H563 memory reruns passed using that
 checkout through `PYTHONPATH`.
 
 The Watcher fix was published as commit `5e9dfb3` on its `main` branch.
-DaveOS's `requirements-hil.txt` now pins that published commit.
+Tasuki's `requirements-hil.txt` now pins that published commit.
 
 The SD DMA fault-injection test's debugger expression was updated from
 `sd.backend_` to `sd.hardware_.backend_` to follow the extracted SD hardware

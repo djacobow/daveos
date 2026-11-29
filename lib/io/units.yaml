@@ -1,4 +1,4 @@
-# Units for IO descriptions (docs/spec/io.md). Read by tools/daveos_io/units.py.
+# Units for IO descriptions (docs/spec/io.md). Read by tools/tasuki_io/units.py.
 #
 # Dimensions are exponents over the base list. A unit is either a base
 # definition (`dimension:`) or a scaled form of another unit (`of:` with

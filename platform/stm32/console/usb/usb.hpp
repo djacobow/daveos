@@ -1,7 +1,7 @@
 #pragma once
 
 // clang-format off
-/* daveos-io-binding/1
+/* tasuki-io-binding/1
 # The full-speed USB device's CDC-ACM port as a byte stream
 # (stm32::UsbStream below). A session starts when the host opens the port
 # (the device is configured) and ends when it closes or the bus resets.
@@ -9,7 +9,7 @@ compatible: st/stm32-usb
 description: STM32 USB full-speed device (DRD or OTG core) running CDC-ACM.
 driver:
   # UsbStreamFor checks tx_buffer against the board's kUsbTxCapacity.
-  type: daveos::platform::stm32::UsbStreamFor<$tx_buffer>
+  type: tasuki::platform::stm32::UsbStreamFor<$tx_buffer>
   header: platform/stm32/console/usb/usb.hpp
   init: "{platform}"
 properties:
@@ -32,7 +32,7 @@ provides:
 #include "hal/status.h"
 #include "io/stream.hpp"
 
-namespace daveos::platform::stm32 {
+namespace tasuki::platform::stm32 {
   using Platform = board::Platform;
 
   // The CDC-ACM port as an io::stream::Port. The middleware's receive
@@ -112,4 +112,4 @@ namespace daveos::platform::stm32 {
   template <std::size_t TxBuffer>
   using UsbStreamFor = typename UsbStreamSized<TxBuffer>::type;
 
-}  // namespace daveos::platform::stm32
+}  // namespace tasuki::platform::stm32

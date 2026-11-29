@@ -1,4 +1,4 @@
-project('daveos', 'cpp', version: '0.1.0', meson_version: '>=1.3',
+project('tasuki', 'cpp', version: '0.1.0', meson_version: '>=1.3',
   default_options: ['cpp_std=c++20', 'cpp_eh=none', 'warning_level=3', 'buildtype=debug'])
 
 python = import('python').find_installation('python3')
@@ -10,7 +10,7 @@ board = get_option('board')
 # family, CPU flags and CMSIS device, and resolve the requested features
 # against the board and its chip, or explain what cannot be built.
 # An application build (docs/design/apps.md): an app's project passes its
-# description and sources; DaveOS builds that firmware, not its own checks.
+# description and sources; Tasuki builds that firmware, not its own checks.
 app_description = get_option('app_description')
 app_mode = app_description != ''
 target_args = ['meson', '--platform', platform,
@@ -52,7 +52,7 @@ is_stm32 = platform in ['stm32h5', 'stm32h7', 'stm32g0']
 # An app's cross file (written by tools/app.py) gives every project in the
 # build the board's CPU flags, and names the board it was written for.
 if app_mode and is_stm32
-  cross_board = meson.get_external_property('daveos_board', '')
+  cross_board = meson.get_external_property('tasuki_board', '')
   if cross_board == ''
     warning('This app build has no board cross file, so code the app compiles '
             + 'itself gets no CPU flags; configure with tools/app.py setup')
@@ -103,19 +103,19 @@ endif
 if app_mode
   subdir('apps/app')
 endif
-# Stable dependency names for applications using DaveOS as a Meson subproject.
-meson.override_dependency('daveos-core', core_dep)
-meson.override_dependency('daveos-console', console_dep)
+# Stable dependency names for applications using Tasuki as a Meson subproject.
+meson.override_dependency('tasuki-core', core_dep)
+meson.override_dependency('tasuki-console', console_dep)
 if 'net' in features
-  meson.override_dependency('daveos-network', network_dep)
+  meson.override_dependency('tasuki-network', network_dep)
 endif
 if platform in ['host', 'fake']
-  meson.override_dependency('daveos-fake', fake_dep)
+  meson.override_dependency('tasuki-fake', fake_dep)
   if platform == 'host'
-    meson.override_dependency('daveos-host', host_dep)
+    meson.override_dependency('tasuki-host', host_dep)
   endif
 else
-  meson.override_dependency('daveos-' + platform, get_variable(platform + '_dep'))
+  meson.override_dependency('tasuki-' + platform, get_variable(platform + '_dep'))
 endif
 # Programming commands for whatever firmware this build made (the bootloader,
 # or an app's images). Examples are apps with their own Meson projects
@@ -127,7 +127,7 @@ if memory_audit_images.length() > 0
   subdir('tools/memory')
 endif
 if app_mode
-  # An app build compiles the app, not DaveOS's own checks.
+  # An app build compiles the app, not Tasuki's own checks.
 elif is_stm32
   subdir('tests/arm')
 elif get_option('tests')

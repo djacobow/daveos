@@ -9,7 +9,7 @@
 namespace app {
 
 
-  namespace hal = daveos::hal;
+  namespace hal = tasuki::hal;
   namespace spi = hal::spi;
 
   // Read-only `sd` diagnostics over the generated SD card (app.io.yaml
@@ -18,7 +18,7 @@ namespace app {
   // 250 kHz and 1 MHz, and describe the partition layout. This module adds
   // console commands and output through the session's observer.
   class SdProbe : public core::Module<SdProbe, Event> {
-    using Session = daveos::storage::sd::Session;
+    using Session = tasuki::storage::sd::Session;
 
     static constexpr std::uint32_t kStartupHz = Session::kStartupHz;
     static constexpr std::uint32_t kReadHz = Session::kDataHz;
@@ -34,12 +34,12 @@ namespace app {
 
     static constexpr auto commands() {
       return std::array{
-          DAVEOS_COMMAND(SdProbe, Probe, "probe",
+          TASUKI_COMMAND(SdProbe, Probe, "probe",
                          "Identify SD, CRC-check sectors and inspect "
                          "filesystem (read-only)"),
-          DAVEOS_COMMAND(SdProbe, ResetBus, "reset",
+          TASUKI_COMMAND(SdProbe, ResetBus, "reset",
                          "Reset SPI controller; unmount first, then sd probe"),
-          DAVEOS_COMMAND(SdProbe, Stats, "stats",
+          TASUKI_COMMAND(SdProbe, Stats, "stats",
                          "SPI polls and DMA payload counters (since startup)")};
     }
 
@@ -66,7 +66,7 @@ namespace app {
     }
 
     // File-scope wiring only takes the session's address; no card access.
-    daveos::storage::BlockDevice block_device() {
+    tasuki::storage::BlockDevice block_device() {
       return sd_card_.block_device();
     }
 
@@ -90,7 +90,7 @@ namespace app {
                 static_cast<SdProbe*>(p)->ReadFailure(sector);
               },
               [](void* p, std::uint32_t sector,
-                 const daveos::storage::sd::Transport::WriteDiagnostics& d) {
+                 const tasuki::storage::sd::Transport::WriteDiagnostics& d) {
                 static_cast<SdProbe*>(p)->WriteFailure(sector, d);
               }};
     }
@@ -102,7 +102,7 @@ namespace app {
 
     void WriteFailure(
         std::uint32_t sector,
-        const daveos::storage::sd::Transport::WriteDiagnostics& d) {
+        const tasuki::storage::sd::Transport::WriteDiagnostics& d) {
       E_("SD write LBA {} CMD{}: {} after {}"
          " actions; R1 {02x} {02x} token {02x}"
          " ready {02x} status {02x} {02x}",

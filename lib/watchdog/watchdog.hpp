@@ -7,10 +7,10 @@
 #include "core/state_machine/state_machine.hpp"
 #include "driver.h"
 
-namespace daveos::watchdog {
+namespace tasuki::watchdog {
 
 
-  namespace core = daveos::core;
+  namespace core = tasuki::core;
 
   // Borrowed names are consumed synchronously by the failure observer. A
   // retained diagnostic backend must copy them, not store these pointers.
@@ -190,7 +190,7 @@ namespace daveos::watchdog {
     static constexpr const char* name() { return "watchdog"; }
 
     static constexpr auto tasks() {
-      return std::array{DAVEOS_TASK(Module, Poll)};
+      return std::array{TASUKI_TASK(Module, Poll)};
     }
 
     core::Status init(core::InitStage stage) {
@@ -208,4 +208,4 @@ namespace daveos::watchdog {
   };
 
 
-}  // namespace daveos::watchdog
+}  // namespace tasuki::watchdog

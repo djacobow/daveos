@@ -4,8 +4,8 @@
 #include "core/schedule/module.hpp"
 
 namespace app {
-  namespace core = daveos::core;
+  namespace core = tasuki::core;
   using Platform = board::Platform;
-  using Event = daveos::core::NoEvent;
+  using Event = tasuki::core::NoEvent;
 
 }  // namespace app

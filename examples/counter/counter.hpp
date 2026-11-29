@@ -5,7 +5,7 @@
 namespace app {
 
 
-  namespace core = daveos::core;
+  namespace core = tasuki::core;
 
   // Application logic is identical on the real-time host and fake platform.
   class Counter final : public core::Module<Counter> {
@@ -14,7 +14,7 @@ namespace app {
 
     static constexpr auto tasks() {
       return std::array{
-          DAVEOS_PERIODIC(Counter, Tick, std::chrono::milliseconds{1})};
+          TASUKI_PERIODIC(Counter, Tick, std::chrono::milliseconds{1})};
     }
 
     std::uint32_t count() const { return count_; }

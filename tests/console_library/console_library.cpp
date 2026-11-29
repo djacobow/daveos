@@ -3,9 +3,9 @@
 #include "platform/stm32/console/console.hpp"
 #include "support.hpp"
 
-namespace core = daveos::core;
-namespace console = daveos::console;
-namespace stm32 = daveos::platform::stm32;
+namespace core = tasuki::core;
+namespace console = tasuki::console;
+namespace stm32 = tasuki::platform::stm32;
 namespace test = testing;
 
 namespace {
@@ -71,7 +71,7 @@ TEST_CASE(
             controller, std::chrono::microseconds{1}) == core::Status::ok);
   CHECK(app.run() == core::Status::ok);
   CHECK(first.output == second.output);
-  CHECK((first.output > 0) == bool(DAVEOS_LOGGING));
+  CHECK((first.output > 0) == bool(TASUKI_LOGGING));
   group.stop();
   CHECK(stops == std::vector<int>{2, 1});
 }

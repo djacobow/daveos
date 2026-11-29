@@ -11,18 +11,18 @@ The smallest useful program can print once and stop on the host:
 #include "platform/host/io.hpp"
 #include "platform/host/platform.h"
 
-namespace core = daveos::core;
-namespace host = daveos::platform::host;
+namespace core = tasuki::core;
+namespace host = tasuki::platform::host;
 
 struct Hello : core::Module<Hello> {
   static constexpr const char* name() { return "hello"; }
 
   static constexpr auto tasks() {
-    return std::array{DAVEOS_PERIODIC(Hello, Poll, std::chrono::milliseconds{1})};
+    return std::array{TASUKI_PERIODIC(Hello, Poll, std::chrono::milliseconds{1})};
   }
 
   void Poll() {
-    std::puts("Hello, DaveOS!");
+    std::puts("Hello, Tasuki!");
     (void)scheduler().stop();
   }
 };
@@ -52,7 +52,7 @@ this program with buffered logging; build and run it as an app:
 ```sh
 python3 tools/app.py setup build/hello --app examples/hello
 meson compile -C build/hello
-./build/hello/subprojects/daveos/apps/app/hello
+./build/hello/subprojects/tasuki/apps/app/hello
 ```
 
 Next: [logging and commands](02-logging-and-commands.md).

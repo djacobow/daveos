@@ -10,7 +10,7 @@
 
 namespace testing_streams {
 
-  namespace stream = daveos::io::stream;
+  namespace stream = tasuki::io::stream;
 
   struct FakeStream {
     stream::Ring<64> input;

@@ -1,14 +1,14 @@
 #pragma once
 
 // clang-format off
-/* daveos-io-binding/1
+/* tasuki-io-binding/1
 # drivers::Mcp3425 below: one-shot reader, 16 bits, gain 1 today. A generated
 # gen::Io member; its channel is an io::analog::In for signals.
 compatible: microchip/mcp3425
 description: Microchip MCP3425 16-bit delta-sigma ADC with internal 2.048 V reference.
 driver:
-  type: daveos::drivers::Mcp3425
-  dependency: daveos-drivers
+  type: tasuki::drivers::Mcp3425
+  dependency: tasuki-drivers
   init: "{$bus.device}"
 properties:
   gain: {type: int, enum: [1], default: 1, description: The driver fixes gain 1 (configuration 0x88).}
@@ -43,7 +43,7 @@ provides:
 #include "hal/i2c/action.hpp"
 #include "io/analog.hpp"
 
-namespace daveos::drivers {
+namespace tasuki::drivers {
 
   namespace i2c = hal::i2c;
   using hal::Status;
@@ -197,4 +197,4 @@ namespace daveos::drivers {
   };
 
 
-}  // namespace daveos::drivers
+}  // namespace tasuki::drivers

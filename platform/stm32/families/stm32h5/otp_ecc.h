@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-namespace daveos::platform::stm32h5::detail {
+namespace tasuki::platform::stm32h5::detail {
 
 
   inline constexpr std::uint32_t kOtpBase = 0x08fff000, kOtpSize = 2048;
@@ -53,4 +53,4 @@ namespace daveos::platform::stm32h5::detail {
   }
 
 
-}  // namespace daveos::platform::stm32h5::detail
+}  // namespace tasuki::platform::stm32h5::detail

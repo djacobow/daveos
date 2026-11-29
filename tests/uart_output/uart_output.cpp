@@ -25,14 +25,14 @@ namespace {
   };
 
   struct Fixture {
-    daveos::platform::fake::Platform platform;
+    tasuki::platform::fake::Platform platform;
     Driver driver;
     std::array<std::uint8_t, 16> storage{};
-    daveos::console::BufferedOutput<decltype(platform), Driver, 8, 12> output{
+    tasuki::console::BufferedOutput<decltype(platform), Driver, 8, 12> output{
         platform, driver, storage};
   };
 
-  using daveos::core::Status;
+  using tasuki::core::Status;
 }  // namespace
 
 TEST_CASE("UART DMA preserves active data while accumulating the next buffer") {

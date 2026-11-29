@@ -5,7 +5,7 @@
 #include <functional>
 #include <type_traits>
 
-namespace daveos::core {
+namespace tasuki::core {
 
 
   // Non-owning, allocation-free timer callback. Bound objects must remain alive
@@ -77,4 +77,4 @@ namespace daveos::core {
   };
 
 
-}  // namespace daveos::core
+}  // namespace tasuki::core

@@ -9,11 +9,11 @@
 #include "platform/host/platform.h"
 #include "support.hpp"
 
-namespace core = daveos::core;
+namespace core = tasuki::core;
 namespace test = testing;
 
 
-using Host = daveos::platform::host::Platform;
+using Host = tasuki::platform::host::Platform;
 namespace chrono = std::chrono;
 
 TEST_CASE(
@@ -74,7 +74,7 @@ TEST_CASE(
   ::close(sockets[1]);
   CHECK(concurrent);
   CHECK(schedule_status == core::Status::ok);
-#if DAVEOS_LOGGING
+#if TASUKI_LOGGING
   REQUIRE(sink.records.size() == 2);
   CHECK(sink.records[0].task == "interrupt");
   CHECK(sink.records[1].task == "first");

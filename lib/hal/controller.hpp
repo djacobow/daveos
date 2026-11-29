@@ -8,7 +8,7 @@
 #include "hal/detail/actions.hpp"
 #include "hal/detail/counters.hpp"
 
-namespace daveos::hal {
+namespace tasuki::hal {
 
 
   // One instance per physical controller. Backend owns register/IRQ details:
@@ -632,4 +632,4 @@ namespace daveos::hal {
   };
 
 
-}  // namespace daveos::hal
+}  // namespace tasuki::hal

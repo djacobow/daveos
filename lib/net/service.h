@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <span>
 
-namespace daveos::net {
+namespace tasuki::net {
 
 
   using Ipv4 = std::array<std::uint8_t, 4>;
@@ -53,7 +53,7 @@ namespace daveos::net {
   };
   struct NetworkState;
 
-  // One active service per process (lwIP NO_SYS global state). No DaveOS
+  // One active service per process (lwIP NO_SYS global state). No Tasuki
   // dependencies, runtime heap, or worker thread. Driver/clock outlive Service.
   // Initialization is single-use; failure requires a new application run/reset.
   class Service {
@@ -85,4 +85,4 @@ namespace daveos::net {
   };
 
 
-}  // namespace daveos::net
+}  // namespace tasuki::net

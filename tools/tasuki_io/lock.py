@@ -1,6 +1,6 @@
 """Stable identities (check 12): io.lock.
 
-    lock: daveos-io-lock/1
+    lock: tasuki-io-lock/1
     nodes:
       mcu: 1
       i2c1: 2
@@ -30,7 +30,7 @@ from .resolve import display
 from .types import known_keys, mapping, scalar, sequence
 from .yaml_strict import load_file
 
-LOCK_FORMAT = "daveos-io-lock/1"
+LOCK_FORMAT = "tasuki-io-lock/1"
 MAX_ID = 0xFFFF
 
 
@@ -50,7 +50,7 @@ class Lock:
         return max(used, default=0) + 1
 
     def text(self) -> str:
-        lines = ["# Stable IO identities; see tools/daveos_io/lock.py. Update with",
+        lines = ["# Stable IO identities; see tools/tasuki_io/lock.py. Update with",
                  "# --update-lock and review the diff. Never renumber or reuse IDs.",
                  f"lock: {LOCK_FORMAT}", "nodes:" + (" {}" if not self.nodes else "")]
         lines += [f"  {path}: {number}" for path, number in

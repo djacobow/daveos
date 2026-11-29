@@ -3,7 +3,7 @@
 #include <array>
 #include <type_traits>
 
-namespace daveos::core {
+namespace tasuki::core {
 
 
   // Static command spelling and its actual enum value; values need not be
@@ -16,4 +16,4 @@ namespace daveos::core {
   };
 
 
-}  // namespace daveos::core
+}  // namespace tasuki::core

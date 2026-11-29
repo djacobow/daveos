@@ -3,7 +3,7 @@
 #include "drivers/debug_display.hpp"
 #include "drivers/ssd1306.h"
 
-namespace daveos::drivers {
+namespace tasuki::drivers {
 
   // Optional SSD1306 module. Bus supplies task-time acquire()/release().
   // Bus/device outlive the module; do not destroy it during pending I/O.
@@ -23,20 +23,20 @@ namespace daveos::drivers {
 
     static constexpr auto tasks() {
       return std::array{
-          DAVEOS_PERIODIC(Ssd1306Module, Tick, std::chrono::milliseconds{1})};
+          TASUKI_PERIODIC(Ssd1306Module, Tick, std::chrono::milliseconds{1})};
     }
 
     static constexpr auto commands() {
       return std::array{
-          DAVEOS_COMMAND(Ssd1306Module, Init, "init",
+          TASUKI_COMMAND(Ssd1306Module, Init, "init",
                          "Initialize 128x64 SSD1306"),
-          DAVEOS_COMMAND(Ssd1306Module, Text, "text",
+          TASUKI_COMMAND(Ssd1306Module, Text, "text",
                          "Show one ASCII line (up to 21 characters)",
                          core::arg("text")),
-          DAVEOS_COMMAND(Ssd1306Module, Pattern, "pattern",
+          TASUKI_COMMAND(Ssd1306Module, Pattern, "pattern",
                          "Show border and checkerboard test pattern"),
-          DAVEOS_COMMAND(Ssd1306Module, Clear, "clear", "Clear display"),
-          DAVEOS_COMMAND(Ssd1306Module, Live, "live",
+          TASUKI_COMMAND(Ssd1306Module, Clear, "clear", "Clear display"),
+          TASUKI_COMMAND(Ssd1306Module, Live, "live",
                          "Enable/disable automatic status display",
                          core::arg("enabled").friendly())};
     }
@@ -52,7 +52,7 @@ namespace daveos::drivers {
     // Consume the borrowed rows now; only the panel's owned framebuffer is
     // retained for asynchronous I2C. First automatic request initializes;
     // the next 1 Hz invocation draws a frame. Errors disable live updates.
-    core::Status show(const daveos::drivers::DisplayLines& frame) {
+    core::Status show(const tasuki::drivers::DisplayLines& frame) {
       if (!Acquire()) {
         return core::Status::busy;
       }
@@ -132,7 +132,7 @@ namespace daveos::drivers {
       if (pending_ && panel_.result()) {
         pending_ = false;
         bus_.release();
-        if (*panel_.result() == daveos::hal::Status::ok) {
+        if (*panel_.result() == tasuki::hal::Status::ok) {
           if (!quiet_) {
             I_("SSD1306 update complete");
           }
@@ -148,8 +148,8 @@ namespace daveos::drivers {
    private:
     bool Acquire() { return !pending_ && bus_.acquire(); }
 
-    core::Status Submit(daveos::hal::Status status) {
-      if (status != daveos::hal::Status::ok) {
+    core::Status Submit(tasuki::hal::Status status) {
+      if (status != tasuki::hal::Status::ok) {
         bus_.release();
         live_ = false;
         return core::Status::not_running;
@@ -159,7 +159,7 @@ namespace daveos::drivers {
     }
 
     Bus& bus_;
-    daveos::drivers::Ssd1306 panel_;
+    tasuki::drivers::Ssd1306 panel_;
     bool pending_ = false, live_ = true, quiet_ = false;
   };
-}  // namespace daveos::drivers
+}  // namespace tasuki::drivers

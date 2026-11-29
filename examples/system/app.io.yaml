@@ -1,4 +1,4 @@
 # System: Repeating work, events, interrupt timers and logging on the real-time host platform (docs/reference.md).
 # A host app has no board: target names the platform, and it lists no devices.
-schema: daveos-io/1
+schema: tasuki-io/1
 target: {platform: host}

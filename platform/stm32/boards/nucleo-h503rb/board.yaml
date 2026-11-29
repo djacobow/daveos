@@ -1,6 +1,6 @@
 # NUCLEO-H503RB (MB1814, UM3121 Rev 6). 32 KiB of RAM: the UART and USB
 # consoles (1 KiB output buffers each) and I2C1 (docs/reference.md).
-schema: daveos-board/1
+schema: tasuki-board/1
 board: nucleo-h503rb
 chip: stm32h503rb
 leds:
@@ -15,7 +15,7 @@ features:
     sd: no SD fixture or board code
     i2c-bitbang: no bit-banged I2C description for PB6/PB7
 bootloader: false
-# The board's code for the build (paths relative to this directory); DaveOS
+# The board's code for the build (paths relative to this directory); Tasuki
 # adds the family's HAL driver and fault handlers (docs/design/targets.md,
 # "Board builds"). Keep `hal` aligned with the peripherals CubeMX's main.c
 # sets up.

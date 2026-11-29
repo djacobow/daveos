@@ -9,7 +9,7 @@ configure_file(output: 'target.hpp',
 # "Board builds"): tools/target.py resolves it for the selected features into
 # board_* lines, paths relative to the board directory. Each board gets the
 # family's platform library, HAL driver and fault handlers, and the console;
-# selected features add their DaveOS dependencies.
+# selected features add their Tasuki dependencies.
 family_hal = get_variable(platform + '_hal_components')
 firmware_deps = [stm32_console_dep, get_variable(platform + '_dep'),
                  get_variable(platform + '_hal_dep'), util_dep]
@@ -52,9 +52,9 @@ if fs.is_file(board / 'meson.build')
 endif
 board_includes = include_directories(board_include_paths)
 # A board's CubeMX system_stm32h5xx.c points VTOR at the flash base, but
-# DaveOS images also run from A/B slots. The generated file stays as CubeMX
+# Tasuki images also run from A/B slots. The generated file stays as CubeMX
 # wrote it; the build replaces that one line with a call to
-# daveos_set_vector_table() (platform/stm32/families/stm32h5/vector_table.cpp), which uses
+# tasuki_set_vector_table() (platform/stm32/families/stm32h5/vector_table.cpp), which uses
 # the image's own vector table. A board names its file in board_system_source.
 # The patched file is a static library, not a source: slot B is linked from
 # slot A's extracted objects, where a generated source would move and break
@@ -73,12 +73,12 @@ if board_system_source != ''
     # from SCB->VTOR on keeps the line's indentation (`|` is literal in BRE).
     command: [find_program('sed'), '-e',
       's#SCB->VTOR = FLASH_BASE | VECT_TAB_OFFSET;.*#'
-      + '{ extern void daveos_set_vector_table(void); daveos_set_vector_table(); }#',
+      + '{ extern void tasuki_set_vector_table(void); tasuki_set_vector_table(); }#',
       '@INPUT@'])
   # Not position-independent: the startup files call SystemInit before
   # copying .data, which is where a PIC library's GOT lives, so a GOT load
   # there reads zero. Absolute literals sit in flash.
-  stm32_system_lib = static_library('daveos-board-system', stm32_system_c,
+  stm32_system_lib = static_library('tasuki-board-system', stm32_system_c,
     meson.project_source_root() / 'platform/stm32/families/stm32h5/vector_table.cpp',
     include_directories: include_directories('../../..'),
     dependencies: stm32h5_cmsis_dep, pic: false)
@@ -92,9 +92,9 @@ stm32_board_dep = declare_dependency(dependencies: stm32_board_sources_dep,
   link_args: ['-T' + board_linker_path])
 stm32_board_linker_script = board_linker_script
 stm32_board_aux_images = firmware_images
-meson.override_dependency('daveos-board', stm32_board_dep)
-meson.override_dependency('daveos-stm32-console', stm32_console_dep)
-meson.override_dependency('daveos-stm32-uart', stm32_uart_console_dep)
+meson.override_dependency('tasuki-board', stm32_board_dep)
+meson.override_dependency('tasuki-stm32-console', stm32_console_dep)
+meson.override_dependency('tasuki-stm32-uart', stm32_uart_console_dep)
 if 'usb' in features
-  meson.override_dependency('daveos-stm32-usb', stm32_usb_console_dep)
+  meson.override_dependency('tasuki-stm32-usb', stm32_usb_console_dep)
 endif

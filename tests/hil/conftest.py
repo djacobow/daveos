@@ -73,11 +73,11 @@ def hil_config(request):
         names = ('factory.hex', 'stm32-console.elf', 'stm32-console-b.elf', 'application.ota') if config.get('bootloader', board_name == 'nucleo-h563zi') else ('stm32-console.elf',)
         firmware = build_config.firmware(build)
         images = {name: firmware / name for name in names}
-        daveos = build_config.daveos(build)
+        tasuki = build_config.tasuki(build)
         if config.get('bootloader', board_name == 'nucleo-h563zi'):
-            images['bootloader.elf'] = daveos / 'apps/bootloader' / board_name / 'bootloader.elf'
+            images['bootloader.elf'] = tasuki / 'apps/bootloader' / board_name / 'bootloader.elf'
         if board_name == 'nucleo-h755zi-q':
-            images['stm32h755-sleep-m4.elf'] = daveos / 'platform/stm32/boards/nucleo-h755zi-q/CM4/stm32h755-sleep-m4.elf'
+            images['stm32h755-sleep-m4.elf'] = tasuki / 'platform/stm32/boards/nucleo-h755zi-q/CM4/stm32h755-sleep-m4.elf'
         for image in images.values():
             if not image.is_file():
                 pytest.fail(f'Missing firmware artifact: {image}')

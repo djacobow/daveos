@@ -1,5 +1,5 @@
 # The host examples (examples/hello, console, system) are apps with their own
-# Meson projects (docs/design/apps.md). DaveOS's own build compiles the same
+# Meson projects (docs/design/apps.md). Tasuki's own build compiles the same
 # sources as smoke tests, on the fake and host platforms, so they run with the
 # sanitizer builds too.
 example_platforms = {'fake': fake_dep}
@@ -13,7 +13,7 @@ endif
 foreach example : ['hello', 'system']
   foreach adapter, dep : example_platforms
     exe = executable(example + '-' + adapter, '../../examples' / example / example + '.cpp',
-      cpp_args: adapter == 'fake' ? ['-DDAVEOS_FAKE'] : [], dependencies: dep)
+      cpp_args: adapter == 'fake' ? ['-DTASUKI_FAKE'] : [], dependencies: dep)
     test(example + '-' + adapter, exe, suite: 'smoke', timeout: 10)
   endforeach
 endforeach

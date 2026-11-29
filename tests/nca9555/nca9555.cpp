@@ -9,9 +9,9 @@
 #include "drivers/nca9555.h"
 #include "support.hpp"
 
-namespace hal = daveos::hal;
-namespace i2c = daveos::hal::i2c;
-namespace gpio = daveos::io::gpio;
+namespace hal = tasuki::hal;
+namespace i2c = tasuki::hal::i2c;
+namespace gpio = tasuki::io::gpio;
 using Level = gpio::Level;
 using Direction = gpio::Direction;
 
@@ -100,7 +100,7 @@ namespace {
   struct Fixture {
     testing::Fake platform;
     Chip chip;
-    daveos::drivers::Nca9555<testing::Fake> expander{platform, chip.device()};
+    tasuki::drivers::Nca9555<testing::Fake> expander{platform, chip.device()};
     gpio::Pin a = expander.pin(Chip::kA), b = expander.pin(Chip::kB);
 
     // Each tick is 1 ms, like the io runtime's task.
@@ -234,7 +234,7 @@ namespace {
     Fixture f;
     f.chip.wired = wired;
     testing::Sink sink;
-    daveos::drivers::ExpanderModule<testing::Event, testing::Fake,
+    tasuki::drivers::ExpanderModule<testing::Event, testing::Fake,
                                     decltype(f.expander)>
         module{f.platform, f.expander};
     auto logger = testing::core::make_logger(
@@ -270,7 +270,7 @@ namespace {
 TEST_CASE("exp loopback passes through the wire and fails without it") {
   const auto passed = RunLoopback(true);
   const auto failed = RunLoopback(false);
-#if DAVEOS_LOGGING
+#if TASUKI_LOGGING
   CHECK(Has(passed, "exp loopback 8<->10: pass"));
   CHECK(Has(failed, "exp loopback 8<->10: fail"));
   // Unwired, the input floats high on its pull-up at the first low step.

@@ -2,7 +2,7 @@
 
 #include "storage/block_device.h"
 
-namespace daveos::platform::host {
+namespace tasuki::platform::host {
 
 
   // Regular-file media, opened read-only by default. Explicit open; no heap,
@@ -30,4 +30,4 @@ namespace daveos::platform::host {
   };
 
 
-}  // namespace daveos::platform::host
+}  // namespace tasuki::platform::host

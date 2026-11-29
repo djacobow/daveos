@@ -7,7 +7,7 @@
 #include "core/platform/platform.hpp"
 #include "platform/detail/tsan.hpp"
 
-namespace daveos::platform::detail {
+namespace tasuki::platform::detail {
 
 
   // Shared host/fake synchronization and simulated interrupt domain.
@@ -114,4 +114,4 @@ namespace daveos::platform::detail {
   };
 
 
-}  // namespace daveos::platform::detail
+}  // namespace tasuki::platform::detail

@@ -5,7 +5,7 @@
 
 #include "platform/stm32/detail/tim2.hpp"
 
-namespace daveos::platform::stm32g0 {
+namespace tasuki::platform::stm32g0 {
 
 
   // Single-core TIM2 adapter (TIM2 is 32-bit on the G0B1); see
@@ -13,4 +13,4 @@ namespace daveos::platform::stm32g0 {
   class Platform final : public detail::Stm32Tim2<Platform> {};
 
 
-}  // namespace daveos::platform::stm32g0
+}  // namespace tasuki::platform::stm32g0

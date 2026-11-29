@@ -5,7 +5,7 @@
 #include <optional>
 #include <span>
 
-namespace daveos::storage::sd {
+namespace tasuki::storage::sd {
 
 
   constexpr std::uint32_t little(std::span<const std::uint8_t> b) {
@@ -105,4 +105,4 @@ namespace daveos::storage::sd {
   }
 
 
-}  // namespace daveos::storage::sd
+}  // namespace tasuki::storage::sd

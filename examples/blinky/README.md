@@ -1,4 +1,4 @@
-# Blinky: the smallest DaveOS app on a Nucleo board
+# Blinky: the smallest Tasuki app on a Nucleo board
 
 A UART console with the standard board commands, and the board's first LED
 blinking twice a second. It is laid out exactly like your own application
@@ -8,10 +8,10 @@ would be ([apps design](../../docs/design/apps.md)):
 | --- | --- |
 | `app.io.yaml` | The description: `target:` names the board; `devices:` lists what the app uses (here a console on the board's `vcp` port). Features follow from the devices: `vcp` turns on `uart`. |
 | `appmain.cpp` | The application: a module that toggles the generated `led1` signal, the console, the board commands, and `appmain()`, which the board's generated `main()` calls. |
-| `meson.build` | Registers the sources as `daveos-app`, hands them and `app.io.yaml` to DaveOS, and defines `flash`, `flash-openocd` and `flash-plan`. |
-| `subprojects/daveos` | DaveOS. Here, a symlink to this repository; in your project, a wrap. |
+| `meson.build` | Registers the sources as `tasuki-app`, hands them and `app.io.yaml` to Tasuki, and defines `flash`, `flash-openocd` and `flash-plan`. |
+| `subprojects/tasuki` | Tasuki. Here, a symlink to this repository; in your project, a wrap. |
 
-DaveOS builds the firmware: it checks the description against the board's own
+Tasuki builds the firmware: it checks the description against the board's own
 (`platform/stm32/boards/<board>/board.io.yaml`), generates `io.hpp`
 (`gen::Io`), compiles the app against the board, and produces the images,
 programming targets and memory report.
@@ -31,13 +31,13 @@ meson compile -C build/blinky flash-plan     # or flash (CubeProgrammer), flash-
 `tools/app.py setup` reads the board from `app.io.yaml`, writes a cross file
 with the board's CPU flags (so everything in the build, including any code of
 your own, is compiled for that core) and runs `meson setup`. `--board` builds
-for another board without editing the file; DaveOS stops with a reason if the
+for another board without editing the file; Tasuki stops with a reason if the
 board cannot support what the description uses. Pass Meson options after
-`--`, for example `-- -Ddaveos:probe_serial=<ST-LINK-serial>`.
+`--`, for example `-- -Dtasuki:probe_serial=<ST-LINK-serial>`.
 
-The firmware is `build/blinky/subprojects/daveos/apps/app/blinky.elf`, with
+The firmware is `build/blinky/subprojects/tasuki/apps/app/blinky.elf`, with
 `.hex`, `.bin` and `.map` beside it; the memory report is under
-`build/blinky/subprojects/daveos/tools/memory/`.
+`build/blinky/subprojects/tasuki/tools/memory/`.
 
 ## Boards
 
@@ -69,29 +69,29 @@ Try `help`, `board led 1 on`, `board button`, `board timer 200000`,
 
 ## Start your own project from it
 
-Copy the directory and replace the symlink with a wrap that pins DaveOS to a
+Copy the directory and replace the symlink with a wrap that pins Tasuki to a
 commit:
 
 ```sh
 cp -a examples/blinky ~/my-device
-rm ~/my-device/subprojects/daveos
-cat > ~/my-device/subprojects/daveos.wrap <<'WRAP'
+rm ~/my-device/subprojects/tasuki
+cat > ~/my-device/subprojects/tasuki.wrap <<'WRAP'
 [wrap-git]
-url = https://github.com/djacobow/daveos.git
+url = https://github.com/djacobow/tasuki.git
 revision = <full commit hash>
 depth = 1
 WRAP
 cd ~/my-device
 meson subprojects download
-# initialize the board's vendor submodules inside subprojects/daveos (above)
-python3 subprojects/daveos/tools/app.py setup build
+# initialize the board's vendor submodules inside subprojects/tasuki (above)
+python3 subprojects/tasuki/tools/app.py setup build
 meson compile -C build
 ```
 
 Rename the project and `app_name` in `meson.build`, change `app.io.yaml` for
-your board and devices, and add sources to the `daveos-app` dependency. Your
+your board and devices, and add sources to the `tasuki-app` dependency. Your
 `meson.build` stays an ordinary Meson project: build your own libraries, use
-other subprojects, and hand anything the firmware links to DaveOS with
+other subprojects, and hand anything the firmware links to Tasuki with
 `meson.override_dependency()` and `app_dependencies`.
 
 The board support supplies a no-heap `_sbrk` and a main stack spanning the RAM

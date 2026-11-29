@@ -6,7 +6,7 @@
 #include "support.hpp"
 
 namespace {
-  namespace hal = daveos::hal;
+  namespace hal = tasuki::hal;
   namespace i2c = hal::i2c;
 
   struct Bus {
@@ -49,7 +49,7 @@ namespace {
     }
 
     i2c::Device device{this, 0, &Operations()};
-    daveos::drivers::Ssd1306 display{device};
+    tasuki::drivers::Ssd1306 display{device};
 
     void Complete(hal::Status status = hal::Status::ok) {
       REQUIRE_FALSE(pending.empty());
@@ -148,16 +148,16 @@ TEST_CASE("SSD1306 reports rejected submission without waiting for callback") {
 
 namespace {
   struct Screen {
-    daveos::drivers::DisplayLines frame{};
+    tasuki::drivers::DisplayLines frame{};
     bool enabled = true;
     std::size_t frames = 0;
 
     bool live() const { return enabled; }
 
-    daveos::core::Status show(const daveos::drivers::DisplayLines& value) {
+    tasuki::core::Status show(const tasuki::drivers::DisplayLines& value) {
       frame = value;
       ++frames;
-      return daveos::core::Status::ok;
+      return tasuki::core::Status::ok;
     }
   };
 
@@ -171,11 +171,11 @@ namespace {
 TEST_CASE("debug display renders bounded eight-row status at one Hz") {
   Clock clock;
   Screen screen;
-  using Module = daveos::drivers::DebugDisplay<Clock, Screen>;
+  using Module = tasuki::drivers::DebugDisplay<Clock, Screen>;
   constexpr auto tasks = Module::tasks();
   STATIC_REQUIRE(tasks.size() == 1);
   STATIC_REQUIRE(tasks[0].period == 1000000);
-  daveos::util::Version version{1, 2, 345};
+  tasuki::util::Version version{1, 2, 345};
   std::vector<std::size_t> calls;
   Module module(
       clock, screen, version,
@@ -189,7 +189,7 @@ TEST_CASE("debug display renders bounded eight-row status at one Hz") {
            out[1] = static_cast<char>(0xff);
          }
          if (row == 5) {
-           (void)daveos::core::format_to(out, "ABC 123");
+           (void)tasuki::core::format_to(out, "ABC 123");
          }
        }});
   CHECK(calls.empty());
@@ -210,7 +210,7 @@ TEST_CASE("debug display renders bounded eight-row status at one Hz") {
 TEST_CASE("debug display has honest defaults and handles long uptime") {
   Clock clock{std::numeric_limits<std::uint64_t>::max()};
   Screen screen;
-  daveos::drivers::DebugDisplay module(clock, screen, daveos::util::Version{});
+  tasuki::drivers::DebugDisplay module(clock, screen, tasuki::util::Version{});
   module.Update();
   CHECK(std::string_view(screen.frame[6].data()) == "SN:(none)");
   CHECK(std::string_view(screen.frame[7].data()) == "FW:0.0 local");
@@ -222,10 +222,10 @@ TEST_CASE("debug display has honest defaults and handles long uptime") {
 TEST_CASE(
     "automatic display failure silently disables retries and releases bus") {
   Bus bus;
-  daveos::drivers::Ssd1306Module screen(bus, bus.device);
+  tasuki::drivers::Ssd1306Module screen(bus, bus.device);
   Clock clock;
-  daveos::drivers::DebugDisplay renderer(clock, screen,
-                                         daveos::util::Version{});
+  tasuki::drivers::DebugDisplay renderer(clock, screen,
+                                         tasuki::util::Version{});
   const bool initialized = GENERATE(false, true);
   if (initialized) {
     renderer.Update();
@@ -256,13 +256,13 @@ TEST_CASE(
 TEST_CASE(
     "automatic display skips a leased bus then initializes without blocking") {
   Bus bus;
-  daveos::drivers::Ssd1306Module screen(bus, bus.device);
-  daveos::drivers::DisplayLines lines{};
+  tasuki::drivers::Ssd1306Module screen(bus, bus.device);
+  tasuki::drivers::DisplayLines lines{};
   bus.leased = true;
-  CHECK(screen.show(lines) == daveos::core::Status::busy);
+  CHECK(screen.show(lines) == tasuki::core::Status::busy);
   CHECK(screen.live());
   bus.leased = false;
-  REQUIRE(screen.show(lines) == daveos::core::Status::ok);
+  REQUIRE(screen.show(lines) == tasuki::core::Status::ok);
   for (int i = 0; i < 40; ++i) {
     screen.Tick();
     if (!bus.pending.empty()) {
@@ -271,7 +271,7 @@ TEST_CASE(
   }
   CHECK(bus.packets.size() == 18);
   CHECK_FALSE(bus.leased);
-  REQUIRE(screen.show(lines) == daveos::core::Status::ok);
+  REQUIRE(screen.show(lines) == tasuki::core::Status::ok);
   for (int i = 0; i < 40; ++i) {
     screen.Tick();
     if (!bus.pending.empty()) {
@@ -283,8 +283,8 @@ TEST_CASE(
 }
 
 TEST_CASE("display adapters route commands and statistics by instance name") {
-  namespace core = daveos::core;
-  namespace drivers = daveos::drivers;
+  namespace core = tasuki::core;
+  namespace drivers = tasuki::drivers;
   testing::Fake platform;
   Bus left_bus, right_bus;
   drivers::Ssd1306Module<Bus, testing::Event> left(left_bus, left_bus.device,

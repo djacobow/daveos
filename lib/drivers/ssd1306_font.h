@@ -4,7 +4,7 @@
 
 // Adapted from afiskon/stm32-ssd1306
 // Copyright (c) 2018 Aleksander Alekseev; see ssd1306_LICENSE.
-namespace daveos::drivers::detail {
+namespace tasuki::drivers::detail {
   inline constexpr std::uint16_t kFont6x8[] = {
       0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000,  // sp
       0x2000, 0x2000, 0x2000, 0x2000, 0x2000, 0x0000, 0x2000, 0x0000,  // !

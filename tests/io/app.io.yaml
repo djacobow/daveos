@@ -1,5 +1,5 @@
 # Host test description: generated into io.hpp (namespace testing_io::gen).
-schema: daveos-io/1
+schema: tasuki-io/1
 headers: [io_types.hpp]
 devices:
   mcu: {compatible: test/fake-mcu}

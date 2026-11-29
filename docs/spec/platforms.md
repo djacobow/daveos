@@ -65,7 +65,7 @@ adapter and an STM32H755 M7 adapter with one shared, board-selected console.
 UART, USB CDC, and optional TCP byte streams serve that one console.
 STM32CubeH5 and STM32CubeH7 are pinned as submodules; no board BSP is used.
 The H755 M4 completes CubeMX boot synchronization, disables SysTick, and sleeps
-in a WFI loop. It does not run DaveOS or access M7-owned peripherals.
+in a WFI loop. It does not run Tasuki or access M7-owned peripherals.
 The core remains hardware-independent; hardware validation is tracked in TODO.md.
 
 * Host: clang++.
@@ -109,7 +109,7 @@ initial host simulation scope.
 
 ## Build system
 
-All STM32 builds, including dependencies, M4, and the app code DaveOS compiles, use `-Os` with debug
+All STM32 builds, including dependencies, M4, and the app code Tasuki compiles, use `-Os` with debug
 information retained.
 
 Use Meson. Use uv for Python test dependencies: pytest for portable checks and
@@ -129,7 +129,7 @@ H755 includes both core images. Tool paths and ST-LINK serial are configurable.
 `platform/host/io.hpp` provides `host::stdout_subscriber()` with the standard
 prefix, implicit newline, and per-record flush. `host::run(runnable)` accepts a
 Scheduler or Application, returns 0 for Status::ok and 1 otherwise, and reports
-failure status to stderr independently of DaveOS logging. Both helpers can be
+failure status to stderr independently of Tasuki logging. Both helpers can be
 used with a fake platform and introduce no timer thread themselves.
 
 ## SPI and I2C HAL
@@ -140,19 +140,19 @@ validation scope.
 
 ### Namespaces
 
-Use `daveos::hal::Status` for the shared SPI/I2C status enum and
-`daveos::hal::spi` / `daveos::hal::i2c` for portable bus interfaces and actions.
-Concrete backends belong under `daveos::platform::stm32h5`,
-`daveos::platform::stm32h7`, and `daveos::platform::fake` as appropriate. Keep
+Use `tasuki::hal::Status` for the shared SPI/I2C status enum and
+`tasuki::hal::spi` / `tasuki::hal::i2c` for portable bus interfaces and actions.
+Concrete backends belong under `tasuki::platform::stm32h5`,
+`tasuki::platform::stm32h7`, and `tasuki::platform::fake` as appropriate. Keep
 the portable HAL separate from scheduler internals; its timer dependency is
 injected through an adapter.
 
 ### Agreed direction
 
-- Provide a stable DaveOS interface between applications/device drivers and
+- Provide a stable Tasuki interface between applications/device drivers and
   vendor HALs. Inject concrete platform backends; keep vendor handles and GPIO
   details in platform/application wiring rather than portable device drivers.
-- Both SPI and I2C initially support controller/master operation only: DaveOS
+- Both SPI and I2C initially support controller/master operation only: Tasuki
   initiates transactions. SPI slave and I2C target operation are outside the
   initial scope.
 - Support nonblocking transfer initiation with callback-only completion and a
@@ -221,7 +221,7 @@ is provided in the initial API.
 Use one shared portable HAL status enum for SPI and I2C, covering submission
 errors (such as busy, invalid arguments, and unsupported buffers) and transfer
 outcomes (such as success, timeout, I2C NACK, arbitration loss, and hardware
-failure). Name this enum `daveos::hal::Status`. Backends map vendor errors into
+failure). Name this enum `tasuki::hal::Status`. Backends map vendor errors into
 this enum. Keep vendor-specific
 diagnostic details accessible through the backend, outside the portable
 completion result. The enum contains `ok`, `busy`, `invalid_argument`,
@@ -376,10 +376,10 @@ Generated device lookup:
 
 ```cpp
 auto adc_device = gen::Io::I2c1::device<gen::kAdc0Bus>(io.i2c1);
-daveos::drivers::Mcp3425 adc{adc_device};
+tasuki::drivers::Mcp3425 adc{adc_device};
 ```
 
-The portable driver stores a `daveos::hal::i2c::Device` handle by value. Use the
+The portable driver stores a `tasuki::hal::i2c::Device` handle by value. Use the
 same injection pattern for SPI devices. Device handles expose transaction
 submission and per-device statistics. Controller reset and controller-wide
 statistics are operations on the controller object, for example
@@ -541,12 +541,12 @@ an explicit zero does not select that policy.
 
 Inject timer operations for transaction timeouts and SPI pauses. The bus HAL
 does not depend directly on the scheduler. Applications may supply an adapter
-backed by DaveOS timers; tests may supply a fake timer adapter. Timing adapters
+backed by Tasuki timers; tests may supply a fake timer adapter. Timing adapters
 must support the HAL's interrupt-context completion contract, including
 simulated interrupt context in tests.
 
-With the DaveOS timer adapter, transaction submission requires the scheduler
-to be running, because DaveOS timers are unavailable during module
+With the Tasuki timer adapter, transaction submission requires the scheduler
+to be running, because Tasuki timers are unavailable during module
 initialization. HAL initialization may configure controllers and prepare
 handles; device probing and other startup transactions begin from scheduled
 startup tasks after dispatch starts. An independently supplied timer backend
@@ -569,7 +569,7 @@ before returning it through the callback, as for every other failure.
 Budget up to two simultaneously pending timers per active controller: one for
 the overall deadline and one for SPI pauses or cleanup steps. Keep deadline
 protection armed while a pause completes. Timers belong to the controller,
-not to each attached device. With the DaveOS adapter, these use the existing
+not to each attached device. With the Tasuki adapter, these use the existing
 timer pool; applications size that pool for concurrently active controllers
 plus other timer users. This budget is not a reservation or a guarantee that
 arming succeeds; the failure rules above still apply.
@@ -783,11 +783,11 @@ card or display. Full device-protocol models are not required for this phase.
 
 - `lib/hal/` owns shared statuses, borrowed handles, actions, exact duration
   conversion, callback/polling completion, and per-controller
-  state machines. `daveos-hal` is the Meson dependency. The separate
-  `lib/hal/adapters/daveos.hpp` header supplies the scheduler timer adapter.
+  state machines. `tasuki-hal` is the Meson dependency. The separate
+  `lib/hal/adapters/tasuki.hpp` header supplies the scheduler timer adapter.
 - `Controller::bind<Index>(controller)` takes an address without accessing an
   unconstructed dependency. Instance `device<Index>()` requires a live object.
-  The IO runtime (`daveos::io::Runtime`, [IO descriptions](io.md)) validates
+  The IO runtime (`tasuki::io::Runtime`, [IO descriptions](io.md)) validates
   every generated provider before setup and isolates failures: a failed
   provider and the nodes that need it stay down while the others start. It
   runs before application transfers are allowed.
@@ -916,7 +916,7 @@ See [SPI/I2C](../spi-i2c.md) for commands, wiring, timing and validation limits.
 The `io` runtime also provides `io reset` with per-bus outcomes. Statistics remain
 64-bit; text output saturates each overflowing field to `4294967295+` instead
 of silently truncating. Peripheral drivers live in the separate `lib/drivers/`
-component and `daveos-drivers` dependency; MCP3425 is the first driver.
+component and `tasuki-drivers` dependency; MCP3425 is the first driver.
 
 ### SPI/SD timeout policy
 

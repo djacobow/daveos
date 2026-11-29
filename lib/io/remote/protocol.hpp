@@ -8,8 +8,8 @@
 
 #include "util/crc32.h"
 
-// The DaveOS remote-bus wire format, version 1 (docs/spec/io.md, "Remote
-// bus"). tools/daveos_io/remote.py is the Python reference; both are checked
+// The Tasuki remote-bus wire format, version 1 (docs/spec/io.md, "Remote
+// bus"). tools/tasuki_io/remote.py is the Python reference; both are checked
 // against tests/io_remote/vectors.txt.
 //
 // Frame, little-endian:
@@ -19,7 +19,7 @@
 // Version 1 sends flags = 0 and trailer_len = 0 (reserved for
 // authentication, decision D3); a receiver answers nonzero values with
 // Reply::unsupported, never by ignoring them.
-namespace daveos::io::remote {
+namespace tasuki::io::remote {
 
 
   inline constexpr std::uint8_t kVersion = 1;
@@ -251,4 +251,4 @@ namespace daveos::io::remote {
   }
 
 
-}  // namespace daveos::io::remote
+}  // namespace tasuki::io::remote

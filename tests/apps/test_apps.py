@@ -18,7 +18,7 @@ def build(name, work):
     subprocess.run([sys.executable, '-B', str(ROOT / 'tools/app.py'), 'setup', str(directory),
                     '--app', str(ROOT / 'examples' / name)], check=True)
     subprocess.run(['meson', 'compile', '-C', str(directory)], check=True)
-    return directory / 'subprojects/daveos/apps/app' / name
+    return directory / 'subprojects/tasuki/apps/app' / name
 
 
 @pytest.fixture
@@ -30,7 +30,7 @@ def work(request):
 def test_hello(work):
     output = subprocess.run([str(build('hello', work))], check=True, capture_output=True,
                             text=True, timeout=10).stdout
-    assert 'Hello, DaveOS!' in output
+    assert 'Hello, Tasuki!' in output
 
 
 def test_system(work):

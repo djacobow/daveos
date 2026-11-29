@@ -7,7 +7,7 @@
  **
  ** @brief       : Linker script for STM32H503xx Device from STM32H5 series
  **                      128Kbytes FLASH
- **                      32Kbytes RAM (adapted from the DaveOS H563 script)
+ **                      32Kbytes RAM (adapted from the Tasuki H563 script)
  **
  **                Set heap size, stack size and stack location according
  **                to application requirements.

@@ -1,12 +1,12 @@
 # 3. A hardware console
 
-Start from [blinky](../examples/blinky/README.md): the smallest DaveOS app on a
+Start from [blinky](../examples/blinky/README.md): the smallest Tasuki app on a
 Nucleo board, laid out exactly like your own project would be. It is three
-files and DaveOS:
+files and Tasuki:
 
 - `app.io.yaml` names the board (`target:`) and the devices the app uses;
 - `appmain.cpp` is the application;
-- `meson.build` hands both to DaveOS, which builds the firmware
+- `meson.build` hands both to Tasuki, which builds the firmware
   ([apps design](design/apps.md)).
 
 ```sh
@@ -16,13 +16,13 @@ meson compile -C build/blinky flash-plan     # or flash, flash-openocd
 ```
 
 The board's CubeMX code supplies startup, clocks, the LED, button and console
-USART; DaveOS's IO checker generates `io.hpp` from the app's description and
+USART; Tasuki's IO checker generates `io.hpp` from the app's description and
 the board's. The H755 build also programs the M4 image, which completes boot
 synchronization and sleeps.
 
 ## Boards, features and fixtures
 
-An app's `target:` names a board (a directory under `platform/stm32/boards/`); DaveOS checks it when
+An app's `target:` names a board (a directory under `platform/stm32/boards/`); Tasuki checks it when
 you configure (`tools/target.py`, reading `targets/`). The board says which
 chip it carries (`targets/chips/`, which gives the CPU flags, memory and
 pins), its LEDs, button and console ports, its default features, what it
@@ -35,7 +35,7 @@ features no device implies. A feature the board or chip cannot support stops
 the configuration with the reason, for example
 `Feature net needs ETH; stm32h503rb has none`. A fixture (`target.fixture`,
 `targets/fixtures/`) adds what is wired to a test bench, such as the H563's
-MCP3425 or the H533's SSD1306. DaveOS's own builds take the same choices as
+MCP3425 or the H533's SSD1306. Tasuki's own builds take the same choices as
 `-Dboard=`, `-Dfeatures=` and `-Dfixture=`.
 
 `python3 tools/target.py list` shows every board with its chip, vendor
@@ -60,12 +60,12 @@ owns the port drivers, and the application wires the rest explicitly:
 
 ```yaml
 devices:
-  console: {compatible: daveos/console, port0: vcp}   # add port1: usb for USB
+  console: {compatible: tasuki/console, port0: vcp}   # add port1: usb for USB
 ```
 
 ```cpp
 core::Static<gen::Io> io{platform};  // built at startup, not stored in .data
-daveos::console::Console<Event, Platform,
+tasuki::console::Console<Event, Platform,
                          std::tuple_size_v<decltype(gen::Io::console_ports)>>
     terminal{platform, io.console_ports};
 stm32::Console console{terminal};
@@ -76,7 +76,7 @@ auto application = core::make_application<Event>(platform, modules, logger,
                                                  console.sources());
 ```
 
-`daveos::console::Console` runs one console over every byte-stream port the
+`tasuki::console::Console` runs one console over every byte-stream port the
 description gives it (the UART, USB CDC, TCP listeners;
 [byte streams](spec/io.md#byte-streams)). `stm32::Console` borrows console
 modules; it does not allocate, own hardware, or create a singleton, and
@@ -122,7 +122,7 @@ meson compile -C build/boot-h563 flash-plan
 meson compile -C build/boot-h563 flash
 ```
 
-`subprojects/daveos/apps/app/factory.hex` under that build directory contains the
+`subprojects/tasuki/apps/app/factory.hex` under that build directory contains the
 bootloader, two copies of initial metadata, and confirmed application A linked
 at `0x0800A000`. The bootloader reservation is fixed at 32 KiB; each application
 slot has 984 KiB. The factory programming targets erase **all main flash** before
@@ -190,7 +190,7 @@ binary OTA listener on **TCP port 1001**. The text console remains on port 1000.
 On any console, run `ota enable`, then upload from the host:
 
 ```sh
-python3 tools/ota.py 192.168.1.207 build/boot-h563/subprojects/daveos/apps/app/application.ota --reboot
+python3 tools/ota.py 192.168.1.207 build/boot-h563/subprojects/tasuki/apps/app/application.ota --reboot
 ```
 
 Use the board's current DHCP address from `net status`. The running image must

@@ -4,10 +4,10 @@
 #include "net/module.hpp"
 #include "platform/stm32/ethernet/driver.h"
 
-namespace daveos::platform::stm32 {
+namespace tasuki::platform::stm32 {
 
 
-  // Nucleo Ethernet wiring. The service itself remains independent of DaveOS;
+  // Nucleo Ethernet wiring. The service itself remains independent of Tasuki;
   // the module supplies polling. Stop consoles before stopping this service.
   template <typename Event>
   struct Network {
@@ -27,4 +27,4 @@ namespace daveos::platform::stm32 {
   };
 
 
-}  // namespace daveos::platform::stm32
+}  // namespace tasuki::platform::stm32

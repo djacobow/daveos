@@ -4,7 +4,7 @@
 
 #include "stm32h7xx_hal.h"
 
-#define USB_PRODUCT_NAME "DaveOS H755 console"
+#define USB_PRODUCT_NAME "Tasuki H755 console"
 #define USB_CRS_SOURCE RCC_CRS_SYNC_SOURCE_USB2
 #define USB_RESET_ON_SUSPEND 0
 

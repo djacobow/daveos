@@ -19,16 +19,16 @@
 #include "hal/transaction.hpp"
 #include "io/signal.hpp"
 
-namespace daveos::io {
+namespace tasuki::io {
 
 
-#define DAVEOS_IO_HEALTH_VALUES(X) \
+#define TASUKI_IO_HEALTH_VALUES(X) \
   X(absent)                        \
   X(down)                          \
   X(ready)                         \
   X(faulted)
-  DAVEOS_ENUM(Health, std::uint8_t, DAVEOS_IO_HEALTH_VALUES)
-#undef DAVEOS_IO_HEALTH_VALUES
+  TASUKI_ENUM(Health, std::uint8_t, TASUKI_IO_HEALTH_VALUES)
+#undef TASUKI_IO_HEALTH_VALUES
 
   // One row per node present in the build, in init order (generated). Nodes
   // without C++ objects (an MCU, an unused bus) have member == kNoMember.
@@ -130,32 +130,32 @@ namespace daveos::io {
 
     static constexpr auto tasks() {
       return std::array{
-          DAVEOS_PERIODIC(Runtime, Tick, std::chrono::milliseconds{1})};
+          TASUKI_PERIODIC(Runtime, Tick, std::chrono::milliseconds{1})};
     }
 
     static constexpr auto commands() {
       return std::array{
-          DAVEOS_COMMAND(
+          TASUKI_COMMAND(
               Runtime, Tree, "tree",
               "List IO nodes in init order with identity and health"),
-          DAVEOS_COMMAND(Runtime, Stats, "stats",
+          TASUKI_COMMAND(Runtime, Stats, "stats",
                          "Show transfer counters and achieved sample rates"),
-          DAVEOS_COMMAND(Runtime, Scan, "scan",
+          TASUKI_COMMAND(Runtime, Scan, "scan",
                          "Map ACK addresses on one or all I2C buses",
                          core::arg("bus")),
-          DAVEOS_COMMAND(Runtime, Reset, "reset",
+          TASUKI_COMMAND(Runtime, Reset, "reset",
                          "Recover one or all I2C buses", core::arg("bus")),
-          DAVEOS_COMMAND(Runtime, List, "signals",
+          TASUKI_COMMAND(Runtime, List, "signals",
                          "List signals with direction, kind and last value"),
-          DAVEOS_COMMAND(Runtime, Read, "read",
+          TASUKI_COMMAND(Runtime, Read, "read",
                          "Show a signal's last reading, age and status",
                          core::arg("signal")),
-          DAVEOS_COMMAND(
+          TASUKI_COMMAND(
               Runtime, Write, "write",
               "Write an output signal (low/high, true/false, a code, "
               "or a value in its unit)",
               core::arg("signal"), core::arg("value")),
-          DAVEOS_COMMAND(Runtime, ModeCommand, "mode",
+          TASUKI_COMMAND(Runtime, ModeCommand, "mode",
                          "Show or set an inout signal's mode (out needs a "
                          "value)",
                          core::arg("signal"), core::arg("mode"),
@@ -501,7 +501,7 @@ namespace daveos::io {
         FormatValue(out.data(), out.size(), signals_->info(index),
                     sample.last->value);
       } else {
-        ::daveos::core::format_to(out, "- ({})", enum_name(sample.status));
+        ::tasuki::core::format_to(out, "- ({})", enum_name(sample.status));
       }
     }
 
@@ -928,4 +928,4 @@ namespace daveos::io {
   };
 
 
-}  // namespace daveos::io
+}  // namespace tasuki::io

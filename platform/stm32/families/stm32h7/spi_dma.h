@@ -5,7 +5,7 @@
 
 #include "platform/stm32/families/stm32h7/bus.h"
 
-namespace daveos::platform::stm32h7 {
+namespace tasuki::platform::stm32h7 {
 
 
   // Dedicated SPI1 DMA1 stream 1 RX / stream 2 TX, DMAMUX requests 37/38.
@@ -165,4 +165,4 @@ namespace daveos::platform::stm32h7 {
   };
 
 
-}  // namespace daveos::platform::stm32h7
+}  // namespace tasuki::platform::stm32h7

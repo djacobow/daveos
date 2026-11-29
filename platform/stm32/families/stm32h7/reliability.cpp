@@ -3,7 +3,7 @@
 #include "stm32h755xx.h"
 #include "util/wire.h"
 
-namespace daveos::platform::stm32h7 {
+namespace tasuki::platform::stm32h7 {
 
 
   namespace {
@@ -82,7 +82,7 @@ namespace daveos::platform::stm32h7 {
         (USART3->CR1 & (USART_CR1_UE | USART_CR1_TE)) ==
             (USART_CR1_UE | USART_CR1_TE)) {
       for (char byte :
-           std::string_view("DaveOS initialization failed; resetting\r\n")) {
+           std::string_view("Tasuki initialization failed; resetting\r\n")) {
         auto budget = kFailureUartBudget;
         while (!(USART3->ISR & USART_ISR_TXE_TXFNF) && --budget) {
           __NOP();
@@ -127,20 +127,20 @@ namespace daveos::platform::stm32h7 {
   [[noreturn]] void reset() { NVIC_SystemReset(); }
 
 
-}  // namespace daveos::platform::stm32h7
+}  // namespace tasuki::platform::stm32h7
 
-extern "C" void DaveOS_FaultCapture(const std::uint32_t* frame,
+extern "C" void Tasuki_FaultCapture(const std::uint32_t* frame,
                                     std::uint32_t exc_return,
                                     std::uint32_t kind) {
-  namespace h7 = daveos::platform::stm32h7;
-  namespace fault = daveos::util::fault;
+  namespace h7 = tasuki::platform::stm32h7;
+  namespace fault = tasuki::util::fault;
   fault::Data data;
   constexpr const char* kFaultNames[] = {"hard_fault", "memory_fault",
                                          "bus_fault", "usage_fault"};
   fault::copy_name(data.check, kind < 4 ? kFaultNames[kind] : "exception");
   fault::copy_name(data.module, "core");
   fault::copy_name(data.task, "exception");
-  data.status = static_cast<std::uint32_t>(daveos::core::Status::health_failed);
+  data.status = static_cast<std::uint32_t>(tasuki::core::Status::health_failed);
   data.kind = static_cast<fault::Kind>(kind);
   data.exc_return = exc_return;
   data.stack = reinterpret_cast<std::uintptr_t>(frame);

@@ -6,7 +6,7 @@
 
 #include "util/crc32.h"
 
-namespace daveos::otp {
+namespace tasuki::otp {
 
 
   inline constexpr std::uint32_t kBlockCount = 32;
@@ -30,4 +30,4 @@ namespace daveos::otp {
                                                    util::crc32::Service{});
 
 
-}  // namespace daveos::otp
+}  // namespace tasuki::otp

@@ -4,7 +4,7 @@
 // simulated boards, each with its own IPv4 address, in one process.
 
 // clang-format off
-/* daveos-io-binding/1
+/* tasuki-io-binding/1
 compatible: test/loopback-udp
 description: Host loopback datagram sockets on one simulated address.
 driver:
@@ -35,7 +35,7 @@ provides:
 
 namespace testing_remote {
 
-  namespace net = daveos::net;
+  namespace net = tasuki::net;
 
   struct Packet {
     net::Endpoint from, to;
@@ -79,7 +79,7 @@ namespace testing_remote {
   class LoopbackUdp {
    public:
     LoopbackUdp(std::string_view address, std::array<std::uint16_t, N> ports) {
-      const auto endpoint = daveos::io::ParseEndpoint(address, 0);
+      const auto endpoint = tasuki::io::ParseEndpoint(address, 0);
       for (std::size_t i = 0; i < N; ++i) {
         sockets_[i].local = {
             endpoint ? endpoint->address : std::array<std::uint8_t, 4>{},

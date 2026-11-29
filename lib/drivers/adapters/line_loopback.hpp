@@ -6,7 +6,7 @@
 #include "core/schedule/module.hpp"
 #include "drivers/line_loopback.hpp"
 
-namespace daveos::drivers {
+namespace tasuki::drivers {
 
 
   // `wire` commands over a generated LineLoopback (ticked by the io runtime):
@@ -24,14 +24,14 @@ namespace daveos::drivers {
 
     static constexpr auto tasks() {
       return std::array{
-          DAVEOS_PERIODIC(WireModule, Tick, std::chrono::milliseconds{1})};
+          TASUKI_PERIODIC(WireModule, Tick, std::chrono::milliseconds{1})};
     }
 
     static constexpr auto commands() {
       return std::array{
-          DAVEOS_COMMAND(WireModule, Loopback, "loopback",
+          TASUKI_COMMAND(WireModule, Loopback, "loopback",
                          "Drive each line of the pair and read the other"),
-          DAVEOS_COMMAND(WireModule, Read, "read", "Show both lines' levels")};
+          TASUKI_COMMAND(WireModule, Read, "read", "Show both lines' levels")};
     }
 
     core::Status Loopback() {
@@ -67,4 +67,4 @@ namespace daveos::drivers {
   };
 
 
-}  // namespace daveos::drivers
+}  // namespace tasuki::drivers

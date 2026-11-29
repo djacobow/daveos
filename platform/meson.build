@@ -3,16 +3,16 @@ if is_stm32
 else
   threads = dependency('threads')
   # File storage works with either the real host clock or an injected fake clock.
-  file_flash_lib = static_library('daveos-file-flash', 'host/flash.cpp', dependencies: core_dep)
+  file_flash_lib = static_library('tasuki-file-flash', 'host/flash.cpp', dependencies: core_dep)
   file_flash_dep = declare_dependency(link_with: file_flash_lib, dependencies: core_dep)
-  meson.override_dependency('daveos-file-flash', file_flash_dep)
-  file_otp_lib = static_library('daveos-file-otp', 'host/otp.cpp', dependencies: otp_dep)
+  meson.override_dependency('tasuki-file-flash', file_flash_dep)
+  file_otp_lib = static_library('tasuki-file-otp', 'host/otp.cpp', dependencies: otp_dep)
   file_otp_dep = declare_dependency(link_with: file_otp_lib, dependencies: otp_dep)
-  meson.override_dependency('daveos-file-otp', file_otp_dep)
+  meson.override_dependency('tasuki-file-otp', file_otp_dep)
   if 'fatfs' in features
-    file_block_lib = static_library('daveos-file-block', 'host/block_device.cpp', dependencies: core_dep)
+    file_block_lib = static_library('tasuki-file-block', 'host/block_device.cpp', dependencies: core_dep)
     file_block_dep = declare_dependency(link_with: file_block_lib, dependencies: core_dep)
-    meson.override_dependency('daveos-file-block', file_block_dep)
+    meson.override_dependency('tasuki-file-block', file_block_dep)
   endif
   subdir('fake')
   if platform == 'host'

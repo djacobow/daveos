@@ -15,7 +15,7 @@ and reads and writes signals. This document is for two other readers:
 The fixture sections record how the hardware is set up and what has been
 qualified on it.
 
-The allocation-free `daveos-hal` dependency provides controller/master SPI and
+The allocation-free `tasuki-hal` dependency provides controller/master SPI and
 I2C transactions. It is separate from the scheduler: applications inject bus
 backends, synchronization, and timing. SPI uses eight-bit words; I2C uses
 **unshifted seven-bit addresses from 0x08 through 0x77**.
@@ -27,7 +27,7 @@ It need not know the concrete controller or the application's alias enum.
 
 ```cpp
 #include "hal/spi/action.hpp"
-namespace hal = daveos::hal;
+namespace hal = tasuki::hal;
 namespace spi = hal::spi;
 
 // These objects belong to the driver and survive the entire transfer.
@@ -129,7 +129,7 @@ written by hand and call the generated member, for example
 
 Without a description, `hal::Controller<Backend, Timing, Critical, N>`
 owns one physical bus's state and device configurations. Its constructor is
-passive. Call `init()` before using its handles; with the DaveOS clock, start
+passive. Call `init()` before using its handles; with the Tasuki clock, start
 transfers only after the scheduler is running.
 
 Use `controller.device<0>()` after construction, or the static
@@ -143,10 +143,10 @@ controller, are then the application's job.
 
 ### Common to both
 
-`hal::DaveOsClock` in `lib/hal/adapters/daveos.hpp` adapts scheduler timers. It can be
+`hal::TasukiClock` in `lib/hal/adapters/tasuki.hpp` adapts scheduler timers. It can be
 constructed with a platform reference alone and bound to a scheduler during
 initialization, avoiding constructor prerequisites. Budget up to two pending
-DaveOS timers per active controller, in addition to other application timers.
+Tasuki timers per active controller, in addition to other application timers.
 Timer exhaustion rejects a new request or aborts an accepted one safely.
 
 Timeouts use exact, positive chrono durations. The automatic timeout is the
@@ -182,7 +182,7 @@ chunks without changing their public action boundaries.
 
 Route the selected SPI IRQ, or both I2C event/error IRQs, to
 `controller.interrupt()`. Use the same preemption priority as the timer IRQ;
-the backends select the lowest priority, matching DaveOS TIM2. Different IRQs
+the backends select the lowest priority, matching Tasuki TIM2. Different IRQs
 must not concurrently execute this controller's completion delivery. IRQ wrappers
 refer to explicit application-owned controller instances; there is no global
 active-bus singleton.
@@ -242,13 +242,13 @@ for the GPDMA suspend/reset sequence.
 
 ## Nucleo SD fixture and validation
 
-An SD card is an IO node (`daveos/sd-spi`, `lib/storage/sd/card.hpp`) on an
+An SD card is an IO node (`tasuki/sd-spi`, `lib/storage/sd/card.hpp`) on an
 SPI bus, with its chip select, mode 0 and its startup rate (at most 400 kHz)
 as the attachment:
 
 ```yaml
 devices:
-  sd0: {compatible: daveos/sd-spi, bus: {from: spi1, cs: mcu.PD14, mode: 0, rate: 400 kHz}}
+  sd0: {compatible: tasuki/sd-spi, bus: {from: spi1, cs: mcu.PD14, mode: 0, rate: 400 kHz}}
 ```
 
 The generator builds the bus as an `stm32::SpiController` (each attached
@@ -367,7 +367,7 @@ as `busy`, during a scan for example, is retried by the signal layer on a
 later tick. There is no separate ADC module or `adc sample` command.
 
 `lib/drivers/mcp3425.h` provides the board-independent `drivers::Mcp3425` reader
-through the `daveos-drivers` Meson dependency (which depends on `daveos-hal`),
+through the `tasuki-drivers` Meson dependency (which depends on `tasuki-hal`),
 using an injected `i2c::Device`. Its constructor is passive. One task calls
 `request()`, then `tick(monotonic_microseconds)`, and inspects `result()`.
 The reader owns its transaction buffers, starts a one-shot with `0x88`, checks

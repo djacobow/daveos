@@ -45,7 +45,7 @@ live in `*_cases.py` modules that the directory puts on `sys.path`.
 
 The opt-in [TCP file-transfer test](file-transfer.md) is available for either
 board with an SD card and the `file-transfer` feature. Set
-`DAVEOS_HIL_FILE_TRANSFER=1` and select `tests/hil/nucleo-h563zi/test_files.py` (or the
+`TASUKI_HIL_FILE_TRANSFER=1` and select `tests/hil/nucleo-h563zi/test_files.py` (or the
 H755 equivalent). It factory-provisions firmware, creates uniquely named
 temporary files, verifies binary upload/download on rw/ro mounts, validates the
 uploaded OTA package without installing it, and checks disconnect/checksum
@@ -56,7 +56,7 @@ test may leave its uniquely named file for inspection. Real OTP is never written
 - CN13 USB-C data connection to the host.
 - CN14 Ethernet connected to a DHCP LAN reachable from the host.
 - ARM compiler, GDB, OpenOCD, Python 3.11+, and the pinned HIL dependencies.
-- A DaveOS H563 build with bootloader, UART, USB, networking and TCP console.
+- A Tasuki H563 build with bootloader, UART, USB, networking and TCP console.
 
 Every selected hardware test **mass-erases main flash and programs/verifies the
 factory image** before it runs. This includes filtered and single-test runs;
@@ -75,7 +75,7 @@ uv pip install --python build/hil-venv/bin/python --reinstall-package watcher \
 
 export PATH="$PWD/tools/external/arm-gnu-toolchain-15.2.rel1-x86_64-arm-none-eabi/bin:$PATH"
 python3 tools/app.py setup build/boot-h563 --app examples/stm32_console --profile hil \
-  -- -Ddaveos:probe_serial=<ST-LINK-serial>
+  -- -Dtasuki:probe_serial=<ST-LINK-serial>
 cp tests/hil/nucleo-h563zi.toml.example local/hil/nucleo-h563zi.toml
 ```
 
@@ -84,11 +84,11 @@ are local files: keep them in `local/` (`local/hil/<board>.toml`), which git
 ignores and no build step deletes. `build/` is not the place: it can be
 removed and regenerated at any time.
 
-Edit `local/hil/nucleo-h563zi.toml` with the ST-LINK UART and DaveOS USB paths from
+Edit `local/hil/nucleo-h563zi.toml` with the ST-LINK UART and Tasuki USB paths from
 `/dev/serial/by-id/`, the build directory, and GDB path. Keep the ARM toolchain's
 `bin/` directory on `PATH` for Meson. The HIL fixtures require the features the
 `hil` profile selects (they read the build's `build-config.json`, under
-`subprojects/daveos/apps/app/`, since the console example is an app built by
+`subprojects/tasuki/apps/app/`, since the console example is an app built by
 `tools/app.py`); add others,
 such as `sd` for the SD cases, with `-Dfeatures=`. The suite recompiles the selected build
 before programming, so the factory HEX, both slot ELFs and OTA package match.
@@ -145,7 +145,7 @@ untested here.
 ```sh
 python3 tools/app.py setup build/hil-h533 --app examples/stm32_console \
   --board nucleo-h533re --fixture bench-h533 --features default,ssd1306 \
-  -- -Ddaveos:probe_serial=<ST-LINK-serial>
+  -- -Dtasuki:probe_serial=<ST-LINK-serial>
 cp tests/hil/nucleo-h533re.toml.example local/hil/nucleo-h533re.toml   # then edit
 ~/install/stmicro/openocd/bin/openocd -f interface/stlink-dap.cfg \
   -c 'transport select dapdirect_swd' -c 'adapter serial <ST-LINK-serial>' \
@@ -295,7 +295,7 @@ loopback tests, so the resistor limits any current.
 The H755 suite covers the M7 console and sleeping M4, with networking, UART and
 USB enabled. It has its own A/B tests and does not run H563 OTP tests. For a
 standalone build, set up `build/net-h755` with
-`python3 tools/app.py setup build/net-h755 --app examples/stm32_console --board nucleo-h755zi-q --profile network -- -Ddaveos:probe_serial=<H755-ST-LINK-serial>`
+`python3 tools/app.py setup build/net-h755 --app examples/stm32_console --board nucleo-h755zi-q --profile network -- -Dtasuki:probe_serial=<H755-ST-LINK-serial>`
 (features `uart,usb,health,net,tcp`, no bootloader), and copy
 [`nucleo-h755zi-q.toml.example`](../tests/hil/nucleo-h755zi-q.toml.example) to `local/hil/nucleo-h755zi-q.toml`.
 Fill in that board's stable serial paths and toolchain path. The fixture verifies
@@ -373,7 +373,7 @@ scripted async SD completion/error paths. See [storage](storage.md).
 The portable `sd-inspect` test covers wire decoding and malformed on-card data.
 The read-only cases factory-provision main flash through the normal HIL fixture
 and never write the card or real OTP. The separate `test_create_file_opt_in`
-case requires `DAVEOS_HIL_SD_WRITE_PATH=new-unique-name.txt`; it creates that
+case requires `TASUKI_HIL_SD_WRITE_PATH=new-unique-name.txt`; it creates that
 new file, refuses overwrite, syncs/closes, remounts and verifies the contents.
 It then removes its newly created file and verifies absence after remounting,
 including read-only/root-directory rejection checks. A used name is an error,
@@ -382,7 +382,7 @@ The `sd-dma` feature (in the storage profile) moves payloads by DMA; omitting it
 interrupt-only path. The inspection case verifies nonzero DMA chunk/byte
 counts when enabled and zero counts when disabled.
 
-With `-Dbootloader=true`, `DAVEOS_HIL_SD_UPDATE_PATH=/app_h563.ota` (or another
+With `-Dbootloader=true`, `TASUKI_HIL_SD_UPDATE_PATH=/app_h563.ota` (or another
 compatible package path) enables the file-update A→B→A case. It reads the
 supplied package without modifying the card, independently reconstructs both
 images, compares flash before/after preparation, checks exclusive updater and
@@ -391,7 +391,7 @@ and verifies the installed bytes and trial confirmation. Full-flash snapshots
 use bounded 256 KiB debug reads so a slower ST-LINK link does not exceed the
 per-request timeout. First-install stack/heap inspection uses the known
 factory ELF; later images may come from an older compatible package.
-`DAVEOS_HIL_SD_FOREIGN_PATH=/application.ota` separately opts into rejection
+`TASUKI_HIL_SD_FOREIGN_PATH=/application.ota` separately opts into rejection
 of a package for the other product, with reservation cleanup checks.
 
 The portable `hal` test covers both buses using scripted backends, including
@@ -404,7 +404,7 @@ requiring a Python-enabled ARM GDB.
 
 ### SD timeout injection (opt-in)
 
-`DAVEOS_HIL_SD_FAULT=1` enables
+`TASUKI_HIL_SD_FAULT=1` enables
 `tests/hil/nucleo-h563zi/test_sd_timeout.py` or `tests/hil/nucleo-h755zi-q/test_sd_timeout.py`
 with the matching board configuration and an `sd-dma` build. Both use
 `tests/hil/sd_timeout_cases.py`; only the debugger target, DMA request injection
@@ -424,13 +424,13 @@ status renderer to scan and exercise clear/pattern/text over UART and USB.
 It verifies the paused counters stay unchanged and live mode resumes at 1 Hz. Visual
 confirmation remains a separate manual check.
 
-### Example apps and DaveOS pins
+### Example apps and Tasuki pins
 
 The examples under `examples/` are apps with their own Meson projects; their
-`subprojects/daveos` is a symlink to this repository, so they always build
+`subprojects/tasuki` is a symlink to this repository, so they always build
 against the current checkout (`tests/apps` for the host examples, and CI's
 blinky and storage steps for the STM32 ones). A project of your own pins
-DaveOS with a wrap: set `revision` to a full commit hash that has been pushed,
+Tasuki with a wrap: set `revision` to a full commit hash that has been pushed,
 and keep upgrades pinned to commits rather than branches.
 
 CI also compiles file-transfer and SSD1306 integration on both boards, with

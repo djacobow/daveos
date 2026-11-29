@@ -4,9 +4,9 @@
 #include "support.hpp"
 
 namespace {
-  namespace hal = daveos::hal;
-  namespace fake = daveos::platform::fake;
-  namespace sd = daveos::storage::sd;
+  namespace hal = tasuki::hal;
+  namespace fake = tasuki::platform::fake;
+  namespace sd = tasuki::storage::sd;
 
   struct Fixture {
     fake::BusClock<> clock;

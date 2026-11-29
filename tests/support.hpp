@@ -11,9 +11,9 @@
 
 namespace testing {
 
-  namespace core = daveos::core;
+  namespace core = tasuki::core;
 
-  using Fake = daveos::platform::fake::Platform;
+  using Fake = tasuki::platform::fake::Platform;
 
   struct First {};
 
@@ -29,7 +29,7 @@ namespace testing {
   };
 
   template <TestName Name>
-  struct NamedModule : daveos::core::Module<NamedModule<Name>, Event> {
+  struct NamedModule : tasuki::core::Module<NamedModule<Name>, Event> {
     static constexpr const char* name() { return Name.value; }
 
     std::function<core::Status(core::InitStage)> initializer;

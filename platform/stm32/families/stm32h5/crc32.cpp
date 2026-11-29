@@ -2,7 +2,7 @@
 
 #include "platform/stm32/families/stm32h5/device.h"
 
-namespace daveos::platform::stm32h5 {
+namespace tasuki::platform::stm32h5 {
 
 
   namespace {
@@ -32,4 +32,4 @@ namespace daveos::platform::stm32h5 {
   }
 
 
-}  // namespace daveos::platform::stm32h5
+}  // namespace tasuki::platform::stm32h5

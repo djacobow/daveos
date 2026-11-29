@@ -1,6 +1,6 @@
 # The NUCLEO-H503RB bench: an SSD1306 on I2C1 (PB6 SCL / PB7 SDA). The
 # display is driven by the `ssd1306` feature's generic `oled` node.
-schema: daveos-fixture/1
+schema: tasuki-fixture/1
 fixture: bench-h503
 board: nucleo-h503rb
 has: [ssd1306]

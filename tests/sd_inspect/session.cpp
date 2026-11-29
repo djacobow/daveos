@@ -5,10 +5,10 @@
 #include "support.hpp"
 
 namespace {
-  namespace hal = daveos::hal;
+  namespace hal = tasuki::hal;
   namespace spi = hal::spi;
-  namespace sd = daveos::storage::sd;
-  namespace core = daveos::core;
+  namespace sd = tasuki::storage::sd;
+  namespace core = tasuki::core;
 
   // CSD v2: 25 MHz maximum, (0x1dff + 1) * 1024 sectors.
   constexpr std::array<std::uint8_t, 16> kCsd{0x40, 0, 0, 0x32, 0,

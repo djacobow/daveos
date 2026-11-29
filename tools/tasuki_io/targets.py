@@ -4,11 +4,11 @@ Descriptions live in targets/ (docs/design/targets.md), except a board's,
 which lives in its board directory beside the board's code, and use the IO
 layer's strict YAML subset and units:
 
-    targets/families/<family>.yaml                daveos-family/1
-    targets/chips/<chip>.yaml                     daveos-chip/1
-    platform/<vendor>/boards/<board>/board.yaml   daveos-board/1
-    targets/fixtures/<fixture>.yaml               daveos-fixture/1
-    targets/features.yaml                         daveos-features/1
+    targets/families/<family>.yaml                tasuki-family/1
+    targets/chips/<chip>.yaml                     tasuki-chip/1
+    platform/<vendor>/boards/<board>/board.yaml   tasuki-board/1
+    targets/fixtures/<fixture>.yaml               tasuki-fixture/1
+    targets/features.yaml                         tasuki-features/1
 
 A board directory holds the board's code (CubeMX project, linker script,
 glue), its description (board.yaml) and its IO (board.io.yaml).
@@ -115,7 +115,7 @@ class BuildPart:
 
 @dataclass
 class BoardBuild:
-    """How DaveOS builds a board (docs/design/targets.md, "Board builds")."""
+    """How Tasuki builds a board (docs/design/targets.md, "Board builds")."""
     base: BuildPart
     linker_script: str
     system_source: str | None            # CubeMX system file, vector-table patched
@@ -260,7 +260,7 @@ def _document(path: Path, schema: str, key: str, named_by_directory: bool = Fals
 
 # ----- descriptions ----------------------------------------------------------
 def _family(path: Path) -> Family:
-    root = _document(path, "daveos-family/1", "family")
+    root = _document(path, "tasuki-family/1", "family")
     known_keys(root, ("schema", "family", "platform", "vendor", "programmer"), "family")
     return Family(path.stem, _text(_need(root, "platform", "family")),
                   _text(_need(root, "vendor", "family")),
@@ -279,7 +279,7 @@ def _core(node: Node) -> Core:
 
 
 def _chip(path: Path) -> Chip:
-    root = _document(path, "daveos-chip/1", "chip")
+    root = _document(path, "tasuki-chip/1", "chip")
     known_keys(root, ("schema", "chip", "family", "cores", "cmsis", "memory", "peripherals",
                       "pins", "io"), "chip")
     io = root.get("io")
@@ -351,7 +351,7 @@ def _boot_policy(node: Node) -> BootPolicy | None:
 
 
 def _board(path: Path) -> Board:
-    root = _document(path, "daveos-board/1", "board", named_by_directory=True)
+    root = _document(path, "tasuki-board/1", "board", named_by_directory=True)
     known_keys(root, ("schema", "board", "chip", "leds", "button", "console",
                       "features", "bootloader", "build"), "board")
     directory = path.parent
@@ -414,7 +414,7 @@ def _board_build(node: Node, directory: Path) -> BoardBuild:
 
 
 def _fixture(path: Path) -> Fixture:
-    root = _document(path, "daveos-fixture/1", "fixture")
+    root = _document(path, "tasuki-fixture/1", "fixture")
     known_keys(root, ("schema", "fixture", "board", "io", "has"), "fixture")
     io = None
     if "io" in root:
@@ -429,8 +429,8 @@ def _fixture(path: Path) -> Fixture:
 def _features(path: Path) -> tuple[dict[str, Feature], list[str]]:
     root = mapping(load_file(path, _display(path)), "features file")
     known_keys(root, ("schema", "default_host", "features"), "features file")
-    if _text(_need(root, "schema", "features file")) != "daveos-features/1":
-        raise error(root.location, "needs 'schema: daveos-features/1'")
+    if _text(_need(root, "schema", "features file")) != "tasuki-features/1":
+        raise error(root.location, "needs 'schema: tasuki-features/1'")
 
     def names(node: Node | None) -> list[str]:
         return [] if node is None else [_name(item, "feature") for item in sequence(node).items]

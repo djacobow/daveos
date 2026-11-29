@@ -14,9 +14,9 @@
 #include "platform/fake/bus.hpp"
 #include "support.hpp"
 
-namespace core = daveos::core;
-namespace hal = daveos::hal;
-namespace io = daveos::io;
+namespace core = tasuki::core;
+namespace hal = tasuki::hal;
+namespace io = tasuki::io;
 namespace test = testing;
 
 namespace {
@@ -131,7 +131,7 @@ TEST_CASE("io runtime isolates a failed node and the nodes that need it") {
 
 TEST_CASE("io runtime keeps a working HAL controller when another fails") {
   test::Fake platform;
-  namespace fake = daveos::platform::fake;
+  namespace fake = tasuki::platform::fake;
   namespace spi = hal::spi;
   fake::BusClock<> clock;
   fake::BusCritical ca, cb;
@@ -213,7 +213,7 @@ TEST_CASE("io scan maps every I2C bus, or one by path") {
         core::Status::invalid_argument);
   while (logger.dispatch()) {
   }
-#if DAVEOS_LOGGING
+#if TASUKI_LOGGING
   auto logged = [&](const std::string& text) {
     return std::any_of(sink.records.begin(), sink.records.end(),
                        [&](const auto& record) {
@@ -244,7 +244,7 @@ TEST_CASE("io stats marks counters beyond 32 bits") {
   REQUIRE(runtime.Stats() == core::Status::ok);
   while (logger.dispatch()) {
   }
-#if DAVEOS_LOGGING
+#if TASUKI_LOGGING
   CHECK(
       std::any_of(sink.records.begin(), sink.records.end(), [](const auto& r) {
         return r.message.find("i2c1: reads=4294967295+") != std::string::npos;
@@ -402,7 +402,7 @@ TEST_CASE("generated gen::Io wires providers and device indexes") {
   CHECK(generated.bus.devices()[0].value == 0x68);
   CHECK(generated.bus.devices()[1].value == 0x3c);
   // Consumers take handles by generated index; the driver API is unchanged.
-  daveos::drivers::Mcp3425 adc{
+  tasuki::drivers::Mcp3425 adc{
       Io::Bus::device<testing_io::gen::kAdc0Bus>(generated.bus)};
   CHECK_FALSE(adc.busy());
 
@@ -426,7 +426,7 @@ TEST_CASE("generated gen::Io wires providers and device indexes") {
   CHECK(generated.runtime.Stats() == core::Status::ok);
   while (logger.dispatch()) {
   }
-#if DAVEOS_LOGGING
+#if TASUKI_LOGGING
   auto logged = [&](const std::string& text) {
     return std::any_of(sink.records.begin(), sink.records.end(),
                        [&](const auto& record) {
@@ -525,7 +525,7 @@ TEST_CASE("generated signals sample, write and answer the console") {
   CHECK(generated.runtime.Stats() == core::Status::ok);
   while (logger.dispatch()) {
   }
-#if DAVEOS_LOGGING
+#if TASUKI_LOGGING
   auto logged = [&](const std::string& text) {
     return std::any_of(sink.records.begin(), sink.records.end(),
                        [&](const auto& record) {

@@ -6,7 +6,7 @@
 #include "core/schedule/module.hpp"
 #include "source.hpp"
 
-namespace daveos::core {
+namespace tasuki::core {
 
 
   // Fixed-storage complete-line dispatcher. Modules and scheduler must outlive
@@ -252,7 +252,7 @@ namespace daveos::core {
         if (argc_ != 1) {
           return Status::invalid_argument;
         }
-        DAVEOS_LOG(scheduler_, Level::info, "help - list all commands");
+        TASUKI_LOG(scheduler_, Level::info, "help - list all commands");
         for (std::size_t i = 0; i < count_; ++i) {
           entries_[i].help(*this, entries_[i].module);
         }
@@ -266,7 +266,7 @@ namespace daveos::core {
 
     template <typename M>
     void Help([[maybe_unused]] const M& module) {
-#if DAVEOS_LOGGING
+#if TASUKI_LOGGING
       scheduler_.log(Level::info, "{}:", module.command_route());
       scheduler_.log(Level::info, "  help - list module commands");
       static constexpr const auto& commands =
@@ -328,7 +328,7 @@ namespace daveos::core {
           },
           &call);
       diagnosed = call.error.reason != nullptr;
-#if DAVEOS_LOGGING
+#if TASUKI_LOGGING
       if (call.error.reason) {
         if (call.error.argument) {
           if (std::holds_alternative<detail::ChoicePolicy>(
@@ -361,7 +361,7 @@ namespace daveos::core {
     }
 
     void Error([[maybe_unused]] Status status) {
-#if DAVEOS_LOGGING
+#if TASUKI_LOGGING
       const char* message = "handler failed";
       switch (status) {
         case Status::parse_error:
@@ -406,4 +406,4 @@ namespace daveos::core {
       -> CommandDispatcher<Event, ModuleList<Modules...>>;
 
 
-}  // namespace daveos::core
+}  // namespace tasuki::core

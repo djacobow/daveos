@@ -3,6 +3,6 @@
 # be serving this board; use distinct ports if another board's server runs.
 board = "nucleo-h503rb"
 build = "build/hil-h503"
-usb = "/dev/serial/by-id/usb-DaveOS_DaveOS_H503_console_<serial>-if00"
+usb = "/dev/serial/by-id/usb-Tasuki_Tasuki_H503_console_<serial>-if00"
 probe_serial = "<ST-LINK-serial>"
 tcl_port = 6666

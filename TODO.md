@@ -137,7 +137,7 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
   reset recovered. Open: RemoteSpi, authenticated frames, serving expander pins.
 - [x] Phase 6: byte streams. `io::stream::Port`; USART3, USB CDC and TCP listener providers; one console over any
   subset of ports (from the description's `console` node and generated `console_ports`); per-node failure isolation
-  in `io::Runtime`; `daveos/stream-bridge` with a TCP 2000 to USB build looped back by socat on the host. HIL:
+  in `io::Runtime`; `tasuki/stream-bridge` with a TCP 2000 to USB build looped back by socat on the host. HIL:
   existing console/memory/UART stress cases unchanged on both boards; 16 KiB bridged intact.
   Open: remote bus serving a stream, other UART instances, line settings/flow control, serial devices.
 
@@ -158,18 +158,18 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
 - [x] Default event-free modules/factories to NoEvent; add named application capacities and full logger constraints.
 - [x] Compact command metadata into one shared static table per module and emit one specific diagnostic per adapter failure. With six typed parameters, 32-bit/float bounds and variant policies, at `88f03b5`, the H563 debug (-O0) full network-console image shrank by 7,016 flash bytes (text+data: 332,292 to 325,276) and 64 bytes of static RAM. ARM metadata: 28 bytes per argument, 32 bytes per compact command. Build measurement only.
 - [x] Pin both starters to the NoEvent, named-capacity, and compact-command implementation commit.
-- [x] Add enum-backed command choices, inferred from DAVEOS_ENUM or explicit label/value tables, using exact/unique-prefix lazy matching.
+- [x] Add enum-backed command choices, inferred from TASUKI_ENUM or explicit label/value tables, using exact/unique-prefix lazy matching.
 - [x] Flash H563 and verify typed/enum command parsing with 114 UART/USB/TCP checks, then Ethernet ping, TCP reconnect, and software-reset recovery. No visual LED confirmation in this run.
 
-- [x] Implement typed command adapters in PROJECT.md: signature-derived count/types, trailing optional arguments, bounded numeric parsers, strict/friendly booleans, thin DAVEOS_COMMAND registration, and argument-aware help/errors.
+- [x] Implement typed command adapters in PROJECT.md: signature-derived count/types, trailing optional arguments, bounded numeric parsers, strict/friendly booleans, thin TASUKI_COMMAND registration, and argument-aware help/errors.
 - [x] Smoke-test Application composition on H563: UART/USB/TCP commands, timers, button reads, LED command acknowledgements, statistics, large ping, TCP reconnect, and software-reset recovery.
 - [x] Add passive Application composition with post-init command binding and declarative periodic tasks with compile-time intervals and explicit overrides.
 - [x] Pin both starters to the tested application/console API commit.
-- [x] Replace enum events with allocation-free std::variant payloads, typed DAVEOS_EVENT registration, and an explicit visitor fallback; preserve interrupt-safe copied broadcast delivery.
+- [x] Replace enum events with allocation-free std::variant payloads, typed TASUKI_EVENT registration, and an explicit visitor fallback; preserve interrupt-safe copied broadcast delivery.
 - [x] Pin both starters to the variant-event implementation commit.
 - [x] Add clang-format configuration consistent with PROJECT.md and a formatting check.
 - [x] Add cppcheck configuration and a lint command; integrate both checks into CI.
-- [x] Implement the STM32H563 platform, CubeMX startup/linker integration, and DaveOS LED example.
+- [x] Implement the STM32H563 platform, CubeMX startup/linker integration, and Tasuki LED example.
 - [x] Bring H563 to H755 console parity with shared commands, UART echo, TX DMA, and reset.
 - [x] Validate H563 HSI boot, physical LEDs/button, UART commands, TX DMA, software reset, and 200 ms timer completion on NUCLEO-H563ZI.
 - [x] MISRA-friendly log formatting: `core::format_to`
@@ -224,7 +224,7 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
 - [x] Add a standalone H563/H755 device starter and CI consumer-build/programming-plan checks.
 - [x] Organize the documentation into hello, logging/commands, hardware console, and custom-component levels.
 - [x] Validate the reusable console on H563 over UART/USB/TCP, including Ethernet ping and reset recovery; validate the standalone device starter's periodic worker, commands, and reset over UART. H755 has build/programming-plan coverage only for these changes.
-- [x] Add daveos::util for CRC, version identity, and retained-fault records.
+- [x] Add tasuki::util for CRC, version identity, and retained-fault records.
 - [x] Add software CRC32 with injected hardware support and H563 hardware CRC implementation.
 - [x] Add injected SPI/I2C HALs with callback completion, polling helper, aliased registries, per-controller ownership, statistics, fake backends, and H563/H755 IRQ adapters. [API guide](docs/spi-i2c.md). Initial validation: H563 read-only SD startup/OCR passed five times at 250 kHz; H755 bus adapters were build-tested only in that phase. Later SPI/DMA hardware results are recorded below.
 - [x] Remove task-index assumptions from watchdog HIL fault injection. H563 now locates `health.Heartbeat` by name and passes with the optional SD module; H755 uses the same helper but has not been hardware-rerun for this test change.
@@ -313,7 +313,7 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
   `board::io::SPI1Traits` in `platform/stm32/boards/spi1.hpp` over each board's
   `spi_board.h`) with each device's chip select, rate, mode and bit order;
   `hal::Controller::reconfigure()` changes a device's rate between
-  transactions. `daveos/sd-spi` (`lib/storage/sd/card.hpp`) generates a
+  transactions. `tasuki/sd-spi` (`lib/storage/sd/card.hpp`) generates a
   `storage::sd::SpiCard` owning the session (the generator's `.provider`,
   `.type` and `.slot` template attributes give a driver its provider). The
   storage and console examples declare `sd0` in `app.io.yaml`, route SPI1 and
@@ -336,7 +336,7 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
   `platform/stm32/nucleo/`): its description `board.yaml` (was
   `targets/boards/<board>.yaml`, now without `directory:`/`io:`), `board.io.yaml`,
   the CubeMX script `cubemx.txt` (was `tools/cubemx/<board>.txt`) and its code.
-  The Meson dependency is `daveos-board` (was `daveos-nucleo`).
+  The Meson dependency is `tasuki-board` (was `tasuki-nucleo`).
 - [x] Boards are built from their descriptions: `board.yaml`'s `build:` section
   (HAL components, sources, includes, defines, linker script, the CubeMX system
   file to patch, and per-feature parts) and one recipe in
@@ -344,7 +344,7 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
   except the H755's, which builds the M4 image and patches hal_conf.h
   (docs/design/targets.md, "Board builds").
 - [ ] Out-of-tree boards: let an app supply its own board directory (the loader
-  takes a platform root already; Meson's sandbox keeps DaveOS from compiling
+  takes a platform root already; Meson's sandbox keeps Tasuki from compiling
   board code outside it, so the board's sources would travel as a dependency,
   as an app's do).
 - [x] Layout consistency: the family adapters sit under their vendor
@@ -429,7 +429,7 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
   passed with only its newly created temporary file removed.
 - [x] Add timer-driven I2C GPIO bus clear, explicit `i2c reset`, deferred
   startup recovery, immutable controller-level address probing, and visible
-  counter overflow. Move MCP3425 into `daveos-drivers`.
+  counter overflow. Move MCP3425 into `tasuki-drivers`.
 - [x] H563 I2C HIL passed 2/2: three scans and 30 conversions, plus a real
   interrupted MCP3425 read recovered through both `i2c reset` and MCU startup.
   The injection verified SDA held low with MCU outputs released. No transaction
@@ -438,7 +438,7 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
   framebuffer, 6x8 text, and an optional display module. H755 PB8/PB9 scan
   finds 0x3c; initialization/page-write commands exercised on hardware.
   See [display](docs/ssd1306.md).
-- [x] User visually confirmed the H755 OLED displays "DaveOS H755"
+- [x] User visually confirmed the H755 OLED displays "Tasuki H755"
   (2026-09-23).
 - [x] Add an automatic 1 Hz debug-display module with uptime, application
   rows, serial/version fields, manual pause/resume, and silent disable on

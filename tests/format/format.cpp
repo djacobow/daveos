@@ -8,11 +8,11 @@
 #include "catch_amalgamated.hpp"
 #include "core/enum/enum.h"
 
-namespace core = daveos::core;
+namespace core = tasuki::core;
 
 namespace {
 #define COLORS(X) X(red) X(green)
-  DAVEOS_ENUM(Color, std::uint8_t, COLORS)
+  TASUKI_ENUM(Color, std::uint8_t, COLORS)
 #undef COLORS
 
   struct Tenths {

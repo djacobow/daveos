@@ -9,7 +9,7 @@
 #include "core/platform/timer_callback.hpp"
 #include "hal/detail/actions.hpp"
 
-namespace daveos::platform::fake {
+namespace tasuki::platform::fake {
 
 
   // A separate lock per controller. Blocking enter is for task-side counter
@@ -316,4 +316,4 @@ namespace daveos::platform::fake {
   using I2cBus = ScriptedBus<hal::i2c::Action, I2cDeviceConfig>;
 
 
-}  // namespace daveos::platform::fake
+}  // namespace tasuki::platform::fake

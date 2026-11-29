@@ -14,7 +14,7 @@
 #                 order of `values` is weakest first.
 #   satisfies     other interfaces whose consumers this provider can serve;
 #                 their capabilities and requirements must match by name.
-schema: daveos-io-interfaces/1
+schema: tasuki-io-interfaces/1
 
 interfaces:
   i2c:

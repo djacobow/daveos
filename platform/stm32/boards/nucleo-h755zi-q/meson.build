@@ -5,7 +5,7 @@
 subdir('CM4')
 
 # CubeMX writes `#define ETH_RX_DESC_CNT 4U` into hal_conf.h unconditionally
-# (it is an Ethernet IP setting, and DaveOS, not CubeMX, sets up the MAC); the
+# (it is an Ethernet IP setting, and Tasuki, not CubeMX, sets up the MAC); the
 # Ethernet driver needs 8 (platform/stm32/ethernet/driver.cpp asserts it). The
 # build uses a copy with that line changed. It is written to this directory's
 # build output, which the description's `.` include puts ahead of

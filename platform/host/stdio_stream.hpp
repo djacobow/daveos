@@ -12,14 +12,14 @@
 
 #include "io/stream.hpp"
 
-namespace daveos::platform::host {
+namespace tasuki::platform::host {
 
 
   // The process's stdin and stdout as an io::stream::Port, so a host program
   // runs the same console as a board (docs/spec/io.md "Byte streams").
   //
   // A reader thread copies stdin into a ring, waiting (never dropping) while
-  // the ring is full; it calls no DaveOS API. EOF ends input only: the port
+  // the ring is full; it calls no Tasuki API. EOF ends input only: the port
   // stays connected and writable, and nothing stops. Writes go to stdout
   // whole, flushed, under a mutex. Session 1 from init(). The terminal
   // echoes typed input itself, so the port does not ask for device echo.
@@ -131,4 +131,4 @@ namespace daveos::platform::host {
       false};
 
 
-}  // namespace daveos::platform::host
+}  // namespace tasuki::platform::host

@@ -9,22 +9,22 @@ namespace {
   // FatFs's C ABI has no context parameter. This is the only global bridge;
   // neither media nor filesystem instances are global singletons. Registration
   // is explicit and released by the owning Volume. Access is single-threaded.
-  std::array<const daveos::storage::BlockDevice*, FF_VOLUMES> drives{};
+  std::array<const tasuki::storage::BlockDevice*, FF_VOLUMES> drives{};
 
   std::array<bool, FF_VOLUMES> writable{};
 
-  const daveos::storage::BlockDevice* Device(BYTE index) {
+  const tasuki::storage::BlockDevice* Device(BYTE index) {
     return index < drives.size() ? drives[index] : nullptr;
   }
 
   // The one place device causes become FatFs results; FatFs has no finer code.
-  DRESULT Result(daveos::core::Status status) {
+  DRESULT Result(tasuki::core::Status status) {
     switch (status) {
-      case daveos::core::Status::ok:
+      case tasuki::core::Status::ok:
         return RES_OK;
-      case daveos::core::Status::not_running:
+      case tasuki::core::Status::not_running:
         return RES_NOTRDY;
-      case daveos::core::Status::invalid_argument:
+      case tasuki::core::Status::invalid_argument:
         return RES_PARERR;
       default:
         return RES_ERROR;
@@ -49,13 +49,13 @@ extern "C" DRESULT disk_read(BYTE index, BYTE* destination, LBA_t sector,
   }
   if (!destination || !count ||
       std::uint64_t{sector} + count > device->sectors(device->context) ||
-      std::uint64_t{count} * daveos::storage::kSectorBytes >
+      std::uint64_t{count} * tasuki::storage::kSectorBytes >
           std::numeric_limits<std::size_t>::max()) {
     return RES_PARERR;
   }
   return Result(device->read(
       device->context, sector,
-      {destination, std::size_t{count} * daveos::storage::kSectorBytes}));
+      {destination, std::size_t{count} * tasuki::storage::kSectorBytes}));
 }
 
 extern "C" DRESULT disk_write(BYTE index, const BYTE* source, LBA_t sector,
@@ -69,13 +69,13 @@ extern "C" DRESULT disk_write(BYTE index, const BYTE* source, LBA_t sector,
   }
   if (!source || !count ||
       std::uint64_t{sector} + count > device->sectors(device->context) ||
-      std::uint64_t{count} * daveos::storage::kSectorBytes >
+      std::uint64_t{count} * tasuki::storage::kSectorBytes >
           std::numeric_limits<std::size_t>::max()) {
     return RES_PARERR;
   }
   return Result(device->write(
       device->context, sector,
-      {source, std::size_t{count} * daveos::storage::kSectorBytes}));
+      {source, std::size_t{count} * tasuki::storage::kSectorBytes}));
 }
 
 extern "C" DRESULT disk_ioctl(BYTE index, BYTE command, void* output) {
@@ -93,7 +93,7 @@ extern "C" DRESULT disk_ioctl(BYTE index, BYTE command, void* output) {
     return RES_PARERR;
   }
   if (command == GET_SECTOR_SIZE) {
-    *static_cast<WORD*>(output) = daveos::storage::kSectorBytes;
+    *static_cast<WORD*>(output) = tasuki::storage::kSectorBytes;
     return RES_OK;
   }
   if (command == GET_SECTOR_COUNT &&
@@ -105,7 +105,7 @@ extern "C" DRESULT disk_ioctl(BYTE index, BYTE command, void* output) {
   return RES_PARERR;
 }
 
-namespace daveos::storage {
+namespace tasuki::storage {
 
 
   Volume::~Volume() {
@@ -427,4 +427,4 @@ namespace daveos::storage {
   }
 
 
-}  // namespace daveos::storage
+}  // namespace tasuki::storage

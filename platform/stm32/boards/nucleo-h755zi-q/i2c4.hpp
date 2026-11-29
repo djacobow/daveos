@@ -3,7 +3,7 @@
 // NUCLEO-H755ZI-Q I2C4 on PF14 SCL / PF15 SDA (AF4), the NCA9555 fixture in
 // docs/design/io.md. I2C4 sits in the D3 domain with its own kernel-clock
 // selection; it uses the same 64 MHz HSI and TIMINGR as I2C1, so 80 kHz.
-// Board-owned traits for daveos::platform::stm32::I2cController (decision
+// Board-owned traits for tasuki::platform::stm32::I2cController (decision
 // D1); named by the H755 board description through `headers:`.
 #include <cstdint>
 
@@ -32,7 +32,7 @@ namespace board::io {
       return board::I2cRecoveryPins{{GPIOF, GPIO_PIN_14}, {GPIOF, GPIO_PIN_15}};
     }
 
-    static daveos::hal::Status Prepare() {
+    static tasuki::hal::Status Prepare() {
       __HAL_RCC_GPIOF_CLK_ENABLE();
       __HAL_RCC_I2C4_CONFIG(RCC_I2C4CLKSOURCE_HSI);
       __HAL_RCC_I2C4_CLK_ENABLE();
@@ -43,7 +43,7 @@ namespace board::io {
       gpio.Speed = GPIO_SPEED_FREQ_LOW;
       gpio.Alternate = GPIO_AF4_I2C4;
       HAL_GPIO_Init(GPIOF, &gpio);
-      return daveos::hal::Status::ok;
+      return tasuki::hal::Status::ok;
     }
 
     static void Reset() {

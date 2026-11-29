@@ -2,7 +2,7 @@
 
 #include "support.hpp"
 
-namespace core = daveos::core;
+namespace core = tasuki::core;
 namespace test = testing;
 
 namespace {
@@ -21,8 +21,8 @@ namespace {
     static constexpr const char* name() { return "receiver"; }
 
     static constexpr auto events() {
-      return std::tuple{DAVEOS_EVENT(Receiver, OnReading),
-                        DAVEOS_EVENT(Receiver, OnDone)};
+      return std::tuple{TASUKI_EVENT(Receiver, OnReading),
+                        TASUKI_EVENT(Receiver, OnDone)};
     }
 
     void OnReading(const Reading& reading) {
@@ -31,7 +31,7 @@ namespace {
     }
 
     static constexpr auto tasks() {
-      return std::array{DAVEOS_TASK(Receiver, Finish)};
+      return std::array{TASUKI_TASK(Receiver, Finish)};
     }
 
     void Finish() { CHECK(scheduler().post(Done{}) == core::Status::ok); }
@@ -97,7 +97,7 @@ TEST_CASE("variant events own queued values and attribute named handlers") {
   CHECK(visitor.values == std::vector<std::uint32_t>{42});
   CHECK(visitor.done == 1);  // Stop does not interrupt the current broadcast.
   CHECK(scheduler.snapshot().event_overflows == 1);
-#if DAVEOS_LOGGING
+#if TASUKI_LOGGING
   REQUIRE(sink.records.size() == 2);
   for (const auto& record : sink.records) {
     CHECK(record.module == "receiver");
@@ -114,7 +114,7 @@ TEST_CASE(
     static constexpr const char* name() { return "single"; }
 
     static constexpr auto events() {
-      return std::tuple{DAVEOS_EVENT(Single, Read)};
+      return std::tuple{TASUKI_EVENT(Single, Read)};
     }
 
     void Read(const Reading& value) noexcept {
@@ -149,11 +149,11 @@ TEST_CASE(
     static constexpr const char* name() { return "concurrent"; }
 
     static constexpr auto tasks() {
-      return std::array{DAVEOS_TASK(Concurrent, Start)};
+      return std::array{TASUKI_TASK(Concurrent, Start)};
     }
 
     static constexpr auto events() {
-      return std::tuple{DAVEOS_EVENT(Concurrent, Read)};
+      return std::tuple{TASUKI_EVENT(Concurrent, Read)};
     }
 
     void Start() {
@@ -197,7 +197,7 @@ TEST_CASE(
   CHECK(module.interrupt_status == core::Status::ok);
   CHECK(module.post_status == core::Status::ok);
   CHECK(module.value == 321);
-#if DAVEOS_LOGGING
+#if TASUKI_LOGGING
   REQUIRE(sink.records.size() == 2);
   CHECK(sink.records[0].task == "Start");
   CHECK(sink.records[1].task == "Read");

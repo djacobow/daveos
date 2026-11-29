@@ -21,10 +21,10 @@ not provide that guard.
 The CubeMX heap setting is zero. Meson excludes generated `sysmem.c` and links
 `platform/stm32/memory/no_heap.c` for board applications and bootloaders. Its
 `_sbrk` always returns failure with `ENOMEM`, including for a zero-size query.
-There is no growing runtime heap. Debugger-visible `daveos_heap_attempts` and
-`daveos_heap_last_request` record rejected calls without logging recursively.
+There is no growing runtime heap. Debugger-visible `tasuki_heap_attempts` and
+`tasuki_heap_last_request` record rejected calls without logging recursively.
 These symbols are garbage-collected in an image that never references them:
-since DaveOS formats text itself (no newlib printf), that is every DaveOS image,
+since Tasuki formats text itself (no newlib printf), that is every Tasuki image,
 not only the sleeping M4. The HIL memory check then records "no allocator
 linked" instead of a zero count (`tests/hil/memory_cases.py`); an application
 that links an allocating libc function brings the trap, and the check, back.
@@ -40,14 +40,14 @@ that attempted to allocate an emergency exception pool.
 
 The console now uses nonthrowing view operations after checking bounds.
 STM32 compilation disables libstdc++'s optional assertion reporter in libraries
-as well as application sources; DaveOS's explicit validation and the existing
+as well as application sources; Tasuki's explicit validation and the existing
 C-assert policy remain unchanged. Statistics print a one-decimal average using
 integer arithmetic, rounded half up. The underlying counters and `average()`
 accessor retain their precision.
 
 **Linked allocation functions are not proof that allocation happens.** Full
 newlib includes possible allocating paths within formatted I/O, including
-floating-point conversion. DaveOS no longer uses it: logs and every other text
+floating-point conversion. Tasuki no longer uses it: logs and every other text
 (signal values, displays) go through `core::format_to`
 (`lib/core/format/format.hpp`), which is bounded and allocation-free, so no
 image links a printf. Replacing `vsnprintf` saved 22 to 36 KiB of flash per
@@ -91,8 +91,8 @@ splitting objects; with DTCM two thirds free that is not worth doing yet.
 ## Build reports
 
 ARM board builds automatically produce reports under `tools/memory/` in their
-build directory; in an app build (docs/design/apps.md) that is DaveOS's part,
-`subprojects/daveos/tools/memory/`. DaveOS's own builds can refresh them
+build directory; in an app build (docs/design/apps.md) that is Tasuki's part,
+`subprojects/tasuki/tools/memory/`. Tasuki's own builds can refresh them
 explicitly with `meson compile -C build/arm memory-report`.
 
 There is one JSON report per executable: standalone/A/B application, bootloader,
@@ -125,7 +125,7 @@ independent lifetimes; one image's zero counter does not audit the other.
 
 ## Stack and hardware checks
 
-Each reset handler calls `daveos_stack_paint` immediately after setting MSP (and
+Each reset handler calls `tasuki_stack_paint` immediately after setting MSP (and
 MSPLIM on H563), before stack-using initialization calls or constructors. It
 fills only the linked stack with `0xa5a5a5a5`, using no stack itself. Preserve
 this startup call, the linker symbols/minimum assertion, and the zero heap

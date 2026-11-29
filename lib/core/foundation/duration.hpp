@@ -6,7 +6,7 @@
 
 #include "types.hpp"
 
-namespace daveos::core {
+namespace tasuki::core {
 
 
   // Integral durations only: conversion must be exact and leave kForever
@@ -46,4 +46,4 @@ namespace daveos::core {
   }
 
 
-}  // namespace daveos::core
+}  // namespace tasuki::core

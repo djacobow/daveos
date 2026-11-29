@@ -2,7 +2,7 @@
 
 #include "source.hpp"
 
-namespace daveos::core {
+namespace tasuki::core {
 
 
   // Optional wiring module. Construction only copies source pointers. Connect
@@ -52,4 +52,4 @@ namespace daveos::core {
   }
 
 
-}  // namespace daveos::core
+}  // namespace tasuki::core

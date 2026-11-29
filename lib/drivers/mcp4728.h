@@ -5,12 +5,12 @@
 // readback, and re-applies the last commanded codes after a failure.
 
 // clang-format off
-/* daveos-io-binding/1
+/* tasuki-io-binding/1
 compatible: microchip/mcp4728
 description: Microchip MCP4728 quad 12-bit DAC with internal 2.048 V reference, 400 kHz.
 driver:
-  type: daveos::drivers::Mcp4728<Platform>
-  init: "{platform, $bus.device, daveos::drivers::Mcp4728Reference::$vref, $gain}"
+  type: tasuki::drivers::Mcp4728<Platform>
+  init: "{platform, $bus.device, tasuki::drivers::Mcp4728Reference::$vref, $gain}"
 properties:
   vref: {type: enum, values: [vdd, internal], default: internal, description: Reference for every channel.}
   gain: {type: int, enum: [1, 2], default: 1, description: Output gain; applies to the internal reference.}
@@ -40,7 +40,7 @@ provides:
 #include "hal/i2c/action.hpp"
 #include "io/analog.hpp"
 
-namespace daveos::drivers {
+namespace tasuki::drivers {
 
 
   enum class Mcp4728Reference : std::uint8_t { vdd = 0, internal = 1 };
@@ -289,4 +289,4 @@ namespace daveos::drivers {
   };
 
 
-}  // namespace daveos::drivers
+}  // namespace tasuki::drivers

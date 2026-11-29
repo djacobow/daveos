@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check DaveOS target descriptions and resolve builds (targets/, docs/design/targets.md).
+"""Check Tasuki target descriptions and resolve builds (targets/, docs/design/targets.md).
 
     target.py check                      check every description
     target.py list                       boards: chip, vendor package, console,
@@ -21,8 +21,8 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from daveos_io.diagnostics import IoError  # noqa: E402
-from daveos_io import targets  # noqa: E402
+from tasuki_io.diagnostics import IoError  # noqa: E402
+from tasuki_io import targets  # noqa: E402
 
 
 def describe(loaded, board):

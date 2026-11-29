@@ -1,11 +1,11 @@
 #pragma once
 
 // clang-format off
-/* daveos-io-binding/1
+/* tasuki-io-binding/1
 # drivers::Ssd1306 below: 128x64 panel, internal charge pump, no reset line.
 compatible: solomon/ssd1306
 description: Solomon Systech SSD1306 128x64 OLED controller over I2C.
-driver: {type: daveos::drivers::Ssd1306, dependency: daveos-drivers}
+driver: {type: tasuki::drivers::Ssd1306, dependency: tasuki-drivers}
 consumes:
   bus:
     interface: i2c
@@ -22,7 +22,7 @@ consumes:
 #include "hal/i2c/action.hpp"
 #include "ssd1306_font.h"
 
-namespace daveos::drivers {
+namespace tasuki::drivers {
 
   // SSD1306 128x64 I2C display, internal charge pump, no external reset GPIO.
   // Command sequence/font adapted from a fork of afiskon/stm32-ssd1306;
@@ -217,4 +217,4 @@ namespace daveos::drivers {
     bool initialized_ = false, initialize_ = false, requested_ = false,
          busy_ = false;
   };
-}  // namespace daveos::drivers
+}  // namespace tasuki::drivers

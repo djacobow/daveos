@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "daveos-io-model/1",
-  "title": "DaveOS IO elaborated model (io.json)",
-  "description": "Written by tools/daveos_io (--json); loaded by tools/daveos_io/elaborated.py. Quantities are SI; unit is the display unit name from lib/io/units.yaml.",
+  "$id": "tasuki-io-model/1",
+  "title": "Tasuki IO elaborated model (io.json)",
+  "description": "Written by tools/tasuki_io (--json); loaded by tools/tasuki_io/elaborated.py. Quantities are SI; unit is the display unit name from lib/io/units.yaml.",
   "type": "object",
   "additionalProperties": false,
   "required": ["_meta", "build", "nodes", "signals", "domains"],
@@ -11,7 +11,7 @@
       "type": "object",
       "required": ["format", "inputs"],
       "properties": {
-        "format": {"const": "daveos-io-model/1"},
+        "format": {"const": "tasuki-io-model/1"},
         "generator": {"type": "string"},
         "inputs": {"type": "array", "items": {"type": "string"}}
       }

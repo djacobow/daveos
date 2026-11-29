@@ -3,7 +3,7 @@
 
 #include "support.hpp"
 
-namespace core = daveos::core;
+namespace core = tasuki::core;
 namespace test = testing;
 
 TEST_CASE("timer replacement, cancellation, capacity and self-rearm") {

@@ -16,7 +16,7 @@ extern "C" UART_HandleTypeDef huart2;
 namespace board {
 
 
-  using Platform = daveos::platform::stm32g0::Platform;
+  using Platform = tasuki::platform::stm32g0::Platform;
   inline constexpr const char* kName = "STM32G0B1";
   // The console USART (platform/stm32/console/uart.cpp): CubeMX's handle,
   // its interrupt (shared with LPUART2 on the G0B1) and its TX DMA channel.

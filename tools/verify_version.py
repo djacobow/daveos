@@ -2,8 +2,8 @@
 """Verify that a CI build number reaches both stamps and the OTA header.
 
 --build is an app build directory (tools/app.py setup) for the console
-example with the bootloader; DaveOS's outputs are under its
-subprojects/daveos (docs/design/apps.md).
+example with the bootloader; Tasuki's outputs are under its
+subprojects/tasuki (docs/design/apps.md).
 """
 import argparse
 import json
@@ -12,7 +12,7 @@ import struct
 
 
 def verify(build, number):
-    build = build / 'subprojects/daveos'
+    build = build / 'subprojects/tasuki'
     identities = [json.loads((build / 'lib/util' / name).read_text())
                   for name in ('version.json', 'boot_version.json')]
     for identity in identities:

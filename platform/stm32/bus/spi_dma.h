@@ -5,7 +5,7 @@
 
 #include "hal/status.h"
 
-namespace daveos::platform::stm32::detail {
+namespace tasuki::platform::stm32::detail {
 
 
   // Optional SPI DMA engine. DMA accesses only engine-owned staging storage,
@@ -28,4 +28,4 @@ namespace daveos::platform::stm32::detail {
   };
 
 
-}  // namespace daveos::platform::stm32::detail
+}  // namespace tasuki::platform::stm32::detail

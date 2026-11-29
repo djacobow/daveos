@@ -6,7 +6,7 @@
 #include "platform/stm32/families/stm32h5/device.h"
 #include "util/wire.h"
 
-namespace daveos::platform::stm32h5 {
+namespace tasuki::platform::stm32h5 {
 
 
   namespace {
@@ -61,7 +61,7 @@ namespace daveos::platform::stm32h5 {
         __NOP();
       }
       if (!budget) {
-        DaveOS_FaultCapture(nullptr, 0, 0);
+        Tasuki_FaultCapture(nullptr, 0, 0);
       }
       __DSB();
       __ISB();
@@ -284,7 +284,7 @@ namespace daveos::platform::stm32h5 {
         (USART3->CR1 & (USART_CR1_UE | USART_CR1_TE)) ==
             (USART_CR1_UE | USART_CR1_TE)) {
       for (char byte :
-           std::string_view("DaveOS initialization failed; resetting\r\n")) {
+           std::string_view("Tasuki initialization failed; resetting\r\n")) {
         auto budget = kFailureUartBudget;
         while (!(USART3->ISR & USART_ISR_TXE_TXFNF) && --budget) {
           __NOP();
@@ -354,13 +354,13 @@ namespace daveos::platform::stm32h5 {
   [[noreturn]] void reset() { NVIC_SystemReset(); }
 
 
-}  // namespace daveos::platform::stm32h5
+}  // namespace tasuki::platform::stm32h5
 
-extern "C" void DaveOS_FaultCapture(const std::uint32_t* frame,
+extern "C" void Tasuki_FaultCapture(const std::uint32_t* frame,
                                     std::uint32_t exc_return,
                                     std::uint32_t kind) {
-  namespace h5 = daveos::platform::stm32h5;
-  namespace fault = daveos::util::fault;
+  namespace h5 = tasuki::platform::stm32h5;
+  namespace fault = tasuki::util::fault;
   fault::Data data;
   // A cooperative health check may already have recorded the precise failing
   // task. Enrich that current-boot record with the interrupted frame.
@@ -370,7 +370,7 @@ extern "C" void DaveOS_FaultCapture(const std::uint32_t* frame,
     }
     if (!data.check[0]) {
       fault::copy_name(data.check, "iwdg_early_warning");
-      data.status = static_cast<std::uint32_t>(daveos::core::Status::timeout);
+      data.status = static_cast<std::uint32_t>(tasuki::core::Status::timeout);
     }
     IWDG->EWCR = IWDG->EWCR | IWDG_EWCR_EWIC;
     NVIC_DisableIRQ(IWDG_IRQn);
@@ -382,7 +382,7 @@ extern "C" void DaveOS_FaultCapture(const std::uint32_t* frame,
     fault::copy_name(data.module, "core");
     fault::copy_name(data.task, "exception");
     data.status =
-        static_cast<std::uint32_t>(daveos::core::Status::health_failed);
+        static_cast<std::uint32_t>(tasuki::core::Status::health_failed);
   }
   data.kind = static_cast<fault::Kind>(kind);
   data.version = h5::fault_version;
@@ -422,8 +422,8 @@ extern "C" void DaveOS_FaultCapture(const std::uint32_t* frame,
   h5::reset();
 }
 
-extern "C" void DaveOS_FlashNmi() {
-  if (!daveos::platform::stm32h5::handle_flash_ecc()) {
-    DaveOS_FaultCapture(nullptr, 0, 0);
+extern "C" void Tasuki_FlashNmi() {
+  if (!tasuki::platform::stm32h5::handle_flash_ecc()) {
+    Tasuki_FaultCapture(nullptr, 0, 0);
   }
 }

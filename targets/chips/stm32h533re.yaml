@@ -1,6 +1,6 @@
 # STM32H533RE (LQFP64): DS14539 Rev 3. 512 KiB flash in two banks; 272 KiB
 # SRAM (SRAM1-3, 128 + 80 + 64 KiB, contiguous from 0x20000000).
-schema: daveos-chip/1
+schema: tasuki-chip/1
 chip: stm32h533re
 family: stm32h5
 cores:
@@ -21,5 +21,5 @@ pins: [PA0-PA15, PB0-PB8, PB10, PB12-PB15, PC0-PC15, PD2, PH0-PH1]
 # are io::gpio::Line handles from the generated Gpio member.
 io:
   compatible: st/stm32h533re
-  driver: {type: daveos::platform::stm32::Gpio, header: platform/stm32/gpio.hpp, init: "{}"}
+  driver: {type: tasuki::platform::stm32::Gpio, header: platform/stm32/gpio.hpp, init: "{}"}
   gpio: {line: immediate, switchable: true, open_drain: true, readback: true, glitch_free: true}

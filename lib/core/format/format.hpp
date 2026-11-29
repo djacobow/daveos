@@ -8,7 +8,7 @@
 #include <string_view>
 #include <type_traits>
 
-namespace daveos::core {
+namespace tasuki::core {
 
 
   // Bounded, allocation-free text formatting without C varargs or the C I/O
@@ -385,4 +385,4 @@ namespace daveos::core {
   }
 
 
-}  // namespace daveos::core
+}  // namespace tasuki::core

@@ -27,22 +27,22 @@ def small(config):
     return board_name(config) in SMALL_BOARDS
 
 
-def daveos(build):
-    """DaveOS's part of an app build (docs/design/apps.md): the console
-    example is an app, configured with tools/app.py, and DaveOS builds as its
+def tasuki(build):
+    """Tasuki's part of an app build (docs/design/apps.md): the console
+    example is an app, configured with tools/app.py, and Tasuki builds as its
     subproject."""
-    return Path(build).resolve() / 'subprojects/daveos'
+    return Path(build).resolve() / 'subprojects/tasuki'
 
 
 def firmware(build):
-    """Where DaveOS puts the app's images, maps and build-config.json."""
-    return daveos(build) / 'apps/app'
+    """Where Tasuki puts the app's images, maps and build-config.json."""
+    return tasuki(build) / 'apps/app'
 
 
 def options(build):
-    """DaveOS's Meson options for the build, without the `daveos:` prefix."""
+    """Tasuki's Meson options for the build, without the `tasuki:` prefix."""
     path = Path(build).resolve() / 'meson-info/intro-buildoptions.json'
-    return {item['name'].removeprefix('daveos:'): item['value']
+    return {item['name'].removeprefix('tasuki:'): item['value']
             for item in json.loads(path.read_text())}
 
 

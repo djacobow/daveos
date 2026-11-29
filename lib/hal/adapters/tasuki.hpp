@@ -5,7 +5,7 @@
 #include "core/platform/timer_callback.hpp"
 #include "hal/status.h"
 
-namespace daveos::hal {
+namespace tasuki::hal {
 
 
   // Scheduler must be running before submission. Selected callbacks may still
@@ -13,12 +13,12 @@ namespace daveos::hal {
   // every notification. All bus IRQs and timer callbacks must be serialized
   // (same preemption priority on STM32, platform.interrupt() on host).
   template <typename Scheduler, typename Platform>
-  class DaveOsClock {
+  class TasukiClock {
    public:
-    constexpr DaveOsClock(Scheduler& scheduler, Platform& platform)
+    constexpr TasukiClock(Scheduler& scheduler, Platform& platform)
         : scheduler_(&scheduler), platform_(platform) {}
 
-    explicit constexpr DaveOsClock(Platform& platform) : platform_(platform) {}
+    explicit constexpr TasukiClock(Platform& platform) : platform_(platform) {}
 
     void bind(Scheduler& scheduler) { scheduler_ = &scheduler; }
 
@@ -50,4 +50,4 @@ namespace daveos::hal {
   };
 
 
-}  // namespace daveos::hal
+}  // namespace tasuki::hal

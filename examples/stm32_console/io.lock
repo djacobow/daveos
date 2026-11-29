@@ -1,6 +1,6 @@
-# Stable IO identities; see tools/daveos_io/lock.py. Update with
+# Stable IO identities; see tools/tasuki_io/lock.py. Update with
 # --update-lock and review the diff. Never renumber or reuse IDs.
-lock: daveos-io-lock/1
+lock: tasuki-io-lock/1
 nodes:
   mcu: 1
   i2c1: 2

@@ -8,10 +8,10 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from daveos_io import lock as io_lock  # noqa: E402
-from daveos_io.conversions import library  # noqa: E402
-from daveos_io.diagnostics import IoError  # noqa: E402
-from daveos_io.units import table  # noqa: E402
+from tasuki_io import lock as io_lock  # noqa: E402
+from tasuki_io.conversions import library  # noqa: E402
+from tasuki_io.diagnostics import IoError  # noqa: E402
+from tasuki_io.units import table  # noqa: E402
 from model_cases import problem, signals  # noqa: E402
 
 class Typing(unittest.TestCase):
@@ -57,7 +57,7 @@ class Typing(unittest.TestCase):
         self.assertEqual(temp.stages[1].values["t0"], Fraction(29815, 100))  # absolute
         self.assertEqual(temp.filter.values, {"alpha": Fraction(1, 8), "max_step": 2})
         self.assertEqual(temp.range, (Fraction(23315, 100), Fraction(39815, 100)))
-        self.assertEqual(temp.stages[0].cpp(), "daveos::io::convert::Divider{.r_top = "
+        self.assertEqual(temp.stages[0].cpp(), "tasuki::io::convert::Divider{.r_top = "
                          "10000.0f, .r_bottom = 0.0f, .v_ref = 2.048f, .unknown_r_top = false}")
 
     def test_linear_binds_dimensions_from_arguments(self):
@@ -68,7 +68,7 @@ class Typing(unittest.TestCase):
 
 
 def _node(text):
-    from daveos_io.yaml_strict import loads
+    from tasuki_io.yaml_strict import loads
     return loads(f"x: {text}\n", "case").get("x")
 
 
@@ -86,12 +86,12 @@ class StartLevels(unittest.TestCase):
         power, reset_n, relay, led = (result.signals[n] for n in ("power", "reset_n", "relay", "led"))
         self.assertEqual((power.start, reset_n.start, relay.start, led.start),
                          (True, False, False, None))
-        from daveos_io.signals import describe
+        from tasuki_io.signals import describe
         self.assertIn("starts on, settles 10 ms, early", describe(power))
         self.assertEqual(power.settle, Fraction(1, 100))
         self.assertIn("starts off", describe(relay))
         self.assertNotIn("early", describe(relay))  # an expander pin: after exp0
-        from daveos_io.gen_cpp import generate
+        from tasuki_io.gen_cpp import generate
         header = generate(result, {}, "app", None, {}).split("kSignals", 1)[1]
         rows = {name: row for name in ("power", "reset_n", "relay", "led")
                 for row in header.split("\n") if f'"{name}"' in row}
@@ -266,7 +266,7 @@ class AnalogOutputs(unittest.TestCase):
         self.assertEqual(dac.capabilities["ch"]["full_scale"].value, Fraction(4096, 1000))
 
     def test_generated_descriptor(self):
-        from daveos_io.gen_cpp import generate
+        from tasuki_io.gen_cpp import generate
         result = signals("""
             signals:
               valve_pct:
@@ -277,16 +277,16 @@ class AnalogOutputs(unittest.TestCase):
                 sample: {period: 100 ms}
             """, devices=DAC)
         text = generate(result, {}, "app", None, {})
-        self.assertIn("using Dac0 = daveos::drivers::Mcp4728<Platform>;", text)
+        self.assertIn("using Dac0 = tasuki::drivers::Mcp4728<Platform>;", text)
         self.assertIn("Dac0 dac0{platform, I2c1::device<kDac0Bus>(i2c1), "
-                      "daveos::drivers::Mcp4728Reference::internal, 2};", text)
-        self.assertIn("daveos::io::Channel{dac0.channel(0)}", text)
+                      "tasuki::drivers::Mcp4728Reference::internal, 2};", text)
+        self.assertIn("tasuki::io::Channel{dac0.channel(0)}", text)
         self.assertIn(".volts_per_code = 0.001f", text)
-        self.assertIn(".inverse = &daveos::io::convert::Inverse<", text)
+        self.assertIn(".inverse = &tasuki::io::convert::Inverse<", text)
         self.assertIn(".max_code = 4095", text)
-        self.assertIn("daveos::io::OutputRef<daveos::io::units::Quantity<"
-                      "daveos::io::units::Dimension{0, 0, 0, 0, 0, 0}>, "
-                      "daveos::io::views::readback> valve_pct{0};", text)
+        self.assertIn("tasuki::io::OutputRef<tasuki::io::units::Quantity<"
+                      "tasuki::io::units::Dimension{0, 0, 0, 0, 0, 0}>, "
+                      "tasuki::io::views::readback> valve_pct{0};", text)
 
     CASES = {
         "input on an output": ("signals:\n  s: {from: dac0.ch.0, sample: {period: 1 s}}\n",

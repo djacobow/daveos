@@ -7,7 +7,7 @@
 namespace board {
 
 
-  using Platform = daveos::platform::fake::Platform;
+  using Platform = tasuki::platform::fake::Platform;
   inline constexpr const char* kName = "test board";
   inline constexpr std::size_t kLedCount = 3;
   inline std::array<bool, kLedCount> leds{};

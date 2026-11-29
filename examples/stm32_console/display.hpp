@@ -6,7 +6,7 @@
 namespace app {
 
 
-  using Display = daveos::drivers::Ssd1306Module<I2cBus, Event>;
+  using Display = tasuki::drivers::Ssd1306Module<I2cBus, Event>;
 
 
 }  // namespace app

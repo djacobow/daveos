@@ -4,7 +4,7 @@
 
 #include "core/command/source.hpp"
 
-namespace daveos::platform::stm32 {
+namespace tasuki::platform::stm32 {
 
 
   // Borrow any selection of console modules, including none. The group owns no
@@ -71,4 +71,4 @@ namespace daveos::platform::stm32 {
   Console(Transports&...) -> Console<Transports...>;
 
 
-}  // namespace daveos::platform::stm32
+}  // namespace tasuki::platform::stm32

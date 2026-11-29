@@ -36,7 +36,7 @@ The support matrix identifies which services have drivers for each family.
 
 The optional `ssd1306` fixture uses I2C1 PB8/PB9 and a 128×64 panel at 0x3c,
 without a reset GPIO. H755 scan and asynchronous page-write tests exercise the
-shared I2C driver. The user visually confirmed "DaveOS H755" on the panel;
+shared I2C driver. The user visually confirmed "Tasuki H755" on the panel;
 test-pattern inspection remains pending. See [SSD1306](../ssd1306.md).
 
 The user has connected an SD card to the NUCLEO-H563ZI connector marked
@@ -146,7 +146,7 @@ maximum-length bursts; sustained input still requires pacing. H563 uses GPDMA1 C
 DMA1 Stream 0 and AXI SRAM. Full buffers drop whole output frames and expose
 counters. Both use internal HSI, TIM2 at 1 MHz, and shallow WFI sleep.
 The shared STM32 board console includes `board timer <microseconds>`: a positive
-unsigned decimal delay starts a one-shot DaveOS timer; its interrupt-time callback
+unsigned decimal delay starts a one-shot Tasuki timer; its interrupt-time callback
 logs `Timer fired` for deferred delivery. Reissuing replaces the pending timer.
 
 H563 LEDs are PB0/PF4/PG4; H755 LEDs are PB0/PE1/PB14. Both read PC13.
@@ -194,7 +194,7 @@ instances. The build records the resolved selection in `build-config.json`
 beside the firmware. Reusable pieces live in libraries rather than the example:
 `watchdog::HealthModule` (as `stm32::Health` for Nucleo), the SD session
 `storage::sd::Session` with its generated owner `storage::sd::SpiCard` (an
-`app.io.yaml` `daveos/sd-spi` node on a generated `stm32::SpiController`). The example adds
+`app.io.yaml` `tasuki/sd-spi` node on a generated `stm32::SpiController`). The example adds
 board wiring, diagnostics such as the `sd` inspection commands, and composition;
 [`examples/storage`](../../examples/storage/README.md) shows the
 same libraries used without it.
@@ -224,9 +224,9 @@ the board-support modules that bind library modules to a board's hardware
 (Board commands in `board.hpp`, health hardware in `health.hpp`, Nucleo
 network wiring in `network.hpp`) live
 beside the board directories in `platform/stm32/boards/`. Both use namespace
-`daveos::platform::stm32`.
+`tasuki::platform::stm32`.
 The console over byte-stream ports (`console::Console`, `console::PortSet`),
-the `console::Module` base and the input/output helpers live in `lib/console/`, namespace `daveos::console`; the TCP listener
+the `console::Module` base and the input/output helpers live in `lib/console/`, namespace `tasuki::console`; the TCP listener
 stream is `net::TcpStream` (`lib/net/tcp_stream.h`). Library code depends on
 core/console/net and a consumer-supplied board contract, never on example
 headers. A second active USART3/USB instance is rejected; C callback routing
@@ -248,15 +248,15 @@ shutdown use this library group.
 
 Configured Nucleo startup, linker scripts, and peripheral glue live in
 `platform/stm32/boards/{h563,h755}`. App builds always have their dependencies;
-`stm32_support=true` enables them in DaveOS's own build. Export `daveos-board`, `daveos-stm32-console`,
-`daveos-stm32-uart`, and conditional `daveos-stm32-usb` Meson dependencies.
+`stm32_support=true` enables them in Tasuki's own build. Export `tasuki-board`, `tasuki-stm32-console`,
+`tasuki-stm32-uart`, and conditional `tasuki-stm32-usb` Meson dependencies.
 The board dependency propagates CPU/ABI and linker settings and compiles sources
 in the consuming application. The consumer provides appmain.h/appmain(). H755
 also provides a sleeping M4 image; programming must include both images.
 
 `examples/blinky` is a separate Meson project, laid out as a user's app: its
 description (`app.io.yaml`, whose `target:` names the board), its
-`appmain.cpp`, and a `meson.build` that hands both to DaveOS, which builds the
+`appmain.cpp`, and a `meson.build` that hands both to Tasuki, which builds the
 firmware ([apps design](../design/apps.md)). `tools/app.py setup` configures
 it with a cross file carrying the board's CPU flags. It replaced the
 `starters/stm32` library consumer, as `examples/storage` replaced the storage

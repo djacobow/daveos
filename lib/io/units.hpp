@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-namespace daveos::io::units {
+namespace tasuki::io::units {
 
 
   // Exponents over the base dimensions of lib/io/units.yaml, in its order.
@@ -146,4 +146,4 @@ namespace daveos::io::units {
   }
 
 
-}  // namespace daveos::io::units
+}  // namespace tasuki::io::units

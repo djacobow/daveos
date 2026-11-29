@@ -3,7 +3,7 @@
 #include "core/foundation/types.hpp"
 #include "record.h"
 
-namespace daveos::otp {
+namespace tasuki::otp {
 
 
   using Status = core::Status;
@@ -39,4 +39,4 @@ namespace daveos::otp {
   };
 
 
-}  // namespace daveos::otp
+}  // namespace tasuki::otp

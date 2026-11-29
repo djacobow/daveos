@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <limits>
 
-namespace daveos::update {
+namespace tasuki::update {
 
 
   bool Engine::active() const {
@@ -306,4 +306,4 @@ namespace daveos::update {
   }
 
 
-}  // namespace daveos::update
+}  // namespace tasuki::update

@@ -17,11 +17,11 @@
 #include "watchdog/confirmation.h"
 #include "watchdog/watchdog.hpp"
 
-namespace crc = daveos::util::crc32;
-namespace wd = daveos::watchdog;
-namespace core = daveos::core;
-namespace boot = daveos::boot;
-namespace update = daveos::update;
+namespace crc = tasuki::util::crc32;
+namespace wd = tasuki::watchdog;
+namespace core = tasuki::core;
+namespace boot = tasuki::boot;
+namespace update = tasuki::update;
 
 static std::vector<std::byte> ReadFile(const char* path) {
   std::ifstream file(path, std::ios::binary | std::ios::ate);
@@ -57,7 +57,7 @@ TEST_CASE("Python factory metadata matches the bootloader journal format") {
   REQUIRE(snapshot.images[1].installation == 0);
   REQUIRE(boot::encode(snapshot) == record);
   auto package = ReadFile(REFERENCE_PACKAGE);
-  REQUIRE(image.crc == daveos::util::wire::read32(package, 32));
+  REQUIRE(image.crc == tasuki::util::wire::read32(package, 32));
 }
 
 TEST_CASE("CRC matches ISO-HDLC and incremental boundaries") {
@@ -106,14 +106,14 @@ TEST_CASE("CRC ISR fallback never calls a shared peripheral") {
 }
 
 TEST_CASE("Version stamp carries reproducible diagnostic fields") {
-  REQUIRE(daveos::build::kApplicationVersion.major == 0);
-  REQUIRE(daveos::build::kApplicationVersion.build == TEST_VERSION_BUILD);
-  REQUIRE(daveos::build::kBootloaderVersion.build == TEST_VERSION_BUILD);
-  REQUIRE(daveos::build::kBootloaderVersion.major == TEST_BOOT_MAJOR);
-  REQUIRE(daveos::build::kBootloaderVersion.minor == TEST_BOOT_MINOR);
-  REQUIRE(std::string_view(daveos::build::kApplicationVersion.commit) ==
-          daveos::build::kBootloaderVersion.commit);
-  REQUIRE(std::strlen(daveos::build::kApplicationVersion.commit) > 0);
+  REQUIRE(tasuki::build::kApplicationVersion.major == 0);
+  REQUIRE(tasuki::build::kApplicationVersion.build == TEST_VERSION_BUILD);
+  REQUIRE(tasuki::build::kBootloaderVersion.build == TEST_VERSION_BUILD);
+  REQUIRE(tasuki::build::kBootloaderVersion.major == TEST_BOOT_MAJOR);
+  REQUIRE(tasuki::build::kBootloaderVersion.minor == TEST_BOOT_MINOR);
+  REQUIRE(std::string_view(tasuki::build::kApplicationVersion.commit) ==
+          tasuki::build::kBootloaderVersion.commit);
+  REQUIRE(std::strlen(tasuki::build::kApplicationVersion.commit) > 0);
 }
 
 TEST_CASE(
@@ -338,7 +338,7 @@ TEST_CASE(
 }
 
 TEST_CASE("Retained faults validate every byte and survive image-local data") {
-  namespace fault = daveos::util::fault;
+  namespace fault = tasuki::util::fault;
   fault::Record record{};
   fault::Data recovered;
   REQUIRE_FALSE(fault::read(record, recovered));
@@ -440,10 +440,10 @@ namespace {
                                      std::span<const std::byte> payload,
                                      std::size_t fragment) {
     std::vector<std::byte> frame(16 + payload.size());
-    daveos::util::wire::write32(frame, 0, update::kProtocolMagic);
-    daveos::util::wire::write32(frame, 4, 1);
-    daveos::util::wire::write32(frame, 8, operation);
-    daveos::util::wire::write32(frame, 12, payload.size());
+    tasuki::util::wire::write32(frame, 0, update::kProtocolMagic);
+    tasuki::util::wire::write32(frame, 4, 1);
+    tasuki::util::wire::write32(frame, 8, operation);
+    tasuki::util::wire::write32(frame, 12, payload.size());
     std::copy(payload.begin(), payload.end(), frame.begin() + 16);
     std::size_t at = 0;
     for (unsigned i = 0; i < 10000 && protocol.reply().empty(); ++i) {
@@ -455,7 +455,7 @@ namespace {
     REQUIRE(protocol.reply().size() == 88);
     std::array<std::byte, 88> result;
     std::copy(protocol.reply().begin(), protocol.reply().end(), result.begin());
-    REQUIRE(daveos::util::wire::read32(result, 8) == (operation | 0x80000000));
+    REQUIRE(tasuki::util::wire::read32(result, 8) == (operation | 0x80000000));
     protocol.sent();
     protocol.tick();
     REQUIRE(protocol.reply().empty());
@@ -483,7 +483,7 @@ TEST_CASE(
                                      }});
   auto result =
       Exchange(protocol, engine, 1, std::span(package).first(128), fragment);
-  REQUIRE(daveos::util::wire::read32(result, 16) ==
+  REQUIRE(tasuki::util::wire::read32(result, 16) ==
           static_cast<std::uint32_t>(core::Status::not_running));
   engine.enable(true);
   REQUIRE(engine.running_slot(1) == core::Status::busy);
@@ -491,25 +491,25 @@ TEST_CASE(
   REQUIRE_FALSE(reboot);
   result =
       Exchange(protocol, engine, 1, std::span(package).first(128), fragment);
-  REQUIRE(daveos::util::wire::read32(result, 16) == 0);
+  REQUIRE(tasuki::util::wire::read32(result, 16) == 0);
   for (unsigned i = 0; i < 20000 && engine.active(); ++i) {
     engine.tick();
     if (engine.ready()) {
       auto at = engine.next_offset();
       auto data = std::span(package).subspan(128 + at);
       std::vector<std::byte> payload(8 + data.size());
-      daveos::util::wire::write32(payload, 0, at);
-      daveos::util::wire::write32(payload, 4, crc::calculate(data));
+      tasuki::util::wire::write32(payload, 0, at);
+      tasuki::util::wire::write32(payload, 4, crc::calculate(data));
       std::copy(data.begin(), data.end(), payload.begin() + 8);
       result = Exchange(protocol, engine, 3, payload, fragment);
-      REQUIRE(daveos::util::wire::read32(result, 16) == 0);
+      REQUIRE(tasuki::util::wire::read32(result, 16) == 0);
     }
   }
   REQUIRE(engine.state() == update::Engine::State::done);
   REQUIRE(journal.load(initial) == core::Status::ok);
   REQUIRE(initial.images[1].state == boot::ImageState::pending);
   result = Exchange(protocol, engine, 5, {}, fragment);
-  REQUIRE(daveos::util::wire::read32(result, 16) == 0);
+  REQUIRE(tasuki::util::wire::read32(result, 16) == 0);
   REQUIRE(reboot);
 }
 
@@ -726,7 +726,7 @@ TEST_CASE(
     boot::Snapshot loaded;
     REQUIRE(successful.load(loaded) == core::Status::ok);
     REQUIRE(loaded.counter == snapshot.counter);
-    REQUIRE(daveos::util::wire::read32(boot::encode(loaded, 32), 4) == 2);
+    REQUIRE(tasuki::util::wire::read32(boot::encode(loaded, 32), 4) == 2);
     // Eventually the executing-bank checkpoint area is exhausted: fail
     // without changing flash instead of erasing it or rebooting implicitly.
     auto result = core::Status::ok;

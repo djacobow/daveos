@@ -1,7 +1,7 @@
 option('platform', type: 'combo', choices: ['host', 'fake', 'stm32'], value: 'host')
 option('board', type: 'string', value: '', description: 'Board for STM32 builds: a board directory name under platform/*/boards/ (tools/target.py list); empty means an app description\'s board, else nucleo-h563zi')
 option('tests', type: 'boolean', value: true)
-option('stm32_support', type: 'boolean', value: false, description: 'Provide Nucleo board and console dependencies in DaveOS\'s own STM32 build (the bootloader needs them; app builds always have them)')
+option('stm32_support', type: 'boolean', value: false, description: 'Provide Nucleo board and console dependencies in Tasuki\'s own STM32 build (the bootloader needs them; app builds always have them)')
 option('logging', type: 'boolean', value: true, description: 'Enable buffered logging and log macros')
 option('version_build', type: 'string', value: '4294967295', description: 'CI uint32 build number; UINT32_MAX denotes a local build')
 option('bootloader', type: 'boolean', value: false, description: 'Build the A/B bootloader and, in an app build, the app\'s slot B, update package and factory image')
@@ -26,11 +26,11 @@ option('fixture', type: 'string', value: '', description: 'Test fixture (targets
 # Kept separate from features on purpose: permanent, board-altering writes.
 option('otp_programming', type: 'boolean', value: false, description: 'Explicit real H563 OTP provisioning; never enable for automated HIL')
 
-# An application built by DaveOS (docs/design/apps.md): the app's own Meson
-# project passes these when it calls subproject('daveos', ...), after
-# registering its sources as the dependency `daveos-app` with
+# An application built by Tasuki (docs/design/apps.md): the app's own Meson
+# project passes these when it calls subproject('tasuki', ...), after
+# registering its sources as the dependency `tasuki-app` with
 # meson.override_dependency() (Meson's sandbox keeps a subproject from reading
-# the app's files directly). With app_description set, DaveOS builds that app
+# the app's files directly). With app_description set, Tasuki builds that app
 # instead of its own checks, and the description's `target:` gives
 # board, fixture and features (the options above override).
 option('app_name', type: 'string', value: '', description: 'Application name: the firmware is <app_name>.elf')

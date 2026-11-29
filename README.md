@@ -1,4 +1,4 @@
-# DaveOS
+# Tasuki
 
 A C++20 cooperative scheduler for embedded applications, with fixed storage,
 run-to-completion callbacks, and optional logging, commands, and networking.
@@ -9,6 +9,12 @@ NUCLEO-H533RE ports run the UART and USB consoles and an SSD1306 display, and
 a NUCLEO-G0B1RE (Cortex-M0+) builds the UART console. Boards, chips and test
 benches are described in `targets/`; `python3 tools/target.py list` shows what
 each board offers.
+
+*The name:* a tasuki (襷) is the cloth sash the runners of an ekiden, a
+Japanese long-distance relay, hand to each other at every exchange. Tasuki's
+tasks work the same way: each runs its leg and hands control on, cleanly and
+on time, so the whole team gets there. (The project was called DaveOS until
+November 2026.)
 
 ## Learn in five steps
 
@@ -35,14 +41,14 @@ meson compile -C build/host
 meson test -C build/host --print-errorlogs
 ```
 
-That builds and tests DaveOS itself. Each example under `examples/` is an app
+That builds and tests Tasuki itself. Each example under `examples/` is an app
 with its own Meson project, laid out like yours would be
 ([apps design](docs/design/apps.md)); build and run one with:
 
 ```sh
 python3 tools/app.py setup build/console --app examples/console
 meson compile -C build/console
-./build/console/subprojects/daveos/apps/app/console
+./build/console/subprojects/tasuki/apps/app/console
 ```
 
 The console accepts `help`, `console echo "hello world"`, and `console exit`.
@@ -75,7 +81,7 @@ the repository root. Meson dependencies supply both include roots.
 - [Build, board setup, programming, and API reference](docs/reference.md)
 - [Counter](examples/counter/README.md): a host app with its own fake-time test
 - [Blinky](examples/blinky/README.md): the smallest STM32 app, laid out like
-  your own project; any DaveOS board ([apps design](docs/design/apps.md))
+  your own project; any Tasuki board ([apps design](docs/design/apps.md))
 - [Storage](examples/storage/README.md): an SD card and FAT commands built only
   from the libraries (H563 and H755)
 - [Concept and core specification](PROJECT.md)

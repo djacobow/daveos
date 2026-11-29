@@ -1,5 +1,5 @@
 # STM32H563ZI (LQFP144). Flash geometry as tools/boot_layout.py uses it.
-schema: daveos-chip/1
+schema: tasuki-chip/1
 chip: stm32h563zi
 family: stm32h5
 cores:
@@ -20,5 +20,5 @@ pins: [PA0-PA15, PB0-PB15, PC0-PC15, PD0-PD15, PE0-PE15, PF0-PF15, PG0-PG15, PH0
 # are io::gpio::Line handles from the generated Gpio member.
 io:
   compatible: st/stm32h563zi
-  driver: {type: daveos::platform::stm32::Gpio, header: platform/stm32/gpio.hpp, init: "{}"}
+  driver: {type: tasuki::platform::stm32::Gpio, header: platform/stm32/gpio.hpp, init: "{}"}
   gpio: {line: immediate, switchable: true, open_drain: true, readback: true, glitch_free: true}

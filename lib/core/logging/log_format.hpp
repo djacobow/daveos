@@ -7,7 +7,7 @@
 #include "core/format/format.hpp"
 #include "core/logging/log.hpp"
 
-namespace daveos::core {
+namespace tasuki::core {
 
 
   // An average with one decimal place, rounded half up, for log arguments
@@ -124,4 +124,4 @@ namespace daveos::core {
   };
 
 
-}  // namespace daveos::core
+}  // namespace tasuki::core

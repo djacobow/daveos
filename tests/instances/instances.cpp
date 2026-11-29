@@ -2,7 +2,7 @@
 #include "core/schedule/application.hpp"
 #include "support.hpp"
 
-namespace core = daveos::core;
+namespace core = tasuki::core;
 namespace test = testing;
 
 namespace {
@@ -13,12 +13,12 @@ namespace {
     static constexpr const char* name() { return "sensor"; }
 
     static constexpr auto tasks() {
-      return std::array{DAVEOS_TASK(Sensor, Poll)};
+      return std::array{TASUKI_TASK(Sensor, Poll)};
     }
 
     static constexpr auto commands() {
       return std::array{
-          DAVEOS_COMMAND(Sensor, Sample, "sample", "Sample once")};
+          TASUKI_COMMAND(Sensor, Sample, "sample", "Sample once")};
     }
 
     core::Status init(core::InitStage) {
@@ -90,7 +90,7 @@ TEST_CASE("one module type registers twice under distinct instance names") {
   CHECK(right.samples == 1);
   CHECK(left.polls == 0);
   CHECK(right.polls == 1);
-#if DAVEOS_LOGGING
+#if TASUKI_LOGGING
   auto logged = [&](const char* module, const char* message) {
     return std::any_of(records.begin(), records.end(), [&](const auto& r) {
       return r.module == module && r.message == message;
@@ -149,7 +149,7 @@ TEST_CASE("Application rejects duplicate command routes before module init") {
     static constexpr const char* command_prefix() { return "shared"; }
 
     static constexpr auto commands() {
-      return std::array{DAVEOS_COMMAND(Fixed, Go, "go", "Go")};
+      return std::array{TASUKI_COMMAND(Fixed, Go, "go", "Go")};
     }
 
     core::Status init(core::InitStage) {

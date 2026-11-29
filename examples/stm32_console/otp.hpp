@@ -12,21 +12,21 @@ namespace app {
   // Explicit flash-emulator composition. No hardware OTP/fuse accesses.
   class Otp {
    private:
-    daveos::platform::stm32h5::Flash flash_;
-    daveos::otp::FlashOtp backend_;
-    daveos::otp::Store store_;
+    tasuki::platform::stm32h5::Flash flash_;
+    tasuki::otp::FlashOtp backend_;
+    tasuki::otp::Store store_;
 
    public:
-    daveos::otp::Module<Event> module;
+    tasuki::otp::Module<Event> module;
 
     explicit Otp(Platform& platform)
         : flash_(&platform,
                  [](void* p) { return static_cast<Platform*>(p)->now(); }),
-          backend_(flash_.driver(), daveos::boot::kOtpEmulatorBase),
+          backend_(flash_.driver(), tasuki::boot::kOtpEmulatorBase),
           store_(backend_.driver()),
           module(store_) {
-      static_assert(daveos::otp::FlashOtp::kSize ==
-                    daveos::boot::kOtpEmulatorSize);
+      static_assert(tasuki::otp::FlashOtp::kSize ==
+                    tasuki::boot::kOtpEmulatorSize);
     }
   };
 

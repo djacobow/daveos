@@ -1,5 +1,5 @@
 # NUCLEO-H563ZI (MB1404). Pins match the board's board.io.yaml and code.
-schema: daveos-board/1
+schema: tasuki-board/1
 board: nucleo-h563zi
 chip: stm32h563zi
 leds:
@@ -18,7 +18,7 @@ bootloader:
   reservation: 32 KiB          # bootloader code-size limit
   product: 0x563               # package product ID (a product property)
   otp_emulator: 8 KiB          # bank-B OTP emulator sector, at bank B's start
-# The board's code for the build (paths relative to this directory); DaveOS
+# The board's code for the build (paths relative to this directory); Tasuki
 # adds the family's HAL driver and fault handlers (docs/design/targets.md,
 # "Board builds"). Keep `hal` aligned with the peripherals CubeMX's main.c
 # sets up.

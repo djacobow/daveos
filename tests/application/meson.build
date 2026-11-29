@@ -9,7 +9,7 @@ foreach interval : ['std::chrono::microseconds{0}', 'std::chrono::microseconds{-
     struct Worker {
       void Poll() {}
       static constexpr auto tasks() {
-        return std::array{DAVEOS_PERIODIC(Worker, Poll, ''' + interval + ''')};
+        return std::array{TASUKI_PERIODIC(Worker, Poll, ''' + interval + ''')};
       }
     };
     int main() { constexpr auto tasks = Worker::tasks(); (void)tasks; }
@@ -23,13 +23,13 @@ factory_check = '''
 #include "core/schedule/application.hpp"
 #include "core/logging/logger.hpp"
 #include "platform/fake/platform.h"
-namespace core = daveos::core;
+namespace core = tasuki::core;
 struct Worker : core::Module<Worker> {
   static constexpr const char* name() { return "worker"; }
 };
 struct BadLogger { int counters() { return 0; } };
 int main() {
-  daveos::platform::fake::Platform platform;
+  tasuki::platform::fake::Platform platform;
   Worker worker;
   auto modules = core::ModuleList{&worker};
   core::CommandSource source;

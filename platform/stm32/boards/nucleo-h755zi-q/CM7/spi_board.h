@@ -8,9 +8,9 @@
 namespace board {
 
 
-  using SpiBackend = daveos::platform::stm32h7::SpiBus;
-  using SpiCritical = daveos::platform::stm32h7::BusCritical;
-  using Spi1DmaEngine = daveos::platform::stm32h7::Spi1Dma;
+  using SpiBackend = tasuki::platform::stm32h7::SpiBus;
+  using SpiCritical = tasuki::platform::stm32h7::BusCritical;
+  using Spi1DmaEngine = tasuki::platform::stm32h7::Spi1Dma;
 
   // DMA staging in AXI SRAM (DMA1 cannot reach DTCM); written before use, so
   // NOLOAD is intentional.

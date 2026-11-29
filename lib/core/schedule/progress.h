@@ -4,7 +4,7 @@
 
 #include "core/foundation/types.hpp"
 
-namespace daveos::core {
+namespace tasuki::core {
 
 
   // Progress within the current scheduling generation, independent of
@@ -27,4 +27,4 @@ namespace daveos::core {
   };
 
 
-}  // namespace daveos::core
+}  // namespace tasuki::core

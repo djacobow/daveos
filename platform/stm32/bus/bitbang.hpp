@@ -1,14 +1,14 @@
 #pragma once
 
 // clang-format off
-/* daveos-io-binding/1
+/* tasuki-io-binding/1
 # Software I2C on two MCU pins: hal::i2c::BitBang under the same
 # hal::Controller as the hardware I2C, so consumers, `io scan/reset` and
 # recovery behave the same; only the speed differs.
-compatible: daveos/i2c-bitbang
-description: I2C controller in software on two open-drain MCU pins, paced by DaveOS timers.
+compatible: tasuki/i2c-bitbang
+description: I2C controller in software on two open-drain MCU pins, paced by Tasuki timers.
 driver:
-  type: daveos::platform::stm32::BitBangI2c<Event, Platform, board::I2cCritical, daveos::platform::stm32::OpenDrainPin<'$scl.port', $scl.index>, daveos::platform::stm32::OpenDrainPin<'$sda.port', $sda.index>, $rate, $i2c.count>
+  type: tasuki::platform::stm32::BitBangI2c<Event, Platform, board::I2cCritical, tasuki::platform::stm32::OpenDrainPin<'$scl.port', $scl.index>, tasuki::platform::stm32::OpenDrainPin<'$sda.port', $sda.index>, $rate, $i2c.count>
   init: '{platform, {{$i2c.table}}, "$name"}'
 properties:
   scl: {type: pin, required: true}
@@ -25,7 +25,7 @@ provides:
       max_read: 65535 bytes
       repeated_start: full
       probe: true
-      completion: interrupt     # DaveOS timer callbacks
+      completion: interrupt     # Tasuki timer callbacks
 */
 // clang-format on
 
@@ -34,24 +34,24 @@ provides:
 #include <optional>
 
 #include "core/schedule/scheduler.hpp"
-#include "hal/adapters/daveos.hpp"
+#include "hal/adapters/tasuki.hpp"
 #include "hal/controller.hpp"
 #include "hal/i2c/bitbang.hpp"
 #include "platform/stm32/gpio.hpp"
 
-namespace daveos::platform::stm32 {
+namespace tasuki::platform::stm32 {
 
 
   // The same surface as I2cController (device<Index>, lease, probe, reset,
   // statistics), so generated code and command modules can use either.
-  // Timer budget: three DaveOS timers (controller deadline and pause, and
+  // Timer budget: three Tasuki timers (controller deadline and pause, and
   // the bit step). Lifetime and contexts as I2cController.
   template <typename Event, typename Platform, typename Critical, typename Scl,
             typename Sda, std::uint32_t RateHz, std::size_t N>
   class BitBangI2c {
     using Status = hal::Status;
     using Scheduler = core::SchedulerInterface<Event>;
-    using Clock = hal::DaveOsClock<Scheduler, Platform>;
+    using Clock = hal::TasukiClock<Scheduler, Platform>;
     using Lines = OpenDrainLines<Scl, Sda>;
     using Backend = hal::i2c::BitBang<Lines, Clock>;
     using Bus = hal::Controller<Backend, Clock, Critical, N>;
@@ -145,4 +145,4 @@ namespace daveos::platform::stm32 {
   };
 
 
-}  // namespace daveos::platform::stm32
+}  // namespace tasuki::platform::stm32

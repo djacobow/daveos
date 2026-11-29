@@ -2,7 +2,7 @@
 
 #include "support.hpp"
 
-namespace core = daveos::core;
+namespace core = tasuki::core;
 namespace test = testing;
 using std::chrono_literals::operator""ms;
 
@@ -18,7 +18,7 @@ namespace {
     static constexpr const char* name() { return "periodic"; }
 
     static constexpr auto tasks() {
-      return std::array{DAVEOS_PERIODIC(Periodic, Tick, 10ms)};
+      return std::array{TASUKI_PERIODIC(Periodic, Tick, 10ms)};
     }
 
     core::Status init(core::InitStage stage) {
@@ -150,7 +150,7 @@ TEST_CASE("application logging and command sources are independent") {
     static constexpr const char* name() { return "commands"; }
 
     static constexpr auto commands() {
-      return std::array{DAVEOS_COMMAND(Commands, Go, "go", "record a command")};
+      return std::array{TASUKI_COMMAND(Commands, Go, "go", "record a command")};
     }
 
     core::Status Go(core::CommandArguments) {
@@ -190,7 +190,7 @@ TEST_CASE("application logging and command sources are independent") {
                   controller, 1ms) == core::Status::ok);
         CHECK(app.run() == core::Status::ok);
         CHECK(receiver.calls == (commands ? 1 : 0));
-        CHECK(logs == unsigned(logging && DAVEOS_LOGGING));
+        CHECK(logs == unsigned(logging && TASUKI_LOGGING));
       };
       if (logging && commands) {
         auto app = core::make_application<test::Event>(platform, modules,
@@ -251,11 +251,11 @@ TEST_CASE(
     static constexpr const char* name() { return "worker"; }
 
     static constexpr auto tasks() {
-      return std::array{DAVEOS_TASK(Worker, Tick)};
+      return std::array{TASUKI_TASK(Worker, Tick)};
     }
 
     static constexpr auto commands() {
-      return std::array{DAVEOS_COMMAND(Worker, Go, "go", "Go")};
+      return std::array{TASUKI_COMMAND(Worker, Go, "go", "Go")};
     }
 
     core::Status Go() {

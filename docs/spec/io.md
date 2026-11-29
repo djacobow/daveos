@@ -54,12 +54,12 @@ description.
 | `lib/io/conversions.yaml` | Signal conversion and filter signatures (check 10) |
 | `lib/io/schema/model.schema.json` | JSON Schema of `io.json` |
 | `io.lock` | Stable node and signal IDs, committed beside the top-level description |
-| `tools/io_check.py`, `tools/daveos_io/` | The checker (Python standard library only) |
+| `tools/io_check.py`, `tools/tasuki_io/` | The checker (Python standard library only) |
 | `lib/io/units.hpp`, `convert.hpp`, `analog.hpp`, `signal.hpp` | C++ units, conversions, the analog channel handle and the signal store |
 | `lib/io/stream.hpp`, `stream_bridge.hpp`, `lib/console/console.hpp` | Byte-stream ports, the bridge, and the console over them |
 | `lib/net/datagram.h`, `lib/net/udp.h` | The datagram socket handle and its lwIP UDP provider |
 | `lib/io/remote/` | Remote-bus wire format, server and client providers |
-| `tools/daveos_io/remote.py` | Python reference codec and host client for the remote bus |
+| `tools/tasuki_io/remote.py` | Python reference codec and host client for the remote bus |
 
 Current bindings:
 - `st/stm32-i2c` and `st/stm32-spi` in `platform/stm32/bus/driver.h`;
@@ -70,7 +70,7 @@ Current bindings:
 - `microchip/mcp4728` in `lib/drivers/mcp4728.h` (four `io::analog::Out`
   channels; see [analog outputs](#analog-outputs));
 - `solomon/ssd1306` in `lib/drivers/ssd1306.h`;
-- `nxp/nca9555`, `daveos/line-loopback`, `daveos/i2c-bitbang`, and the
+- `nxp/nca9555`, `tasuki/line-loopback`, `tasuki/i2c-bitbang`, and the
   byte-stream, console, network and remote-bus bindings, in the sections
   below.
 
@@ -158,7 +158,7 @@ A binding is YAML in a block comment in the header it describes:
 
 ```cpp
 // clang-format off
-/* daveos-io-binding/1
+/* tasuki-io-binding/1
 compatible: microchip/mcp3425
 ...
 */
@@ -173,9 +173,9 @@ section gives the compatible (`st/<chip>`), driver and GPIO capabilities; its
 own lines, and the chip file appears in the provenance and depfile like a
 header.
 
-- **Block format.** The opening line is exactly `/* daveos-io-binding/1`.
+- **Block format.** The opening line is exactly `/* tasuki-io-binding/1`.
   The YAML follows at column 1, and `*/` closes the block alone on its line.
-  Any other line mentioning `daveos-io-binding` is an error.
+  Any other line mentioning `tasuki-io-binding` is an error.
 - **Formatting guards.** The `// clang-format off/on` guards are required,
   because the repository style reflows long comments.
 - **Several per header.** A header may hold several bindings.
@@ -197,7 +197,7 @@ header.
 
 ## Descriptions
 
-A description starts with `schema: daveos-io/1` and may contain:
+A description starts with `schema: tasuki-io/1` and may contain:
 
 - **`headers`:** C++ headers the generated code includes, such as board traits
   (`platform/stm32/boards/i2c1.hpp`) or the application's `Event` and
@@ -281,7 +281,7 @@ are compiler-style (`file:line:column: error:`), with notes.
 
 ## Stable identities
 
-`io.lock` (`lock: daveos-io-lock/1`) maps node paths to IDs from 1 to 65535:
+`io.lock` (`lock: tasuki-io-lock/1`) maps node paths to IDs from 1 to 65535:
 - **Every present node needs an ID.** A new node fails the check until
   `--update-lock` assigns one, so additions and renames arrive as a reviewed
   diff. CI never passes `--update-lock`.
@@ -319,7 +319,7 @@ python3 tools/io_check.py signatures --out signatures.hpp
   channel, direction, kind, unit, pipeline, period, views), the sampling
   budget per bus, and absent nodes and signals with reasons.
 - **`io.json`:** the elaborated model for tools that should not re-run the
-  checker (`lib/io/schema/model.schema.json`). `tools/daveos_io/elaborated.py`
+  checker (`lib/io/schema/model.schema.json`). `tools/tasuki_io/elaborated.py`
   loads it into typed dataclasses and rejects a mismatched document.
 - **`signatures`** writes the C++ that checks every `conversions.yaml` entry
   against `lib/io/convert.hpp` (names, member order, dimensions, inverses);
@@ -342,7 +342,7 @@ python3 tools/io_check.py signatures --out signatures.hpp
   listed input rerun it.
 - `io.svg` is rendered from `io.dot` when Graphviz's `dot` is installed.
 - Outputs are written beside the firmware, in an app build's
-  `<build>/subprojects/daveos/apps/app/`.
+  `<build>/subprojects/tasuki/apps/app/`.
 - The same target writes `io.hpp`, which the firmware compiles.
 - Host builds run the checker's tests as the `io_check` test of the `unit`
   suite. The `io` test generates `tests/io/app.io.yaml` into a header with a fake provider,
@@ -357,14 +357,14 @@ holds declarations and constant data only, with no function bodies:
 namespace app::gen {
   inline constexpr std::size_t kAdc0Bus = 0;   // i2c1.i2c @ 0x68
   inline constexpr std::size_t kOledBus = 1;   // i2c1.i2c @ 0x3c
-  inline constexpr std::array<daveos::io::NodeInfo, 5> kNodes{...};
-  inline constexpr std::array<daveos::io::Edge, 1> kEdges{...};
+  inline constexpr std::array<tasuki::io::NodeInfo, 5> kNodes{...};
+  inline constexpr std::array<tasuki::io::Edge, 1> kEdges{...};
   struct Io {
-    using I2c1 = daveos::platform::stm32::I2cController<Event, Platform,
+    using I2c1 = tasuki::platform::stm32::I2cController<Event, Platform,
                                                          board::io::I2C1Traits, 80000, 2>;
     Platform& platform;
     I2c1 i2c1{platform, {{{0x68}, {0x3c}}}};
-    daveos::io::Runtime<Event, Platform, I2c1> runtime{"io", kNodes, kEdges, platform, i2c1};
+    tasuki::io::Runtime<Event, Platform, I2c1> runtime{"io", kNodes, kEdges, platform, i2c1};
   };
 }
 ```
@@ -401,8 +401,8 @@ namespace app::gen {
   `gen::Io io{platform};` works too, at that flash cost), and registers
   `io.runtime` before any module that uses the providers.
 
-**`daveos::io::Runtime`** (`lib/io/runtime.hpp`, Meson dependency
-`daveos-io`) is a scheduler module named `io`:
+**`tasuki::io::Runtime`** (`lib/io/runtime.hpp`, Meson dependency
+`tasuki-io`) is a scheduler module named `io`:
 - **Ticks.** A 1 ms task calls `tick(now)` on every initialized member that
   has one, in init order, with the platform's microseconds (the runtime takes
   the platform: `Runtime<Event, Platform, Members...>`).
@@ -462,7 +462,7 @@ namespace app::gen {
 
 ## GPIO pins and the NCA9555
 
-**`daveos::io::gpio::Pin`** (`lib/io/gpio.hpp`) is a deferred line, such as
+**`tasuki::io::gpio::Pin`** (`lib/io/gpio.hpp`) is a deferred line, such as
 an expander pin, as a copyable handle over function-pointer operations:
 - **Requests.** `write(level)` and `set_direction(direction, level)` record a
   request from task context; switching to output requires the level. The
@@ -478,20 +478,20 @@ an expander pin, as a copyable handle over function-pointer operations:
   output value. After a failure they re-apply the last commanded state,
   never a default.
 
-**`daveos::io::gpio::Line`** is an immediate line, such as an MCU pin:
+**`tasuki::io::gpio::Line`** is an immediate line, such as an MCU pin:
 - **Access.** `set(level)` and `get()` are single register accesses, safe
   from task or interrupt context and never waiting. `get()` reads the pin.
 - **Configuration.** `configure(mode)` (`input`, `pull_up`, `pull_down`,
   `output`, `open_drain`) is task context only. Calling `set()` before
   `configure(output)` makes the line become an output at that level.
-- **Provider.** The MCU node is a generated `daveos::platform::stm32::Gpio`
+- **Provider.** The MCU node is a generated `tasuki::platform::stm32::Gpio`
   member. A consumer connected to `mcu.PE11` gets
   `Mcu::line<'E', 11>()`, built at compile time over BSRR/IDR.
 - **Line class (check 8).** It is the ordinary capability check: a consumer
   that `requires: {line: immediate}` cannot connect to a provider that
   declares `line: deferred`, such as an expander pin.
 
-**`drivers::LineLoopback`** (binding `daveos/line-loopback`) consumes two
+**`drivers::LineLoopback`** (binding `tasuki/line-loopback`) consumes two
 immediate lines joined by a resistor:
 - **Check.** In each direction it makes one line a pulled-up input and drives
   the other low, high and low, reading each level one tick later.
@@ -533,7 +533,7 @@ handles, deadlines, probe, statistics, leases, bus-clear recovery and the
 `io` tools are therefore shared code, and only the wire engine differs:
 - **Lines.** Two open-drain lines (`OpenDrainPin<'B', 8>` on STM32), only
   ever released or driven low.
-- **Timing.** Each bit is three DaveOS timer steps:
+- **Timing.** Each bit is three Tasuki timer steps:
   - `rise` releases SCL;
   - half a bit later, `fall` waits for SCL high (clock stretching), samples
     SDA and pulls SCL low;
@@ -548,7 +548,7 @@ handles, deadlines, probe, statistics, leases, bus-clear recovery and the
 - **Diagnostics.** `counters()` reports polls, steps, early wakes and the
   largest step lateness.
 
-The binding `daveos/i2c-bitbang` (`platform/stm32/bus/bitbang.hpp`, provider
+The binding `tasuki/i2c-bitbang` (`platform/stm32/bus/bitbang.hpp`, provider
 `BitBangI2c`) takes `scl` and `sda` pins, `rate` (default 20 kHz, at most
 40 kHz) and `name`, the bus name the commands print. Pin properties expose
 `$pin.port` and `$pin.index` to driver templates.
@@ -603,27 +603,27 @@ full ring drops and counts, never blocks.
 | --- | --- | --- | --- |
 | `stm32::UartStream` | `st/stm32-usart` (`platform/stm32/console/uart.hpp`) | `vcp` (each board's ST-LINK UART), feature `uart` | USART3 only so far (board hooks); RX interrupt into a 1 KiB ring, TX DMA double buffer; session 1 from init; echo |
 | `stm32::UsbStream` | `st/stm32-usb` (`platform/stm32/console/usb/usb.hpp`) | `usb`, feature `usb` | CDC-ACM; a session per host open or reset; echo |
-| `net::TcpStream` | `daveos/lwip-tcp` (`lib/net/tcp_stream.h`) | `tcp1000` (in `app.io.yaml`), feature `tcp` | One listener, one client; a session per connection; no echo (clients echo locally) |
+| `net::TcpStream` | `tasuki/lwip-tcp` (`lib/net/tcp_stream.h`) | `tcp1000` (in `app.io.yaml`), feature `tcp` | One listener, one client; a session per connection; no echo (clients echo locally) |
 
-TCP listeners consume the `ip` port of the lwIP node, `daveos/lwip`
+TCP listeners consume the `ip` port of the lwIP node, `tasuki/lwip`
 (`lib/net/udp.h`, node `net`), which also provides UDP sockets; it claims the
 ETH instance once. Its `listeners: 4` capability matches lwIP's
 `MEMP_NUM_TCP_PCB_LISTEN` (`lib/net/port/lwipopts.h`; `tcp_server.cpp` asserts
 the value), so the checker rejects a description with a fifth listener.
 Listeners outside the IO layer are described too, as driverless nodes that only
-consume `ip`: `daveos/ota-tcp` (`lib/net/update.h`, port 1001) and
-`daveos/file-transfer-tcp` (`lib/net/file_transfer.hpp`, port 1002). The
+consume `ip`: `tasuki/ota-tcp` (`lib/net/update.h`, port 1001) and
+`tasuki/file-transfer-tcp` (`lib/net/file_transfer.hpp`, port 1002). The
 application still constructs those services itself, on the same port. The
 STM32 example's `tcp1000`, `ota_tcp`, `files_tcp` and `tcp2000` use all four
 when the `tcp`, `ota`, `file-transfer` and `stream-bridge` features are all
 selected.
 
-**The console** (`daveos::console::Console<Event, Platform, N>`,
+**The console** (`tasuki::console::Console<Event, Platform, N>`,
 `lib/console/console.hpp`) works over any subset of ports: one command
 source and log subscriber; every log line to every connected port; per port
 its own line collection, echo (where `echo()`), and a fresh line at each new
 session; input polled round robin, one line per tick. The description's
-`console` node (`daveos/console`, `port0` to `port3`, all optional) has no
+`console` node (`tasuki/console`, `port0` to `port3`, all optional) has no
 driver but `handles: true`, so the checker reserves its ports and the
 generator adds `std::array<io::stream::Port, N> console_ports` (the connected
 ports, in port order) to `gen::Io`; the composition builds `Console terminal{platform,
@@ -632,7 +632,7 @@ file's ST-LINK UART, named by role whatever its instance), `usb` and
 `tcp1000` (the application's TCP port), each present with its feature. `stm32::UartConsole<Event>` remains
 a standalone UART console for programs without a description.
 
-**`io::StreamBridge`** (`daveos/stream-bridge`, `lib/io/stream_bridge.hpp`)
+**`io::StreamBridge`** (`tasuki/stream-bridge`, `lib/io/stream_bridge.hpp`)
 copies bytes both ways between ports `a` and `b`, in atomic writes of up to
 512 bytes that fit the destination; bytes wait in the source while the
 destination is full or disconnected. The console's `stream-bridge` feature
@@ -841,14 +841,14 @@ module's `adc sample`. On the 80 kHz I2C1, one MCP3425 sample costs 6.525 ms of 
 ## Remote bus
 
 A board serves its I2C bus and some MCU lines to other boards over UDP, and
-uses theirs as ordinary providers (design: "DaveOS remote-bus protocol").
+uses theirs as ordinary providers (design: "Tasuki remote-bus protocol").
 
 ```yaml
 devices:
-  net: {compatible: daveos/lwip, instance: ETH, optional: true, when: features has net}
-  serve563: {compatible: daveos/remote-bus-server, name: h563, net: net @ 5701, i2c: i2c1, line0: mcu.PG4}
+  net: {compatible: tasuki/lwip, instance: ETH, optional: true, when: features has net}
+  serve563: {compatible: tasuki/remote-bus-server, name: h563, net: net @ 5701, i2c: i2c1, line0: mcu.PG4}
   # on the other board:
-  h563: {compatible: daveos/remote-bus, server: h563, rate: 80 kHz, net: net @ 5702, auto_reset: off}
+  h563: {compatible: tasuki/remote-bus, server: h563, rate: 80 kHz, net: net @ 5702, auto_reset: off}
   radc: {compatible: microchip/mcp3425, bus: h563 @ 0x68}
 signals:
   remote_V: {from: radc.ch.0, unit: V, sample: {period: 200 ms}}
@@ -857,7 +857,7 @@ signals:
 
 **Datagrams.** `net::Datagram` (`lib/net/datagram.h`) is a socket handle
 with no lwIP dependency, used in the network service's task context.
-The lwIP node, `daveos/lwip` (`net::UdpSockets`), gives each consumer a socket bound to
+The lwIP node, `tasuki/lwip` (`net::UdpSockets`), gives each consumer a socket bound to
 its port (the `datagram` interface, keyed by port), bound once the default
 interface is up with an address, closed when it goes away, with a bounded
 receive queue (two datagrams of up to 1280 bytes). IP fragmentation is off,
@@ -872,10 +872,10 @@ probe, reset, gpio_write, gpio_read and gpio_direction. A reply's first
 payload byte is a `hal::Status` value, or a protocol error (`unsupported`,
 `unknown_port`, `bad_request`). Version 1 sends `flags = 0` and no trailer;
 a request or discover with either is answered `unsupported`, before anything
-else in it is acted on (D3: the reserved authentication placeholder). `tools/daveos_io/remote.py` is the reference;
+else in it is acted on (D3: the reserved authentication placeholder). `tools/tasuki_io/remote.py` is the reference;
 `tests/io_remote/vectors.txt` holds frames both codecs must agree on.
 
-**`io::RemoteBusServer`** (`daveos/remote-bus-server`), a generated member:
+**`io::RemoteBusServer`** (`tasuki/remote-bus-server`), a generated member:
 - Port 1 is the served I2C bus, taken `whole` (any address, through
   `transfer(address, ...)`, under the bus lease); port 2 the served lines,
   `line0` to `line3` (MCU lines; a direction request latches the level
@@ -889,7 +889,7 @@ else in it is acted on (D3: the reserved authentication placeholder). `tools/dav
 - Its session is chosen from the clock at the first tick, so it changes
   across resets.
 
-**`io::RemoteBus`** (`daveos/remote-bus`), a generated provider of the
+**`io::RemoteBus`** (`tasuki/remote-bus`), a generated provider of the
 server's I2C bus (`device<Index>`, probe, reset, so `io scan/reset` work)
 and four deferred lines (`pin(i)`):
 - **Link.** A state machine discovers the server by broadcast (or uses

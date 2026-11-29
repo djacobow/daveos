@@ -1,7 +1,7 @@
 #include "core/command/command.hpp"
 #include "support.hpp"
 
-namespace core = daveos::core;
+namespace core = tasuki::core;
 namespace test = testing;
 
 namespace {
@@ -100,35 +100,35 @@ namespace {
 
     static constexpr auto commands() {
       return std::array{
-          DAVEOS_COMMAND(
+          TASUKI_COMMAND(
               Typed, Six, "six", "Six typed parameters",
               core::arg("low").min(-3), core::arg("high").max(UINT32_MAX),
               core::arg("rate").range(0.0f, 2.0f), core::arg("flag").friendly(),
               core::arg("label"), core::arg("tail")),
-          DAVEOS_COMMAND(Typed, Signed, "signed", "Signed integer",
+          TASUKI_COMMAND(Typed, Signed, "signed", "Signed integer",
                          core::arg("value")),
-          DAVEOS_COMMAND(Typed, Unsigned, "unsigned", "Unsigned integer",
+          TASUKI_COMMAND(Typed, Unsigned, "unsigned", "Unsigned integer",
                          core::arg("value")),
-          DAVEOS_COMMAND(Typed, Small, "small", "Small integer",
+          TASUKI_COMMAND(Typed, Small, "small", "Small integer",
                          core::arg("value")),
-          DAVEOS_COMMAND(Typed, Float, "float", "Floating point",
+          TASUKI_COMMAND(Typed, Float, "float", "Floating point",
                          core::arg("value")),
-          DAVEOS_COMMAND(Typed, Boolean, "strict", "Strict boolean",
+          TASUKI_COMMAND(Typed, Boolean, "strict", "Strict boolean",
                          core::arg("enabled")),
-          DAVEOS_COMMAND(Typed, Boolean, "friendly", "Friendly boolean",
+          TASUKI_COMMAND(Typed, Boolean, "friendly", "Friendly boolean",
                          core::arg("enabled").friendly()),
-          DAVEOS_COMMAND(Typed, Sample, "sample", "Collect samples",
+          TASUKI_COMMAND(Typed, Sample, "sample", "Collect samples",
                          core::arg("rate").range(0.5f, 1000.0f),
                          core::arg("count").range(1u, 100u)),
-          DAVEOS_COMMAND(Typed, Empty, "empty", "No arguments"),
-          DAVEOS_COMMAND(Typed, OptionalOnly, "optional", "All optional",
+          TASUKI_COMMAND(Typed, Empty, "empty", "No arguments"),
+          TASUKI_COMMAND(Typed, OptionalOnly, "optional", "All optional",
                          core::arg("count").range(1u, 3u),
                          core::arg("enabled").friendly(), core::arg("suffix")),
-          DAVEOS_COMMAND(Typed, Text, "text", "Text and optional values",
+          TASUKI_COMMAND(Typed, Text, "text", "Text and optional values",
                          core::arg("text"), core::arg("suffix"),
                          core::arg("enabled").friendly(),
                          core::arg("ratio").range(0.5f, 2.0f)),
-          DAVEOS_COMMAND(Typed, Maximum, "maximum", "Exact 32-bit bound",
+          TASUKI_COMMAND(Typed, Maximum, "maximum", "Exact 32-bit bound",
                          core::arg("value").min(UINT32_MAX))};
     }
   };
@@ -249,7 +249,7 @@ TEST_CASE(
     CHECK(d.dispatch("typed sample") == core::Status::invalid_argument);
     CHECK(d.dispatch("typed help") == core::Status::ok);
   });
-#if DAVEOS_LOGGING
+#if TASUKI_LOGGING
   bool attributed = false, error = false, count = false, required = false,
        optional = false;
   for (const auto& record : records) {
@@ -375,7 +375,7 @@ TEST_CASE(
                      core::command<&Names::NoThrow>("n", "N").handler) == "n");
   // The macro replaces the default with the C++ handler identifier.
   STATIC_REQUIRE(
-      std::string_view(DAVEOS_COMMAND(Names, Constant, "c", "C").handler) ==
+      std::string_view(TASUKI_COMMAND(Names, Constant, "c", "C").handler) ==
       "Constant");
 }
 

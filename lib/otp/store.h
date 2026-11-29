@@ -2,12 +2,12 @@
 
 #include "driver.h"
 
-namespace daveos::otp {
+namespace tasuki::otp {
 
 
-#define DAVEOS_OTP_PHASES(X) X(none) X(scan) X(program) X(verify) X(lock)
-  DAVEOS_ENUM(Phase, std::uint8_t, DAVEOS_OTP_PHASES)
-#undef DAVEOS_OTP_PHASES
+#define TASUKI_OTP_PHASES(X) X(none) X(scan) X(program) X(verify) X(lock)
+  TASUKI_ENUM(Phase, std::uint8_t, TASUKI_OTP_PHASES)
+#undef TASUKI_OTP_PHASES
 
   struct Snapshot {
     const char* backend = nullptr;
@@ -61,4 +61,4 @@ namespace daveos::otp {
   };
 
 
-}  // namespace daveos::otp
+}  // namespace tasuki::otp

@@ -2,9 +2,9 @@
 # the provider changes: the node keeps its label, so adc0/oled, their
 # generated device indexes, and the io/i2c commands are untouched.
 # Selected by the `i2c-bitbang` build feature.
-schema: daveos-io/1
+schema: tasuki-io/1
 include: [app.io.yaml]
 overlays:
   - replace:
       node: i2c1
-      with: {compatible: daveos/i2c-bitbang, scl: PB8, sda: PB9, rate: 20 kHz, name: I2C1, optional: true}
+      with: {compatible: tasuki/i2c-bitbang, scl: PB8, sda: PB9, rate: 20 kHz, name: I2C1, optional: true}

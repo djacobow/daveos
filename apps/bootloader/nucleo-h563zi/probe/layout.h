@@ -2,7 +2,7 @@
 
 #include "boot/flash.h"
 
-namespace daveos::boot {
+namespace tasuki::boot {
 
 
   // Sizing-only constants; this probe must never be programmed. The final
@@ -16,4 +16,4 @@ namespace daveos::boot {
                                   1};
 
 
-}  // namespace daveos::boot
+}  // namespace tasuki::boot

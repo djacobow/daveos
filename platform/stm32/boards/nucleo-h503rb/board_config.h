@@ -17,9 +17,9 @@ extern "C" UART_HandleTypeDef huart3;
 namespace board {
 
 
-  using Platform = daveos::platform::stm32h5::Platform;
+  using Platform = tasuki::platform::stm32h5::Platform;
   // Health hardware (platform/stm32/boards/health.hpp), shared with the H563.
-  namespace reliability = daveos::platform::stm32h5;
+  namespace reliability = tasuki::platform::stm32h5;
   inline constexpr const char* kName = "STM32H503";
   // The console USART on the ST-LINK virtual COM port
   // (platform/stm32/console/uart.cpp): CubeMX's handle, its interrupt and its

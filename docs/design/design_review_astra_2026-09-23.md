@@ -1,10 +1,10 @@
-# DaveOS design review — follow-up
+# Tasuki design review — follow-up
 
 Reviewed HEAD `cca30acecb941550ca6c6a9aa2c20e210c2d9e8e`, 2026-09-23.
 
 ## Assessment
 
-The architectural cleanup substantially improved DaveOS. The distinction between
+The architectural cleanup substantially improved Tasuki. The distinction between
 portable libraries, platform integration, executable applications, and examples
 is now visible in both the directory structure and the code. SD storage and
 health are usable outside the flagship example. Public scheduling uses explicit
@@ -80,12 +80,12 @@ Reproducing configuration with the current `starters/stm32_storage` and the
 actual pinned checkout fails with:
 
 ```text
-ERROR: Unknown option: "daveos:features".
+ERROR: Unknown option: "tasuki:features".
 ```
 
 The current starter tests cannot catch this:
 `tests/starter/starter.py:14` and `tests/starter/stm32.py:16` install a symlink to
-the working repository as `subprojects/daveos`, then disable downloads. That
+the working repository as `subprojects/tasuki`, then disable downloads. That
 is a useful HEAD-consumer test, but it is not a test of what a user obtains from
 the wrap. The same old pin in the other starters deserves testing; I am not
 claiming that all three have the identical failure.
@@ -175,7 +175,7 @@ consistency fix, not a proposal to reopen the deferred documentation overhaul.
 ### Concept
 
 The current rationale answers the earlier “what is this project for?” concern:
-DaveOS is an opinionated cooperative framework for the author's embedded
+Tasuki is an opinionated cooperative framework for the author's embedded
 applications. A small scheduler plus optional, independently useful libraries
 is consistent with that purpose. It does not need to choose between being only
 a kernel and becoming a general-purpose RTOS.

@@ -8,7 +8,7 @@
 
 #include "core/platform/platform.hpp"
 
-namespace daveos::console {
+namespace tasuki::console {
 
 
   struct TxCounters {
@@ -49,22 +49,22 @@ namespace daveos::console {
       frame_size_ += text.size();
     }
 
-    daveos::core::Status flush() {
-      daveos::core::Guard guard(platform_);
+    tasuki::core::Status flush() {
+      tasuki::core::Guard guard(platform_);
       auto size = std::exchange(frame_size_, 0);
       if (std::exchange(overflow_, false) || size > Capacity - pending_) {
         ++counters_.dropped_frames;
-        return daveos::core::Status::full;
+        return tasuki::core::Status::full;
       }
       std::copy_n(frame_.begin(), size,
                   storage_.begin() + filling_ * Capacity + pending_);
       pending_ += size;
-      return Start() ? daveos::core::Status::ok
-                     : daveos::core::Status::initialization_failed;
+      return Start() ? tasuki::core::Status::ok
+                     : tasuki::core::Status::initialization_failed;
     }
 
     void complete() {
-      daveos::core::Guard guard(platform_);
+      tasuki::core::Guard guard(platform_);
       if (!active_) {
         return;
       }
@@ -78,7 +78,7 @@ namespace daveos::console {
     // than sending a fragment of an old frame; subsequent frames can start
     // afresh.
     void error() {
-      daveos::core::Guard guard(platform_);
+      tasuki::core::Guard guard(platform_);
       ++counters_.errors;
       pending_ = active_ = 0;
     }
@@ -86,25 +86,25 @@ namespace daveos::console {
     // Transport teardown must release hardware ownership and suppress stale
     // completion callbacks before this call. Serialize against write() too.
     void discard() {
-      daveos::core::Guard guard(platform_);
+      tasuki::core::Guard guard(platform_);
       frame_size_ = pending_ = active_ = 0;
       overflow_ = false;
     }
 
     TxCounters counters() {
-      daveos::core::Guard guard(platform_);
+      tasuki::core::Guard guard(platform_);
       return counters_;
     }
 
     // Bytes one frame could take now.
     std::size_t writable() {
-      daveos::core::Guard guard(platform_);
+      tasuki::core::Guard guard(platform_);
       const std::size_t room = Capacity - pending_;
       return room < FrameCapacity ? room : FrameCapacity;
     }
 
     std::size_t queued() {
-      daveos::core::Guard guard(platform_);
+      tasuki::core::Guard guard(platform_);
       return pending_ + active_;
     }
 
@@ -133,4 +133,4 @@ namespace daveos::console {
   };
 
 
-}  // namespace daveos::console
+}  // namespace tasuki::console
