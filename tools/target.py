@@ -49,11 +49,10 @@ def describe(loaded, board):
 def app_lines(loaded, args):
     """Resolve an application: its description, then any option overrides.
 
-    Features are `target.features`, those the devices imply (unless
-    `target.derive_features` is false: a description that picks nodes with
-    `when:` conditions), and the option's (`--features`), which only adds.
-    Resolution then adds each feature's required features
-    (docs/spec/apps.md#feature-resolution)."""
+    Features are `target.features`, the option's (`--features`, which only
+    adds), and those the app's and fixture's devices need for that build
+    (resolved to a fixed point, targets.implied_features). Resolution then
+    adds each feature's required features (docs/spec/apps.md#feature-resolution)."""
     request = targets.app_request(args.app)
     board_name = args.board or request.board
     if request.platform == "stm32" and not board_name:
@@ -61,15 +60,17 @@ def app_lines(loaded, args):
     fixture_name = args.fixture or request.fixture
     board = loaded.boards.get(board_name) if request.platform == "stm32" else None
     fixture = loaded.fixtures.get(fixture_name) if fixture_name else None
-    implied = (targets.implied_features(loaded, args.app, board, fixture)
-               if request.derive else {})
+    added = [name for name in args.features.split(",") if name]
+    implied = ({} if request.platform == "stm32" and board is None else  # reported below
+               targets.implied_features(loaded, args.app, board, fixture,
+                                        request.features + added))
     sources: dict[str, str] = {}
     for name in request.features:
         sources.setdefault(name, "target.features")
+    for name in added:
+        sources.setdefault(name, "--features")
     for name, why in implied.items():
         sources.setdefault(name, why)
-    for name in (name for name in args.features.split(",") if name):
-        sources.setdefault(name, "--features")
     resolved = targets.resolve(loaded, request.platform, board_name if board else None,
                                list(sources), args.bootloader or request.bootloader,
                                fixture_name, sources)

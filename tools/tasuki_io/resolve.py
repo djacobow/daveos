@@ -110,6 +110,7 @@ class Removed:
     path: str
     reason: str
     location: Location
+    when: str | None = None      # the predicate that removed it, if any
 
 
 @dataclass
@@ -468,7 +469,8 @@ def resolve(root: Path | str, assignment: dict[str, object] | None = None,
                 reason_node = node
         if when is False:
             removed[path] = Removed(path, f"when: {scalar(reason_node).value} is false for "
-                                    "this build", reason_node.location)
+                                    "this build", reason_node.location,
+                                    scalar(reason_node).value)
             continue
         compatible = scalar(pending.compatible_node).value
         nodes[path] = DeviceNode(path, compatible, pending.compatible_node, pending.entries,

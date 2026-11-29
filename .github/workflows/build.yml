@@ -91,9 +91,9 @@ jobs:
           console nucleo-h563zi console.io.yaml
           console nucleo-h755zi-q console.io.yaml
           console nucleo-h563zi bitbang.io.yaml --features uart,usb,health
-          console nucleo-h503rb console.io.yaml --features ssd1306
+          console nucleo-h503rb console.io.yaml --fixture bench-h503
           meson compile -C build/console-nucleo-h503rb flash-plan
-          console nucleo-h533re console.io.yaml --fixture bench-h533 --features ssd1306
+          console nucleo-h533re console.io.yaml --fixture bench-h533
           meson compile -C build/console-nucleo-h533re flash-plan
           console nucleo-g0b1re . --features uart
           meson compile -C build/console-nucleo-g0b1re flash-plan
@@ -106,19 +106,23 @@ jobs:
             meson compile -C "build/console-$board" -j 2
           }
           for board in nucleo-h563zi nucleo-h755zi-q; do
+            # Each board's bench: the H563's MCP3425 and SD reader; the H755's
+            # expander, wire, display and SD reader (targets/fixtures).
+            fixture=bench-h755
+            if [ "$board" = nucleo-h563zi ]; then fixture=bench-h563; fi
             # Exact combinations: which console transports are built.
             for features in uart,health usb,health health uart,usb,health,net,tcp uart,usb,health,net health,net,tcp; do
               console "$board" . --features "$features" --logging
             done
             console "$board" . --features health,net,tcp --no-logging
-            console "$board" storage.io.yaml --features ota --bootloader --logging
-            # Each board's bench: the H563's MCP3425, the H755's expander and wire.
-            fixture=bench-h755
-            if [ "$board" = nucleo-h563zi ]; then fixture=bench-h563; fi
-            console "$board" full.io.yaml --fixture "$fixture" --features ssd1306
+            console "$board" storage.io.yaml --fixture "$fixture" --features ota --bootloader --logging
+            console "$board" full.io.yaml --fixture "$fixture"
             meson compile -C "build/console-$board" flash-plan
           done
-          console nucleo-h563zi . --features uart,usb,health,sd,fatfs,ota --bootloader
+          console nucleo-h563zi . --fixture bench-h563 --features uart,usb,health,sd,fatfs,ota --bootloader
+          # The two-board bench: each board with the remote bus to the other.
+          console nucleo-h563zi hil.io.yaml --fixture pair-h563
+          console nucleo-h755zi-q hil.io.yaml --fixture pair-h755
       - name: Build the HIL images and verify CI version propagation
         run: |
           for board in nucleo-h563zi nucleo-h755zi-q; do

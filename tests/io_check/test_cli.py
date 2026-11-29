@@ -22,11 +22,13 @@ WORK = ROOT / "build" / "io_check_cli"
 APP = ROOT / "examples/stm32_console/app.io.yaml"
 LOCK = ROOT / "examples/stm32_console/io.lock"
 CHIPS = {"nucleo-h563zi": "stm32h5", "nucleo-h755zi-q": "stm32h7"}
-# Each board's test bench IO (targets/fixtures): the H563's MCP3425 and the
-# H755's NCA9555 and loopback wire.
+# Each board's test bench IO (targets/fixtures): the H563's MCP3425 and SD
+# reader; the H755's NCA9555, loopback wire, SSD1306 and SD reader.
 BENCH = {"nucleo-h563zi": ROOT / "targets/fixtures/bench-h563.io.yaml",
-         "nucleo-h755zi-q": ROOT / "targets/fixtures/bench-h755.io.yaml"}
-BENCH_NODES = {"nucleo-h563zi": {"adc0"}, "nucleo-h755zi-q": {"exp0", "wire0"}}
+         "nucleo-h755zi-q": ROOT / "targets/fixtures/bench-h755.io.yaml",
+         "nucleo-h503rb": ROOT / "targets/fixtures/bench-h503.io.yaml"}
+BENCH_NODES = {"nucleo-h563zi": {"adc0", "sd0"},
+               "nucleo-h755zi-q": {"exp0", "wire0", "oled", "sd0"}}
 
 
 def bindings_for(board):
@@ -63,37 +65,41 @@ def run(*args):
 
 
 class ConsoleDescriptions(unittest.TestCase):
-    def test_both_boards_with_and_without_bench_and_display(self):
+    def test_both_boards_with_and_without_bench(self):
+        """Bench devices come only from the fixture; console ports follow
+        their features (the example's overlays)."""
         interfaces = load_interfaces()
         for board in CHIPS:
             found = discover(bindings_for(board), interfaces)
             for bench in (False, True):
-                for features in ([], ["ssd1306"]):
+                for features in ([], ["uart"]):
                     with self.subTest(board=board, bench=bench, features=features):
                         model = build(resolve_app({"board": board, "features": features},
                                               [BENCH[board]] if bench else []),
                                       found, interfaces)
-                        self.assertEqual("oled" in model.devices, "ssd1306" in features)
                         for node in BENCH_NODES[board]:
                             self.assertEqual(node in model.devices, bench)
+                        connected = {port for port, c in model.devices["console"].connections.items()
+                                     if c.provider is not None}
+                        self.assertEqual(connected, {"port0"} if features else set())
 
     def test_generated_header(self):
-        """io.hpp gives I2C1 the described table and each module its index:
-        the bench's MCP3425 first, then the application's display."""
-        output = WORK / "io_nucleo-h563zi.hpp"
+        """io.hpp gives I2C1 and SPI1 the described tables and each module
+        its index: the H755 bench's display on I2C1, its SD card on SPI1."""
+        output = WORK / "io_nucleo-h755zi-q.hpp"
         WORK.mkdir(parents=True, exist_ok=True)
-        code, _, stderr = run("check", APP, "--bindings", *bindings_for("nucleo-h563zi"),
-                              "--set", "board=nucleo-h563zi", "--set", "features=ssd1306",
-                              "--include", BENCH["nucleo-h563zi"], "--lock", LOCK,
+        code, _, stderr = run("check", APP, "--bindings", *bindings_for("nucleo-h755zi-q"),
+                              "--set", "board=nucleo-h755zi-q", "--set", "features=ssd1306",
+                              "--include", BENCH["nucleo-h755zi-q"], "--lock", LOCK,
                               "--cpp", output)
         self.assertEqual(code, 0, stderr)
         text = output.read_text()
-        self.assertIn("board::io::I2C1Traits, 80000, 2>;", text)
-        self.assertIn("I2c1 i2c1{platform, {{{0x68}, {0x3c}}}};", text)
-        self.assertIn("inline constexpr std::size_t kAdc0Bus = 0;", text)
-        self.assertIn("inline constexpr std::size_t kOledBus = 1;", text)
+        self.assertIn("board::io::I2C1Traits, 80000, 1>;", text)
+        self.assertIn("I2c1 i2c1{platform, {{{0x3c}}}};", text)
+        self.assertIn("inline constexpr std::size_t kOledBus = 0;", text)
+        self.assertIn("inline constexpr std::size_t kSd0Bus = 0;", text)
         self.assertIn('#include "platform/stm32/boards/i2c1.hpp"', text)
-        self.assertIn("//   targets/fixtures/bench-h563.io.yaml", text)
+        self.assertIn("//   targets/fixtures/bench-h755.io.yaml", text)
 
     def test_i2c1_only_with_an_i2c_feature(self):
         interfaces = load_interfaces()
@@ -107,15 +113,15 @@ class ConsoleDescriptions(unittest.TestCase):
         model = build(resolve_app({"board": "nucleo-h755zi-q", "features": []},
                               [BENCH["nucleo-h755zi-q"]]),
                       discover(bindings_for("nucleo-h755zi-q"), interfaces), interfaces)
-        self.assertEqual(model.order, ["mcu", "i2c4", "exp0", "wire0", "console"])
+        self.assertEqual(model.order, ["mcu", "i2c1", "spi1", "i2c4", "exp0", "wire0", "oled",
+                                       "sd0", "console"])
         self.assertEqual(model.devices["exp0"].connections["bus"].attachment, {"address": 0x20})
-        for unused in ("i2c1", "spi1"):  # pruned, so their pins stay free
-            self.assertEqual(model.description.removed[unused].reason, "optional and unused")
 
     def test_h503_usb_console_and_display(self):
         """NUCLEO-H503RB: SSD1306 on I2C1 PB6/PB7, USB as the only console port."""
         interfaces = load_interfaces()
-        model = build(resolve_app({"board": "nucleo-h503rb", "features": ["usb", "ssd1306"]}),
+        model = build(resolve_app({"board": "nucleo-h503rb", "features": ["usb", "ssd1306"]},
+                                  [BENCH["nucleo-h503rb"]]),
                       discover(repository_dirs("stm32h5"), interfaces), interfaces)
         self.assertEqual(model.order, ["mcu", "i2c1", "usb", "oled", "console"])
         self.assertEqual(model.devices["mcu"].binding.compatible, "st/stm32h503rb")
@@ -198,7 +204,7 @@ class CommandLine(unittest.TestCase):
         self.assertEqual(header, [
             "examples/stm32_console/app.io.yaml", "examples/stm32_console/io.lock",
             "lib/console/console.hpp", "lib/drivers/mcp3425.h", "lib/io/conversions.yaml", "lib/io/interfaces.yaml",
-            "lib/io/units.yaml",
+            "lib/io/units.yaml", "lib/storage/sd/card.hpp",
             "platform/stm32/boards/nucleo-h563zi/board.io.yaml", "platform/stm32/bus/driver.h",
             "targets/chips/stm32h563zi.yaml", "targets/fixtures/bench-h563.io.yaml"])
         self.assertIn("adc0.bus -> i2c1.i2c  [address=0x68]", report)
@@ -208,7 +214,7 @@ class CommandLine(unittest.TestCase):
         self.assertEqual([s.path for s in model_json.signals],
                          ["button", "led1", "led2", "led3", "probe_V"])
         self.assertEqual(model_json.signal("led1").id, 2)
-        self.assertIn("oled: when: features has ssd1306 is false", report)
+        self.assertIn("tcp1000: when: features has tcp is false", report)
         for name, prefix in (("io.dot", "//"), ("io.mmd", "%%")):
             self.assertTrue((WORK / name).read_text().startswith(
                 f"{prefix} Generated by tools/tasuki_io (graph). Do not edit."))

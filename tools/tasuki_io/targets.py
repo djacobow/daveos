@@ -163,8 +163,30 @@ class Fixture:
     name: str
     board: str
     io: Path | None          # IO description added to the build's, if any
-    has: list[str]           # facts HIL tests and components key on
+    has: list[str]           # facts no binding expresses (a cable, a card in a reader)
     location: Location
+    peer: str | None = None  # the other board of a two-board bench
+    devices: dict[str, dict] = field(default_factory=dict)   # from its IO file
+
+    @property
+    def facts(self) -> list[str]:
+        """What tests and components key on: `has`, plus each described
+        device's model (`solomon/ssd1306` gives `ssd1306`), or
+        `remote-<model>` for a device reached through a remote bus."""
+        remote_buses = {name for name, body in self.devices.items()
+                        if isinstance(body, dict) and body.get("compatible") == "tasuki/remote-bus"}
+        found = list(self.has)
+        for name, body in self.devices.items():
+            if not isinstance(body, dict) or "/" not in str(body.get("compatible", "")):
+                continue
+            model = str(body["compatible"]).split("/", 1)[1]
+            bus = body.get("bus")
+            bus_name = (re.split(r"[\s@.]", bus.strip(), maxsplit=1)[0]
+                        if isinstance(bus, str) else None)
+            fact = f"remote-{model}" if bus_name in remote_buses else model
+            if fact not in found:
+                found.append(fact)
+        return found
 
 
 @dataclass
@@ -416,15 +438,18 @@ def _board_build(node: Node, directory: Path) -> BoardBuild:
 
 def _fixture(path: Path) -> Fixture:
     root = _document(path, "tasuki-fixture/1", "fixture")
-    known_keys(root, ("schema", "fixture", "board", "io", "has"), "fixture")
+    known_keys(root, ("schema", "fixture", "board", "peer", "io", "has"), "fixture")
     io = None
     if "io" in root:
         io = path.parent / _text(root.get("io"))
         if not io.is_file():
             raise error(root.get("io").location, f"io '{_text(root.get('io'))}' does not exist")
-    has = [_name(item, "fixture fact") for item in sequence(_need(root, "has", "fixture")).items]
+    has = ([_name(item, "fixture fact") for item in sequence(root.get("has")).items]
+           if "has" in root else [])
     return Fixture(path.stem, _name(_need(root, "board", "fixture"), "board"), io, has,
-                   root.location)
+                   root.location,
+                   _name(root.get("peer"), "board") if "peer" in root else None,
+                   _devices(io))
 
 
 def _features(path: Path) -> tuple[dict[str, Feature], list[str]]:
@@ -538,9 +563,10 @@ def load(root: Path = TARGETS, platform: Path = PLATFORM) -> Targets:
                 problems.append(error(board.location, f"board '{board.name}' names unknown "
                                       f"feature '{name}'").diagnostics[0])
     for fixture in fixtures.values():
-        if fixture.board not in boards:
-            problems.append(error(fixture.location, f"fixture '{fixture.name}' names unknown "
-                                  f"board '{fixture.board}'").diagnostics[0])
+        for what, name in (("board", fixture.board), ("peer", fixture.peer)):
+            if name is not None and name not in boards:
+                problems.append(error(fixture.location, f"fixture '{fixture.name}' names unknown "
+                                      f"{what} '{name}'").diagnostics[0])
     for feature in features.values():
         for name in feature.boards or []:
             if name not in boards:
@@ -670,7 +696,6 @@ class AppRequest:
     fixture: str | None
     features: list[str]
     bootloader: bool
-    derive: bool = True        # features also follow from the devices
 
 
 def app_request(path: Path) -> AppRequest:
@@ -685,8 +710,12 @@ def app_request(path: Path) -> AppRequest:
         raise error(root.location, "an app description needs a 'target:' section "
                     "(board, or platform: host)")
     body = mapping(root.get("target"), "target")
-    known_keys(body, ("board", "platform", "fixture", "features", "bootloader",
-                      "derive_features"), "target")
+    if "derive_features" in body:
+        raise error(body.key("derive_features").location,
+                    "derive_features was removed: features always follow from the devices "
+                    "present for the build; choose nodes with `when:` "
+                    "(docs/spec/apps.md#features-from-devices)")
+    known_keys(body, ("board", "platform", "fixture", "features", "bootloader"), "target")
     board = _name(body.get("board"), "board") if "board" in body else None
     platform = _text(body.get("platform")) if "platform" in body else None
     if board and platform and platform != "stm32":
@@ -699,9 +728,7 @@ def app_request(path: Path) -> AppRequest:
                 if "features" in body else [])
     return AppRequest(platform, board, _name(body.get("fixture"), "fixture")
                       if "fixture" in body else None, features,
-                      boolean(body.get("bootloader")) if "bootloader" in body else False,
-                      boolean(body.get("derive_features")) if "derive_features" in body
-                      else True)
+                      boolean(body.get("bootloader")) if "bootloader" in body else False)
 
 
 def _devices(path: Path | None, seen: set[Path] | None = None) -> dict[str, dict]:
@@ -724,23 +751,44 @@ def _devices(path: Path | None, seen: set[Path] | None = None) -> dict[str, dict
     return devices
 
 
-def implied_features(targets: Targets, app: Path, board: Board | None,
-                     fixture: Fixture | None) -> dict[str, str]:
-    """Features the app's devices need, each with why: each device's binding,
-    and each board or fixture node they refer to (transitively), by
-    `implied_by` compatibles. Returned in resolved order.
+def with_requirements(targets: Targets, names, stm32: bool) -> list[str]:
+    """`names` plus every feature they require, transitively."""
+    found = [name for name in names if name in targets.features]
+    pending = list(found)
+    while pending:
+        rule = targets.features[pending.pop(0)]
+        for other in rule.features + (rule.stm32_features if stm32 else []):
+            if other not in found:
+                found.append(other)
+                pending.append(other)
+    return found
 
-    App descriptions list their devices unconditionally; a reference such as
-    `port0: vcp` or `bus: i2c1 @ 0x3c` names another node by the word before
-    any space, `@` or `.`."""
-    nodes = {}
-    for path in ([ROOT / board.io] if board else []) + ([ROOT / fixture.io] if fixture and fixture.io
-                                                       else []):
-        nodes.update(_devices(path))
-    own = _devices(app)
-    nodes.update(own)
+
+_TESTED = re.compile(r"\bfeatures\s+has\s+([a-z][a-z0-9-]*)")
+
+
+def implied_features(targets: Targets, app: Path, board: Board | None,
+                     fixture: Fixture | None, base: list[str] | None = None) -> dict[str, str]:
+    """Features the app's devices and the fixture's need, each with why.
+
+    The description is resolved as the IO checker will resolve it (`when:`
+    conditions and overlays applied) for the features so far, and the
+    features its present devices need are added, until nothing changes. A
+    device needs the feature its binding implies (`implied_by`), and so does
+    every board node it refers to, transitively. A reference to a node that
+    a `when: features has X` condition removed adds X: `port0: vcp` turns on
+    `uart`, which brings the board's `vcp`. Devices removed by their own
+    `when:` need nothing. Returned in resolved order."""
+    from .resolve import resolve as resolve_io   # the IO checker's resolver
+
     by_compatible = {compatible: name for name, feature in targets.features.items()
                      for compatible in feature.implied_by}
+    board_io = (ROOT / board.io).resolve() if board else None
+    includes = ([ROOT / board.io] if board else []) + (
+        [fixture.io] if fixture and fixture.io else [])
+    stm32 = board is not None
+    features = with_requirements(targets, base or [], stm32)
+    implied: dict[str, str] = {}
 
     def references(body) -> list[str]:
         found = []
@@ -752,23 +800,44 @@ def implied_features(targets: Targets, app: Path, board: Board | None,
                 found += references(value)
         return found
 
-    seen: set[str] = set()
-    pending = [(name, name) for name in own]      # (node, the app device that reached it)
-    implied: dict[str, str] = {}
-    while pending:
-        name, origin = pending.pop(0)
-        if name in seen or name not in nodes:
-            continue
-        seen.add(name)
-        body = nodes[name] or {}
-        compatible = body.get("compatible", "") if isinstance(body, dict) else ""
-        feature = by_compatible.get(compatible)
-        if feature and feature not in implied:
-            via = "" if name == origin else f", via {origin}"
-            implied[feature] = f"implied by {name} ({compatible}){via}"
-        pending += [(ref, origin) for ref in references({k: v for k, v in body.items()
-                                                         if k not in ("compatible", "when")})
-                    if ref != name]
+    for _ in range(len(targets.features) + 1):
+        assignment: dict[str, object] = {"features": list(features)}
+        if board is not None:
+            assignment["board"] = board.name
+        description = resolve_io(app, assignment, includes)
+        nodes, removed = description.nodes, description.removed
+        found: dict[str, str] = {}
+        roots = [path for path, node in nodes.items()
+                 if board_io is None or (ROOT / node.location.file).resolve() != board_io]
+        seen: set[str] = set()
+        pending = [(path, path) for path in roots]   # (node, the device that reached it)
+        while pending:
+            path, origin = pending.pop(0)
+            via = "" if path == origin else f", via {origin}"
+            if path in removed:
+                for name in _TESTED.findall(removed[path].when or ""):
+                    found.setdefault(name, f"needed by {path} (when: {removed[path].when}){via}")
+                continue
+            if path in seen or path not in nodes:
+                continue
+            seen.add(path)
+            node = nodes[path]
+            feature = by_compatible.get(node.compatible)
+            if feature:
+                found.setdefault(feature, f"implied by {path} ({node.compatible}){via}")
+            body = {name: to_python(entry.value) for name, entry in node.entries.items()}
+            pending += [(ref, origin) for ref in references(body) if ref != path]
+        new = [name for name in found if name in targets.features and name not in features
+               and name not in implied]
+        for name, why in found.items():
+            # A device's binding explains a feature better than the condition
+            # that first asked for it.
+            if name in targets.features and (name not in implied or (
+                    implied[name].startswith("needed by") and why.startswith("implied by"))):
+                implied[name] = why
+        if not new:
+            break
+        features = with_requirements(targets, features + new, stm32)
     return {name: implied[name] for name in targets.features if name in implied}
 
 
@@ -792,7 +861,7 @@ def meson_lines(targets: Targets, resolved: Resolved) -> list[str]:
         lines.append(f"fixture {resolved.fixture.name}")
         if resolved.fixture.io is not None:
             lines.append(f"fixture_io {resolved.fixture.io}")
-        lines += [f"fixture_has {fact}" for fact in resolved.fixture.has]
+        lines += [f"fixture_has {fact}" for fact in resolved.fixture.facts]
     return lines
 
 

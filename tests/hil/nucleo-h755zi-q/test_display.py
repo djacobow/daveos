@@ -9,7 +9,7 @@ pytestmark = pytest.mark.hil
 
 
 def test_display(hil_config, request):
-    build_config.require(hil_config['build'], 'ssd1306')
+    build_config.require_fixture(hil_config['build'], 'ssd1306', reason='the bench SSD1306')
     board = request.getfixturevalue('board')
     def counters():
         match = board.query(board.uart, 'io stats',

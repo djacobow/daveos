@@ -26,6 +26,14 @@ bootloader = meson.get_external_property('tasuki_bootloader')
 # the composition's early/failure/stop hooks. Behavior belongs in the C++
 # types; Tasuki links the libraries each feature needs.
 sd_dma = 'sd-dma' in features
+# Bench hardware comes from the fixture: its facts name the devices it
+# describes (targets/fixtures, docs/spec/targets.md#fixtures). The SD card
+# and its filesystem need a fixture with a reader.
+has_sd = 'sd-spi' in fixture_has
+if ('sd' in features or 'fatfs' in features) and not has_sd
+  error('The sd and fatfs features need an SD card reader: build with a fixture that ' +
+        'describes one (--fixture bench-h563 or bench-h755)')
+endif
 file_ota = 'ota' in features and 'fatfs' in features
 components = {
   # gen::Io comes from app.io.yaml (io.hpp). Its `io` runtime initializes and
@@ -73,12 +81,12 @@ components = {
   # Remote bus: the generated nodes need no component; the H563 adds a
   # display module for the H755's panel (named `display`, so not combined
   # with a local ssd1306 on the same board).
-  'remote-bus': board == 'nucleo-h563zi' ? {
+  'remote-ssd1306': {
     'include': ['remote_display.hpp'],
     'members': ['RemoteDisplay remote_display{io.h755, gen::Io::H755::device<gen::kRoledBus>(io.h755)};'],
     'modules': ['remote_display'],
-  } : {},
-  # The SD card is a gen::Io member (app.io.yaml `sd0`, SPI1 DMA with
+  },
+  # The SD card is a gen::Io member (the fixture's `sd0`, SPI1 DMA with
   # sd-dma); this adds its read-only `sd` diagnostics and the IRQ routes.
   'sd': {
     'sources': ['irqs/sd.cpp'] + (sd_dma ? ['irqs/sd_dma_' + platform + '.cpp'] : []),
@@ -136,16 +144,22 @@ components = {
   'uart': {},
   'usb': {},
 }
-component_order = ['io', 'console', 'i2c-bus', 'mcp3425', 'ssd1306', 'nca9555', 'line-loopback', 'remote-bus', 'sd', 'fatfs', 'health', 'boot', 'otp-emulator',
+component_order = ['io', 'console', 'i2c-bus', 'mcp3425', 'ssd1306', 'nca9555', 'line-loopback', 'remote-ssd1306', 'sd', 'fatfs', 'health', 'boot', 'otp-emulator',
                    'otp', 'ota', 'net', 'ota-net', 'file-transfer', 'tcp', 'uart', 'usb']
-selected = features + (bootloader ? ['boot'] : [])
-# Fixture facts that have components (the bench's expander, loopback wire).
+# Software features select their components; bench devices select theirs by
+# the fixture facts they give (a display's component needs the display).
+selected = bootloader ? ['boot'] : []
+foreach name : features
+  if name != 'ssd1306'
+    selected += name
+  endif
+endforeach
 foreach fact : fixture_has
-  if fact in ['mcp3425', 'nca9555', 'line-loopback']
+  if fact in ['mcp3425', 'nca9555', 'line-loopback', 'ssd1306', 'remote-ssd1306']
     selected += fact
   endif
 endforeach
-selected += ('mcp3425' in selected or 'ssd1306' in features) ? ['i2c-bus'] : []
+selected += ('mcp3425' in selected or 'ssd1306' in selected) ? ['i2c-bus'] : []
 selected += ['io', 'console']  # board signals and the console exist on every build
 selected += 'ota' in features and 'net' in features ? ['ota-net'] : []
 

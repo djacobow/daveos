@@ -82,14 +82,13 @@ target:
   fixture: bench-h533       # optional
   features: [health]        # optional: features no device implies
   bootloader: false         # optional; only a board with an A/B layout may say true
-  derive_features: true     # optional, default true; see below
 devices:
   console: {compatible: tasuki/console, port0: vcp, port1: usb}
   oled: {compatible: solomon/ssd1306, bus: i2c1 @ 0x3c}
 ```
 
-- Allowed keys are `board`, `platform`, `fixture`, `features`, `bootloader`
-  and `derive_features`.
+- Allowed keys are `board`, `platform`, `fixture`, `features` and
+  `bootloader`. `derive_features` was removed and is an error.
 - `platform` is `stm32`, `host` or `fake`. It defaults to `stm32` when a
   `board` is named and to `host` otherwise. An STM32 target must name a
   board.
@@ -107,16 +106,24 @@ disagree, so a device turns on the features it needs:
 - A feature's `implied_by` list in `targets/features.yaml` names the binding
   compatibles that imply it: `st/stm32-usart` implies `uart`, and
   `tasuki/lwip-tcp` implies `tcp`.
-- The app's devices imply features through their bindings. So does every
-  board or fixture node they refer to, transitively: `port0: vcp` reaches the
+- The devices that count are those present for the build: the app's and the
+  fixture's, as the IO checker resolves them, with `when:` conditions and
+  overlays applied for the features so far. A device its own `when:`
+  removes needs nothing.
+- A present device implies features through its binding. So does every
+  board or fixture node it refers to, transitively: `port0: vcp` reaches the
   board's `vcp` node, and `bus: i2c1 @ 0x3c` reaches `i2c1`. A reference is
   the word before any space, `@` or `.`.
+- A reference to a node that a `when: features has X` condition removed adds
+  `X`: blinky's `port0: vcp` turns on `uart`, which brings the board's `vcp`.
+- Derivation repeats until no feature is added (a fixed point). Each added
+  feature records why: `implied by vcp (st/stm32-usart), via console`.
 - Features that no device implies (`health`, `ota`, `fatfs`) stay in
   `target.features`.
-- `derive_features: false` turns derivation off. A description that picks its
-  nodes with `when:` conditions needs this: the console example names every
-  port, chooses them with `when: features has ...`, and lists no features
-  of its own.
+- A description that builds many combinations chooses its nodes with
+  `when:`, so they imply nothing by themselves. The console example gives
+  each console port with an overlay (`set: {node: console, port0: vcp}`,
+  `when: features has uart`) and lists no features of its own.
 
 ## Feature resolution
 
@@ -153,7 +160,7 @@ I2C1's provider.
 ```yaml
 # examples/stm32_console/hil.io.yaml
 schema: tasuki-io/1
-target: {board: nucleo-h563zi, features: [uart, usb, health, net, tcp, ota], bootloader: true, derive_features: false}
+target: {board: nucleo-h563zi, features: [uart, usb, health, net, tcp, ota], bootloader: true}
 include: [app.io.yaml]
 ```
 

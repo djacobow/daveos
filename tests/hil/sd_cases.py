@@ -12,7 +12,9 @@ pytestmark = pytest.mark.hil
 
 @pytest.fixture
 def spi_board(hil_config, request):
-    build_config.require(hil_config['build'], 'sd', reason='an SD card on the selected board SPI1 pins')
+    # Software (the sd feature), then hardware (a card in the fixture's reader).
+    build_config.require(hil_config['build'], 'sd', reason='the SD card driver')
+    build_config.require_fixture(hil_config['build'], 'sd-card', reason='a card in the reader')
     return request.getfixturevalue('board')
 
 

@@ -8,6 +8,11 @@ devices:
   # PA8 and PE11 joined through a resistor (verified by register pokes: each
   # drives the other low, high, low).
   wire0: {compatible: tasuki/line-loopback, a: mcu.PA8, b: mcu.PE11}
+  # SSD1306 128x64 display at 0x3c on I2C1.
+  oled: {compatible: solomon/ssd1306, bus: i2c1 @ 0x3c}
+  # The SD card reader on SPI1, chip select PD14, starting at 400 kHz (the
+  # console example's sd-dma turns on SPI1's DMA).
+  sd0: {compatible: tasuki/sd-spi, bus: {from: spi1, cs: mcu.PD14, mode: 0, rate: 400 kHz}}
 signals:
   # The NCA9555's supply, from an on-chip pin: driven high before any device
   # initializes (on-chip lines start first), with 10 ms for the supply and

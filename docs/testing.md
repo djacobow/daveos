@@ -144,7 +144,7 @@ untested here.
 
 ```sh
 python3 tools/app.py setup build/hil-h533 --app examples/stm32_console/console.io.yaml \
-  --board nucleo-h533re --fixture bench-h533 --features ssd1306,otp \
+  --board nucleo-h533re --fixture bench-h533 --features otp \
   --probe-serial <ST-LINK-serial>
 cp tests/hil/nucleo-h533re.toml.example local/hil/nucleo-h533re.toml   # then edit
 ~/install/stmicro/openocd/bin/openocd -f interface/stlink-dap.cfg \
@@ -240,8 +240,10 @@ automated real-OTP checks remain read-only. Use emulators for mutation tests.
 
 `tests/hil/pair/test_remote.py` uses both boards at once: each serves its I2C1
 and LD3 over UDP and uses the other's ([remote bus](spec/io.md#remote-bus)).
-Configure a HIL build per board with the `remote-bus` feature (it needs `net`;
-the `hil` profile has it), and a single-board HIL TOML for each, then copy
+Configure a HIL build per board with the `hil` variant and the board's pair
+fixture (`--fixture pair-h563` or `pair-h755`, which add the remote bus to
+the other board and turn on `remote-bus`), and a single-board HIL TOML for
+each, then copy
 [`pair.toml.example`](../tests/hil/pair.toml.example) to `local/hil/pair.toml`
 naming those two TOML files. Start both OpenOCD servers (above), then:
 

@@ -135,9 +135,18 @@ class Fixtures(unittest.TestCase):
         self.assertLessEqual({"bench-h503", "bench-h563", "bench-h755"}, set(LOADED.fixtures))
         h755 = LOADED.fixtures["bench-h755"]
         self.assertEqual(h755.board, "nucleo-h755zi-q")
-        self.assertIn("nca9555", h755.has)
+        self.assertEqual(h755.has, ["sd-card", "ethernet"])
+        # Facts from the described devices, then `has`; the pair's remote
+        # devices give remote-<model>.
+        self.assertLessEqual({"nca9555", "line-loopback", "ssd1306", "sd-spi", "sd-card"},
+                             set(h755.facts))
+        pair = LOADED.fixtures["pair-h563"]
+        self.assertEqual(pair.peer, "nucleo-h755zi-q")
+        self.assertIn("mcp3425", pair.facts)              # its own bench, included
+        self.assertIn("remote-ssd1306", pair.facts)       # the H755's display
+        self.assertNotIn("ssd1306", pair.facts)
         self.assertEqual(h755.io, ROOT / "targets/fixtures/bench-h755.io.yaml")
-        self.assertIsNone(LOADED.fixtures["bench-h503"].io)
+        self.assertEqual(LOADED.fixtures["bench-h503"].facts, ["ssd1306"])
 
     def test_resolution(self):
         result = targets.resolve(LOADED, "stm32", "nucleo-h563zi", ["uart"], False,
@@ -445,6 +454,41 @@ class Applications(unittest.TestCase):
             """)
         self.assertEqual(list(targets.implied_features(LOADED, console_only, board, None)),
                          ["uart"])
+
+    def test_derivation_follows_when_and_overlays(self):
+        """Devices a `when:` removes need nothing; overlays that apply count."""
+        path = self.write("""\
+            schema: tasuki-io/1
+            target: {board: nucleo-h533re}
+            devices:
+              console: {compatible: tasuki/console}
+              oled: {compatible: solomon/ssd1306, bus: i2c1 @ 0x3c, when: features has ssd1306}
+            overlays:
+              - set: {node: console, port1: usb}
+                when: features has usb
+            """)
+        board = LOADED.boards["nucleo-h533re"]
+        self.assertEqual(targets.implied_features(LOADED, path, board, None), {})
+        implied = targets.implied_features(LOADED, path, board, None, ["usb", "ssd1306"])
+        self.assertEqual(implied["usb"], "implied by usb (st/stm32-usb), via console")
+        self.assertEqual(implied["ssd1306"], "implied by oled (solomon/ssd1306)")
+
+    def test_fixture_devices_imply_features(self):
+        path = self.write("""\
+            schema: tasuki-io/1
+            target: {board: nucleo-h533re}
+            devices:
+              console: {compatible: tasuki/console, port0: vcp}
+            """)
+        implied = targets.implied_features(LOADED, path, LOADED.boards["nucleo-h533re"],
+                                           LOADED.fixtures["bench-h533"])
+        self.assertEqual(list(implied), ["uart", "ssd1306"])
+
+    def test_derive_features_was_removed(self):
+        with self.assertRaises(IoError) as raised:
+            targets.app_request(self.write(
+                "schema: tasuki-io/1\ntarget: {board: nucleo-h533re, derive_features: false}\n"))
+        self.assertIn("derive_features was removed", str(raised.exception))
 
     def test_a_variant_includes_the_app_devices(self):
         app = self.write("""\

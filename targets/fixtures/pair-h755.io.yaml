@@ -1,0 +1,13 @@
+# The H755's half of the two-board bench: its bench, plus serving its I2C1
+# and LD3 on UDP 5701 and using the H563's from 5702.
+schema: tasuki-io/1
+include: [bench-h755.io.yaml]
+devices:
+  serve755: {compatible: tasuki/remote-bus-server, name: h755, net: net @ 5701, i2c: i2c1, line0: mcu.PB14}
+  h563: {compatible: tasuki/remote-bus, server: h563, rate: 80 kHz, net: net @ 5702, auto_reset: off}
+  # The H563's MCP3425, read from here.
+  radc: {compatible: microchip/mcp3425, bus: h563 @ 0x68}
+signals:
+  remote_V: {from: radc.ch.0, unit: V, sample: {period: 200 ms}}
+  # The H563's LD3, with readback through its input register.
+  remote_led: {to: h563.gpio.0, active: high, readback: true, sample: {period: 100 ms}}

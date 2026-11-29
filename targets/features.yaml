@@ -26,7 +26,7 @@ features:
   file-transfer: {stm32: true, requires: {features: [net, fatfs]}}
   ssd1306: {stm32: true, implied_by: [solomon/ssd1306]}
   # Two-board remote bus (docs/spec/io.md "Remote bus").
-  remote-bus: {stm32: true, requires: {features: [net]}}
+  remote-bus: {stm32: true, requires: {features: [net]}, implied_by: [tasuki/remote-bus-server, tasuki/remote-bus]}
   # TCP 2000 bridged to the USB CDC port (byte streams, docs/spec/io.md).
   stream-bridge: {stm32: true, requires: {features: [net, usb]}}
   ota:

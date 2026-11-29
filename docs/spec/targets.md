@@ -206,19 +206,57 @@ A fixture is a board plus what is attached to it on a test bench:
 schema: tasuki-fixture/1
 fixture: bench-h755
 board: nucleo-h755zi-q
-io: bench-h755.io.yaml        # optional: an IO description of the attached hardware
-has: [ssd1306, nca9555, line-loopback, sd-card, ethernet]
+io: bench-h755.io.yaml        # optional: the attached devices (an IO description)
+has: [sd-card, ethernet]      # optional: facts no binding expresses
 ```
 
-- A build selects a fixture with `-Dfixture=<name>`. The fixture must be on
-  the selected board.
-- Its `io` file joins the description after the board's IO file and before
-  the application's devices.
-- `has` lists facts that tests (`build_config.require_fixture`) and
-  application composition key on. Attached hardware is a fixture fact, not a
-  feature.
+```yaml
+# bench-h755.io.yaml
+schema: tasuki-io/1
+devices:
+  exp0: {compatible: nxp/nca9555, bus: i2c4 @ 0x20}
+  wire0: {compatible: tasuki/line-loopback, a: mcu.PA8, b: mcu.PE11}
+  oled: {compatible: solomon/ssd1306, bus: i2c1 @ 0x3c}
+  sd0: {compatible: tasuki/sd-spi, bus: {from: spi1, cs: mcu.PD14, mode: 0, rate: 400 kHz}}
+```
+
+- A build selects a fixture with `--fixture <name>` (`target.fixture`,
+  `-Dfixture=`). The fixture must be on the selected board.
+- **Attached hardware lives in the fixture.** Every device wired to a bench
+  that has a binding is described in the fixture's `io` file, never in an
+  application. That file joins the description after the board's IO file
+  and before the application's devices, and it may include another fixture's
+  IO file (a pair fixture includes its board's bench).
+- **Its devices imply their features,** as an app's devices do: building with
+  `bench-h755` turns on `ssd1306` and `sd`
+  ([applications](apps.md#features-from-devices)).
+- **Facts** are what tests (`build_config.require_fixture`) and an app's
+  composition key on. They are `has` plus one per described device, named by
+  its compatible's model (`solomon/ssd1306` gives `ssd1306`, `tasuki/sd-spi`
+  gives `sd-spi`); a device reached through a remote bus gives
+  `remote-<model>` instead. `has` holds only facts no binding expresses: a
+  card in a reader (`sd-card`), a cable (`ethernet`).
+- **`peer`** names the other board of a two-board bench. The pair fixtures
+  (`pair-h563`, `pair-h755`) each include their board's bench and add the
+  remote bus to the peer, so no description tests which board it is built
+  for.
 - Which physical unit, probe serial and host paths a bench uses stay in
   untracked local HIL configuration (`local/hil/`).
+
+### Glossary
+
+- **Feature:** software compiled into a build (`sd`, `net`, `ssd1306`),
+  from `targets/features.yaml`. Selected by the app, its devices or the
+  command line.
+- **Binding:** what a device's `compatible` names: its driver, interfaces
+  and properties ([IO descriptions](io.md)).
+- **Implied feature:** a feature a binding needs (`implied_by`), turned on
+  by a device being present.
+- **Fixture:** a test bench: a board, the devices attached to it, and facts.
+- **Fact:** something a fixture has that tests and compositions ask about:
+  each described device's model, plus `has`.
+- **Variant:** another description beside an app's `app.io.yaml`
+  ([applications](apps.md#variants)).
 
 ## Features
 

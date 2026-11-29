@@ -3,5 +3,6 @@ schema: tasuki-fixture/1
 fixture: bench-h563
 board: nucleo-h563zi
 io: bench-h563.io.yaml        # devices and signals added to the build's description
-# Facts HIL tests and the example's components key on.
-has: [mcp3425, sd-card, ethernet]
+# Facts no binding expresses: a card in the reader, an Ethernet cable. The
+# devices give the rest (mcp3425, sd-spi; docs/spec/targets.md#fixtures).
+has: [sd-card, ethernet]

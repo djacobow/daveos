@@ -1,0 +1,8 @@
+# The NUCLEO-H563ZI in the two-board bench (tests/hil/pair): its own bench,
+# plus the remote bus to the NUCLEO-H755ZI-Q (docs/spec/io.md "Remote bus").
+schema: tasuki-fixture/1
+fixture: pair-h563
+board: nucleo-h563zi
+peer: nucleo-h755zi-q
+io: pair-h563.io.yaml
+has: [sd-card, ethernet]

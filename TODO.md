@@ -10,21 +10,23 @@ hardware testing still requires a card; SD DMA timeout injection was deferred.
 
 ## Configuration and build structure
 
-Proposed in the design documents; not built. Order: report sources first,
-then the rest together on one branch.
+Built on the `config-structure` branch from three proposals in the design
+documents.
 
-- [ ] Simpler feature selection: two sources (the app's `target.features`
-  and its devices), an additive `--features`, requirements always added, no
-  board defaults or profiles, and every feature's source reported
+- [x] Simpler feature selection: two sources (the app's `target.features`
+  and the devices present for the build, derived to a fixed point), an
+  additive `--features`, requirements always added, no board defaults,
+  profiles or `derive_features`, and every feature's source reported
   ([apps design](docs/design/apps.md#proposal-simpler-feature-selection)).
-- [ ] One way to build for a board: Tasuki's own build for developing
+- [x] One way to build for a board: Tasuki's own build for developing
   Tasuki only, `tools/app.py` flags instead of `-Dtasuki:` options, images
-  at the top of the app's build directory, artifact paths in
+  copied to the top of the app's build directory, artifact paths in
   `build-config.json`, and app-build commands throughout the docs
   ([apps design](docs/design/apps.md#proposal-one-way-to-build-for-a-board)).
-- [ ] Bench hardware in fixtures: attached devices described in fixture IO
-  files and implying their features, facts only for what has no binding,
-  the two-board pair as fixtures with a peer, and one glossary
+- [x] Bench hardware in fixtures: attached devices described in fixture IO
+  files and implying their features, facts computed from devices with `has:`
+  only for what has no binding, the two-board pair as fixtures with a peer,
+  and one glossary
   ([targets design](docs/design/targets.md#proposal-bench-hardware-in-fixtures)).
 
 ## Bootloader and reliability

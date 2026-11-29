@@ -3,6 +3,9 @@ schema: tasuki-io/1
 devices:
   # MCP3425 at 0x68 on I2C1 (PB8 SCL / PB9 SDA); external pull-ups.
   adc0: {compatible: microchip/mcp3425, bus: i2c1 @ 0x68}
+  # The SD card reader on SPI1, chip select PD14, starting at 400 kHz (the
+  # console example's sd-dma turns on SPI1's DMA).
+  sd0: {compatible: tasuki/sd-spi, bus: {from: spi1, cs: mcu.PD14, mode: 0, rate: 400 kHz}}
 signals:
   # MCP3425 input in volts (62.5 uV per code at gain 1).
   probe_V: {from: adc0.ch.0, unit: V, sample: {period: 200 ms}}

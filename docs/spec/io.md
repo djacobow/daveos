@@ -626,9 +626,10 @@ a standalone UART console for programs without a description.
 copies bytes both ways between ports `a` and `b`, in atomic writes of up to
 512 bytes that fit the destination; bytes wait in the source while the
 destination is full or disconnected. The console's `stream-bridge` feature
-bridges `tcp2000` (TCP 2000) to `usb`, and a build-time overlay
-(`when: features has stream-bridge`) gives the console only `vcp` and
-`tcp1000`. On the fixture the host echoes the USB serial device with `socat
+bridges `tcp2000` (TCP 2000) to `usb`; the console example's overlay that
+gives the console its `usb` port applies only without `stream-bridge`
+(`when: features has usb and not (features has stream-bridge)`), so the
+console keeps `vcp` and `tcp1000`. On the fixture the host echoes the USB serial device with `socat
 <device>,raw,echo=0 PIPE`, so TCP bytes return through both providers and the
 bridge.
 
@@ -832,6 +833,9 @@ module's `adc sample`. On the 80 kHz I2C1, one MCP3425 sample costs 6.525 ms of 
 
 A board serves its I2C bus and some MCU lines to other boards over UDP, and
 uses theirs as ordinary providers (design: "Tasuki remote-bus protocol").
+The two-board bench describes both halves in its fixtures
+(`targets/fixtures/pair-h563.io.yaml`, `pair-h755.io.yaml`); the nodes imply
+the `remote-bus` feature.
 
 ```yaml
 devices:

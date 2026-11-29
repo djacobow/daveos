@@ -42,12 +42,12 @@ def hil_config(request):
         if options.get(key) != value:
             pytest.fail(f'HIL build requires {key}={value}')
     if build_config.small(config):
-        # The bench's SSD1306 on I2C1 and the USB console (docs/testing.md).
-        missing = {'usb', 'ssd1306'} - build_config.features(build)
-        if missing or 'ssd1306' not in build_config.fixture_has(build):
-            pytest.fail('HIL build requires features usb,ssd1306 and its bench fixture; configure '
+        # The USB console (software) and the bench's SSD1306 (its fixture).
+        if 'usb' not in build_config.features(build) or \
+                'ssd1306' not in build_config.fixture_has(build):
+            pytest.fail('HIL build requires the usb feature and its bench fixture; configure '
                         'with tools/app.py setup BUILD --app examples/stm32_console/console.io.yaml '
-                        f'--board {board_name} --fixture bench-{board_name[7:11]} --features ssd1306')
+                        f'--board {board_name} --fixture bench-{board_name[7:11]}')
     else:
         # The console example's hil variant selects these (with bootloader=true).
         required = {'usb', 'net', 'tcp'} | ({'ota'} if bootloader else set())
@@ -116,7 +116,7 @@ def pair_config(request):
         pytest.skip('two-board HIL requires --hil-pair')
     pair = tomllib.loads(Path(path).read_text())
     configs = {}
-    # Roles are the remote-bus server names (app.io.yaml); each runs on one board.
+    # Roles are the remote-bus server names (targets/fixtures/pair-*.io.yaml).
     for name, expected in (('h563', 'nucleo-h563zi'), ('h755', 'nucleo-h755zi-q')):
         if name not in pair.get('boards', {}):
             pytest.fail(f'--hil-pair must name boards.{name}')
@@ -124,9 +124,11 @@ def pair_config(request):
         if config.get('board') != expected:
             pytest.fail(f'{pair["boards"][name]} is not the {name} configuration')
         build = Path(config['build']).resolve()
-        missing = {'net', 'remote-bus'} - build_config.features(build)
-        if missing:
-            pytest.fail(f'{name} build requires features {",".join(sorted(missing))}')
+        fixture = f'pair-{name}'
+        if build_config.load(build).get('fixture') != fixture:
+            pytest.fail(f'{name} build requires the {fixture} fixture; configure with '
+                        'tools/app.py setup BUILD --app examples/stm32_console/hil.io.yaml '
+                        f'--board {expected} --fixture {fixture}')
         configs[name] = config
     output = ROOT / 'build/hil'
     output.mkdir(parents=True, exist_ok=True)

@@ -552,7 +552,8 @@ feature, on the I2C1 pins the board file gives.
 
 ## Proposal: bench hardware in fixtures
 
-**Status: proposed, not built.**
+**Status: built.** The [targets specification](../spec/targets.md#fixtures)
+describes the result, with the glossary.
 
 ### The problem
 

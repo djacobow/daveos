@@ -2,5 +2,5 @@
 #   python3 tools/app.py setup BUILD --app examples/stm32_console/full.io.yaml [--board ...]
 # --features adds to this list (docs/spec/apps.md#feature-resolution).
 schema: tasuki-io/1
-target: {board: nucleo-h563zi, features: [uart, usb, health, net, tcp, sd, sd-dma, fatfs, file-transfer, ota], bootloader: true, derive_features: false}
+target: {board: nucleo-h563zi, features: [uart, usb, health, net, tcp, sd, sd-dma, fatfs, file-transfer, ota], bootloader: true}
 include: [app.io.yaml]

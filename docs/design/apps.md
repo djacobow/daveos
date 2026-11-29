@@ -8,9 +8,9 @@ are done: every example is an app configured by `tools/app.py`, and
 lists where the build departs from the proposal below. It followed the
 [target configuration work](targets.md), which moved board and chip knowledge
 into `targets/`; the "Today" section describes the starting point.
-[Simpler feature selection](#proposal-simpler-feature-selection) is partly
-built and [one way to build for a board](#proposal-one-way-to-build-for-a-board)
-is built.
+[Simpler feature selection](#proposal-simpler-feature-selection) and
+[one way to build for a board](#proposal-one-way-to-build-for-a-board) are
+built.
 
 ## Contents
 
@@ -366,12 +366,15 @@ Each step leaves everything building; the old path is removed last.
 
 ## Proposal: simpler feature selection
 
-**Status: steps 1 and 2 built** (each feature's source is reported;
-`--features` adds; requirements are always added; board defaults, `default`,
-profiles and the `i2c-bitbang` feature are gone, replaced by console-example
-variants). Step 3 lands with [bench hardware in fixtures](targets.md#proposal-bench-hardware-in-fixtures).
-The [applications specification](../spec/apps.md#feature-resolution)
-describes the built behavior.
+**Status: built.** Each feature's source is reported; `--features` adds;
+requirements are always added; board defaults, `default`, profiles and the
+`i2c-bitbang` feature are gone, replaced by console-example variants; and
+`derive_features` is gone (step 3). Step 3 was built differently from the
+plan below: instead of a console device per variant, derivation resolves the
+description to a fixed point with `when:` and overlays applied, and the
+console example adds each console port with a `when:` overlay. The
+[applications specification](../spec/apps.md#feature-resolution) describes
+the result.
 
 ### The problem
 

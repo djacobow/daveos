@@ -205,14 +205,21 @@ every description.
 | `otp-emulator` | OTP commands on the bank-B flash emulator | H563, `-Dbootloader=true` |
 | `otp` | OTP commands on the chip's own OTP (read-only unless `otp_programming`) | a chip with OTP: the H563, H533 and H503 |
 
-Hardware wired to a test bench is not a feature: a fixture (`target.fixture`,
-`tools/app.py --fixture`, or `-Dfixture=` for Tasuki's own builds) names one
-in `targets/fixtures/` (`bench-h563`: the MCP3425 at 0x68 on I2C1 and its
-`probe_V` signal; `bench-h755`: the NCA9555 on I2C4 and the PA8–PE11
-`wire loopback` resistor; `bench-h503`: the SSD1306). Its devices join the IO
-description, the example selects the modules that drive them, and
-`build-config.json` records the fixture and its facts for the HIL tests. A
-fixture must be on the selected board.
+Hardware wired to a test bench is not a feature: it is described by a
+fixture (`target.fixture`, `tools/app.py --fixture`, or `-Dfixture=` for
+Tasuki's own builds) in `targets/fixtures/`, and its devices turn on the
+features they need ([targets spec](spec/targets.md#fixtures)):
+
+| Fixture | Devices |
+| --- | --- |
+| `bench-h563` | MCP3425 at 0x68 on I2C1 (and its `probe_V` signal); SD reader on SPI1 |
+| `bench-h755` | NCA9555 on I2C4, PA8–PE11 loopback resistor, SSD1306 on I2C1, SD reader on SPI1 |
+| `bench-h503`, `bench-h533` | SSD1306 on I2C1 |
+| `pair-h563`, `pair-h755` | Their board's bench, plus the remote bus to the other board |
+
+The console example selects the modules that drive the devices by the
+fixture's facts, and `build-config.json` records the fixture and its facts
+for the HIL tests. A fixture must be on the selected board.
 
 `board`, `fixture` and `bootloader` remain separate options: they change
 layout, linking or attached hardware, not just which components are built. `otp_programming` also stays
@@ -307,7 +314,7 @@ matched by the `usb` node's `tx_buffer` in its `board.io.yaml`).
 
 ```sh
 python3 tools/app.py setup build/h503 --app examples/stm32_console/console.io.yaml \
-  --board nucleo-h503rb --features ssd1306 --probe-serial <ST-LINK-serial>
+  --board nucleo-h503rb --fixture bench-h503 --probe-serial <ST-LINK-serial>
 meson compile -C build/h503 flash-openocd
 ```
 
@@ -315,8 +322,8 @@ The NUCLEO-H533RE (`--board nucleo-h533re`, the same MB1814 board with an
 STM32H533RE: 512 KiB flash, 272 KiB RAM) is set up the same way, with the
 same `uart`, `usb` and `ssd1306` support and 4 KiB output buffers; its UART
 console is USART2 (PA2 TX / PA3 RX), the board's default ST-LINK virtual COM
-port. Each bench's SSD1306
-is described by a fixture (`-Dfixture=bench-h503` or `bench-h533`). The H533's
+port. Each bench's SSD1306 is described by its fixture (`--fixture
+bench-h503` or `bench-h533`), which also turns on `ssd1306`. The H533's
 ST-LINK reports USB product ID `0483:3754`, which needs its own udev rule
 next to the `374e` one the other boards use.
 
