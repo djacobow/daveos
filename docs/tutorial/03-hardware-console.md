@@ -44,6 +44,7 @@ level change.
 The blink period and callback are in [appmain.cpp](../../examples/blinky/appmain.cpp).
 The console port is selected in [app.io.yaml](../../examples/blinky/app.io.yaml).
 [Create your own Blinky project](../../examples/blinky/README.md#start-your-own-project-from-it)
-to change either. From there you can [add a sensor](05-io.md#add-a-sensor-to-blinky),
+to change either. From there you can [add health and see a crash survive the
+reset](06-health-and-updates.md), [add a sensor](05-io.md#add-a-sensor-to-blinky),
 [bring up your own board](../guides/own-board.md), or
 [try a firmware update](../guides/programming.md#try-a-tcp-firmware-update).

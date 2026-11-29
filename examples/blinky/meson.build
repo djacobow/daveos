@@ -6,7 +6,7 @@
 #   python3 tools/app.py setup build/blinky --app examples/blinky [--board ...]
 #   meson compile -C build/blinky
 #   meson compile -C build/blinky flash-plan      # or flash, flash-openocd
-project('blinky', ['c', 'cpp'], meson_version: '>=1.10',
+project('blinky', ['c', 'cpp'], meson_version: '>=1.3',
   default_options: ['cpp_std=c++20', 'cpp_eh=none', 'warning_level=3', 'buildtype=debug'])
 meson.override_dependency('tasuki-app', declare_dependency(
   sources: files('appmain.cpp'), include_directories: include_directories('.')))

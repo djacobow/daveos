@@ -8,7 +8,7 @@
 #   meson compile -C build/counter
 #   meson test -C build/counter
 #   ./build/counter/counter
-project('counter', 'cpp', meson_version: '>=1.10',
+project('counter', 'cpp', meson_version: '>=1.3',
   default_options: ['cpp_std=c++20', 'warning_level=3', 'buildtype=debug'])
 meson.override_dependency('tasuki-app', declare_dependency(sources: files('main.cpp'),
   include_directories: include_directories('.')))

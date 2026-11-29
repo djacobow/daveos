@@ -39,14 +39,15 @@ Run it from a Tasuki Git checkout. It takes the starter files from the
 checkout's HEAD, checks out that commit locally under `subprojects/tasuki`,
 and pins the wrap to the same commit in the public Tasuki repository.
 Commit the wrap with your project. In a fresh clone, run `meson subprojects
-download tasuki` before setup. Publish the pin so others can fetch it. The
+download tasuki` before setup. Publish the pin so others can fetch it: the
+command warns when the commit is on none of the checkout's remote branches. The
 new directory's name supplies the Meson project and program name. The command
 prints the build commands and refuses an existing directory.
 
 `meson.build` is boilerplate apart from the name and the sources:
 
 ```meson
-project('my-app', ['c', 'cpp'], meson_version: '>=1.10',
+project('my-app', ['c', 'cpp'], meson_version: '>=1.3',
   default_options: ['cpp_std=c++20', 'cpp_eh=none', 'warning_level=3'])
 meson.override_dependency('tasuki-app', declare_dependency(
   sources: files('appmain.cpp'), include_directories: include_directories('.')))

@@ -1,4 +1,4 @@
-project('tasuki', 'cpp', version: '0.1.0', meson_version: '>=1.10',
+project('tasuki', 'cpp', version: '0.1.0', meson_version: '>=1.3',
   default_options: ['cpp_std=c++20', 'cpp_eh=none', 'warning_level=3', 'buildtype=debug'])
 
 python = import('python').find_installation('python3')
@@ -34,8 +34,13 @@ if target_run.returncode() != 0
 endif
 target = {}
 foreach line : target_run.stdout().strip().split('\n')
+  # The key, then the rest of the line (without list.slice(), Meson 1.10).
   parts = line.split(' ')
-  target += {parts[0]: target.get(parts[0], []) + [' '.join(parts.slice(1, parts.length()))]}
+  rest = []
+  foreach index : range(1, parts.length())
+    rest += parts[index]
+  endforeach
+  target += {parts[0]: target.get(parts[0], []) + [' '.join(rest)]}
 endforeach
 foreach description : target['input']
   fs.read(description)  # reconfigure when a description changes
@@ -100,7 +105,11 @@ endif
 feature_sources = {}
 foreach line : target.get('feature_source', [])
   parts = line.split(' ')
-  feature_sources += {parts[0]: ' '.join(parts.slice(1, parts.length()))}
+  rest = []
+  foreach index : range(1, parts.length())
+    rest += parts[index]
+  endforeach
+  feature_sources += {parts[0]: ' '.join(rest)}
 endforeach
 feature_report = []
 foreach name : features

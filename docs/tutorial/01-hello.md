@@ -71,7 +71,7 @@ or command dispatcher in this app.
 
 ## Build and run it
 
-You need Meson (1.10 or newer), Ninja, Python 3 and a C++20 compiler (the
+You need Meson (1.3 or newer), Ninja, Python 3 and a C++20 compiler (the
 README's [install commands](../../README.md#on-your-computer) set them up).
 From the repository root:
 

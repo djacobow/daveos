@@ -17,7 +17,8 @@ on your computer and shows how an app fits together.
    computer or [blink an LED and read a button](tutorial/03-hardware-console.md)
    on a Nucleo board.
 
-Once your app runs, [add a device](tutorial/05-io.md),
+Once your app runs, [give it health and fault capture](tutorial/06-health-and-updates.md),
+[add a device](tutorial/05-io.md),
 [bring up your board](guides/own-board.md), or
 [write a custom component](tutorial/04-custom-components.md).
 

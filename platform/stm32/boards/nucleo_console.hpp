@@ -9,6 +9,12 @@
 
 // Optional Nucleo support for an app with generated IO and a console. The
 // board's board_console.hpp includes this header only when the app uses it.
+//
+// Unlike the rest of platform/, this header depends on the app: it includes
+// the app's generated io.hpp, owns its gen::Io, and fixes the module list
+// (IO runtime, board commands, the app's modules, then the terminal). An app
+// that needs a different list or startup composes Application itself
+// (docs/spec/apps.md#optional-board-console-startup).
 namespace board::console {
 
 

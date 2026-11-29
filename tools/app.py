@@ -203,7 +203,20 @@ def new_project(args) -> int:
           '  meson compile -C build')
     print('  meson test -C build' if args.example == 'counter' else
           '  meson compile -C build flash-plan')
+    if not published(revision):
+        sys.stdout.flush()
+        print(f'warning: {revision[:12]} is on none of this checkout\'s remote branches. '
+              f'This project builds here, but a fresh clone of it fetches the pin '
+              f'from {url}: push the commit before sharing the project.', file=sys.stderr)
     return 0
+
+
+def published(revision: str, root: Path = ROOT) -> bool:
+    """Whether a remote-tracking branch of the checkout (as last fetched)
+    contains the revision."""
+    found = subprocess.run(['git', '-C', str(root), 'branch', '--remotes', '--contains', revision],
+                           capture_output=True, text=True)
+    return found.returncode == 0 and bool(found.stdout.strip())
 
 
 def board_properties(app: Path, board, resolution: list[str]) -> str:

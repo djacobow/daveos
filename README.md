@@ -19,7 +19,7 @@ with a host compiler.
 
 ### On your computer
 
-You need Meson (1.10 or newer), Ninja, Python 3 and a C++20 compiler. One way
+You need Meson (1.3 or newer), Ninja, Python 3 and a C++20 compiler. One way
 to get Meson and Ninja, from this directory:
 
 ```sh
@@ -62,7 +62,8 @@ lists what each board supports.
    computer or [blink an LED and read a button](docs/tutorial/03-hardware-console.md)
    on a Nucleo board.
 
-Once your app runs, [add a device](docs/tutorial/05-io.md),
+Once your app runs, [give it health and fault capture](docs/tutorial/06-health-and-updates.md),
+[add a device](docs/tutorial/05-io.md),
 [bring up your board](docs/guides/own-board.md), or
 [write a custom component](docs/tutorial/04-custom-components.md).
 

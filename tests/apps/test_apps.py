@@ -94,3 +94,23 @@ def test_new_project_timing_exercise(tmp_path):
     # Starting again must preserve the user's work.
     assert subprocess.run(new).returncode != 0
     assert 'milliseconds{5}' in module.read_text()
+
+
+def test_new_warns_about_an_unpublished_pin(tmp_path):
+    """app.py new pins the public URL; a commit on no remote branch cannot be fetched there."""
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import app  # tools/app.py
+
+    def git(repo, *args):
+        return subprocess.run(['git', '-C', str(repo), '-c', 'user.name=t', '-c', 'user.email=t@t',
+                               *args], check=True, capture_output=True, text=True).stdout.strip()
+
+    remote, clone = tmp_path / 'remote.git', tmp_path / 'clone'
+    subprocess.run(['git', 'init', '-q', '--bare', str(remote)], check=True)
+    subprocess.run(['git', 'clone', '-q', str(remote), str(clone)], check=True, capture_output=True)
+    git(clone, 'commit', '-q', '--allow-empty', '-m', 'pushed')
+    git(clone, 'push', '-q', 'origin', 'HEAD:main')
+    git(clone, 'fetch', '-q')
+    assert app.published(git(clone, 'rev-parse', 'HEAD'), clone)
+    git(clone, 'commit', '-q', '--allow-empty', '-m', 'local only')
+    assert not app.published(git(clone, 'rev-parse', 'HEAD'), clone)
