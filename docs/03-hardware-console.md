@@ -57,11 +57,11 @@ summary:
 
 | Board | Console ports | Health | A/B boot and OTA | Ethernet | SD card | OTP | Tested on hardware |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| NUCLEO-H563ZI | USART3 (PD8/PD9), USB, TCP | yes, with early-warning capture | yes | yes | yes (bench reader on SPI1) | yes: the chip's user OTP (`otp-h563`), or the emulator (`otp-emulator`) | full HIL suite |
+| NUCLEO-H563ZI | USART3 (PD8/PD9), USB, TCP | yes, with early-warning capture | yes | yes | yes (bench reader on SPI1) | yes: the chip's user OTP (`otp`), or the emulator (`otp-emulator`) | full HIL suite |
 | NUCLEO-H755ZI-Q | USART3 (PD8/PD9), USB, TCP | yes, no early warning | yes (the M4's image is fixed) | yes | yes (bench reader on SPI1) | none: the part has no user OTP | full HIL suite |
-| NUCLEO-H533RE | USART2 (PA2/PA3), USB | yes, with early-warning capture | no layout yet | no (no ETH) | no board code | not integrated | USB console, health and SSD1306 suite |
-| NUCLEO-H503RB | USART3 (PA4/PA3), USB | yes, with early-warning capture | no, by decision (too small) | no (no ETH) | no board code | not integrated | the same suite, not yet run on the board |
-| NUCLEO-G0B1RE (Cortex-M0+) | USART2 (PA2/PA3) | not yet | no | no (no ETH) | no | not integrated | build-checked only |
+| NUCLEO-H533RE | USART2 (PA2/PA3), USB | yes, with early-warning capture | no layout yet | no (no ETH) | no board code | yes: the chip's user OTP (`otp`) | USB console, health, SSD1306 and read-only OTP suite |
+| NUCLEO-H503RB | USART3 (PA4/PA3), USB | yes, with early-warning capture | no, by decision (too small) | no (no ETH) | no board code | yes: the chip's user OTP (`otp`) | the same suite, not yet run on the board |
+| NUCLEO-G0B1RE (Cortex-M0+) | USART2 (PA2/PA3) | not yet | no | no (no ETH) | no | no adapter (the part has 1 KiB of OTP) | build-checked only |
 
 Two boards carry extra hardware worth knowing about. The NUCLEO-H755ZI-Q is
 dual-core: the Cortex-M7 runs the application, and every image also

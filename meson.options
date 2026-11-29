@@ -17,14 +17,14 @@ option('probe_serial', type: 'string', value: '', description: 'ST-LINK serial n
 # in meson/profiles/*.ini.
 option('features', type: 'array', value: ['default'],
   choices: ['default', 'uart', 'usb', 'net', 'tcp', 'health', 'sd', 'sd-dma',
-            'fatfs', 'file-transfer', 'ssd1306', 'i2c-bitbang', 'remote-bus', 'stream-bridge', 'ota', 'otp-emulator', 'otp-h563'],
+            'fatfs', 'file-transfer', 'ssd1306', 'i2c-bitbang', 'remote-bus', 'stream-bridge', 'ota', 'otp-emulator', 'otp'],
   description: 'Selected features (see meson/profiles/ for named sets)')
 # A test bench: a board plus what is wired to it (targets/fixtures/). Its
 # devices join the IO description; empty builds the bare board.
 option('fixture', type: 'string', value: '', description: 'Test fixture (targets/fixtures/ file name), or empty')
 
 # Kept separate from features on purpose: permanent, board-altering writes.
-option('otp_programming', type: 'boolean', value: false, description: 'Explicit real H563 OTP provisioning; never enable for automated HIL')
+option('otp_programming', type: 'boolean', value: false, description: 'Explicit real OTP provisioning; never enable for automated HIL')
 
 # An application built by Tasuki (docs/design/apps.md): the app's own Meson
 # project passes these when it calls subproject('tasuki', ...), after

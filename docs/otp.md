@@ -1,8 +1,9 @@
 # OTP storage and validation
 
-Backends include a persistent host model, a bank-B flash emulator, and real
-H563 OTP. The real adapter defaults to read-only. One explicitly authorized
-serial write and permanent lock have been validated on the H563 DUT.
+Backends include a persistent host model, a bank-B flash emulator, and the
+STM32H5's real OTP (the H563, H533 and H503 share its 2 KiB OTP area). The real
+adapter defaults to read-only. One explicitly authorized serial write and
+permanent lock have been validated on the H563 DUT.
 The complete hardware contract and qualification sequence are in
 the [OTP service specification](spec/services.md#otp-storage-agreed-behavior-and-implementation-design)
 and [STM32 OTP integration](spec/stm32.md#otp-integration).
@@ -128,22 +129,23 @@ OTA continued. Adjacent placeholder/metadata bytes remained unchanged. Physical
 power-cut qualification is outside this validation.
 
 The NUCLEO-H755ZI-Q has no OTP: the STM32H74x/H75x have no user OTP area, so
-the `otp-emulator` and `otp-h563` features are H563-only and an H755 build
-rejects them. A product on the H755 that needs provisioned identity would use
+an H755 build rejects the `otp` feature (it needs a chip with OTP) and the
+`otp-emulator` feature (it needs a board that reserves the emulator sector). A product on the H755 that needs provisioned identity would use
 the host model's interface with a new backend (external memory, or a reserved
 flash sector), not the H563 adapters.
 
-## Real H563 OTP: read-only first
+## Real OTP: read-only first
 
-Select the `otp-h563` feature, with `-Dotp_programming=false`, on an H563 boot-layout build.
+Select the `otp` feature, with `-Dotp_programming=false`, on a board whose chip
+has OTP (the H563, H533 or H503); it needs no bootloader.
 The default programming setting is false. It prevents both data programming and
 permanent lock changes at the driver boundary. All automated HIL runs reject a
 build with real programming enabled, and the real-OTP test sends only read and
 reset commands:
 
 ```sh
-build/hil-venv/bin/python -B -m pytest tests/hil/nucleo-h563zi/test_otp_hardware.py \
-  --hil --hil-config local/hil/nucleo-h563zi-otp.toml -v
+build/hil-venv/bin/python -B -m pytest tests/hil/<board>/test_otp_hardware.py \
+  --hil --hil-config local/hil/<board>-otp.toml -v
 ```
 
 Configure that local TOML to name the real-OTP build. As with other HIL tests,

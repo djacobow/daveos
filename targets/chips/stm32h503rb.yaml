@@ -11,7 +11,7 @@ memory:
   ram:
     - {name: sram, base: 0x20000000, size: 32 KiB}
 peripherals: [I2C1, I2C2, I3C1, I3C2, SPI1, SPI2, SPI3, USART1, USART2, USART3, LPUART1,
-              USB_DRD_FS, FDCAN1, IWDG, TIM2]
+              USB_DRD_FS, FDCAN1, IWDG, TIM2, OTP]
 # The 49 LQFP64 I/Os of DS14053 Rev 4 (Figure 8, Table 10): no PB9 or PB11.
 pins: [PA0-PA15, PB0-PB8, PB10, PB12-PB15, PC0-PC15, PD2, PH0-PH1]
 # The MCU binding for IO descriptions (`mcu: {compatible: st/...}`): named lines

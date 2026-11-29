@@ -276,6 +276,9 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
 
 ## For STM32
 
+- [ ] H503 OTP: run the read-only OTP scan (tests/hil/nucleo-h503rb/
+  test_otp_hardware.py, a build with `otp`) before relying on the adapter;
+  the H503's reference manual (RM0492) is not the H563/H533's (RM0481).
 - [x] Bring up the NUCLEO-H503RB (`-Dboard=nucleo-h503rb`): USB CDC console and the
   SSD1306 on I2C1 PB6/PB7, checked by hand on hardware.
 - [ ] H503 follow-up: run the HIL suite (tests/hil/nucleo-h503rb: USB console,

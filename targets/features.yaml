@@ -35,5 +35,8 @@ features:
     stm32: true
     bootloader: true
     requires_any: [[net], [fatfs]]   # an upload source: TCP or an SD file
-  otp-emulator: {stm32: true, boards: [nucleo-h563zi], bootloader: true, conflicts: [otp-h563]}
-  otp-h563: {stm32: true, boards: [nucleo-h563zi], bootloader: true}
+  # The OTP emulator lives in bank B's leading area, which only a board with
+  # an otp_emulator bootloader policy reserves.
+  otp-emulator: {stm32: true, boards: [nucleo-h563zi], bootloader: true, conflicts: [otp]}
+  # The chip's own OTP (STM32H5 adapter); read-only unless otp_programming.
+  otp: {stm32: true, requires: {peripherals: [OTP]}}

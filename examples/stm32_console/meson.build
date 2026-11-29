@@ -105,7 +105,7 @@ components = {
   'otp-emulator': {'include': ['otp.hpp'], 'members': ['Otp otp{platform};'],
     'modules': ['otp.module'],
   },
-  'otp-h563': {'include': ['otp_hardware.hpp'],
+  'otp': {'include': ['otp_hardware.hpp'],
     # Tasuki defines TASUKI_OTP_PROGRAMMING from its explicit otp_programming
     # option (never set for automated HIL).
     'members': ['HardwareOtp otp{platform, TASUKI_OTP_PROGRAMMING != 0};'],
@@ -137,7 +137,7 @@ components = {
   'usb': {},
 }
 component_order = ['io', 'console', 'i2c-bus', 'mcp3425', 'ssd1306', 'nca9555', 'line-loopback', 'remote-bus', 'sd', 'fatfs', 'health', 'boot', 'otp-emulator',
-                   'otp-h563', 'ota', 'net', 'ota-net', 'file-transfer', 'tcp', 'uart', 'usb']
+                   'otp', 'ota', 'net', 'ota-net', 'file-transfer', 'tcp', 'uart', 'usb']
 selected = features + (bootloader ? ['boot'] : [])
 # Fixture facts that have components (the bench's expander, loopback wire).
 foreach fact : fixture_has

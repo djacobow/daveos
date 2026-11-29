@@ -208,7 +208,7 @@ namespace tasuki::platform::stm32h5 {
   otp::Driver Otp::driver() {
     return {
         this,
-        allow_provisioning_ ? "h563-otp" : "h563-otp-readonly",
+        allow_provisioning_ ? "stm32h5-otp" : "stm32h5-otp-readonly",
         otp::kBlockCount,
         otp::kRecordSize,
         [](void* p) { return static_cast<Otp*>(p)->Init(); },

@@ -80,8 +80,8 @@ if is_stm32
   add_project_arguments(['-U_GLIBCXX_ASSERTIONS', '-D_GLIBCXX_NO_ASSERTIONS'], language: 'cpp')
   add_project_link_arguments(cpu_flags, language: ['c', 'cpp'])
 endif
-if get_option('otp_programming') and 'otp-h563' not in features
-  error('otp_programming requires the otp-h563 feature')
+if get_option('otp_programming') and 'otp' not in features
+  error('otp_programming requires the otp feature')
 endif
 message('Features: ' + (features.length() > 0 ? ', '.join(features) : 'none')
   + (fixture != '' ? '; fixture ' + fixture + ' (' + ', '.join(fixture_has) + ')' : ''))

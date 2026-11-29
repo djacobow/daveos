@@ -107,7 +107,7 @@ The portable API contract is in the
 | IWDG, startup/trial health policy, retained fault handlers | Implemented; hardware HIL | IWDG1, startup health, and retained fault capture implemented and hardware tested; no IWDG early-warning IRQ. Bootloader starts IWDG; the application confirms healthy trial boots. |
 | TCP file service (port 1002) | Temporary-file upload/download, directory operations, mount-mode rejection and disconnect/timeout cleanup tested; see [file-transfer record](../file-transfer.md) | Builds pass; file-service hardware testing remains pending. |
 | SSD1306 and automatic status display | Adapter and ADC/display composition build; no attached-display hardware qualification | ACK scan and page writes tested; static text visually confirmed. Automatic startup, 1 Hz updates and manual pause/resume tested by HIL; full live-view appearance remains unconfirmed. See [display record](../ssd1306.md). |
-| Real OTP and bank-B emulator | Implemented; emulator HIL, one authorized real write/lock, then read-only hardware checks | Not implemented; do not assume H563 OTP geometry or register semantics. |
+| Real OTP and bank-B emulator | Implemented; emulator HIL, one authorized real write/lock, then read-only hardware checks | None: the part has no user OTP area. |
 
 **NUCLEO-H533RE** (STM32H533RE: 512 KiB flash, 272 KiB RAM) runs the same
 UART and USB consoles and SSD1306 support as the H503 below, checked by hand
@@ -122,7 +122,7 @@ visually confirmed). Its UART console (USART3 on the ST-LINK virtual COM
 port, 1 KiB output buffers) is build-checked only; the H533's identical
 setup on USART2 was checked by hand on hardware (commands, a 40-command
 burst with no drops or line errors, alongside the USB console). It has no
-networking, SD, health, OTP or bootloader support. Its automated HIL suite
+networking, SD or bootloader support; health and OTP are shared H5 code. Its automated HIL suite
 (USB console and SSD1306, shared with the H533) has run on the H533 only. The read-only area at
 0x08FFF000 must be non-cacheable here too: the USB serial number reads the
 unique ID, which bus-faults through the instruction cache.
@@ -487,7 +487,7 @@ as part of its main-flash mass erase; actual hardware OTP remains untouched by
 factory programming. Keep emulated OTP programming and permanent-lock semantics
 consistent with the host backend despite the underlying flash being erasable.
 
-Real H563 OTP support requires coordinated MPU/cache configuration and NMI
+Real H5 OTP support requires coordinated MPU/cache configuration and NMI
 handling. Use the reference OTP driver and interrupt handler below to guide the
 hardware adapter. The reference distinguishes 16-bit programming units from
 64-byte lockable blocks; do not equate these sizes or silently assume the same
@@ -564,7 +564,7 @@ automated real-OTP tests are read-only. Further real writes require explicit use
 instruction. Repeated writes/failure injection remain on FileOtp/FlashOtp. The
 HIL runner rejects builds with `otp_programming=true`.
 
-On the qualified H563, ADDR_ECC identifies OTP 32-bit address groups as
+On the qualified H563 and H533, ADDR_ECC identifies OTP 32-bit address groups as
 `0x600 + (address - 0x08FFF000) / 4`; actual loads remain 16-bit. NMI delivery can
 lag the load by several cycles. Keep the borrowed read context through ECC
 status synchronization and acknowledgement, then remove it before returning.
@@ -684,8 +684,8 @@ startup ran. Full-word publication is covered by fault/reset HIL.
 CRC-32/ISO-HDLC results on both board selections. H7 enables CRC through AHB4;
 interrupt callers of the CRC service continue to use its software fallback.
 
-Bootloader/OTA is integrated on both boards using the layouts below. OTP is
-H563-only: the STM32H755 has no user OTP area.
+Bootloader/OTA is integrated on both boards using the layouts below. The
+STM32H755 has no user OTP area; OTP is H5-only.
 
 ### Agreed H755 A/B layout
 

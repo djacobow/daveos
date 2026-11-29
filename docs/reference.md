@@ -55,8 +55,8 @@ toolchains in `tools/external/` are separately ignored inputs, not build outputs
 ## OTP storage
 
 See [OTP records and host testing](otp.md) for the injected store, optional command
-module, persistent file backend, and optional H563 bank-B flash emulator.
-Real H563 OTP provisioning has passed one explicitly authorized write/lock
+module, persistent file backend, optional H563 bank-B flash emulator and the
+H5 parts' real OTP. Real H563 OTP provisioning has passed one explicitly authorized write/lock
 validation. Provisioning is disabled by default; automated hardware tests only
 read OTP.
 
@@ -188,7 +188,7 @@ stm32h503rb has none`. `python3 tools/target.py list` shows the boards, and
 | `stream-bridge` | TCP 2000 bridged to the USB port, which leaves the console ([byte streams](spec/io.md#byte-streams)) | STM32, `net,usb` |
 | `ota` | Firmware updates; over TCP with `net`, from an SD file with `fatfs` | `-Dbootloader=true`, and `net` or `fatfs` |
 | `otp-emulator` | OTP commands on the bank-B flash emulator | H563, `-Dbootloader=true` |
-| `otp-h563` | OTP commands on real H563 OTP (read-only unless `otp_programming`) | H563, `-Dbootloader=true` |
+| `otp` | OTP commands on the chip's own OTP (read-only unless `otp_programming`) | a chip with OTP: the H563, H533 and H503 |
 
 Hardware wired to a test bench is not a feature: a fixture (`target.fixture`,
 `tools/app.py --fixture`, or `-Dfixture=` for Tasuki's own builds) names one

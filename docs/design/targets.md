@@ -155,7 +155,7 @@ tcp:     {requires: {features: [net]}}
 health:  {stm32: true, requires: {peripherals: [IWDG]}}
 fatfs:   {stm32_requires: {features: [sd]}}
 ota:     {stm32: true, bootloader: true, requires_any: [[net], [fatfs]]}
-otp-emulator: {stm32: true, boards: [nucleo-h563zi], bootloader: true, conflicts: [otp-h563]}
+otp-emulator: {stm32: true, boards: [nucleo-h563zi], bootloader: true, conflicts: [otp]}
 ```
 
 The tool evaluates them and reports, for example, `Feature net needs ETH;

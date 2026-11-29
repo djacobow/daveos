@@ -394,8 +394,8 @@ methods or heap allocation. The initial supported geometry is 32 blocks of
 64 bytes; an incompatible backend fails initialization before any mutation.
 Keep the geometry reported by the backend so another target's adapter cannot
 silently inherit H563 assumptions. Not every part has OTP: the STM32H755 has
-no user OTP area, so the OTP features are H563-only (an H755 build rejects
-them).
+no user OTP area, so an H755 build rejects the OTP features; the H5 parts
+(H563, H533, H503) share one adapter.
 
 The driver provides these synchronous operations:
 

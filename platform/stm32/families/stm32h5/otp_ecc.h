@@ -14,7 +14,7 @@ namespace tasuki::platform::stm32h5::detail {
   enum class ReadRegion { none, flash, otp };
   enum class Cell { programmed, virgin, unreadable };
 
-  // H563 ADDR_ECC uses 128-bit main-flash words. OTP reports a 32-bit
+  // H5 ADDR_ECC uses 128-bit main-flash words. OTP reports a 32-bit
   // address group with bias 0x600; reads still MUST use 16-bit accesses.
   // A guard never excuses an event from another region, bank or address.
   constexpr bool matches(ReadRegion region, std::uint32_t address,

@@ -47,7 +47,7 @@ app_feature_deps = {
   'ssd1306': ['util_dep'],
   'health': ['util_dep'],
   'otp-emulator': ['otp_dep'],
-  'otp-h563': ['otp_dep'],
+  'otp': ['otp_dep'],
   'ota': ['update_dep'],
   'file-transfer': ['storage_dep', 'network_dep'],
 }

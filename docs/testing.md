@@ -145,7 +145,7 @@ untested here.
 
 ```sh
 python3 tools/app.py setup build/hil-h533 --app examples/stm32_console \
-  --board nucleo-h533re --fixture bench-h533 --features default,ssd1306 \
+  --board nucleo-h533re --fixture bench-h533 --features default,ssd1306,otp \
   -- -Dtasuki:probe_serial=<ST-LINK-serial>
 cp tests/hil/nucleo-h533re.toml.example local/hil/nucleo-h533re.toml   # then edit
 ~/install/stmicro/openocd/bin/openocd -f interface/stlink-dap.cfg \
@@ -228,8 +228,9 @@ fault injection is separate from physical OTP and power-interruption validation.
 
 ### Real OTP is read-only in automation
 
-The DUT may already contain records or device keys. `test_otp_hardware.py` runs
-only with the real H563 backend and compares per-block read classifications,
+The DUT may already contain records or device keys. Each H5 board's
+`test_otp_hardware.py` (cases in `tests/hil/otp_cases.py`) runs only with the
+real backend (the `otp` feature) and compares per-block read classifications,
 fingerprints and locks across repeated reads and reset. It makes no assumption
 of virgin contents and never sends serial setters or lock requests. HIL rejects
 `otp_programming=true` for every suite. Initial physical write/lock qualification
