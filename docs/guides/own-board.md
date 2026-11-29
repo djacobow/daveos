@@ -46,6 +46,11 @@ then `generate`), and give a bus whose pins Tasuki's shared traits do not
 cover its own traits header, named in `board.io.yaml`'s `headers:`
 (tasuki-app's `acme_spi1.hpp` puts SPI1 on PB3/PB4/PB5).
 
+Blinky uses the Nucleo board's [optional console startup helper](../spec/apps.md#optional-board-console-startup).
+Keep it if the new board uses the same timer and console setup. A board
+with its own startup can provide its own helper, or let the app assemble
+its modules and call `Application::run()` directly.
+
 ## Point the app at it
 
 In `app.io.yaml`, name the board by its path:

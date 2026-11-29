@@ -10,7 +10,7 @@ Run these commands from the Tasuki repository root.
 
 ## Build and run
 
-Install Meson (1.3 or newer), Ninja, clang++, Python 3, clang-format 15, and
+Install Meson (1.10 or newer), Ninja, clang++, Python 3, clang-format 15, and
 cppcheck 2.19.0. CI builds this pinned version from a checksum-verified upstream
 archive under `build/ci-tools/`; Ubuntu 24.04’s packaged 2.13 cannot expand
 the C++20 `__VA_OPT__` used by our enum macros. The first test-enabled setup

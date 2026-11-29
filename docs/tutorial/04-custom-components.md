@@ -1,4 +1,4 @@
-# 4. Custom components
+# Custom components
 
 Keep the same vocabulary as the earlier steps. A module does cooperative work;
 a platform supplies timing and synchronization; Application owns dispatch;

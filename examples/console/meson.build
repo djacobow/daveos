@@ -6,7 +6,7 @@
 #   python3 tools/app.py setup build/console --app examples/console
 #   meson compile -C build/console
 #   ./build/console/console
-project('console', 'cpp', meson_version: '>=1.3',
+project('console', 'cpp', meson_version: '>=1.10',
   default_options: ['cpp_std=c++20', 'warning_level=3', 'buildtype=debug'])
 meson.override_dependency('tasuki-app', declare_dependency(sources: files('console.cpp')))
 tasuki = subproject('tasuki', default_options: [

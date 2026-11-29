@@ -252,8 +252,7 @@ same value. Matching uses the routing lazy matcher: exact matches win, otherwise
 one unique case-insensitive prefix is accepted. Unknown choices return
 `not_found`, ambiguous ones return `ambiguous_match`, and neither invokes the
 handler. Quoted empty strings do not count as omitted optional arguments.
-Help shows the choices and errors identify the failing argument. See the
-[typed command examples](../tutorial/02-logging-and-commands.md).
+Help shows the choices and errors identify the failing argument.
 
 Handlers needing custom syntax can instead receive `CommandArguments`, a
 `std::span<const std::string_view>` valid only until they return, and validate

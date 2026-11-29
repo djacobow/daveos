@@ -8,7 +8,7 @@
 #   python3 tools/app.py setup build/console --app examples/stm32_console[/VARIANT.io.yaml] \
 #       [--board ...] [--fixture ...] [--features uart,usb,...] [--bootloader]
 #   meson compile -C build/console
-project('stm32-console', ['c', 'cpp'], meson_version: '>=1.3',
+project('stm32-console', ['c', 'cpp'], meson_version: '>=1.10',
   default_options: ['cpp_std=c++20', 'cpp_eh=none', 'warning_level=3', 'buildtype=debug'])
 if meson.get_external_property('tasuki_platform', '') == ''
   error('Configure this example with tools/app.py setup (it resolves the target)')

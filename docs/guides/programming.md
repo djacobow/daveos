@@ -73,3 +73,28 @@ it also works on CI. Command construction is tested automatically. OpenOCD
 and GDB programming and image verification have been exercised on the H5 and
 H7 boards; that does not certify every programmer backend or probe
 configuration.
+
+## Try a TCP firmware update
+
+On a NUCLEO-H563ZI with Ethernet, use the full console's HIL variant for a
+factory image with health checks, the bootloader, and OTA. Initialize its
+[network dependencies](networking.md) and the USB device library first.
+
+```sh
+python3 tools/app.py setup build/boot --app examples/stm32_console/hil.io.yaml
+meson compile -C build/boot flash-plan
+```
+
+The plan selects `factory.hex`. Factory programming erases main flash
+and installs a confirmed slot A. When ready, use the programming target
+for your probe. On the serial console, check `boot status`, obtain the
+board's address with `net status`, then enter `ota enable`. From the host,
+using the address the board reported:
+
+```sh
+python3 tools/ota.py 192.168.1.207 build/boot/application.ota --reboot
+```
+
+After reboot, use `boot status` to see the new slot and its confirmation
+after five healthy seconds. See [OTA and trial boot](../spec/services.md#bootloader-ota-and-reliability-services)
+for image eligibility, interrupted transfers and rollback.

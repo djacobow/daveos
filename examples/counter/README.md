@@ -37,22 +37,24 @@ Tasuki builds the program from what you hand it.
 
 ## Start your own project from it
 
-Copy the directory and replace the symlink with a wrap pinned to a commit:
+From the Tasuki checkout, create a project named `my-counter` alongside it:
 
 ```sh
-cp -a examples/counter ~/my-app
-rm ~/my-app/subprojects/tasuki
-cat > ~/my-app/subprojects/tasuki.wrap <<'WRAP'
-[wrap-git]
-url = https://github.com/djacobow/tasuki.git
-revision = <full commit hash>
-depth = 1
-WRAP
-cd ~/my-app
-meson subprojects download
+python3 tools/app.py new ../my-counter
+cd ../my-counter
 python3 subprojects/tasuki/tools/app.py setup build
-meson compile -C build && meson test -C build
+meson compile -C build
+./build/my-counter
+meson test -C build --print-errorlogs
 ```
+
+The program prints `Three ticks completed`. The test runs the same Counter
+with a fake clock that advances to each due task. Open `counter.hpp` and
+change `milliseconds{1}` to `milliseconds{5}`. When should the third tick
+finish? Run `meson test -C build` again. It rebuilds the test and fails its
+original expectation of 3,000 microseconds. In `counter_test.cpp`, change
+`platform.now() == 3000` to `platform.now() == 15000` and rerun the test.
+The callbacks ran at 5, 10, and 15 ms of simulated time.
 
 Keep device access behind injected interfaces so the same module can later run
 on an STM32 board; [blinky](../blinky/README.md) shows the board version of

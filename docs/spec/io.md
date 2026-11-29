@@ -270,7 +270,9 @@ are compiler-style (`file:line:column: error:`), with notes.
 
 ## Stable identities
 
-`io.lock` (`lock: tasuki-io-lock/1`) maps node paths to IDs from 1 to 65535:
+Apps that need stable IDs across builds supply `io.lock`
+(`lock: tasuki-io-lock/1`), which maps node paths to IDs from 1 to 65535.
+Blinky omits this optional file. With a lock:
 - **Every present node needs an ID.** A new node fails the check until
   `--update-lock` assigns one, so additions and renames arrive as a reviewed
   diff. CI never passes `--update-lock`.

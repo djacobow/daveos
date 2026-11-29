@@ -6,7 +6,7 @@
 #   python3 tools/app.py setup build/hello --app examples/hello
 #   meson compile -C build/hello
 #   ./build/hello/hello
-project('hello', 'cpp', meson_version: '>=1.3',
+project('hello', 'cpp', meson_version: '>=1.10',
   default_options: ['cpp_std=c++20', 'warning_level=3', 'buildtype=debug'])
 meson.override_dependency('tasuki-app', declare_dependency(sources: files('hello.cpp')))
 tasuki = subproject('tasuki', default_options: [

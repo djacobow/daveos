@@ -67,11 +67,11 @@ int main() {
 starts running, and runs to completion each time. Here it stops the
 Application the first time. `host::run` turns the Application's result into
 the process's exit code and prints any failure to stderr. There is no logger
-or command dispatcher yet; [step 2](02-logging-and-commands.md) adds them.
+or command dispatcher in this app.
 
 ## Build and run it
 
-You need Meson (1.3 or newer), Ninja, Python 3 and a C++20 compiler (the
+You need Meson (1.10 or newer), Ninja, Python 3 and a C++20 compiler (the
 README's [install commands](../../README.md#on-your-computer) set them up).
 From the repository root:
 
@@ -90,15 +90,13 @@ Hello, Tasuki!
 
 and exits with status 0 (`echo $?`).
 
-## What to know next
+## Change a task and test it
 
-Constructors should only store references and metadata. For setup, give the
-module an `init(core::InitStage)` hook: every module finishes stage1 before
-any begins stage2, and tasks run only after both stages succeed. A periodic
-task does not need an init hook.
+A Tasuki task shares the scheduler's stack with the other callbacks. Put one
+bounded piece of work in each invocation and return so the scheduler can run
+the next due task. Interrupts can still arrive and schedule further work.
 
-[Counter](../../examples/counter/README.md) is the same kind of app with a
-fake-time test: the test runs the module on a fake clock that advances by
-itself, so it never waits for real time.
-
-Next: [logging and commands](02-logging-and-commands.md).
+[Create your own Counter project](../../examples/counter/README.md#start-your-own-project-from-it).
+Change its tick from 1 ms to 5 ms and check your prediction with the fake
+clock. After that, try [adding a console command](02-logging-and-commands.md)
+on your computer or [blinking a board LED](03-hardware-console.md).

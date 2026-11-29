@@ -7,20 +7,19 @@ does, and never on the design documents for why.
 New to Tasuki? Start with [tutorial 1](tutorial/01-hello.md), which runs
 on your computer and shows how an app fits together.
 
-## Tutorials
+## Learn by building an application
 
-Learning by doing, in order. Each step builds on the one before.
+1. [Run Hello](tutorial/01-hello.md) on your computer to see how a module,
+   platform and Application fit together.
+2. [Create your own project](../examples/counter/README.md#start-your-own-project-from-it)
+   and change a task's period. Prove its timing with a fake clock.
+3. [Add a console command](tutorial/02-logging-and-commands.md) on your
+   computer or [blink an LED and read a button](tutorial/03-hardware-console.md)
+   on a Nucleo board.
 
-1. [Hello and a periodic task](tutorial/01-hello.md): one module, a platform
-   and Application.
-2. [Logging and commands](tutorial/02-logging-and-commands.md): subscribers
-   and command sources.
-3. [A hardware console](tutorial/03-hardware-console.md): an app on a Nucleo
-   board, starting from blinky.
-4. [Custom components](tutorial/04-custom-components.md): your own console
-   port, board or application wiring.
-5. [IO descriptions](tutorial/05-io.md): describe buses and chips, and let the
-   build check and wire them.
+Once your app runs, [add a device](tutorial/05-io.md),
+[bring up your board](guides/own-board.md), or
+[write a custom component](tutorial/04-custom-components.md).
 
 ## Guides
 

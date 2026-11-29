@@ -5,6 +5,7 @@ build directory, compiled, and run (counter also runs its own Meson test),
 exactly as a user builds an app (docs/spec/apps.md).
 """
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -54,3 +55,42 @@ def test_counter_and_its_own_test(work):
                             text=True, timeout=10).stdout
     assert 'Three ticks completed' in output
     subprocess.run(['meson', 'test', '-C', str(work / 'counter')], check=True)
+
+
+def test_new_project_timing_exercise(tmp_path):
+    """Build the pinned downstream project and follow the Counter tutorial offline."""
+    app = tmp_path / 'my-counter'
+    new = [sys.executable, str(ROOT / 'tools/app.py'), 'new', str(app)]
+    subprocess.run(new, check=True)
+    pin = subprocess.check_output(['git', '-C', str(ROOT), 'rev-parse', 'HEAD'], text=True).strip()
+    assert f'revision = {pin}\n' in (app / 'subprojects/tasuki.wrap').read_text()
+
+    checkout = app / 'subprojects/tasuki'
+    assert not checkout.is_symlink()
+    assert subprocess.check_output(['git', '-C', str(checkout), 'rev-parse', 'HEAD'],
+                                   text=True).strip() == pin
+    # Reproduce a collaborator's fresh checkout containing only the wrap.
+    checkout.rename(tmp_path / 'initial-checkout')
+    # Meson downloads from a local mirror of the advertised URL, also when
+    # testing an unpublished commit in CI.
+    env = dict(os.environ, GIT_CONFIG_COUNT='1',
+               GIT_CONFIG_KEY_0=f'url.{ROOT.as_uri()}.insteadOf',
+               GIT_CONFIG_VALUE_0='https://github.com/djacobow/tasuki.git')
+    subprocess.run(['meson', 'subprojects', 'download', 'tasuki'], cwd=app, env=env, check=True)
+    subprocess.run([sys.executable, 'subprojects/tasuki/tools/app.py', 'setup', 'build'],
+                   cwd=app, check=True)
+    subprocess.run(['meson', 'compile', '-C', 'build'], cwd=app, check=True)
+    assert 'Three ticks completed' in subprocess.check_output(
+        [app / 'build/my-counter'], text=True)
+    test = ['meson', 'test', '-C', 'build', '--print-errorlogs']
+    subprocess.run(test, cwd=app, check=True)
+
+    module = app / 'counter.hpp'
+    module.write_text(module.read_text().replace('milliseconds{1}', 'milliseconds{5}'))
+    assert subprocess.run(test, cwd=app).returncode != 0
+    assertion = app / 'counter_test.cpp'
+    assertion.write_text(assertion.read_text().replace('now() == 3000', 'now() == 15000'))
+    subprocess.run(test, cwd=app, check=True)
+    # Starting again must preserve the user's work.
+    assert subprocess.run(new).returncode != 0
+    assert 'milliseconds{5}' in module.read_text()

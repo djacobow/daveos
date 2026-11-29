@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Configure a Tasuki application's build (docs/spec/apps.md).
+"""Create or configure a Tasuki application (docs/spec/apps.md).
 
+    app.py new DIRECTORY [--example counter|blinky|storage]
     app.py setup BUILD [--app DIRECTORY | --app DESCRIPTION.io.yaml]
                        [--board BOARD] [--fixture FIXTURE] [--features A,B]
                        [--bootloader] [--probe-serial SERIAL]
@@ -147,6 +148,64 @@ def description_of(path: Path) -> tuple[Path, Path]:
     return app, description
 
 
+def new_project(args) -> int:
+    """Keep the starter sources and their framework pin at the same revision."""
+    directory = Path(args.directory).absolute()
+    name = directory.name
+    if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]*', name):
+        raise SystemExit("use a project name starting with a letter or digit, with only "
+                         "letters, digits, dots, underscores or hyphens")
+    git = ['git', '-C', str(ROOT)]
+    revision = subprocess.check_output([*git, 'rev-parse', 'HEAD'], text=True).strip()
+    try:
+        directory.mkdir(parents=True)
+    except FileExistsError:
+        raise SystemExit(f'{directory} already exists; choose a new directory') from None
+    try:
+        subprojects = directory / 'subprojects'
+        subprojects.mkdir()
+        checkout = subprojects / 'tasuki'
+        url = 'https://github.com/djacobow/tasuki.git'
+        # Materialize the exact pin from the local checkout. A fresh project
+        # works offline, including for a developer trying an unpublished HEAD.
+        subprocess.run(['git', 'init', '--quiet', str(checkout)], check=True)
+        git = ['git', '-C', str(checkout)]
+        subprocess.run([*git, 'fetch', '--quiet', '--depth=1', ROOT.as_uri(), revision], check=True)
+        subprocess.run([*git, 'checkout', '--quiet', '--detach', revision], check=True)
+        subprocess.run([*git, 'remote', 'add', 'origin', url], check=True)
+        source = checkout / 'examples' / args.example
+        shutil.copytree(source, directory, dirs_exist_ok=True,
+                        ignore=shutil.ignore_patterns('subprojects', 'README.md'))
+        # Drop the example's repository-only command comments and change its
+        # Meson project name. app_name follows meson.project_name().
+        meson = directory / 'meson.build'
+        text = meson.read_text()
+        match = re.search(rf"^project\('{args.example}',", text, re.MULTILINE)
+        if not match:
+            raise ValueError(f"{source}/meson.build has no project named {args.example}")
+        meson.write_text(f"project('{name}'," + text[match.end():])
+        (directory / '.gitignore').write_text('/build/\n/subprojects/tasuki/\n/subprojects/.wraplock\n')
+        (subprojects / 'tasuki.wrap').write_text(
+            f'[wrap-git]\nurl = {url}\nrevision = {revision}\ndepth = 1\n')
+    except (OSError, ValueError, subprocess.CalledProcessError):
+        shutil.rmtree(directory)
+        raise
+
+    print(f'Created {name} from {args.example} at {revision}.\n'
+          f'  cd {shlex.quote(str(directory))}')
+    if args.example != 'counter':
+        extra = ' third_party/fatfs' if args.example == 'storage' else ''
+        print('  # Vendor packages for the default NUCLEO-H563ZI:')
+        print('  git -C subprojects/tasuki submodule update --init third_party/STM32CubeH5' + extra)
+        print('  git -C subprojects/tasuki/third_party/STM32CubeH5 submodule update --init '
+              'Drivers/CMSIS/Device/ST/STM32H5xx Drivers/STM32H5xx_HAL_Driver')
+    print('  python3 subprojects/tasuki/tools/app.py setup build\n'
+          '  meson compile -C build')
+    print('  meson test -C build' if args.example == 'counter' else
+          '  meson compile -C build flash-plan')
+    return 0
+
+
 def board_properties(app: Path, board, resolution: list[str]) -> str:
     """For an app's own board: its code, which the app's meson.build hands to
     Tasuki as dependencies (Meson's sandbox keeps Tasuki from compiling the
@@ -264,6 +323,9 @@ def setup(args) -> int:
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     commands = parser.add_subparsers(dest="command", required=True)
+    create = commands.add_parser("new", help="create a standalone project from a tested example")
+    create.add_argument("directory", help="new directory; its last component names the project")
+    create.add_argument("--example", choices=("counter", "blinky", "storage"), default="counter")
     configure = commands.add_parser("setup", help="configure (or reconfigure) an app's build")
     configure.add_argument("build")
     configure.add_argument("--app", default=".",
@@ -286,9 +348,11 @@ def main(argv=None) -> int:
                            help="STM32_Programmer_CLI executable for flash")
     configure.add_argument("--version-build", help="CI build number stamped into the images")
     argv = list(sys.argv[1:] if argv is None else argv)
-    meson = argv[argv.index("--") + 1:] if "--" in argv else []
-    args = parser.parse_args(argv[:argv.index("--")] if "--" in argv else argv)
-    args.meson = meson
+    split = argv.index("--") if argv[:1] == ["setup"] and "--" in argv else len(argv)
+    args = parser.parse_args(argv[:split])
+    if args.command == 'new':
+        return new_project(args)
+    args.meson = argv[split + 1:]
     try:
         return setup(args)
     except IoError as problem:

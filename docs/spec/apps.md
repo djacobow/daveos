@@ -8,7 +8,7 @@ An application (an app) is its own Meson project. Tasuki is a subproject of
 the app and builds the firmware: Meson has no user-defined functions, so the
 project that calls `executable()` must hold the firmware recipe, and Tasuki
 holds it once for every app. Every example under `examples/` is an app built
-this way; copying one is how a project starts.
+this way.
 
 ## Contents
 
@@ -33,10 +33,20 @@ my-app/
   subprojects/tasuki.wrap   # pins Tasuki to a commit
 ```
 
+`python3 tools/app.py new DIRECTORY` creates this layout from Counter.
+`--example blinky` and `--example storage` select the board examples.
+Run it from a Tasuki Git checkout. It takes the starter files from the
+checkout's HEAD, checks out that commit locally under `subprojects/tasuki`,
+and pins the wrap to the same commit in the public Tasuki repository.
+Commit the wrap with your project. In a fresh clone, run `meson subprojects
+download tasuki` before setup. Publish the pin so others can fetch it. The
+new directory's name supplies the Meson project and program name. The command
+prints the build commands and refuses an existing directory.
+
 `meson.build` is boilerplate apart from the name and the sources:
 
 ```meson
-project('my-app', ['c', 'cpp'], meson_version: '>=1.3',
+project('my-app', ['c', 'cpp'], meson_version: '>=1.10',
   default_options: ['cpp_std=c++20', 'cpp_eh=none', 'warning_level=3'])
 meson.override_dependency('tasuki-app', declare_dependency(
   sources: files('appmain.cpp'), include_directories: include_directories('.')))
@@ -83,6 +93,20 @@ Tasuki.
 - Tasuki provides default `appmain.h` (which the board's `main.c` includes)
   and `platform/stm32/app_types.hpp` (`app::Event` and `app::Platform` for
   generated code). An app overrides either by having its own.
+
+### Optional board console startup
+
+A board may offer application startup helpers. The Nucleo boards expose
+`board_console.hpp` for apps with generated IO and a console. Use
+`board::console::io` for device access and `MakeApplication(modules...)` in
+that namespace to construct the application after its modules, at file scope.
+Call `board::console::Run(application)` once from `appmain()`. It
+initializes the platform timer, runs the IO runtime, board commands, listed
+modules and terminal, then stops the terminal
+and quiesces the platform if dispatch returns. Route the Nucleo TIM2 vector
+to `board::console::TimerInterrupt()`. Application-specific vectors stay with
+their devices. Apps with different startup or shutdown requirements can
+compose `Application` directly. A board can supply its own helper or omit it.
 
 ## The target section
 

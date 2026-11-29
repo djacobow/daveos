@@ -7,7 +7,7 @@ commands. It is laid out like your own application would be
 
 | File | What it is |
 | --- | --- |
-| `app.io.yaml` | The description: the board, the console on `vcp`, and `sd` and `fatfs` (the SD card has no IO binding yet, so these are listed rather than implied). |
+| `app.io.yaml` | The description: the board, the console on `vcp`, and the `sd0` card on SPI1. The card enables `sd`; the app requests `fatfs` for filesystem commands. |
 | `card.hpp` | A module probing the SD card, which `app.io.yaml` declares (`sd0`, a generated `storage::sd::SpiCard` on the generated SPI1 controller); it probes the card when dispatch starts and offers `card probe`. |
 | `appmain.cpp` | The console, board commands, the card, `storage::Module` (`fs mount`, `fs ls`, `fs read`, `fs unmount`) and the SPI1 interrupt route. |
 | `meson.build` | Hands the sources and description to Tasuki and defines the programming targets. |
@@ -23,6 +23,7 @@ chip select on both. Initialize the board's vendor submodules as described for
 [blinky](../blinky/README.md#boards), then, from the repository root:
 
 ```sh
+git submodule update --init third_party/fatfs
 python3 tools/app.py setup build/storage --app examples/storage    # --board nucleo-h755zi-q
 meson compile -C build/storage
 meson compile -C build/storage flash      # or flash-openocd, flash-plan
@@ -37,6 +38,6 @@ fs read "some file.txt"
 fs unmount
 ```
 
-FatFs mounts read-only unless you pass `fs mount rw`. To start your own
-project from this one, copy it as described for
-[blinky](../blinky/README.md#start-your-own-project-from-it).
+FatFs mounts read-only unless you pass `fs mount rw`. Create a project with
+`python3 tools/app.py new ../my-storage --example storage`, then follow the printed
+vendor-package and build commands.

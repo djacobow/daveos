@@ -14,12 +14,12 @@ on time, so the whole team gets there. (Called DaveOS until November 2026.)
 
 ## Getting started
 
-Pick one. **If you are unsure, start on your computer**: everything up to
-the hardware tutorial runs there, and nothing needs a board.
+Pick one. **If you are unsure, start on your computer.** Hello and Counter run
+with a host compiler.
 
 ### On your computer
 
-You need Meson (1.3 or newer), Ninja, Python 3 and a C++20 compiler. One way
+You need Meson (1.10 or newer), Ninja, Python 3 and a C++20 compiler. One way
 to get Meson and Ninja, from this directory:
 
 ```sh
@@ -48,33 +48,33 @@ pieces.
 You also need the Arm GNU toolchain (`arm-none-eabi-gcc`), a supported
 Nucleo board with its ST-LINK connected over USB, and OpenOCD or
 STM32CubeProgrammer to program it. Start from
-[tutorial 3](docs/tutorial/03-hardware-console.md), which builds
+[the board tutorial](docs/tutorial/03-hardware-console.md), which builds
 [blinky](examples/blinky/README.md) for your board; [Boards](docs/guides/boards.md)
 lists what each board supports.
 
-## Learn in five steps
+## Learn by building an application
 
-Each step builds on the one before. Stop at the level your application needs.
+1. [Run Hello](docs/tutorial/01-hello.md) on your computer to see how a module,
+   platform and Application fit together.
+2. [Create your own project](examples/counter/README.md#start-your-own-project-from-it)
+   and change a task's period. Prove its timing with a fake clock.
+3. [Add a console command](docs/tutorial/02-logging-and-commands.md) on your
+   computer or [blink an LED and read a button](docs/tutorial/03-hardware-console.md)
+   on a Nucleo board.
 
-1. [Hello and a periodic task](docs/tutorial/01-hello.md): one module, a
-   platform and Application. *Your computer.*
-2. [Logging and commands](docs/tutorial/02-logging-and-commands.md): a
-   logger and a command console. *Your computer.*
-3. [A hardware console](docs/tutorial/03-hardware-console.md): an app on a
-   Nucleo board, starting from blinky. *A board and the ARM toolchain.*
-4. [Custom components](docs/tutorial/04-custom-components.md): your own
-   console port, board, or application wiring.
-5. [IO descriptions](docs/tutorial/05-io.md): describe buses and chips, and
-   let the build check and wire them.
+Once your app runs, [add a device](docs/tutorial/05-io.md),
+[bring up your board](docs/guides/own-board.md), or
+[write a custom component](docs/tutorial/04-custom-components.md).
 
 ## Examples
 
-Each is an app laid out as your own project would be: copy one to start.
+Each example is a standalone app. Start your own with
+`python3 tools/app.py new ../my-app` (Counter), or add `--example blinky` for a Nucleo.
 
 | Example | What it shows | Needs |
 | --- | --- | --- |
 | [hello](examples/hello/hello.cpp) | Tutorial 1's program | Your computer |
-| [console](examples/console/console.cpp) | Logging and a command console on stdin/stdout (tutorial 2) | Your computer |
+| [console](examples/console/console.cpp) | Logging and a command console on stdin/stdout | Your computer |
 | [counter](examples/counter/README.md) | A module with its own fake-time test | Your computer |
 | [system](examples/system/system.cpp) | Repeating work, events, interrupt timers, statistics | Your computer |
 | [blinky](examples/blinky/README.md) | The smallest board app: an LED and a UART console | ARM toolchain, any supported board |
@@ -85,7 +85,7 @@ Each is an app laid out as your own project would be: copy one to start.
 
 [The documentation map](docs/README.md) lists everything, by kind:
 
-- **Tutorials** ([docs/tutorial/](docs/tutorial/)): the five steps above.
+- **Tutorials** ([docs/tutorial/](docs/tutorial/)): the hands-on lessons above.
 - **Guides** ([docs/guides/](docs/guides/)): how to do one thing, such as
   [writing an app](docs/guides/applications.md), choosing
   [features and fixtures](docs/guides/features.md), building for and

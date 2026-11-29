@@ -16,6 +16,11 @@ Tasuki builds the firmware: it checks the description against the board's own
 (`gen::Io`), compiles the app against the board, and produces the images,
 programming targets and memory report.
 
+To add a task, declare the module next to `Blink`, construct its instance
+and pass it alongside `blink` to `board::console::MakeApplication`. The
+board supplies the timer, console and standard commands through its
+[optional startup helper](../../docs/spec/apps.md#optional-board-console-startup).
+
 ## Build it here
 
 With an ARM C/C++20 toolchain with newlib on `PATH` (this repository's is
@@ -71,26 +76,19 @@ Try `help`, `board led 1 on`, `board button`, `board timer 200000`,
 
 ## Start your own project from it
 
-Copy the directory and replace the symlink with a wrap that pins Tasuki to a
-commit:
+From the Tasuki checkout:
 
 ```sh
-cp -a examples/blinky ~/my-device
-rm ~/my-device/subprojects/tasuki
-cat > ~/my-device/subprojects/tasuki.wrap <<'WRAP'
-[wrap-git]
-url = https://github.com/djacobow/tasuki.git
-revision = <full commit hash>
-depth = 1
-WRAP
-cd ~/my-device
-meson subprojects download
-# initialize the board's vendor submodules inside subprojects/tasuki (above)
+python3 tools/app.py new ../my-device --example blinky
+cd ../my-device
+# For the default H563 board:
+git -C subprojects/tasuki submodule update --init third_party/STM32CubeH5
+git -C subprojects/tasuki/third_party/STM32CubeH5 submodule update --init Drivers/CMSIS/Device/ST/STM32H5xx Drivers/STM32H5xx_HAL_Driver
 python3 subprojects/tasuki/tools/app.py setup build
-meson compile -C build
+meson compile -C build flash-plan
 ```
 
-Rename the project and `app_name` in `meson.build`, change `app.io.yaml` for
+The firmware is `build/my-device.elf`. Change `app.io.yaml` for
 your board and devices (for a board of your own, see
 [Your own board](../../docs/guides/own-board.md)), and add sources to the `tasuki-app` dependency. Your
 `meson.build` stays an ordinary Meson project: build your own libraries, use

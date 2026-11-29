@@ -1,4 +1,4 @@
-project('tasuki', 'cpp', version: '0.1.0', meson_version: '>=1.3',
+project('tasuki', 'cpp', version: '0.1.0', meson_version: '>=1.10',
   default_options: ['cpp_std=c++20', 'cpp_eh=none', 'warning_level=3', 'buildtype=debug'])
 
 python = import('python').find_installation('python3')

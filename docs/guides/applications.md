@@ -173,10 +173,9 @@ description and sources, with the board's CPU flags, startup, linker and HAL
 settings ([applications spec](../spec/apps.md)). Custom boards supply their own
 equivalents.
 
-For the guided progression, start with [hello](../tutorial/01-hello.md). Use
-[host::stdout_subscriber and host::run](../tutorial/02-logging-and-commands.md) for standard
-host output and exit handling, and [Console](../tutorial/03-hardware-console.md) for reusable
-STM32 console registration.
+For the guided progression, start with [hello](../tutorial/01-hello.md).
+The [host console tutorial](../tutorial/02-logging-and-commands.md) adds a
+command. [Blinky](../../examples/blinky/README.md) runs a console on an STM32 board.
 
 ## Events with payloads
 

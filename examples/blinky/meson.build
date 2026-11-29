@@ -6,7 +6,7 @@
 #   python3 tools/app.py setup build/blinky --app examples/blinky [--board ...]
 #   meson compile -C build/blinky
 #   meson compile -C build/blinky flash-plan      # or flash, flash-openocd
-project('blinky', ['c', 'cpp'], meson_version: '>=1.3',
+project('blinky', ['c', 'cpp'], meson_version: '>=1.10',
   default_options: ['cpp_std=c++20', 'cpp_eh=none', 'warning_level=3', 'buildtype=debug'])
 meson.override_dependency('tasuki-app', declare_dependency(
   sources: files('appmain.cpp'), include_directories: include_directories('.')))
@@ -21,7 +21,7 @@ if meson.get_external_property('tasuki_board_directory', '') != ''
   endforeach
 endif
 tasuki = subproject('tasuki', default_options: [
-  'app_name=blinky',
+  'app_name=' + meson.project_name(),
   'app_description=' + meson.current_source_dir() / 'app.io.yaml',
 ])
 # The images (or program) also at the top of this build directory.
