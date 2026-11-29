@@ -2,57 +2,119 @@
 
 A C++20 cooperative scheduler for embedded applications, with fixed storage,
 run-to-completion callbacks, and optional logging, commands, and networking.
-Host and fake-time platforms support development without hardware. The Nucleo
-H563 and H755 ports share reusable UART, USB CDC, and TCP console components,
-an A/B bootloader and firmware updates. Smaller NUCLEO-H503RB and
-NUCLEO-H533RE ports run the UART and USB consoles and an SSD1306 display, and
-a NUCLEO-G0B1RE (Cortex-M0+) builds the UART console. Boards, chips and test
-benches are described in `targets/`; `python3 tools/target.py list` shows what
-each board offers.
+Host and fake-time platforms let you develop and test without hardware. On
+STM32 Nucleo boards (H563, H755, H503, H533 and G0B1), Tasuki adds UART, USB
+and TCP consoles, an A/B bootloader with firmware updates, and drivers for
+the parts a board's description names.
 
 *The name:* a tasuki (襷) is the cloth sash the runners of an ekiden, a
 Japanese long-distance relay, hand to each other at every exchange. Tasuki's
 tasks work the same way: each runs its leg and hands control on, cleanly and
-on time, so the whole team gets there. (The project was called DaveOS until
-November 2026.)
+on time, so the whole team gets there. (Called DaveOS until November 2026.)
 
-## Learn in five steps
+## Getting started
 
-Each step builds on the same objects: module, platform, Application, subscriber,
-and command source. Stop at the level your application needs.
+Pick one. **If you are unsure, start on your computer**: everything up to
+the hardware tutorial runs there, and nothing needs a board.
 
-1. [Hello and a periodic task](docs/tutorial/01-hello.md): one module, a platform, and Application.
-2. [Logging and commands](docs/tutorial/02-logging-and-commands.md): add subscribers and command sources independently.
-3. [A hardware console](docs/tutorial/03-hardware-console.md): an app on a Nucleo board, starting from blinky.
-4. [Custom components](docs/tutorial/04-custom-components.md): add your own console port, board, or application wiring.
-5. [IO descriptions](docs/tutorial/05-io.md): describe buses and chips, and let the build check and wire them.
+### On your computer
 
-## Build and try
-
-Install Meson, Ninja, a C++20 compiler, Python 3, and uv, then run from this directory:
+You need Meson (1.3 or newer), Ninja, Python 3 and a C++20 compiler. One way
+to get Meson and Ninja, from this directory:
 
 ```sh
 export UV_CACHE_DIR="$PWD/build/uv-cache"
 uv venv build/venv
 source build/venv/bin/activate
-uv pip install meson ninja -r requirements-test.txt
+uv pip install meson ninja
+```
+
+Then build and run the first tutorial's program, an app like one of your
+own:
+
+```sh
+python3 tools/app.py setup build/hello --app examples/hello
+meson compile -C build/hello
+./build/hello/hello          # prints "Hello, Tasuki!" and exits with 0
+```
+
+`tools/app.py setup` reads the app's `app.io.yaml`, which names its target
+(here the host), and configures a Meson build for it; Tasuki builds as a
+subproject of the app. [Tutorial 1](docs/tutorial/01-hello.md) explains the
+pieces.
+
+### On a Nucleo board
+
+You also need the Arm GNU toolchain (`arm-none-eabi-gcc`), a supported
+Nucleo board with its ST-LINK connected over USB, and OpenOCD or
+STM32CubeProgrammer to program it. Start from
+[tutorial 3](docs/tutorial/03-hardware-console.md), which builds
+[blinky](examples/blinky/README.md) for your board; [Boards](docs/guides/boards.md)
+lists what each board supports.
+
+## Learn in five steps
+
+Each step builds on the one before. Stop at the level your application needs.
+
+1. [Hello and a periodic task](docs/tutorial/01-hello.md): one module, a
+   platform and Application. *Your computer.*
+2. [Logging and commands](docs/tutorial/02-logging-and-commands.md): a
+   logger and a command console. *Your computer.*
+3. [A hardware console](docs/tutorial/03-hardware-console.md): an app on a
+   Nucleo board, starting from blinky. *A board and the ARM toolchain.*
+4. [Custom components](docs/tutorial/04-custom-components.md): your own
+   console port, board, or application wiring.
+5. [IO descriptions](docs/tutorial/05-io.md): describe buses and chips, and
+   let the build check and wire them.
+
+## Examples
+
+Each is an app laid out as your own project would be: copy one to start.
+
+| Example | What it shows | Needs |
+| --- | --- | --- |
+| [hello](examples/hello/hello.cpp) | Tutorial 1's program | Your computer |
+| [console](examples/console/console.cpp) | Logging and a command console on stdin/stdout (tutorial 2) | Your computer |
+| [counter](examples/counter/README.md) | A module with its own fake-time test | Your computer |
+| [system](examples/system/system.cpp) | Repeating work, events, interrupt timers, statistics | Your computer |
+| [blinky](examples/blinky/README.md) | The smallest board app: an LED and a UART console | ARM toolchain, any supported board |
+| [storage](examples/storage/README.md) | An SD card and FAT commands from the libraries | ARM toolchain, H563 or H755 with an SD reader |
+| [stm32_console](examples/stm32_console/) | The full console: USB, Ethernet, OTA, displays, the HIL suites' firmware | ARM toolchain, a board |
+
+## Documentation
+
+[The documentation map](docs/README.md) lists everything, by kind:
+
+- **Tutorials** ([docs/tutorial/](docs/tutorial/)): the five steps above.
+- **Guides** ([docs/guides/](docs/guides/)): how to do one thing, such as
+  [writing an app](docs/guides/applications.md), choosing
+  [features and fixtures](docs/guides/features.md), building for and
+  [programming](docs/guides/programming.md) a [board](docs/guides/boards.md),
+  and [testing](docs/guides/testing.md), on the host and on hardware.
+- **Specifications** ([docs/spec/](docs/spec/README.md)): what Tasuki does,
+  the contracts the guides rely on. The concept and core are in
+  [PROJECT.md](PROJECT.md).
+
+Outstanding work and hardware validation are in [TODO.md](TODO.md).
+
+## Working on Tasuki
+
+Tasuki's own build compiles its libraries and runs its tests; it makes no
+application program or firmware. With the tools above, plus pytest
+(`uv pip install -r requirements-test.txt`):
+
+```sh
 meson setup build/host --native-file meson/clang.ini
 meson compile -C build/host
 meson test -C build/host --print-errorlogs
 ```
 
-That builds and tests Tasuki itself. Each example under `examples/` is an app
-with its own Meson project, laid out like yours would be
-([applications spec](docs/spec/apps.md)); build and run one with:
+[Building and checking Tasuki](docs/guides/building.md) covers formatting,
+lint, the ARM compile check and sanitizers, and the map lists the design
+documents: the rationale and plans behind the specifications.
 
-```sh
-python3 tools/app.py setup build/console --app examples/console
-meson compile -C build/console
-./build/console/console
-```
-
-The console accepts `help`, `console echo "hello world"`, and `console exit`.
-Build outputs stay under the ignored `build/` directory.
+STM32 apps reuse our CubeMX-generated startup and peripheral support,
+not ST's board BSP. HAL, USB middleware, and lwIP remain pinned submodules.
 
 ## Repository layout
 
@@ -72,27 +134,3 @@ Build outputs stay under the ignored `build/` directory.
 Library includes are relative to `lib/` (for example,
 `#include "core/schedule/application.hpp"`); platform includes are relative to
 the repository root. Meson dependencies supply both include roots.
-
-## Documentation
-
-[The documentation map](docs/README.md) lists everything, by kind:
-
-- **Tutorials** ([docs/tutorial/](docs/tutorial/)): the five steps above.
-- **Guides** ([docs/guides/](docs/guides/)): how to do one thing, such as
-  [writing an app](docs/guides/applications.md), choosing
-  [features and fixtures](docs/guides/features.md), building for and
-  [programming](docs/guides/programming.md) a [board](docs/guides/boards.md),
-  and [testing](docs/guides/testing.md), on the host and on hardware.
-- **Specifications** ([docs/spec/](docs/spec/README.md)): what Tasuki does,
-  the contracts the guides rely on. The concept and core are in
-  [PROJECT.md](PROJECT.md).
-- **Examples:** [counter](examples/counter/README.md), a host app with its own
-  fake-time test; [blinky](examples/blinky/README.md), the smallest STM32 app,
-  laid out like your own project; [storage](examples/storage/README.md), an SD
-  card and FAT commands built only from the libraries (H563 and H755).
-
-Outstanding work and hardware validation are in [TODO.md](TODO.md). Working on
-Tasuki itself? The map also lists the design documents.
-
-STM32 apps reuse our CubeMX-generated startup and peripheral support,
-not ST's board BSP. HAL, USB middleware, and lwIP remain pinned submodules.

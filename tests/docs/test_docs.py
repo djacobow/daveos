@@ -103,3 +103,12 @@ def test_readers_documents_stay_out_of_design(path):
         elif file.is_relative_to(DESIGN) and not may_link_design:
             wrong.append(f'{number}: {target} (a design document)')
     assert not wrong, '\n'.join(wrong)
+
+
+def test_tutorial_one_is_examples_hello():
+    """Tutorial 1's program is examples/hello/hello.cpp, character for
+    character, so the code a newcomer reads is the code that is built and
+    run (tests/apps)."""
+    tutorial = (ROOT / 'docs/tutorial/01-hello.md').read_text()
+    shown = re.search(r'```cpp\n(.*?)```', tutorial, re.S).group(1)
+    assert shown == (ROOT / 'examples/hello/hello.cpp').read_text()

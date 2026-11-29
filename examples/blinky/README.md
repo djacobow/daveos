@@ -1,7 +1,7 @@
 # Blinky: the smallest Tasuki app on a Nucleo board
 
 A UART console with the standard board commands, and the board's first LED
-blinking twice a second. It is laid out exactly like your own application
+toggling every 500 ms. It is laid out exactly like your own application
 would be ([applications spec](../../docs/spec/apps.md)):
 
 | File | What it is |

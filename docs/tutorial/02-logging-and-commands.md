@@ -1,6 +1,6 @@
 # 2. Logging and commands
 
-Keep the same module/platform/Application structure. Add a subscriber to receive
+Like step 1, this runs on your computer. Keep the same module/platform/Application structure. Add a subscriber to receive
 log records, and a command source to submit complete input lines. Logging and
 commands are independent: either, both, or neither can be present.
 

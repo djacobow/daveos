@@ -4,6 +4,9 @@ Tasuki's documents come in four kinds. Each kind links only to kinds it
 depends on: tutorials and guides rely on the specifications for what Tasuki
 does, and never on the design documents for why.
 
+New to Tasuki? Start with [tutorial 1](tutorial/01-hello.md), which runs
+on your computer and shows how an app fits together.
+
 ## Tutorials
 
 Learning by doing, in order. Each step builds on the one before.

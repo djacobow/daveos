@@ -10,7 +10,12 @@ if platform == 'host'
     '--test-binary', exe.full_path(), '--test-logging', get_option('logging') ? 'enabled' : 'disabled'],
     suite: 'smoke', timeout: 15, depends: exe)
 endif
-foreach example : ['hello', 'system']
+# hello is tutorial 1's program exactly (tests/docs checks), so it is host only.
+if platform == 'host'
+  exe = executable('hello-host', '../../examples/hello/hello.cpp', dependencies: host_dep)
+  test('hello-host', exe, suite: 'smoke', timeout: 10)
+endif
+foreach example : ['system']
   foreach adapter, dep : example_platforms
     exe = executable(example + '-' + adapter, '../../examples' / example / example + '.cpp',
       cpp_args: adapter == 'fake' ? ['-DTASUKI_FAKE'] : [], dependencies: dep)

@@ -1,5 +1,21 @@
 # 3. A hardware console
 
+This is the step from your computer to a board. Steps 1 and 2 needed only a
+C++ compiler; from here you also need:
+
+- **The Arm GNU toolchain** (`arm-none-eabi-gcc`; CI and the HIL benches use 15.2) on `PATH`;
+- **a supported Nucleo board** with its ST-LINK connected over USB
+  (`python3 tools/target.py list` names them; [Boards](../guides/boards.md)
+  gives each one's console pins and cables);
+- **the board's vendor submodules**: `git submodule update --init` for its
+  `third_party/STM32Cube*` package (the boards guide lists which);
+- **OpenOCD or STM32CubeProgrammer** to program it
+  ([Programming STM32 boards](../guides/programming.md)), and a serial
+  terminal at 1,000,000 baud for the console.
+
+`flash-plan` below needs no board: it prints the programming commands, so
+you can check a build before any hardware is attached.
+
 Start from [blinky](../../examples/blinky/README.md): the smallest Tasuki app on a
 Nucleo board, laid out exactly like your own project would be. It is three
 files and Tasuki:
@@ -14,6 +30,11 @@ python3 tools/app.py setup build/blinky --app examples/blinky [--board nucleo-h5
 meson compile -C build/blinky
 meson compile -C build/blinky flash-plan     # or flash, flash-openocd
 ```
+
+After `flash` (or `flash-openocd`), the board's first LED toggles every 500 ms,
+and the ST-LINK's virtual COM port (`/dev/serial/by-id/usb-STMicroelectronics_STLINK-*-if02`
+on Linux) answers `help` with the board commands. `build/blinky/blinky.elf`
+is the firmware.
 
 The board's CubeMX code supplies startup, clocks, the LED, button and console
 USART; Tasuki's IO checker generates `io.hpp` from the app's description and
@@ -44,7 +65,8 @@ Three separate things decide what a build contains:
   stm32h503rb has none`.
 - **A fixture** (`target.fixture`, `targets/fixtures/`) adds what is wired to
   a particular test bench, such as an MCP3425 on one board or an SSD1306 on
-  another.
+  another. Your own app usually lists its devices instead; fixtures are for
+  Tasuki's test benches, and you can skip them until you test on one.
 
 Tasuki's own builds, which are for developing Tasuki rather than running on a
 board, take the same choices as `-Dboard=`, `-Dfeatures=` (the whole list)
