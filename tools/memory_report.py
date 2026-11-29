@@ -5,7 +5,7 @@ Region use comes from the linker map's memory regions and the ELF's
 allocated sections: code and constants count in the region they run from,
 initialized data in both its RAM region and the flash it is copied from, and
 zero-initialized data in RAM. The stack takes whatever RAM is left (see
-docs/memory.md), so a RAM region's `used` is static data only.
+docs/guides/memory.md), so a RAM region's `used` is static data only.
 
     memory_report.py --elf <image.elf> --output <report.json>
     memory_report.py --summary <report.json>... --output <summary.md>

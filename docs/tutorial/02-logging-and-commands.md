@@ -118,7 +118,7 @@ must buffer incoming bytes first. Removing the logger argument keeps commands
 active but makes log-based responses silent. `-Dlogging=false` removes logging
 calls and their argument evaluation throughout the build.
 
-Try the [interactive host console](../examples/console/console.cpp):
+Try the [interactive host console](../../examples/console/console.cpp):
 
 ```sh
 python3 tools/app.py setup build/console --app examples/console

@@ -33,7 +33,7 @@ python3 -B -m pytest tests/apps/test_apps.py --app-work build/apps-pytest
 
 The STM32 examples (blinky, storage) are built in CI through `tools/app.py`
 on every board that supports them; build one locally the same way
-([blinky](../examples/blinky/README.md)).
+([blinky](../../examples/blinky/README.md)).
 
 Use `python -B` to keep Python bytecode out of the source tree. pytest's cache
 lives under `build/pytest-cache/`. pytest imports test files in importlib mode
@@ -57,7 +57,7 @@ test may leave its uniquely named file for inspection. Real OTP is never written
 - CN14 Ethernet connected to a DHCP LAN reachable from the host.
 - ARM compiler, GDB, OpenOCD, Python 3.11+, and the pinned HIL dependencies.
 - A console example build for the board with the bootloader, UART, USB,
-  networking and the TCP console (the `hil` profile).
+  networking and the TCP console (the `hil` variant).
 
 Every selected hardware test **mass-erases main flash and programs/verifies the
 factory image** before it runs. This includes filtered and single-test runs;
@@ -85,34 +85,62 @@ are local files: keep them in `local/` (`local/hil/<board>.toml`), which git
 ignores and no build step deletes. `build/` is not the place: it can be
 removed and regenerated at any time.
 
-Edit `local/hil/nucleo-h563zi.toml` with the ST-LINK UART and Tasuki USB paths from
-`/dev/serial/by-id/`, the build directory, and GDB path. Keep the ARM toolchain's
-`bin/` directory on `PATH` for Meson. The HIL fixtures require the features the
-`hil` variant selects (they read the build's `build-config.json`, under
-`subprojects/tasuki/apps/app/`, which records every artifact's path); add
-others, such as `sd` for the SD cases, with `--features sd`. The suite recompiles the selected build
-before programming, so the factory HEX, both slot ELFs and OTA package match.
+Edit `local/hil/nucleo-h563zi.toml` with the board's ST-LINK serial
+(`probe_serial`), the ST-LINK UART and Tasuki USB paths from
+`/dev/serial/by-id/`, the build directory, and GDB path. Use
+`/dev/serial/by-id/` paths rather than numbered `ttyACM` devices. The HIL
+fixtures require the features the `hil` variant selects (they read the
+build's `build-config.json`, which records every artifact's path); add
+others, such as `sd` for the SD cases, with `--features sd`. The suite
+recompiles the selected build before programming, so the factory HEX, both
+slot ELFs and OTA package match.
 
-Start a dedicated OpenOCD server for this board if one is not already running:
+### Bringing a bench up
+
+The suite uses an OpenOCD server that is already running for its board; it
+does not start one, or stop another debugger. `tools/hil.py` checks the
+bench and starts it:
+
+```sh
+python3 tools/hil.py status                    # attached ST-LINKs, their configurations, servers
+python3 tools/hil.py up local/hil/nucleo-h563zi.toml   # or: up nucleo-h563zi
+python3 tools/hil.py down nucleo-h563zi        # when finished
+```
+
+`up` refuses, with the fix, when:
+
+- the ARM compiler on `PATH` is not the one the build was configured with,
+  or there is none (the suite recompiles the build, and Meson finds the
+  compiler on `PATH`);
+- the configuration names no `probe_serial`, that ST-LINK is not attached,
+  or the build's `probe_serial` option differs;
+- the build is not configured for the configuration's board, has no
+  `build-config.json` at its top, or the configuration's GDB is missing.
+
+It then starts OpenOCD for that ST-LINK on the configuration's `gdb_port` and
+`tcl_port` (defaults 3333 and 6666; no GDB port for a configuration without
+`gdb`, and never a telnet port), waits until it answers, and logs to
+`build/hil/openocd-<board>.log`. A server already answering on the Tcl port
+is left alone. `up local/hil/pair.toml` brings up both boards of the pair.
+Close GDB sessions before running a suite.
+
+Several boards may stay attached: each configuration names its own ST-LINK
+and ports, so their servers run side by side. Run the suites themselves one
+board at a time. H563 and H755 have separate suites; the runner skips tests
+for the other board. Select `tests/hil/nucleo-h563zi` or
+`tests/hil/nucleo-h755zi-q` when running a single board suite.
+
+To start a server by hand instead (an H5 board; see `tools/flash.py`'s
+`openocd_target` for the H7's extra settings):
 
 ```sh
 ~/install/stmicro/openocd/bin/openocd \
   -f interface/stlink-dap.cfg -c 'transport select dapdirect_swd' \
+  -c 'adapter serial <ST-LINK-serial>' \
   -f target/stm32h5x.cfg -c 'adapter speed 1800' \
-  -c 'reset_config srst_only srst_nogate connect_assert_srst'
+  -c 'reset_config srst_only srst_nogate connect_assert_srst' \
+  -c 'gdb_port 3333' -c 'tcl_port 6666' -c 'telnet_port disabled'
 ```
-
-The configuration defaults to local GDB port 3333 and Tcl port 6666. HIL uses
-this existing server; it does not stop another debugger or start a second
-OpenOCD process. Close GDB before running the suite.
-
-Both Nucleo boards may remain attached. Select each ST-LINK explicitly: set
-`--probe-serial <ST-LINK-serial>` when setting up its build for programming targets,
-and add `-c 'adapter serial <ST-LINK-serial>'` when starting its OpenOCD server.
-Use `/dev/serial/by-id/` paths rather than numbered `ttyACM` devices. Concurrent
-OpenOCD servers need distinct GDB, Tcl, and Telnet ports; the HIL TOML must name
-the ports and UART/USB paths belonging to the H563. H563 and H755 have separate suites; the runner skips tests for the other board.
-Select `tests/hil/nucleo-h563zi` or `tests/hil/nucleo-h755zi-q` when running a single board suite.
 
 ```sh
 build/hil-venv/bin/python -B -m pytest --hil --hil-config local/hil/nucleo-h563zi.toml \
@@ -147,10 +175,7 @@ python3 tools/app.py setup build/hil-h533 --app examples/stm32_console/console.i
   --board nucleo-h533re --fixture bench-h533 --features otp \
   --probe-serial <ST-LINK-serial>
 cp tests/hil/nucleo-h533re.toml.example local/hil/nucleo-h533re.toml   # then edit
-~/install/stmicro/openocd/bin/openocd -f interface/stlink-dap.cfg \
-  -c 'transport select dapdirect_swd' -c 'adapter serial <ST-LINK-serial>' \
-  -f target/stm32h5x.cfg -c 'adapter speed 1800' \
-  -c 'reset_config srst_only srst_nogate connect_assert_srst'
+python3 tools/hil.py up nucleo-h533re
 build/hil-venv/bin/python -B -m pytest --hil --hil-config local/hil/nucleo-h533re.toml \
   tests/hil/nucleo-h533re -q
 ```
@@ -249,15 +274,16 @@ automated real-OTP checks remain read-only. Use emulators for mutation tests.
 ### Two-board remote bus
 
 `tests/hil/pair/test_remote.py` uses both boards at once: each serves its I2C1
-and LD3 over UDP and uses the other's ([remote bus](spec/io.md#remote-bus)).
+and LD3 over UDP and uses the other's ([remote bus](../spec/io.md#remote-bus)).
 Configure a HIL build per board with the `hil` variant and the board's pair
 fixture (`--fixture pair-h563` or `pair-h755`, which add the remote bus to
 the other board and turn on `remote-bus`), and a single-board HIL TOML for
 each, then copy
-[`pair.toml.example`](../tests/hil/pair.toml.example) to `local/hil/pair.toml`
-naming those two TOML files. Start both OpenOCD servers (above), then:
+[`pair.toml.example`](../../tests/hil/pair.toml.example) to `local/hil/pair.toml`
+naming those two TOML files. Start both OpenOCD servers, then:
 
 ```sh
+python3 tools/hil.py up local/hil/pair.toml
 build/hil-venv/bin/python -B -m pytest --hil --hil-pair local/hil/pair.toml \
   tests/hil/pair -q
 ```
@@ -285,8 +311,8 @@ them on a build without `stream-bridge`.
 ### IO devices and signals
 
 These tests run through the `io` runtime's commands
-([IO specification](spec/io.md)). Each needs its bench: build with the board's
-fixture (`-Dfixture=bench-h563` or `bench-h755`, [targets](spec/targets.md#fixtures)),
+([IO specification](../spec/io.md)). Each needs its bench: build with the board's
+fixture (`-Dfixture=bench-h563` or `bench-h755`, [targets](../spec/targets.md#fixtures)),
 whose facts `build-config.json` records. A test whose fact the build's
 fixture lacks skips and names it.
 Select them by file as for the bridge.
@@ -310,7 +336,7 @@ USB enabled. It has its own A/B tests and does not run H563 OTP tests. For a
 standalone build, set up `build/net-h755` with
 `python3 tools/app.py setup build/net-h755 --app examples/stm32_console/network.io.yaml --board nucleo-h755zi-q --probe-serial <H755-ST-LINK-serial>`
 (features `uart,usb,health,net,tcp`, no bootloader), and copy
-[`nucleo-h755zi-q.toml.example`](../tests/hil/nucleo-h755zi-q.toml.example) to `local/hil/nucleo-h755zi-q.toml`.
+[`nucleo-h755zi-q.toml.example`](../../tests/hil/nucleo-h755zi-q.toml.example) to `local/hil/nucleo-h755zi-q.toml`.
 Fill in that board's stable serial paths and toolchain path. The fixture verifies
 that the Meson board/options and probe selection match its configuration.
 
@@ -320,17 +346,11 @@ local HIL TOML. The suite then provisions `factory.hex`, including the fixed M4,
 and records the bootloader, both M7 ELFs, package, and factory image in its
 artifact manifest. A/B cases skip for a standalone configuration.
 
-Run a separate, explicitly selected OpenOCD server (replace the serial):
+Give its configuration ports apart from the H563's (`gdb_port = 3335`,
+`tcl_port = 6668`), then:
 
 ```sh
-~/install/stmicro/openocd/bin/openocd \
-  -f interface/stlink-dap.cfg -c 'transport select dapdirect_swd' \
-  -c 'adapter serial <H755-ST-LINK-serial>' \
-  -c 'set DUAL_BANK 1; set DUAL_CORE 1' -f target/stm32h7x.cfg \
-  -c 'gdb_port 3335' -c 'tcl_port 6668' -c 'telnet_port 4446' \
-  -c 'adapter speed 1800' \
-  -c 'reset_config srst_only srst_nogate connect_assert_srst'
-
+python3 tools/hil.py up nucleo-h755zi-q
 build/hil-venv/bin/python -B -m pytest --hil \
   --hil-config local/hil/nucleo-h755zi-q.toml tests/hil/nucleo-h755zi-q -q
 ```

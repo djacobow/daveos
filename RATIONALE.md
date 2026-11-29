@@ -65,7 +65,7 @@ It doesn't make stack sizing disappear. The budget still has to cover
 the deepest call chain, interrupt frames, and any nested yielded tasks.
 A yielding caller's stack remains occupied while another task runs.
 Stack painting helps measure exercised workloads; it doesn't prove a
-worst-case bound. The [memory notes](docs/memory.md) describe how we check
+worst-case bound. The [memory notes](docs/guides/memory.md) describe how we check
 this on the STM32 targets.
 
 ## Why C++20?

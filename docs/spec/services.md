@@ -220,7 +220,7 @@ image installed/pending and is reported distinctly. Reboot does not confirm it.
 
 Implementation status: the record codec, Store, optional module/commands and
 persistent host FileOtp and injected bank-B FlashOtp emulator are implemented.
-See [OTP usage guide](../otp.md) for composition and test usage. H563 emulator HIL
+See [OTP usage guide](../guides/otp.md) for composition and test usage. H563 emulator HIL
 covers factory/reset retention and bidirectional OTA. The real H563 OTP backend
 is implemented with provisioning disabled by default. Guarded read/NMI behavior
 has been tested on a previously provisioned H563. One explicitly authorized
@@ -489,7 +489,7 @@ Application-owned volumes attach explicitly to a fixed C-ABI drive registry.
 The optional module serializes requests in a one-shot worker and returns between
 output records. Paths are copied before command dispatch returns. The initial
 commands mount, unmount, list, preview, create and remove files; FAT12/16/32 and 512-byte sectors
-are supported. See [storage](../storage.md) for limits, configuration and tests.
+are supported. See [storage](../guides/storage.md) for limits, configuration and tests.
 
 ### TCP file transfers
 
@@ -503,7 +503,7 @@ and reports size and CRC32. Upload success requires sync and close. Disconnect,
 timeout or failure closes and removes an incomplete upload before releasing the
 lease; failed cleanup is reported and leaves any remaining file for explicit
 removal. It never overwrites on retry. The protocol, lifetime rules and Python
-client are specified in [TCP file transfers](../file-transfer.md).
+client are specified in [TCP file transfers](../guides/file-transfer.md).
 
 ### SSD1306 display
 
@@ -514,4 +514,4 @@ Drawing is rejected during updates. The optional STM32 `ssd1306` feature adds
 automatic 1 Hz status rendering alongside manual initialization, text,
 test-pattern and clear commands, sharing the I2C controller's lease.
 The status view quietly disables itself if initialization or transfer fails;
-manual commands pause it until `display live on`. See [SSD1306](../ssd1306.md).
+manual commands pause it until `display live on`. See [SSD1306](../guides/ssd1306.md).

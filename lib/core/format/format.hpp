@@ -119,8 +119,8 @@ namespace tasuki::core {
     void format_error_hex_needs_an_integer();
 
     // A sub-view without std::string_view::substr, whose range check can
-    // throw and so links exception support into firmware (docs/memory.md).
-    // The caller guarantees pos <= text.size().
+    // throw and so links exception support into firmware
+    // (docs/guides/memory.md). The caller guarantees pos <= text.size().
     constexpr std::string_view Slice(std::string_view text, std::size_t pos,
                                      std::size_t count) {
       const auto available = text.size() - pos;

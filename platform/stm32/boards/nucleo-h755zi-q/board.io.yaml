@@ -1,5 +1,5 @@
 # NUCLEO-H755ZI-Q resources used by Tasuki IO descriptions (M7 core). Pins and
-# timing match platform/stm32/boards/nucleo-h755zi-q board code and docs/spi-i2c.md;
+# timing match platform/stm32/boards/nucleo-h755zi-q board code and docs/guides/spi-i2c.md;
 # board wrapper types keep the TIMINGR and clock selection.
 schema: tasuki-io/1
 # Buses are `optional`: present only while an application device uses them.

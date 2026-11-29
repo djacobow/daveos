@@ -113,7 +113,7 @@ STM32 builds provide explicit `flash` (CubeProgrammer), `flash-openocd`, and
 `flash-plan` targets. Programming builds and verifies the firmware before resetting;
 H755 includes both core images. Tool paths and the ST-LINK serial are Meson options
 fixed at configure time; without a serial the tool picks the first probe it finds.
-See [programming STM32 targets](../reference.md#programming-stm32-targets).
+See [programming STM32 targets](../guides/programming.md).
 
 ## Host I/O helpers
 
@@ -126,7 +126,7 @@ used with a fake platform and introduce no timer thread themselves.
 ## SPI and I2C HAL
 
 The portable HAL and initial IRQ backends implement the contract below. See
-[the API and wiring guide](../spi-i2c.md) for concrete types, examples, and
+[the API and wiring guide](../guides/spi-i2c.md) for concrete types, examples, and
 validation scope.
 
 ### Namespaces
@@ -810,9 +810,9 @@ card or display. Full device-protocol models are not required for this phase.
   This is not filesystem consistency testing or qualification of every SPI
   mode. H563 I2C1 now has MCP3425 scan/conversion coverage (see below);
   Both boards now have SD/FatFs read/write and RX/TX DMA hardware coverage;
-  H755 I2C1 now has SSD1306 scan/write coverage (see [display](../ssd1306.md));
-  repeated START, clock stretching and H755 bus-clear qualification remain open. See [SD inspection](../spi-i2c.md#nucleo-sd-fixture-and-validation).
-- The optional [FatFs worker](../storage.md) uses the initialized card
+  H755 I2C1 now has SSD1306 scan/write coverage (see [display](../guides/ssd1306.md));
+  repeated START, clock stretching and H755 bus-clear qualification remain open. See [SD inspection](../guides/spi-i2c.md#nucleo-sd-fixture-and-validation).
+- The optional [FatFs worker](../guides/storage.md) uses the initialized card
   through an injected SD transport. Incremental response/token reads use a
   516-byte capture buffer. H755 DMA1 stream 1/2 stage payloads in two aligned
   512-byte AXI buffers, leaving UART stream 0 independent. H563 GPDMA1
@@ -884,7 +884,7 @@ host platforms, with scope guards restoring the previous value. Host/fake use
 thread-local storage. STM32 checks exception state separately, so an interrupt
 cannot inherit a preempted task's permission to yield. This is API misuse
 checking, not a security boundary; applications must not forge context values.
-See [task yielding](../yield.md).
+See [task yielding](../guides/yield.md).
 
 ### H563 I2C ADC diagnostic fixture
 
@@ -902,7 +902,7 @@ without mutating any registered device, and records only controller counters.
 A standalone I2C `probe` action sends the write address followed by STOP, with no payload; only ACK and
 NACK classify presence. Reserved addresses are excluded. Probe transactions
 contribute to transaction/error statistics, not read/write action counters.
-See [SPI/I2C](../spi-i2c.md) for commands, wiring, timing and validation limits.
+See [SPI/I2C](../guides/spi-i2c.md) for commands, wiring, timing and validation limits.
 
 The `io` runtime also provides `io reset` with per-bus outcomes. Statistics remain
 64-bit; text output saturates each overflowing field to `4294967295+` instead
@@ -917,5 +917,5 @@ SD separately invalidates its initialized-card session after an accepted I/O
 failure or abandoned protocol sequence. Successful SPI cleanup/reset does not
 clear that condition. Recovery and retries belong to application policy, with
 no automatic command replay, card reinitialization, or power cycle. Failed
-write outcomes are uncertain. See [storage recovery](../storage.md#failure-and-explicit-recovery)
+write outcomes are uncertain. See [storage recovery](../guides/storage.md#failure-and-explicit-recovery)
 for the example's unmount, controller-reset, probe and remount sequence.

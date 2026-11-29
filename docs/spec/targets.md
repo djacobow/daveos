@@ -243,6 +243,15 @@ devices:
 - Which physical unit, probe serial and host paths a bench uses stay in
   untracked local HIL configuration (`local/hil/`).
 
+### The fixtures
+
+| Fixture | Devices |
+| --- | --- |
+| `bench-h563` | MCP3425 at 0x68 on I2C1 (and its `probe_V` signal); SD reader on SPI1 |
+| `bench-h755` | NCA9555 on I2C4, PA8–PE11 loopback resistor, SSD1306 on I2C1, SD reader on SPI1 |
+| `bench-h503`, `bench-h533` | SSD1306 on I2C1 |
+| `pair-h563`, `pair-h755` | Their board's bench, plus the remote bus to the other board |
+
 ### Glossary
 
 - **Feature:** software compiled into a build (`sd`, `net`, `ssd1306`),
@@ -278,6 +287,26 @@ A feature states requirements on the target, not lists of boards: `net`
 requires the `ETH` peripheral, and `otp` requires `OTP`. A feature the
 target cannot meet is refused with a reason, for example `Feature net needs
 ETH; stm32h533re has none`.
+
+### The features
+
+| Feature | Provides | Needs |
+| --- | --- | --- |
+| `uart` | The ST-LINK UART as a console port (`vcp` stream; USART3 on the H563 and H755) | STM32 |
+| `usb` | USB CDC as a console port (`usb` stream) and USB middleware | STM32 |
+| `net` | lwIP service and library; Ethernet on STM32 | |
+| `tcp` | TCP 1000 as a console port (`tcp1000` stream) | `net` |
+| `health` | Watchdog, health checks and retained faults | STM32 |
+| `sd` | SPI1 SD card session and `sd` diagnostic commands | STM32 |
+| `sd-dma` | DMA for SD payloads | `sd` |
+| `fatfs` | FatFs library; on STM32 the `fs` module on the SD card | `sd` on STM32 |
+| `file-transfer` | Files and directories on TCP port 1002 | STM32, `net,fatfs` |
+| `ssd1306` | 128×64 I2C display and shared bus diagnostics | STM32 |
+| `remote-bus` | Serve I2C1 and LD3 over UDP and use the other board's ([remote bus](io.md#remote-bus)) | STM32, `net` |
+| `stream-bridge` | TCP 2000 bridged to the USB port, which leaves the console ([byte streams](io.md#byte-streams)) | STM32, `net,usb` |
+| `ota` | Firmware updates; over TCP with `net`, from an SD file with `fatfs` | `-Dbootloader=true`, and `net` or `fatfs` |
+| `otp-emulator` | OTP commands on the bank-B flash emulator | H563, `-Dbootloader=true` |
+| `otp` | OTP commands on the chip's own OTP (read-only unless `otp_programming`) | a chip with OTP: the H563, H533 and H503 |
 
 ## Resolution
 

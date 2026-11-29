@@ -1,5 +1,5 @@
 # NUCLEO-H503RB (MB1814, UM3121 Rev 6). 32 KiB of RAM: the UART and USB
-# consoles (1 KiB output buffers each) and I2C1 (docs/reference.md).
+# consoles (1 KiB output buffers each) and I2C1 (docs/guides/boards.md).
 schema: tasuki-board/1
 board: nucleo-h503rb
 chip: stm32h503rb

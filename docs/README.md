@@ -1,0 +1,68 @@
+# Documentation
+
+Tasuki's documents come in four kinds. Each kind links only to kinds it
+depends on: tutorials and guides rely on the specifications for what Tasuki
+does, and never on the design documents for why.
+
+## Tutorials
+
+Learning by doing, in order. Each step builds on the one before.
+
+1. [Hello and a periodic task](tutorial/01-hello.md): one module, a platform
+   and Application.
+2. [Logging and commands](tutorial/02-logging-and-commands.md): subscribers
+   and command sources.
+3. [A hardware console](tutorial/03-hardware-console.md): an app on a Nucleo
+   board, starting from blinky.
+4. [Custom components](tutorial/04-custom-components.md): your own console
+   port, board or application wiring.
+5. [IO descriptions](tutorial/05-io.md): describe buses and chips, and let the
+   build check and wire them.
+
+## Guides
+
+How to do one thing, once you know the basics.
+
+| Guide | For |
+| --- | --- |
+| [Writing an application](guides/applications.md) | Task helpers, time units, periodic tasks, composition and failure diagnostics |
+| [Core API](guides/core-api.md) | Modules, logging, commands, events, capacities, enums and the fake platform in detail |
+| [Features and fixtures](guides/features.md) | Choosing what a build contains, variants, and test benches |
+| [Boards](guides/boards.md) | Each supported board: building for it, its console, clocks and USB |
+| [Programming STM32 boards](guides/programming.md) | `flash`, `flash-openocd` and `flash-plan`: which images, probe and tools |
+| [Ethernet networking](guides/networking.md) | The `net` and `tcp` features, addressing and the TCP console |
+| [Testing](guides/testing.md) | Host tests and the hardware-in-the-loop suites, including bench bring-up with `tools/hil.py` |
+| [Building and checking Tasuki](guides/building.md) | Tasuki's own build, formatting, lint, the ARM compile check and sanitizers |
+| [STM32 memory and allocation](guides/memory.md) | Stack policy, the heap trap and the allocation audit |
+| [Task yielding](guides/yield.md) | `scheduler().yield()` and waiting inside a task |
+| [SPI and I2C](guides/spi-i2c.md) | Device drivers and bus wiring below the IO description |
+| [SSD1306 display](guides/ssd1306.md) | The display feature and its commands |
+| [FAT storage](guides/storage.md) | The SD card, the block-device API and the `fs` commands |
+| [TCP files and directories](guides/file-transfer.md) | The file service on TCP port 1002 |
+| [OTP storage](guides/otp.md) | OTP records, the host and emulated backends and the chips' real OTP |
+
+## Specifications
+
+What Tasuki does: the contracts the tutorials and guides rely on. Start from
+the [specification map](spec/README.md); the concept and core are in
+[PROJECT.md](../PROJECT.md).
+
+## Design documents (working on Tasuki)
+
+Why Tasuki is the way it is: the rationale, the alternatives considered,
+phased plans and open questions, in [`design/`](design/). They are for people
+working on Tasuki itself; where one and a specification differ, the
+specification wins. Dated reviews and validation records are kept in
+`design/reviews/` as snapshots: they are not updated afterwards and often no
+longer match the implementation.
+
+## Rules for these documents
+
+- A tutorial or guide links to specifications, other guides, examples and
+  code, never into `design/`. A specification may point to its design
+  document for the rationale. Only design documents and TODO.md link into
+  `design/reviews/`.
+- A behavior is specified once, in its specification; guides link to it
+  rather than restating it.
+- `tests/docs/test_docs.py` checks both rules and that every relative link
+  and heading anchor resolves.

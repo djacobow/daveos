@@ -91,7 +91,7 @@ documents.
 - [x] H755 A/B software regression: host 27/27, ASan/UBSan 27/27, fake 21/21, logging-disabled 28/28, TSan 26/26, GCC 13 28/28; portable Python 19 passed (5 opt-in skips), all three standalone starter builds, format/lint, H563 OTP/boot build, H755 standalone transport combinations, and both programming plans passed. A fresh H755 A/B build verified application/bootloader/package CI build-number propagation. H563 was not reflashed and real OTP was untouched.
 - [x] H755 OTP: decided against. The STM32H74x/H75x have no user OTP area,
   so the `otp-emulator` and `otp-h563` features stay H563-only
-  (targets/features.yaml `boards:`) and docs/otp.md says so; an H755 product
+  (targets/features.yaml `boards:`) and docs/guides/otp.md says so; an H755 product
   needing provisioned identity would use the host model or a new backend.
 
 ### Remaining qualification and follow-ups
@@ -205,7 +205,7 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
 - [x] Add STM32H755 support with pinned CubeH7 HAL, M7 console, and sleeping M4 image.
 - [x] Confirm H755 dual-core startup, M4 sleep, M7 scheduler idle, and approximate TIM2 rate through OpenOCD/GDB.
 - [x] Diagnose H755 newlib-nano `%llu` log-formatting HardFault; use toolchain full newlib for M7.
-- [x] Audit STM32 ELF allocation paths and embedded formatting: H755 statistics previously grew the heap by 744 bytes. Remove floating-point statistics formatting and exception-pool startup dependencies; reject `_sbrk`, report allocation call sites at build time, and check zero heap requests on both boards. See [memory policy and audit](docs/memory.md).
+- [x] Audit STM32 ELF allocation paths and embedded formatting: H755 statistics previously grew the heap by 744 bytes. Remove floating-point statistics formatting and exception-pool startup dependencies; reject `_sbrk`, report allocation call sites at build time, and check zero heap requests on both boards. See [memory policy and audit](docs/guides/memory.md).
 - [x] Diagnose H755 clock mismatch (25 MHz assumed, 8 MHz measured); confirm 8 MHz ST-LINK rate, then select internal HSI and correct PLL settings as requested.
 - [x] Add H755 USB CDC command/log console; verify enumeration, commands, and DTR session reset on hardware.
 - [x] Validate H755 USB cable unplug/replug and command recovery (user hardware check).
@@ -231,7 +231,7 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
 - [x] Fix the original H563 startup stack overflow by reserving 64 KiB; later move application objects to static storage.
 - [x] Give the H563 stack all remaining contiguous SRAM above statics, with a 64 KiB minimum-headroom assertion rather than a fixed reservation. Add startup painting and hardware watermark checks; measurements are workload evidence, not worst-case qualification.
 - [x] Hardware-test the current H755 firmware over UART, USB, and TCP, including static storage, FIFO/16-line input, Meson board/component selection, bound timers, and reusable command binding. Current reliability bring-up supersedes the earlier hardware deferral; standalone starter hardware testing remains outstanding.
-- [x] Give H755 M7/M4 stacks their remaining contiguous RAM, remove the heap reservation, and retain minimum-headroom assertions. The full A/B M7 console has 17,200 stack bytes; Cortex-M7 has no MSPLIM guard. Revisit DTCM/AXI buffer placement before growing static allocations; see the measured workloads in [memory policy and audit](docs/memory.md).
+- [x] Give H755 M7/M4 stacks their remaining contiguous RAM, remove the heap reservation, and retain minimum-headroom assertions. The full A/B M7 console has 17,200 stack bytes; Cortex-M7 has no MSPLIM guard. Revisit DTCM/AXI buffer placement before growing static allocations; see the measured workloads in [memory policy and audit](docs/guides/memory.md).
 
 - [x] Fix H563 UART burst overruns with hardware FIFO reception and a 16-line queue; validated 580 unpaced commands at 1 Mb/s, including 4,112-byte bursts and overlength recovery.
 
@@ -247,7 +247,7 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
 - [x] Validate the reusable console on H563 over UART/USB/TCP, including Ethernet ping and reset recovery; validate the standalone device starter's periodic worker, commands, and reset over UART. H755 has build/programming-plan coverage only for these changes.
 - [x] Add tasuki::util for CRC, version identity, and retained-fault records.
 - [x] Add software CRC32 with injected hardware support and H563 hardware CRC implementation.
-- [x] Add injected SPI/I2C HALs with callback completion, polling helper, aliased registries, per-controller ownership, statistics, fake backends, and H563/H755 IRQ adapters. [API guide](docs/spi-i2c.md). Initial validation: H563 read-only SD startup/OCR passed five times at 250 kHz; H755 bus adapters were build-tested only in that phase. Later SPI/DMA hardware results are recorded below.
+- [x] Add injected SPI/I2C HALs with callback completion, polling helper, aliased registries, per-controller ownership, statistics, fake backends, and H563/H755 IRQ adapters. [API guide](docs/guides/spi-i2c.md). Initial validation: H563 read-only SD startup/OCR passed five times at 250 kHz; H755 bus adapters were build-tested only in that phase. Later SPI/DMA hardware results are recorded below.
 - [x] Remove task-index assumptions from watchdog HIL fault injection. H563 now locates `health.Heartbeat` by name and passes with the optional SD module; H755 uses the same helper but has not been hardware-rerun for this test change.
 - [x] Validate H563 I2C1 PB8/PB9 with MCP3425 at 0x68: three address scans and 30 one-shot conversions, watchdog/fault and zero-heap checks passed. Optional `i2c_adc_probe` fixture provides `i2c scan`, `i2c stats`, and `adc sample`.
 - [x] H755 SPI1 SD fixture on PA5/PA6/PB5, PD14 GPIO CS. Share the SD/FatFs
@@ -297,11 +297,11 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
 
 ## For STM32
 
-- [ ] Guard programming against the wrong probe: `tools/flash.py` uses the
-  first ST-LINK it finds when a build has no `probe_serial`. Refuse to program
-  (or warn) when none is set and more than one ST-LINK is attached;
-  `flash-plan` keeps printing. See docs/reference.md, "Programming STM32
-  targets".
+- [x] Guard programming against the wrong probe: `tools/flash.py` refuses to
+  program when the build names no `probe_serial` and more than one ST-LINK is
+  attached, or names one that is not attached; `flash-plan` prints a note
+  instead (docs/guides/programming.md). `tools/hil.py up` makes the same
+  check before starting OpenOCD.
 - [ ] H503 OTP: run the read-only OTP scan (tests/hil/nucleo-h503rb/
   test_otp_hardware.py, a build with `otp`) before relying on the adapter;
   the H503's reference manual (RM0492) is not the H563/H533's (RM0481).
@@ -432,9 +432,9 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
   stack watermark 4,360/473,776 bytes; zero heap attempts. ASan/UBSan 43/43,
   fake/no-logging 37/37 and both A/B ARM builds passed. H755 file transfers are
   build-tested only; physical power-cut/card-removal qualification is deferred.
-  See [TCP file transfers](docs/file-transfer.md).
+  See [TCP file transfers](docs/guides/file-transfer.md).
 
-- [x] Audit H755 data placement (docs/memory.md, "Initialized data and
+- [x] Audit H755 data placement (docs/guides/memory.md, "Initialized data and
   placement"). DMA buffers were already in AXI SRAM and DTCM is two thirds
   free, so nothing moved; the logger queue (~5 KiB) is the one sizable DTCM
   buffer, and module buffers live inside composed objects with their control
@@ -466,7 +466,7 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
 - [x] Add an asynchronous SSD1306 128x64 driver with injected I2C, fixed
   framebuffer, 6x8 text, and an optional display module. H755 PB8/PB9 scan
   finds 0x3c; initialization/page-write commands exercised on hardware.
-  See [display](docs/ssd1306.md).
+  See [display](docs/guides/ssd1306.md).
 - [x] User visually confirmed the H755 OLED displays "Tasuki H755"
   (2026-09-23).
 - [x] Add an automatic 1 Hz debug-display module with uptime, application
@@ -476,7 +476,7 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
   Silent absent-panel behavior is host-tested, not physical-disconnect tested.
 
 - [x] Add task-only nested `yield()`, one eligible callback per call, bounded depth, context diagnostics and elapsed/self/nested accounting.
-- [x] Integrate FatFs through a serialized filesystem worker and asynchronous SD reader that yields while waiting. Same-volume nested calls and competing requests fail immediately. See [storage](docs/storage.md).
+- [x] Integrate FatFs through a serialized filesystem worker and asynchronous SD reader that yields while waiting. Same-volume nested calls and competing requests fail immediately. See [storage](docs/guides/storage.md).
 
 - [x] Validate H563 read-only FatFs mount/list, missing-file errors, media reservation,
   unmount/remount and watchdog health. Both SPI HIL cases passed; stack watermark
@@ -497,7 +497,7 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
 - [x] Add a cooperative wait helper that retains timeout/stop errors while
   pumping until peripheral-buffer ownership returns; add scheduler/watchdog
   integration coverage for suspended-task counters and progress grace.
-  See [cooperative waiting](docs/yield.md#waiting-for-buffer-release).
+  See [cooperative waiting](docs/guides/yield.md#waiting-for-buffer-release).
 
 ## Hardware qualification
 

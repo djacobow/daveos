@@ -1,0 +1,99 @@
+# Features and fixtures
+
+How to choose what a build contains. The rules are in the
+[applications](../spec/apps.md#feature-resolution) and
+[targets](../spec/targets.md) specifications; the features themselves, and
+what each needs, are listed in
+[the targets specification](../spec/targets.md#the-features).
+
+## Where a build's features come from
+
+Features select libraries and components. A build has the features its app
+asks for and nothing more:
+
+- **The app's description:** `target.features`, plus the features its devices
+  imply (a `st/stm32-usart` console port implies `uart`).
+- **`tools/app.py setup --features`:** adds features for one build. Nothing
+  removes one: to build less, change the description or choose a variant.
+- **Required features are added:** `tcp` brings `net`, `fatfs` brings `sd` on
+  STM32.
+
+Setup prints each feature with where it came from:
+
+```text
+Features for stm32_console/hil.io.yaml:
+  uart    target.features
+  net     target.features
+  tcp     target.features
+  sd      implied by sd0 (tasuki/sd-spi)
+```
+
+A feature the board cannot support stops setup, with every problem listed,
+for example `Feature net needs ETH; stm32h503rb has none`. `python3
+tools/target.py list` shows the boards and what each refuses, and `python3
+tools/target.py check` checks every description.
+
+## The console example's variants
+
+The console example's own feature list is empty, so `--features` names a
+combination exactly. Its variants, other descriptions beside its
+`app.io.yaml` ([variants](../spec/apps.md#variants)), name the usual sets:
+
+```sh
+python3 tools/app.py setup build/h563-storage --app examples/stm32_console/storage.io.yaml
+python3 tools/app.py setup build/h563-mix --app examples/stm32_console --features uart,health,net
+```
+
+| Variant | Features |
+| --- | --- |
+| `console.io.yaml` | `uart,usb,health` |
+| `network.io.yaml` | console plus `net,tcp` |
+| `storage.io.yaml` | console plus `sd,sd-dma,fatfs` |
+| `hil.io.yaml` | A/B, console plus `net,tcp,ota`: what `tests/hil` requires |
+| `full.io.yaml` | A/B, console plus `net,tcp,sd,sd-dma,fatfs,file-transfer,ota` |
+| `bitbang.io.yaml` | I2C1 as software I2C on the same pins (an overlay); no features of its own |
+
+Tasuki's own builds have no description: `-Dfeatures=` is their whole list.
+
+## Test benches are fixtures
+
+Hardware wired to a test bench is not a feature. It is described by a
+fixture in `targets/fixtures/` (`target.fixture` or `tools/app.py
+--fixture`), whose devices turn on the features they need: building with
+`--fixture bench-h755` turns on `ssd1306` and `sd`. The fixtures and their
+devices are listed in
+[the targets specification](../spec/targets.md#the-fixtures). A fixture
+must be on the selected board.
+
+The console example chooses the modules that drive the devices by the
+fixture's facts, and the HIL tests skip what the build's fixture lacks.
+
+`board`, `fixture` and `bootloader` are separate options: they change
+layout, linking or attached hardware, not just which components are built.
+`otp_programming` also stays separate, as an explicit switch for permanent
+writes.
+
+## What the build records
+
+An app build writes `build-config.json` at the top of its build directory
+(`build/h563-storage/build-config.json`) when it is configured. It records
+the app, board, bootloader, logging, the resolved features and where each
+came from, the fixture and its facts, and every artifact's path
+(`artifacts`; [what Tasuki builds](../spec/apps.md#what-tasuki-builds)).
+Tools and the HIL harness read it; the harness also copies it into
+`build/hil/manifest.json` with each run.
+
+The build also checks the app's IO description on every build, generates
+`io.hpp` (`gen::Io`), and writes `io_report.txt`, `io.dot`, `io.mmd`,
+`io.json` and, when Graphviz is installed, `io.svg`. A description error
+fails the build ([IO descriptions](../spec/io.md)).
+
+## Old build directories
+
+A build directory set up before the current options fails to regenerate
+with `Unknown options` (the removed `networking`, `fatfs`, `uart_console`,
+`usb_console`, `tcp_console`, `spi_sd_probe`, `spi_sd_dma`, `i2c_adc_probe`
+and `otp_backend`) or with an unknown `default` feature. Set it up again with
+`tools/app.py setup` (an app) or `-Dfeatures=` naming the features (Tasuki's
+own builds). A build directory set up before `build-config.json` moved to
+its top has none there until it is set up again.

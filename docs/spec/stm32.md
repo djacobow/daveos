@@ -26,7 +26,7 @@ The support matrix identifies which services have drivers for each family.
 The optional `ssd1306` fixture uses I2C1 PB8/PB9 and a 128×64 panel at 0x3c,
 without a reset GPIO. H755 scan and asynchronous page-write tests exercise the
 shared I2C driver. The user visually confirmed "Tasuki H755" on the panel;
-test-pattern inspection remains pending. See [SSD1306](../ssd1306.md).
+test-pattern inspection remains pending. See [SSD1306](../guides/ssd1306.md).
 
 The user has connected an SD card to the NUCLEO-H563ZI connector marked
 "SPI A", with this wiring:
@@ -46,15 +46,15 @@ The connected 32 GB card has a primary FAT32 partition at LBA 8192, with
 32 KiB clusters. No card sectors were written and the filesystem was not
 mounted. Other SPI modes, higher speeds and filesystem contents remain
 unqualified by that inspection. The optional `fatfs` feature adds
-[read-only filesystem commands](../storage.md) after `sd probe`.
+[read-only filesystem commands](../guides/storage.md) after `sd probe`.
 The subsequent filesystem HIL run mounted and listed the empty root,
 checked errors and remounting, and retained healthy watchdog/fault status.
 It made zero heap requests and used 2,936 bytes of the painted stack.
 A later populated-card check passed 69 reads across six files, including
 subdirectories, a long filename, sector/cluster boundaries and EOF behavior;
 watchdog/fault checks stayed healthy. No card sectors were written. See the
-[storage validation notes](../storage.md#validation) for scope and limits.
-See [SPI/I2C](../spi-i2c.md).
+[storage validation notes](../guides/storage.md#validation) for scope and limits.
+See [SPI/I2C](../guides/spi-i2c.md).
 The optional filesystem now supports explicit read-write mounting and
 create-only text files. H563 write/sync/close/remount/readback passed, with
 overwrite refusal, healthy watchdog and zero heap requests; see the storage
@@ -94,8 +94,8 @@ The portable API contract is in the
 | A/B bootloader, flash journal, OTA integration | Implemented; hardware HIL plus host fault models | Implemented; 23-case HIL covers A/B OTA, journal rollover, watchdog/fault recovery and invalid-image fallback. |
 | SD-file OTA | DMA A→B→A, byte-exact flash verification, unchanged flash during preparation, trial boots and confirmation tested | Same A→B→A checks tested with DMA and a compatible older package |
 | IWDG, startup/trial health policy, retained fault handlers | Implemented; hardware HIL | IWDG1, startup health, and retained fault capture implemented and hardware tested; no IWDG early-warning IRQ. Bootloader starts IWDG; the application confirms healthy trial boots. |
-| TCP file service (port 1002) | Temporary-file upload/download, directory operations, mount-mode rejection and disconnect/timeout cleanup tested; see [file-transfer record](../file-transfer.md) | Builds pass; file-service hardware testing remains pending. |
-| SSD1306 and automatic status display | Adapter and ADC/display composition build; no attached-display hardware qualification | ACK scan and page writes tested; static text visually confirmed. Automatic startup, 1 Hz updates and manual pause/resume tested by HIL; full live-view appearance remains unconfirmed. See [display record](../ssd1306.md). |
+| TCP file service (port 1002) | Temporary-file upload/download, directory operations, mount-mode rejection and disconnect/timeout cleanup tested; see [file-transfer record](../guides/file-transfer.md) | Builds pass; file-service hardware testing remains pending. |
+| SSD1306 and automatic status display | Adapter and ADC/display composition build; no attached-display hardware qualification | ACK scan and page writes tested; static text visually confirmed. Automatic startup, 1 Hz updates and manual pause/resume tested by HIL; full live-view appearance remains unconfirmed. See [display record](../guides/ssd1306.md). |
 | Real OTP and bank-B emulator | Implemented; emulator HIL, one authorized real write/lock, then read-only hardware checks | None: the part has no user OTP area. |
 
 **NUCLEO-H533RE** (STM32H533RE: 512 KiB flash, 272 KiB RAM) runs the same
@@ -116,12 +116,9 @@ networking, SD or bootloader support; health and OTP are shared H5 code. Its aut
 0x08FFF000 must be non-cacheable here too: the USB serial number reads the
 unique ID, which bus-faults through the instruction cache.
 
-The [2026-09-23 HIL record](../design/reviews/hil-review-2026-09-23.md) records the latest
-instance-naming/integration checks and their exact scope.
-
 Host/file models validate portable behavior; they do not qualify physical flash,
 ECC, or brownout behavior. Physical power-cut testing remains deferred. See
-[TODO.md](../../TODO.md) for outstanding qualification and [testing instructions](../testing.md)
+[TODO.md](../../TODO.md) for outstanding qualification and [testing instructions](../guides/testing.md)
 for repeatable checks. Security work remains deferred.
 
 ## Remaining platform validation
@@ -171,7 +168,7 @@ with MSPLIM guarding the aligned end of static data. Long-lived STM32
 application objects (modules, logger, scheduler, dispatcher, and port
 buffers) have file-scope storage rooted in `examples/stm32_console/appmain.cpp`.
 Components are selected by the `features` build option (see
-[Build features](../reference.md#build-features)), with no application
+[features and fixtures](../guides/features.md)), with no application
 feature-selection preprocessor branches. A table in
 `examples/stm32_console/meson.build` maps each selected feature to its
 dependency, header, member declaration and module or console entries; the
@@ -203,7 +200,7 @@ stack uses the whole remaining RAM gap and no heap is reserved. H755 likewise
 uses the remaining DTCM above static objects, with a 16 KiB minimum check. Both
 boards reserve retained fault data and an emergency exception stack separately.
 Startup stack painting, binary allocation reports and HIL counters are described
-in [STM32 memory](../memory.md).
+in [STM32 memory](../guides/memory.md).
 
 ## Console library and apps
 
@@ -246,7 +243,7 @@ also provides a sleeping M4 image; programming must include both images.
 `examples/blinky` is a separate Meson project, laid out as a user's app: its
 description (`app.io.yaml`, whose `target:` names the board), its
 `appmain.cpp`, and a `meson.build` that hands both to Tasuki, which builds the
-firmware ([applications spec](../spec/apps.md)). `tools/app.py setup` configures
+firmware ([applications spec](apps.md)). `tools/app.py setup` configures
 it with a cross file carrying the board's CPU flags. It replaced the
 `starters/stm32` library consumer, as `examples/storage` replaced the storage
 starter. Startup uses our CubeMX configuration, not a board BSP. The examples
@@ -254,7 +251,8 @@ use a symlink to this repository instead of a pinned wrap.
 
 The documentation learning path has four levels: a small hello, logging and
 commands, hardware console, and custom components. README links to these levels;
-docs/reference.md retains detailed build, programming, and API information.
+The guides in `docs/guides/` hold the detailed build, board, programming and API
+instructions.
 Validate actual host stdout/stderr/exit codes, common console registration and
 reverse shutdown, existing USB/TCP behavior, and blinky's builds and
 programming plans on every board. Hardware claims remain distinct from build coverage.
@@ -267,7 +265,7 @@ standalone device starter (replaced by blinky) passed periodic-worker, UART
 help/timer and reset checks.
 The pinned H563 storage starter passes read-only SD mount/list/unmount and
 command/reset checks; H755 storage starter remains build/programming-plan only
-without an attached card. See the [latest HIL record](../design/reviews/hil-review-2026-09-23.md).
+without an attached card.
 
 ## Flash layout and executable images
 
@@ -365,7 +363,7 @@ runs in an optional one-shot OTA task because FatFs reads can yield. The engine
 continues to tick independently. `Module<Event, true>` adds `init`/`install`;
 the default module retains network-only commands. Example composition enables
 SD updates when bootloader, SPI SD and FatFs are selected, independently of
-networking. Tests and hardware qualification are recorded in [storage](../storage.md).
+networking. Tests and hardware qualification are recorded in [storage](../guides/storage.md).
 
 ### OTA package representation
 

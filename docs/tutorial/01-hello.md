@@ -44,9 +44,9 @@ Constructors should store references and metadata. For setup, override
 and dispatch begins only after both stages succeed. You do not need an init hook
 just to start a periodic task.
 
-[Counter](../examples/counter/README.md) is a complete app of this kind, laid out
+[Counter](../../examples/counter/README.md) is a complete app of this kind, laid out
 as your own project would be, with a fake-time test that advances automatically
-without waiting for real time. [examples/hello](../examples/hello/hello.cpp) is
+without waiting for real time. [examples/hello](../../examples/hello/hello.cpp) is
 this program with buffered logging; build and run it as an app:
 
 ```sh

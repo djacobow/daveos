@@ -1,6 +1,6 @@
 # Writing an application
 
-Start from [`examples/counter`](../examples/counter/README.md) for a
+Start from [`examples/counter`](../../examples/counter/README.md) for a
 separate Meson project with a host executable and a fake-time test. The framework
 uses explicit ownership and fixed capacities: module constructors store references
 and metadata, all modules finish stage1 before any module begins stage2, and
@@ -130,7 +130,7 @@ USB controller, and board watchdog still have their documented ownership limits.
 
 Logs, statistics and command routes use the instance name; duplicates fail
 initialization with `duplicate_name` before any module's `init()` runs. See the
-[reference](reference.md) for the full rules.
+[core API](core-api.md#commands) for the full rules.
 
 Custom applications can still assemble `make_scheduler`, `CommandDispatcher`,
 and `bind_sources` directly. The existing CommandBinding helper provides stage2
@@ -164,18 +164,18 @@ or time out before deinitializing or destroying its controller and buffers.
 Tasuki exports `tasuki-core`, `tasuki-console`, selected platform dependencies, and
 `tasuki-network` when networking is enabled. Host builds also export the fake
 platform. An app's `meson.build` uses them after calling Tasuki, as
-[counter](../examples/counter/meson.build) does for its fake-time test; your
+[counter](../../examples/counter/meson.build) does for its fake-time test; your
 own application tests can use the fake platform without Catch2. Pin Tasuki to a
 tested commit in your wrap, and keep upgrades pinned to commits rather than
 branches ([example apps and Tasuki pins](testing.md#example-apps-and-tasuki-pins)). For a device application, start from
-[blinky](../examples/blinky/README.md): Tasuki builds the firmware from its
+[blinky](../../examples/blinky/README.md): Tasuki builds the firmware from its
 description and sources, with the board's CPU flags, startup, linker and HAL
-settings ([applications spec](spec/apps.md)). Custom boards supply their own
+settings ([applications spec](../spec/apps.md)). Custom boards supply their own
 equivalents.
 
-For the guided progression, start with [hello](01-hello.md). Use
-[host::stdout_subscriber and host::run](02-logging-and-commands.md) for standard
-host output and exit handling, and [Console](03-hardware-console.md) for reusable
+For the guided progression, start with [hello](../tutorial/01-hello.md). Use
+[host::stdout_subscriber and host::run](../tutorial/02-logging-and-commands.md) for standard
+host output and exit handling, and [Console](../tutorial/03-hardware-console.md) for reusable
 STM32 console registration.
 
 ## Events with payloads
@@ -184,7 +184,7 @@ Use an application-defined `std::variant` of small payload structs. A module's
 `events()` tuple registers `TASUKI_EVENT(Module, Handler)` entries; the handler's
 `const Payload&` parameter selects the alternative it receives. Other alternatives
 are ignored. `scheduler().post(payload, this)` copies the value and excludes the
-sender. See [payload events](reference.md#payload-events) for a complete example,
+sender. See [payload events](core-api.md#payload-events) for a complete example,
 validation rules, and the explicit `std::visit` alternative.
 
 ## Command-limit migration

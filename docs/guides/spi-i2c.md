@@ -1,12 +1,12 @@
 # SPI and I2C
 
 **Who needs this.** An application that describes its hardware in an
-[IO description](05-io.md) never touches this layer: it names buses and chips,
+[IO description](../tutorial/05-io.md) never touches this layer: it names buses and chips,
 and reads and writes signals. This document is for two other readers:
 
 - **Driver authors** adding a chip: read
   [Device driver interface](#device-driver-interface), then
-  [Add a new part](05-io.md#add-a-new-part) for the binding that makes the
+  [Add a new part](../tutorial/05-io.md#add-a-new-part) for the binding that makes the
   driver usable from a description.
 - **Platform and board authors**, and applications wired without a
   description: read [Application wiring](#application-wiring) and
@@ -102,7 +102,7 @@ its device model.
 ### With an IO description
 
 Most applications describe their buses and chips in an
-[IO description](spec/io.md) ([tutorial](05-io.md)) and get the wiring
+[IO description](../spec/io.md) ([tutorial](../tutorial/05-io.md)) and get the wiring
 generated:
 
 - `gen::Io` holds one provider object per controller, with the device table
@@ -110,7 +110,7 @@ generated:
 - `gen::k<Device><Port>` constants give each consumer its handle index.
 - The checker rejects duplicate pins, chip selects and I2C addresses before
   the build. Separate controllers can use the same I2C address.
-- The `io` runtime module ([`lib/io/runtime.hpp`](../lib/io/runtime.hpp))
+- The `io` runtime module ([`lib/io/runtime.hpp`](../../lib/io/runtime.hpp))
   validates every node before any hardware setup, then initializes providers
   before the chips that use them. A node that fails, and every node that
   depends on it, is reported and left faulted; every other node still starts.
@@ -120,7 +120,7 @@ generated:
 
 Board-specific facts stay in board code: the peripheral, IRQ numbers, kernel
 clock, TIMINGR and pin setup are C++ traits such as
-[`platform/stm32/boards/i2c1.hpp`](../platform/stm32/boards/i2c1.hpp), which the
+[`platform/stm32/boards/i2c1.hpp`](../../platform/stm32/boards/i2c1.hpp), which the
 board's `board.io.yaml` names through `headers:`. Interrupt handlers are still
 written by hand and call the generated member, for example
 `components.io.i2c1.interrupt()` in `examples/stm32_console/irqs/i2c.cpp`.
@@ -337,7 +337,7 @@ conservative Standard-mode TIMINGR `0xf0421317` (an 80 kHz nominal rate, SCL
 below 100 kHz; waveform/rise-time qualification is not claimed). The checker
 rejects a second claim on PB8/PB9 or I2C1.
 
-Bus commands come from the `io` runtime ([IO specification](spec/io.md)).
+Bus commands come from the `io` runtime ([IO specification](../spec/io.md)).
 - `io scan [bus]`: address-only probes of `0x08`–`0x77` on every I2C bus, or
   the named node (`io scan i2c1`).
   - A 16-column, 8-row ACK map uses spaced hexadecimal column labels, `*` for
@@ -353,7 +353,7 @@ Bus commands come from the `io` runtime ([IO specification](spec/io.md)).
   backoff (`auto_reset`).
 - `io read probe_V`: the MCP3425's latest 16-bit, gain-1 conversion in volts,
   with its age; the `probe_V` signal samples it every 200 ms through the io
-  runtime (see [signals](spec/io.md#signals)). No scheduler task blocks.
+  runtime (see [signals](../spec/io.md#signals)). No scheduler task blocks.
 - `io stats`: read/write/transaction/error counters for every IO node that
   keeps them, labelled by node path. Values above `UINT32_MAX` display as
   `4294967295+`; counters retain their full 64-bit values.

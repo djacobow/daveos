@@ -243,12 +243,12 @@ behavior and the HIL results are unchanged.
    - `AdcProbe` and `Display` take their device handles from `io`.
    - The IRQ source `irqs/i2c.cpp` keeps routing to the board wrapper.
 7. **Remove `hal::Registry` and `hal::BusRegistry`** (P4). Today only
-   `tests/hal/hal.cpp` and `docs/spi-i2c.md` use them. The duplicate-identity,
+   `tests/hal/hal.cpp` and `docs/guides/spi-i2c.md` use them. The duplicate-identity,
    duplicate-CS and duplicate-address rules now live in checker check 7, with
    runtime backstops in the providers.
-8. **Docs.** Update the spec, `docs/spi-i2c.md` (wiring now generated),
+8. **Docs.** Update the spec, `docs/guides/spi-i2c.md` (wiring now generated),
    `docs/reference.md` (build features), and add a tutorial,
-   `docs/05-io.md`: describe a board, check it, use a device.
+   `docs/tutorial/05-io.md`: describe a board, check it, use a device.
 
 **Exit criteria.**
 - The host, ASan/UBSan, TSan, fake and logging-disabled suites pass.
@@ -637,7 +637,7 @@ Deviations from the steps above:
 | PROJECT.md specification map and namespace table (`tasuki::io`) | Phase 1 (spec) and phase 2 (namespace) |
 | `docs/spec/platforms.md`: GPIO line contract; `CompletionRelay` requirement | Phases 3 and 5 |
 | `docs/spec/stm32.md`: GPIO backend; relay vector selection | Phases 3 and 5 |
-| Tutorial `docs/05-io.md`, extended per phase | Phases 2 to 5 |
+| Tutorial `docs/tutorial/05-io.md`, extended per phase | Phases 2 to 5 |
 | Starter pins bumped and starter builds checked (as in `3e3bf7f`) | End of each phase |
 | `TODO.md` IO section checkboxes and validation notes | Every phase |
 | `fundamentals.md` note: generated `gen::Io` aggregate as the F5-compliant pattern | Phase 2 |

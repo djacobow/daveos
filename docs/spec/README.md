@@ -19,5 +19,6 @@ changes, and link to it rather than duplicating requirements.
 A specification states what is built; where it and a document in
 [`docs/design/`](../design/) differ, the specification wins. The design
 documents keep the rationale, the alternatives considered, phased plans and
-open questions; [`docs/design/reviews/`](../design/reviews/) keeps dated
-review and validation snapshots, which are not updated afterwards.
+open questions, for people working on Tasuki itself. Tutorials and guides
+link only to specifications, never to design documents
+([the documentation map](../README.md)).

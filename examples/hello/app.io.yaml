@@ -1,4 +1,4 @@
-# Hello: One module printing from a periodic task, on the real-time host platform (docs/01-hello.md).
+# Hello: One module printing from a periodic task, on the real-time host platform (docs/tutorial/01-hello.md).
 # A host app has no board: target names the platform, and it lists no devices.
 schema: tasuki-io/1
 target: {platform: host}

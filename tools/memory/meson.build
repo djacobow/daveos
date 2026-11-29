@@ -2,7 +2,7 @@ nm = find_program('nm')
 objdump = find_program('objdump')
 # One JSON report per image (region use from its linker map, stack bounds,
 # allocation call sites), then memory-summary.md: a table for the whole build
-# that CI adds to its job summary (docs/memory.md).
+# that CI adds to its job summary (docs/guides/memory.md).
 memory_reports = []
 foreach image : memory_audit_images
   memory_reports += custom_target(image.name() + '-memory',

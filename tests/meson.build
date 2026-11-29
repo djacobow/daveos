@@ -41,6 +41,7 @@ if platform == 'host'
 endif
 subdir('examples')
 subdir('programming')
+subdir('docs')
 subdir('io_check')
 subdir('targets')
 subdir('collection')

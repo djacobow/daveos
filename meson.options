@@ -12,7 +12,7 @@ option('cubeprogrammer', type: 'string', value: '', description: 'STM32_Programm
 option('probe_serial', type: 'string', value: '', description: 'ST-LINK serial number for programming targets')
 
 # One list selects libraries and console components. targets/features.yaml
-# states what each needs; see docs/reference.md#build-features. In an app
+# states what each needs; see docs/guides/features.md. In an app
 # build these add to the app description's features; in Tasuki's own builds
 # they are the whole list. Required features are added either way.
 option('features', type: 'array', value: [],

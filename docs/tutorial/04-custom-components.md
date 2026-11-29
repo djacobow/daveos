@@ -13,7 +13,7 @@ module. Names identify instances; they do not grant shared hardware ownership.
 
 The usual way to give the console a new source of bytes is a byte-stream
 provider: an object that hands out `io::stream::Port` handles
-([byte streams](spec/io.md#byte-streams)). The shared
+([byte streams](../spec/io.md#byte-streams)). The shared
 `console::Console<Event, Platform, N>` (`lib/console/console.hpp`) then does
 line collection, echo, sessions and log output over it, alongside any other
 ports. A provider supplies `peek()`/`consume()` over its input buffer
@@ -30,8 +30,8 @@ the base supplies an independent subscriber/source and dispatches at most one
 complete command per invocation. `console::Input`, `console::LineDisplay` and
 `console::BufferedOutput` are reusable fixed-storage helpers.
 
-[UART](../platform/stm32/console/uart.hpp) and
-[USB](../platform/stm32/console/usb/usb.hpp) are such providers. Their
+[UART](../../platform/stm32/console/uart.hpp) and
+[USB](../../platform/stm32/console/usb/usb.hpp) are such providers. Their
 middleware/HAL callback routes are pointers to application-owned providers
 because those C APIs lack a context argument. They do not own application
 state. A second active instance of the same physical peripheral is rejected;
@@ -54,7 +54,7 @@ USB and networking remain explicit options with their own upstream submodules.
 Each supported board is a directory under `platform/stm32/boards/` holding its
 description (`board.yaml`), its IO (`board.io.yaml`), its CubeMX script
 (`cubemx.txt`) and its code; its chip is described in `targets/chips/`
-([targets spec](spec/targets.md)). `--board` (or `target.board`) names the board directory. The build generates `target.hpp` from them (board and chip names,
+([targets spec](../spec/targets.md)). `--board` (or `target.board`) names the board directory. The build generates `target.hpp` from them (board and chip names,
 LED count, and the LED and button pins as `TARGET_LED_PORTS`,
 `TARGET_LED_PINS`, `TARGET_BUTTON_PORT` and `TARGET_BUTTON_PIN`), which the
 board's `board_config.h` and `console.cpp` use.
@@ -99,7 +99,7 @@ The NUCLEO-H533RE was added this way, mostly from files:
    layout), `board_config.h`, `console.cpp`, `board.io.yaml`, and the
    `build:` section of `board.yaml` (HAL components, sources, includes,
    linker script and, on the H5, `system_source`; see
-   [board builds](spec/targets.md#board-builds)). A board needs no
+   [board builds](../spec/targets.md#board-builds)). A board needs no
    `meson.build` of its own.
 5. **Optionally describe a bench** in `targets/fixtures/`, then build, add the
    board to CI and the docs, and test it on hardware.
@@ -153,7 +153,7 @@ Host file operations execute synchronously in `poll()`. This models persistence
 and flash rules, not real-time flash latency, STM32 ECC, or torn writes during
 power loss. The separate memory flash tests inject torn writes and erases.
 Closing before an operation executes drops that pending operation. The
-[file-backed OTA test](../tests/reliability/file_flash.cpp) demonstrates upload,
+[file-backed OTA test](../../tests/reliability/file_flash.cpp) demonstrates upload,
 close/reopen, trial boot, durable confirmation, and another simulated reboot.
 
 ### Direct scheduler composition
@@ -164,14 +164,14 @@ initialization, before dispatch. The low-level CommandBinding helper is availabl
 for stage2 wiring. Do not create an Application just to bypass its lifecycle via
 its scheduler accessor.
 
-Use the [API guide](application-guide.md) for precise callback, time, and failure
-contracts, and [PROJECT.md](../PROJECT.md) for scheduler semantics. Keep drivers
+Use the [API guide](../guides/applications.md) for precise callback, time, and failure
+contracts, and [PROJECT.md](../../PROJECT.md) for scheduler semantics. Keep drivers
 and services separate from Tasuki where possible; the independent lwIP service
 and its small scheduling module are examples of that separation.
 
 ### Structured state machines
 
-[`lib/core/state_machine/state_machine.hpp`](../lib/core/state_machine/state_machine.hpp)
+[`lib/core/state_machine/state_machine.hpp`](../../lib/core/state_machine/state_machine.hpp)
 provides an allocation-free CRTP helper, independent of the scheduler. Use a
 contiguous `enum class` starting at zero; supply its state count as the final
 argument. Declare the enum and machine in the narrowest scope that their users
@@ -232,7 +232,7 @@ no transition hooks or state change; the attempted tick remains counted.
 The helper is not thread-safe: serialize calls and snapshots, and synchronize
 flags written by interrupts separately.
 
-The [OTA engine](../lib/update/engine.h) uses a private nested machine and exposes
+The [OTA engine](../../lib/update/engine.h) uses a private nested machine and exposes
 these getters through its existing public interface. The journal, OTA writer,
 package reader, protocol, watchdog controller, confirmation gate, host FileFlash,
 and scheduler lifecycle also use the helper. Implementation-only enums stay
@@ -256,7 +256,7 @@ so a latched failure notifies exactly once.
 
 Inject a `hal::spi::Device` or `hal::i2c::Device` into a peripheral driver. The
 application owns controller configuration and alias registries; the driver owns
-its transaction descriptors and buffers. See [SPI/I2C](spi-i2c.md) for callback
+its transaction descriptors and buffers. See [SPI/I2C](../guides/spi-i2c.md) for callback
 and polling-helper examples, STM32 IRQ wiring, and the read-only H563 SD fixture.
 
 ## Asynchronous drivers
@@ -302,4 +302,4 @@ Report failure causes as a status, not a `bool`, and map them once at each
 boundary: a HAL status becomes a `core::Status` in the SD session, which becomes
 a FatFs result in the disk bridge. Nested `scheduler().yield()`, and
 `core::wait_for_release()` built on it, are for wrapping synchronous libraries
-such as FatFs, not for ordinary drivers; see [task yielding](yield.md).
+such as FatFs, not for ordinary drivers; see [task yielding](../guides/yield.md).

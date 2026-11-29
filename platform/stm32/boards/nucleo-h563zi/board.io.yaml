@@ -1,5 +1,5 @@
 # NUCLEO-H563ZI resources used by Tasuki IO descriptions. Pins and timing
-# match platform/stm32/boards/nucleo-h563zi board code and docs/spi-i2c.md; board
+# match platform/stm32/boards/nucleo-h563zi board code and docs/guides/spi-i2c.md; board
 # wrapper types keep the TIMINGR and clock selection.
 schema: tasuki-io/1
 # Buses are `optional`: present only while an application device uses them.

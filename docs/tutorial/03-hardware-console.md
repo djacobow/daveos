@@ -1,13 +1,13 @@
 # 3. A hardware console
 
-Start from [blinky](../examples/blinky/README.md): the smallest Tasuki app on a
+Start from [blinky](../../examples/blinky/README.md): the smallest Tasuki app on a
 Nucleo board, laid out exactly like your own project would be. It is three
 files and Tasuki:
 
 - `app.io.yaml` names the board (`target:`) and the devices the app uses;
 - `appmain.cpp` is the application;
 - `meson.build` hands both to Tasuki, which builds the firmware
-  ([applications spec](spec/apps.md)).
+  ([applications spec](../spec/apps.md)).
 
 ```sh
 python3 tools/app.py setup build/blinky --app examples/blinky [--board nucleo-h533re]
@@ -48,8 +48,9 @@ Three separate things decide what a build contains:
 
 Tasuki's own builds, which are for developing Tasuki rather than running on a
 board, take the same choices as `-Dboard=`, `-Dfeatures=` (the whole list)
-and `-Dfixture=`. The [reference](reference.md#build-features) lists every
-feature and what it needs; [custom components](04-custom-components.md#a-different-board)
+and `-Dfixture=`. [Features and fixtures](../guides/features.md) explains
+choosing them, and the [targets specification](../spec/targets.md#the-features)
+lists every feature and what it needs; [custom components](04-custom-components.md#a-different-board)
 shows how to add a board.
 
 ### What each board supports
@@ -100,7 +101,7 @@ auto application = core::make_application<Event>(platform, modules, logger,
 
 `tasuki::console::Console` runs one console over every byte-stream port the
 description gives it (the UART, USB CDC, TCP listeners;
-[byte streams](spec/io.md#byte-streams)). `stm32::Console` borrows console
+[byte streams](../spec/io.md#byte-streams)). `stm32::Console` borrows console
 modules; it does not allocate, own hardware, or create a singleton, and
 provides their module, subscriber, and source lists. `io.runtime` initializes
 the IO the description uses and adds the `io` commands (`io signals`,
@@ -114,11 +115,11 @@ knows nothing about LEDs or console ports.
 
 The UART console runs at **1 Mb/s, 8N1**, through ST-LINK's virtual serial
 port (whichever USART the board wires to it; see the table above). The full
-[console example](../examples/stm32_console/appmain.cpp) adds independently
+[console example](../../examples/stm32_console/appmain.cpp) adds independently
 selected USB and Ethernet/TCP ports, health, A/B boot and updates, the bench's
 devices and SD diagnostics, each by feature; its Meson-generated header
 selects objects, and registration and shutdown behavior live in the library's
-Console group. The [storage example](../examples/storage/README.md) adds an
+Console group. The [storage example](../../examples/storage/README.md) adds an
 SD card and FAT commands using only library components.
 
 All long-lived application objects may have file scope. Generated `main()` calls
@@ -126,8 +127,9 @@ All long-lived application objects may have file scope. Generated `main()` calls
 then calls `application.run()`. Port setup waits for stage1. Stop consoles before
 their network service or platform, so outstanding transfers are quiesced first.
 
-See the [board/programming reference](reference.md) for cable connections,
-submodule setup, build options, and flashing. See [TODO.md](../TODO.md) for the
+See [Boards](../guides/boards.md) for cable connections and submodule setup,
+[Features and fixtures](../guides/features.md) for build options, and
+[Programming STM32 boards](../guides/programming.md) for flashing. See [TODO.md](../../TODO.md) for the
 precise hardware validation coverage; a successful cross-build is not a hardware test.
 
 ## Health: watchdog and retained faults
@@ -161,7 +163,7 @@ How much a watchdog hang leaves behind depends on the chip's IWDG:
 
 The HIL suites inject CPU faults and hangs and check the retained records and
 recovery (on the H563 and H755 through GDB, on the small boards through
-OpenOCD); see [Testing](testing.md).
+OpenOCD); see [Testing](../guides/testing.md).
 
 ## A/B boot and factory images
 
@@ -169,7 +171,7 @@ With `-Dbootloader=true`, an app's firmware boots through a small
 CRC-verifying bootloader that chooses between two application slots, A and
 B, recorded in redundant metadata. Each board's layout follows from its
 chip's flash geometry and the board's policy (bootloader reservation, any
-fixed images; [flash layouts](spec/targets.md#flash-layouts)); the
+fixed images; [flash layouts](../spec/targets.md#flash-layouts)); the
 [layouts](#layouts) below list them. The console example builds a factory
 image with its `hil` variant (`examples/stm32_console/hil.io.yaml`: the
 consoles, health, networking and OTA, with the bootloader), on any board with a
@@ -208,7 +210,7 @@ bootable: installation must verify flash and commit pending metadata. Factory
 programming still clears both slots and installs confirmed A; it is not a
 slot-B update command.
 
-The [pytest HIL suite](testing.md) provisions a factory image before every
+The [pytest HIL suite](../guides/testing.md) provisions a factory image before every
 selected test, then checks UART/USB/TCP commands, reset recovery and networking.
 Use its local board configuration instead of passing port paths to separate
 smoke scripts.
@@ -239,7 +241,7 @@ updater commits and verifies a checkpoint in the executing bank. If safe
 checkpoint space is exhausted, the update fails with `full`; the application
 decides when to reboot, and boot-time maintenance restores checkpoint space.
 Neither runtime updates nor that error reset the application automatically.
-See the [STM32 specification](spec/stm32.md) for the persistence rules.
+See the [STM32 specification](../spec/stm32.md) for the persistence rules.
 
 ## TCP firmware updates
 
@@ -270,7 +272,7 @@ UART and USB remain text-only console ports.
 
 The HIL OTA test checks CRC rejection, disconnect abort, bidirectional uploads,
 concurrent TCP timers, reboot and automatic health-based confirmation. It starts
-from a fresh factory image; see [Testing](testing.md).
+from a fresh factory image; see [Testing](../guides/testing.md).
 
 Without `-Dbootloader=true`, the example keeps its standalone linker layout
 and normal programming behavior.

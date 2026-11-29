@@ -15,6 +15,17 @@ with a build system in meson and tools written in Python
 * Public library includes are relative to `lib/`, and platform includes to the
   repository root. Keep Meson dependency definitions with their owning components.
 
+## Documentation
+
+* `docs/README.md` maps the documents: tutorials (`docs/tutorial/`), guides
+  (`docs/guides/`), specifications (`docs/spec/`, the "what") and design
+  documents (`docs/design/`, the "why", for people working on Tasuki).
+* Tutorials and guides link to specifications, never into `docs/design/`.
+  Only design documents and TODO.md link into `docs/design/reviews/`, whose
+  dated snapshots are not maintained and are not updated when files move.
+* Specify a behavior once, in its specification; guides link to it.
+* `tests/docs/test_docs.py` checks these rules and every relative link.
+
 ## Before Pushing 
 
 * update affected docs and comments in the code

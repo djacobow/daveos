@@ -34,15 +34,14 @@ namespace tasuki::storage {
   TASUKI_ENUM(TransferStatus, std::uint32_t, TASUKI_TRANSFER_STATUS)
 #undef TASUKI_TRANSFER_STATUS
 
-  // DOSF v1, described in docs/file-transfer.md. One stop-and-wait request at a
-  // time; fixed buffers, no network dependency. feed() only copies input;
-  // tick() executes one protocol request or cleanup step; either may make
-  // several filesystem calls.
-  // Call tick only from a task: file operations can yield. All access is
-  // serialized. disconnect() requests cleanup; keep ticking until busy() is
-  // false before destroying this object or its borrowed filesystem. Power loss
-  // cannot clean up partial files. The inactivity timeout excludes time spent
-  // inside I/O.
+  // DOSF v1, described in docs/guides/file-transfer.md. One stop-and-wait
+  // request at a time; fixed buffers, no network dependency. feed() only copies
+  // input; tick() executes one protocol request or cleanup step; either may
+  // make several filesystem calls. Call tick only from a task: file operations
+  // can yield. All access is serialized. disconnect() requests cleanup; keep
+  // ticking until busy() is false before destroying this object or its borrowed
+  // filesystem. Power loss cannot clean up partial files. The inactivity
+  // timeout excludes time spent inside I/O.
   class FileTransfer {
    public:
     static constexpr std::uint32_t kMagic = 0x46534f44;

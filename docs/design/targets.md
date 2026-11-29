@@ -521,7 +521,7 @@ feature, on the I2C1 pins the board file gives.
    regions and stack-minimum assertion remain the check. Configure-time
    estimates (measured costs per feature and board) were measured to be
    additive on the H563 but deferred until a small G0 part needs them; see
-   [docs/memory.md](../memory.md#build-reports).
+   [docs/guides/memory.md](../guides/memory.md#build-reports).
 7. **G0 hardware bring-up** when a board is available.
 
 ## Decisions

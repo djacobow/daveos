@@ -55,7 +55,7 @@ network listeners beyond the current single-client TCP console.
 | `tasuki::platform::stm32h7` | STM32H7 platform implementation (H755 M7). |
 | `tasuki::platform::fake` | Fake clock, timer, and sleep implementation. |
 | `tasuki::console` | Shared line collection, display, buffered output, CRTP console module, and the byte-stream `Console`/`PortSet`. |
-| `tasuki::storage` / `tasuki::storage::sd` | Optional FatFs volume (read-only by default), filesystem module, and the SPI SD initializer, transport and card session; see [storage](docs/storage.md). |
+| `tasuki::storage` / `tasuki::storage::sd` | Optional FatFs volume (read-only by default), filesystem module, and the SPI SD initializer, transport and card session; see [storage](docs/guides/storage.md). |
 | `tasuki::watchdog` | Watchdog controller, trial-image confirmation and the `HealthModule` scheduler module; see [services](docs/spec/services.md#watchdog-and-application-health). |
 | `tasuki::net` | Optional standalone lwIP service, TCP server and byte stream, UDP datagrams, and thin module adapter. |
 | `tasuki::net::stm32` | Shared H5/H7 Ethernet driver and board network configuration. |
@@ -82,7 +82,7 @@ Module callbacks run to completion; the scheduler does not preempt them.
 Long-running tasks should split work across callbacks using state machines.
 A task call chain may instead call `scheduler().yield()` to run at most one
 other due task on the same stack, then return. This is nested execution, not
-preemption or independently suspended tasks. See [task yielding](docs/yield.md)
+preemption or independently suspended tasks. See [task yielding](docs/guides/yield.md)
 for context checks, nesting limits, return values and dependency restrictions.
 
 Interrupt handlers may post events and schedule tasks. These operations hand work

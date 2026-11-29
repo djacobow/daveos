@@ -47,12 +47,14 @@ foreach image : tasuki.get_variable('app_images')     # images at the top
   custom_target(input: image, output: '@PLAINNAME@',
     command: tasuki.get_variable('app_image_copy'), build_by_default: true)
 endforeach
+configure_file(input: tasuki.get_variable('app_build_config'),
+  output: 'build-config.json', copy: true)             # the build's manifest
 foreach name, command : tasuki.get_variable('programming_commands')
   run_target(name, command: command)   # flash, flash-openocd, flash-plan
 endforeach
 ```
 
-A host app has no programming commands, so it omits the second loop.
+A host app has no programming commands, so it omits the last loop.
 
 - Meson's sandbox stops a subproject from naming the app's files. The app's
   sources therefore travel as the dependency `tasuki-app`, which must be
@@ -186,6 +188,12 @@ meson compile -C BUILD
   options of the same names (`-Dtasuki:probe_serial` and so on). Like any
   Meson option they persist across reconfigures until set again, except
   when a board change deletes the build. Anything else goes after `--`.
+- **Kept options:** reconfiguring an existing build prints each Tasuki
+  option it keeps from an earlier setup at a value other than its default,
+  unless this setup sets it (`Kept from an earlier setup ...: --probe-serial
+  0043001A3433510E37363934`). The options every setup sets (board, fixture,
+  features, bootloader, the description) and those the app's project sets
+  are not listed.
 - **The resolved target:** the script writes it to `BUILD/tasuki-target.ini`
   as machine-file properties: `tasuki_platform`, `tasuki_target_board`,
   `tasuki_fixture`, `tasuki_fixture_has`, `tasuki_features`,
@@ -224,13 +232,18 @@ With `app_description` set, Tasuki builds the app instead of its own checks:
    inside a subproject is not reachable from the app's build directory, so
    the app defines the run targets with the loop above.
 6. It writes per-image memory reports and `memory-summary.md`.
-7. It writes `build-config.json` under `subprojects/tasuki/apps/app/`: the
-   app, board, bootloader, logging, features and their sources, fixture and
-   fixture facts, and `artifacts`, each artifact's path by name (`firmware`,
-   `hex`, `bin`, `map`, `version`, `boot_version`, and with the bootloader
-   `slot_b`, `slot_b_bin`, `slot_b_map`, `package`, `factory`,
-   `bootloader`, `boot_layout`; `second_core` on the H755). Tools and the
-   HIL harness find artifacts there, never by the build layout.
+7. It writes `build-config.json` when the build is configured, exported as
+   `app_build_config`, and the app's `configure_file()` above copies it to
+   the top of its build directory (`BUILD/build-config.json`). It records
+   the app, board, bootloader, logging, features and their sources, fixture
+   and fixture facts, and `artifacts`, each artifact's path by name
+   (`firmware`, and on STM32 `hex`, `bin`, `map`, `version`,
+   `boot_version`, and with the bootloader `slot_b`, `slot_b_bin`,
+   `slot_b_map`, `package`, `factory`, `bootloader`, `boot_layout`;
+   `second_core` on the H755). The paths are where Tasuki built each
+   artifact. Tools and the HIL harness read `BUILD/build-config.json` and
+   find artifacts there, never by the build layout. A host app's has the
+   same keys, with only `firmware` among its artifacts.
 
 Tasuki's own build (no `app_description`) is for developing Tasuki: the
 libraries, tests, ARM compile checks and the bootloader. It makes no

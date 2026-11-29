@@ -38,7 +38,7 @@ description.
 | `lib/io/units.yaml` | Dimensions, quantity type names and every accepted unit |
 | `lib/io/interfaces.yaml` | Interface kinds: multiplicity, attachment fields, capabilities, requirements |
 | C++ headers beside each driver or platform backend | Bindings, embedded as YAML block comments, in the directories `lib/io/bindings.txt` lists |
-| `targets/chips/*.yaml` | Chip descriptions ([targets](../spec/targets.md)); their `io`, `pins` and `peripherals` form each MCU binding |
+| `targets/chips/*.yaml` | Chip descriptions ([targets](targets.md)); their `io`, `pins` and `peripherals` form each MCU binding |
 | `*.io.yaml` | Descriptions and components |
 | `lib/io/conversions.yaml` | Signal conversion and filter signatures (check 10) |
 | `lib/io/schema/model.schema.json` | JSON Schema of `io.json` |

@@ -5,8 +5,8 @@ STM32H5's real OTP (the H563, H533 and H503 share its 2 KiB OTP area). The real
 adapter defaults to read-only. One explicitly authorized serial write and
 permanent lock have been validated on the H563 DUT.
 The complete hardware contract and qualification sequence are in
-the [OTP service specification](spec/services.md#otp-storage-agreed-behavior-and-implementation-design)
-and [STM32 OTP integration](spec/stm32.md#otp-integration).
+the [OTP service specification](../spec/services.md#otp-storage-agreed-behavior-and-implementation-design)
+and [STM32 OTP integration](../spec/stm32.md#otp-integration).
 
 `tasuki::otp::Store` uses an injected synchronous `otp::Driver`. It scans 32
 64-byte records into a fixed RAM cache during `init()`. Read access never touches

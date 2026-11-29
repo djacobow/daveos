@@ -502,7 +502,7 @@ need, instead of inheriting them from board defaults.
    `default`, `default_host`, board `features.default` and profiles. Move the
    console example to an empty base and variant descriptions, and make
    `i2c-bitbang` a variant. Update `tools/target.py list` to show what a board
-   supports instead of its defaults. Update CI, `docs/testing.md`, the HIL
+   supports instead of its defaults. Update CI, `docs/guides/testing.md`, the HIL
    conftest's hints, the targets and apps specifications, and
    `docs/reference.md`'s build-features table.
 3. **Drop `derive_features`.** Give each console-example variant its own
@@ -546,8 +546,8 @@ They differ where a reader notices:
   `BUILD/subprojects/tasuki/apps/app/`, not at the top of `BUILD`.
 - **The docs:** they still show own-build commands for board work, such as
   `meson configure build/h755 -Dfeatures=usb,health` in `docs/reference.md`,
-  `-Dfeatures=default,sd,sd-dma,fatfs` in `docs/storage.md`, the `-Dboard=`
-  names in the board sections, and `-Dprobe_serial` in `docs/testing.md`.
+  `-Dfeatures=default,sd,sd-dma,fatfs` in `docs/guides/storage.md`, the `-Dboard=`
+  names in the board sections, and `-Dprobe_serial` in `docs/guides/testing.md`.
 
 ### Proposal
 
@@ -567,7 +567,7 @@ They differ where a reader notices:
    read the paths from it instead of knowing the layout.
 4. **Docs show app builds.** Every board-facing command in the guides and
    the reference becomes an app build with `tools/app.py`. Own-build commands
-   stay in `docs/testing.md` and CI, labeled as such. Board names are given
+   stay in `docs/guides/testing.md` and CI, labeled as such. Board names are given
    as `--board`, not `-Dboard=`.
 
 ### Steps

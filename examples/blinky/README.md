@@ -32,8 +32,9 @@ meson compile -C build/blinky flash-plan     # or flash (CubeProgrammer), flash-
 with the board's CPU flags (so everything in the build, including any code of
 your own, is compiled for that core) and runs `meson setup`. `--board` builds
 for another board without editing the file; Tasuki stops with a reason if the
-board cannot support what the description uses. Pass Meson options after
-`--`, for example `--probe-serial <ST-LINK-serial>`.
+board cannot support what the description uses. Tasuki's everyday options
+have flags (`--probe-serial <ST-LINK-serial>` names the board's ST-LINK);
+pass any other Meson option after `--`.
 
 The firmware is `build/blinky/blinky.elf`, with `.hex` and `.bin` beside it
 (copies of Tasuki's outputs). The link map, memory report and every other
@@ -96,5 +97,5 @@ other subprojects, and hand anything the firmware links to Tasuki with
 `meson.override_dependency()` and `app_dependencies`.
 
 The board support supplies a no-heap `_sbrk` and a main stack spanning the RAM
-left above static data; see [STM32 memory](../../docs/memory.md) before using
+left above static data; see [STM32 memory](../../docs/guides/memory.md) before using
 libc formatting.
