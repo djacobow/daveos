@@ -149,7 +149,12 @@ namespace daveos::platform::stm32 {
   struct PinLine {
     using Pin = OpenDrainPin<Port, Index>;
 
+    // Enables the port clock first: a level set before configure() (as a
+    // signal's start level is, so the pin never glitches) must reach the
+    // output register even on a port nothing has clocked yet; writes to an
+    // unclocked port are silently dropped.
     static void Set(io::gpio::Level level) {
+      Pin::EnableClock();
       Pin::Registers()->BSRR =
           level == io::gpio::Level::high ? Pin::kMask : Pin::kMask << 16;
     }

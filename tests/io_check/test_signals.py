@@ -72,6 +72,38 @@ def _node(text):
     return loads(f"x: {text}\n", "case").get("x")
 
 
+class StartLevels(unittest.TestCase):
+    """Outputs may start driven (`initial:`); on-chip lines are set up early."""
+
+    def test_start_levels_and_early_lines(self):
+        result = signals("""
+            signals:
+              power: {to: mcu.PA3, active: high, initial: on, settle: 10 ms}
+              reset_n: {to: mcu.PA4, initial: low}
+              relay: {to: exp0.gpio.3, active: low, initial: off}
+              led: {to: mcu.PB0, active: high}
+            """)
+        power, reset_n, relay, led = (result.signals[n] for n in ("power", "reset_n", "relay", "led"))
+        self.assertEqual((power.start, reset_n.start, relay.start, led.start),
+                         (True, False, False, None))
+        from daveos_io.signals import describe
+        self.assertIn("starts on, settles 10 ms, early", describe(power))
+        self.assertEqual(power.settle, Fraction(1, 100))
+        self.assertIn("starts off", describe(relay))
+        self.assertNotIn("early", describe(relay))  # an expander pin: after exp0
+        from daveos_io.gen_cpp import generate
+        header = generate(result, {}, "app", None, {}).split("kSignals", 1)[1]
+        rows = {name: row for name in ("power", "reset_n", "relay", "led")
+                for row in header.split("\n") if f'"{name}"' in row}
+        self.assertIn(".early = true, .has_initial = true, .initial = true, "
+                      ".settle_us = 10000", rows["power"])
+        self.assertIn(".early = true, .has_initial = true, .initial = false", rows["reset_n"])
+        self.assertIn(".has_initial = true, .initial = false", rows["relay"])
+        self.assertNotIn(".early", rows["relay"])
+        self.assertIn(".early = true", rows["led"])
+        self.assertNotIn("has_initial", rows["led"])
+
+
 class Rejected(unittest.TestCase):
     CASES = {
         "no channel": ("signals:\n  s: {sample: {period: 1 s}}\n", "exactly one of from:"),
@@ -87,7 +119,17 @@ class Rejected(unittest.TestCase):
         "unit on a line": ("signals:\n  s: {from: mcu.PA0, unit: V, sample: {period: 1 s}}\n",
                            "'unit' applies to quantity signals"),
         "inout starts out": ("signals:\n  s: {at: exp0.gpio.1, modes: [in, out], initial: out, sample: {period: 1 s}}\n",
-                             "application policy"),
+                             "would need a drive level"),
+        "output start word": ("signals:\n  s: {to: mcu.PA0, active: high, initial: high}\n",
+                              "initial for this bool output is on or off"),
+        "level start word": ("signals:\n  s: {to: mcu.PA0, initial: on}\n",
+                             "initial for this level output is high or low"),
+        "settle without start": ("signals:\n  s: {to: mcu.PA0, active: high, settle: 1 ms}\n",
+                                 "'settle' applies to an output with a start level"),
+        "settle too long": ("signals:\n  s: {to: mcu.PA0, active: high, initial: on, settle: 1 s}\n",
+                            "settle is between 0 and 100 ms"),
+        "input start": ("signals:\n  s: {from: mcu.PA0, initial: on, sample: {period: 1 s}}\n",
+                        "'initial' applies to outputs"),
         "readback on input": ("signals:\n  s: {from: mcu.PA0, readback: true, sample: {period: 1 s}}\n",
                               "readback applies to outputs"),
         "sampled output": ("signals:\n  s: {to: mcu.PA0, sample: {period: 1 s}}\n",

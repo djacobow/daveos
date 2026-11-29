@@ -317,6 +317,12 @@ def _signal_table(model: Model, signal_ids: dict[str, int]) -> str:
             mode = "output"
         if mode is not None:
             fields += [".configure_line = true", f".line_mode = daveos::io::gpio::Mode::{mode}"]
+        if signal.channel.line is not None:  # an on-chip (MCU) line
+            fields.append(".early = true")
+        if signal.start is not None:
+            fields += [".has_initial = true", f".initial = {'true' if signal.start else 'false'}"]
+        if signal.settle:
+            fields.append(f".settle_us = {round(signal.settle * 1000000)}")
         if signal.volts_per_code is not None and signal.interface != "gpio":
             fields.append(f".volts_per_code = {_float(signal.volts_per_code)}")
         if signal.stages:

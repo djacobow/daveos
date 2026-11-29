@@ -174,6 +174,23 @@ namespace daveos::io {
           }
         });
       }
+      // On-chip GPIO before any device: board and fixture pins (a device's
+      // power switch, a reset line) are in order before devices are probed.
+      if (signals_) {
+        // Wait for what the early pins switched on (bounded at 100 ms by the
+        // checker): a busy wait, before the scheduler runs anything else. A
+        // platform whose clock does not move by itself (the fake, in tests)
+        // ends the wait after a million unchanged readings instead of hanging.
+        const auto settle = signals_->init_early();
+        const auto start = platform_.now();
+        auto last = start;
+        std::uint32_t unchanged = 0;
+        while (settle && last - start < settle && unchanged < 1000000) {
+          const auto now = platform_.now();
+          unchanged = now == last ? unchanged + 1 : 0;
+          last = now;
+        }
+      }
       // Members are in init (provider-first) order, so a provider's outcome
       // is known before its consumers are reached.
       for (std::size_t index = 0; index < kCount; ++index) {

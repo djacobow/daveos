@@ -58,6 +58,9 @@ class SignalRecord:
     active_low: bool
     modes: list[str]
     initial: str | None
+    start: bool | None               # outputs: start level (asserted / high)
+    early: bool                      # on-chip line: set up before devices
+    settle_s: float | None           # wait after the start level, before devices
     pipeline: list[str]
     filter: str | None
     range: list[float] | None        # SI
@@ -108,7 +111,9 @@ def document(model, ids: dict[str, int], signal_ids: dict[str, int], inputs: lis
             "unit": signal.unit_name,
             "period_s": float(signal.period) if signal.period is not None else None,
             "views": signal.views, "active_low": signal.active_low, "modes": signal.modes,
-            "initial": signal.initial,
+            "initial": signal.initial, "start": signal.start,
+            "early": signal.channel.line is not None,
+            "settle_s": float(signal.settle) if signal.settle else None,
             "pipeline": [stage.signature.name for stage in signal.stages],
             "filter": signal.filter.signature.name if signal.filter else None,
             "range": [float(v) for v in signal.range] if signal.range else None,

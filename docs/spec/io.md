@@ -674,9 +674,27 @@ signals:
 **Direction** is fixed by the channel key and is the C++ handle type:
 `from:` is `in` (`InputRef<T>`), `to:` is `out` (`OutputRef<T>`), and `at:`
 is `inout` (`InoutRef<T>`), which also needs `modes: [in, out]` and
-`initial: in` (starting out would need a drive level, which is application
-policy, D5) and a provider declaring `switchable: true`. An explicit
-`direction:` must agree.
+`initial: in` (an inout signal starts as an input; switch it with
+`set_mode(out, value)`) and a provider declaring `switchable: true`. An
+explicit `direction:` must agree.
+
+**Start levels and on-chip pins first.** A GPIO output may declare
+`initial:`, the level it is driven to at startup: `on` or `off` for a bool
+signal, `high` or `low` for a level signal. On-chip (MCU) lines are set up
+before any device initializes: their line modes, inout initial modes and
+start levels are applied first (`Signals::init_early()`), so board and
+fixture pins, such as a device's power switch or reset line, are in order
+before devices are probed. An output with a start level may add `settle:`
+(up to 100 ms), and devices wait for the longest settle before they
+initialize, for a supply and its pull-ups to rise:
+
+```yaml
+signals:
+  exp0_power: {to: mcu.PG8, active: high, initial: on, settle: 10 ms}
+```
+
+Signals on device channels (an expander pin) start after their provider,
+as before. Outputs without `initial:` are not driven until written.
 
 **Kinds** (one native C++ type each, never through a float):
 
@@ -719,8 +737,10 @@ writing an input does not compile.
 `io::SignalInfo` per signal), `gen::signals::<name>` handles, and in `Io` the
 provider channels (`Mcu::line<'C', 13>()`, `exp0.pin(3)`, `adc0.channel(0)`),
 the signal state and `io::Signals<Platform> signals`. The runtime calls
-`signals.init()` after every provider initialized (applying line modes and
-inout initial modes) and `signals.tick(now)` after the providers each 1 ms.
+`signals.init_early()` before any device initializes (on-chip lines, then the
+longest `settle`), `signals.init()` after every provider initialized (the
+other signals' line modes, inout initial modes and start levels) and
+`signals.tick(now)` after the providers each 1 ms.
 
 **`io::Signals`** (`lib/io/signal.hpp`), task context only:
 - **Reads.** `read(ref)` returns `Sample<T>{status, last}`. `status` is the

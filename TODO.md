@@ -334,8 +334,12 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
   make room for the NCA9555); with it reconnected, the read-only SD cases pass
   on the H755 with SD DMA. The initializer now reports the bytes read after
   its last command and its ACMD41 count, which is what found this.
-- [ ] H755 bench: the NCA9555 expander is now unpowered (its 3.3 V went to the
-  SD reader); reconnect it before running the expander HIL cases.
+- [x] H755 bench: the NCA9555 expander is powered from PG8 (its 3.3 V went to
+  the SD reader). The bench's IO declares it (`exp0_power`, start level on,
+  10 ms settle); on-chip pins now start before any device, outputs may
+  declare start levels and settle times (docs/spec/io.md), and
+  `PinLine::Set` enables the port clock, so a level set before configure()
+  reaches a port nothing has clocked yet.
 - [x] Each board is one directory, `platform/stm32/boards/<board>/` (was
   `platform/stm32/nucleo/`): its description `board.yaml` (was
   `targets/boards/<board>.yaml`, now without `directory:`/`io:`), `board.io.yaml`,

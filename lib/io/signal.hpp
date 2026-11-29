@@ -154,6 +154,16 @@ namespace daveos::io {
     bool active_low = false;      // bool kind: true drives/reads low
     bool configure_line = false;  // apply line_mode (MCU lines)
     gpio::Mode line_mode = gpio::Mode::input;
+    // On-chip (MCU) line: set up before any device initializes, so board
+    // and fixture pins (a device's power switch, say) are in order first.
+    bool early = false;
+    // Outputs: driven to this at startup (`initial:`); for the bool kind,
+    // true is asserted, for the level kind, true is high.
+    bool has_initial = false;
+    bool initial = false;
+    // Microseconds devices wait after this output takes its start level (a
+    // supply rising, say); applies to early (on-chip) lines.
+    std::uint32_t settle_us = 0;
     float volts_per_code = 0.0f;  // analog with full-scale metadata
     // Pipeline, SI in and out: channel to signal for inputs, signal to
     // channel for outputs; `inverse` maps an output's readback back.
@@ -283,19 +293,29 @@ namespace daveos::io {
       return std::nullopt;
     }
 
-    // Applies declared line modes and inout initial modes; the io runtime
-    // calls it after every provider has initialized.
+    // On-chip GPIO first: applies the declared line modes, inout initial
+    // modes and output start levels of signals on MCU lines. The io runtime
+    // calls it before any device initializes, and then waits the returned
+    // settle time (the longest declared) before initializing devices.
+    core::Time init_early() {
+      core::Time settle = 0;
+      for (std::size_t index = 0; index < info_.size(); ++index) {
+        if (info_[index].early) {
+          Start(index);
+          if (info_[index].settle_us > settle) {
+            settle = info_[index].settle_us;
+          }
+        }
+      }
+      return settle;
+    }
+
+    // The same for every other signal; the io runtime calls it after every
+    // provider has initialized.
     void init() {
       for (std::size_t index = 0; index < info_.size(); ++index) {
-        const auto& info = info_[index];
-        auto& state = state_[index];
-        if (info.direction == Direction::inout) {
-          state.commanded_mode = Mode::in;
-          (void)RequestMode(index, Mode::in, std::nullopt);
-        } else if (info.direction == Direction::in && info.configure_line) {
-          if (const auto* line = std::get_if<gpio::Line>(&channels_[index])) {
-            (void)line->configure(info.line_mode);
-          }
+        if (!info_[index].early) {
+          Start(index);
         }
       }
     }
@@ -523,6 +543,25 @@ namespace daveos::io {
       return info_[index].direction == Direction::out ||
              (state.mode_known && state.confirmed_mode == Mode::out &&
               state.commanded_mode == Mode::out);
+    }
+
+    void Start(std::size_t index) {
+      const auto& info = info_[index];
+      auto& state = state_[index];
+      if (info.direction == Direction::inout) {
+        state.commanded_mode = Mode::in;
+        (void)RequestMode(index, Mode::in, std::nullopt);
+      } else if (info.direction == Direction::in && info.configure_line) {
+        if (const auto* line = std::get_if<gpio::Line>(&channels_[index])) {
+          (void)line->configure(info.line_mode);
+        }
+      } else if (info.direction == Direction::out && info.has_initial) {
+        const Value value =
+            info.kind == Kind::level
+                ? Value{info.initial ? gpio::Level::high : gpio::Level::low}
+                : Value{info.initial};
+        (void)Write(index, value);
+      }
     }
 
     Status Write(std::size_t index, const Value& value) {

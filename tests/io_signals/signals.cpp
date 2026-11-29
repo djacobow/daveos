@@ -579,3 +579,57 @@ TEST_CASE("an analog output writes codes through its pipeline, with readback") {
   CHECK(signals.write_any(1, io::Value{io::QuantityValue{1.0f}}) ==
         io::Status::invalid_argument);  // a uint signal
 }
+
+TEST_CASE(
+    "on-chip lines start before devices; outputs take their start level") {
+  // power: an early MCU output starting asserted (active high); reset_n: an
+  // early MCU output starting low (level kind); relay: an expander pin
+  // starting off, applied only with the other signals, after the providers.
+  static constexpr std::array<io::SignalInfo, 3> kStart{{
+      {.path = "power",
+       .id = 1,
+       .direction = Direction::out,
+       .kind = Kind::boolean,
+       .configure_line = true,
+       .line_mode = gpio::Mode::output,
+       .early = true,
+       .has_initial = true,
+       .initial = true,
+       .settle_us = 10000},
+      {.path = "reset_n",
+       .id = 2,
+       .direction = Direction::out,
+       .kind = Kind::level,
+       .configure_line = true,
+       .line_mode = gpio::Mode::output,
+       .early = true,
+       .has_initial = true,
+       .initial = false},
+      {.path = "relay",
+       .id = 3,
+       .direction = Direction::out,
+       .kind = Kind::boolean,
+       .active_low = true,
+       .has_initial = true,
+       .initial = false},
+  }};
+  testing::Fake platform;
+  FakePins pins;
+  std::array<io::Channel, 3> channels{io::Channel{FakeLine<10>::line()},
+                                      io::Channel{FakeLine<11>::line()},
+                                      io::Channel{pins.pin(0)}};
+  std::array<io::SignalState, 3> state{};
+  io::Signals<testing::Fake> signals{kStart, channels, state, platform};
+  CHECK(signals.init_early() == 10000);  // the longest settle, for the runtime
+  CHECK(FakeLine<10>::state.mode == gpio::Mode::output);
+  CHECK(FakeLine<10>::state.latch == Level::high);
+  CHECK_FALSE(FakeLine<10>::state.glitch);  // level set before it drove
+  CHECK(FakeLine<11>::state.mode == gpio::Mode::output);
+  CHECK(FakeLine<11>::state.latch == Level::low);
+  CHECK_FALSE(state[2].driven);  // the expander pin waits for its provider
+  signals.init();
+  CHECK(state[2].driven);
+  CHECK(FakeLine<10>::state.configures == 1);  // not set up twice
+  REQUIRE(signals.read(io::OutputRef<bool>{0}).last);
+  CHECK(signals.read(io::OutputRef<bool>{0}).last->value == true);
+}

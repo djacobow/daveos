@@ -30,7 +30,7 @@ from .units import Quantity, Unit, format_quantity, table
 from .yaml_strict import Mapping, Node, Sequence
 
 KEYS = ("from", "to", "at", "direction", "kind", "active", "unit", "convert", "filter",
-        "sample", "range", "readback", "modes", "initial", "shared", "mode", "scale",
+        "sample", "range", "readback", "modes", "initial", "settle", "shared", "mode", "scale",
         "renamed_from", "description")
 KINDS = ("level", "bool", "uint", "int", "quantity", "enum")
 GPIO = ("gpio", "gpio-in", "gpio-out")
@@ -58,7 +58,9 @@ class Signal:
     period: Fraction | None = None       # seconds
     readback: bool = False
     modes: list[str] = field(default_factory=list)
-    initial: str | None = None
+    initial: str | None = None           # inout: the start mode
+    start: bool | None = None            # out: start level (asserted / high)
+    settle: Fraction | None = None       # out: seconds to wait after starting
     shared: bool = False
     line_mode: str | None = None
     volts_per_code: Fraction | None = None
@@ -258,12 +260,33 @@ def _gpio(signal: Signal, node: SignalNode, capabilities: dict) -> None:
         if signal.initial not in signal.modes:
             raise error(initial.location, f"initial: {signal.initial} is not one of its modes")
         if signal.initial == "out":
-            raise error(initial.location, "initial: out would need a drive level, which is "
-                        "application policy (D5); start in and set_mode(out, value)")
+            raise error(initial.location, "initial: out would need a drive level; start in "
+                        "and set_mode(out, value)")
     else:
-        for key in ("modes", "initial"):
-            if key in node.entries:
-                raise error(node.entries[key].defined, f"'{key}' applies to inout signals")
+        if "modes" in node.entries:
+            raise error(node.entries["modes"].defined, "'modes' applies to inout signals")
+        initial = _entry(node, "initial")
+        if initial is not None:
+            if signal.direction != "out":
+                raise error(initial.location, "'initial' applies to outputs (a start level) "
+                            "and inout signals (a start mode)")
+            words = {"on": True, "off": False} if signal.kind == "bool" else \
+                {"high": True, "low": False}
+            value = scalar(initial).value
+            if value not in words:
+                raise error(initial.location, f"initial for this {signal.kind} output is "
+                            f"{' or '.join(words)}")
+            signal.start = words[value]
+        settle = _entry(node, "settle")
+        if settle is not None:
+            if signal.start is None:
+                raise error(settle.location, "'settle' applies to an output with a start "
+                            "level (initial:)")
+            quantity = _quantity(settle, "time")
+            if quantity.value < 0 or quantity.value > Fraction(1, 10):
+                raise error(settle.location, "settle is between 0 and 100 ms (devices wait "
+                            "for it at startup)")
+            signal.settle = quantity.value
     mode = _entry(node, "mode")
     if mode is not None:
         value = scalar(mode).value
@@ -549,6 +572,13 @@ def describe(signal: Signal) -> str:
         parts.append(f"every {_seconds(signal.period)}")
     if signal.modes:
         parts.append(f"modes {'/'.join(signal.modes)} initial {signal.initial}")
+    if signal.start is not None:
+        words = ("on", "off") if signal.kind == "bool" else ("high", "low")
+        parts.append(f"starts {words[0] if signal.start else words[1]}")
+    if signal.settle:
+        parts.append(f"settles {_seconds(signal.settle)}")
+    if signal.channel.line is not None:
+        parts.append("early")
     if signal.line_mode:
         parts.append(f"mode {signal.line_mode}")
     views = signal.views
