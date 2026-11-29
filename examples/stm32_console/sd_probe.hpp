@@ -153,8 +153,11 @@ namespace app {
       } else {
         if (const auto init = CardSession().initialization();
             init && init->status != hal::Status::ok) {
-          E_("SD initialization failed at CMD{}: {}", init->command,
-             enum_name(init->status));
+          const auto& r = init->response;
+          E_("SD initialization failed at CMD{}: {} after {} ACMD41 tries; "
+             "read {02x} {02x} {02x} {02x} {02x} {02x} {02x} {02x}",
+             init->command, enum_name(init->status), init->attempts, r[0], r[1],
+             r[2], r[3], r[4], r[5], r[6], r[7]);
           return;
         }
         const auto result = CardSession().last_transfer();

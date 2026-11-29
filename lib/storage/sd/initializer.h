@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cstdint>
@@ -24,8 +25,10 @@ namespace daveos::storage::sd {
   //   only publish transaction completion.
   // Deadline: each transaction has a 250 ms HAL timeout, and ACMD41 is
   //   limited to 1,000 idle responses; total time depends on tick cadence.
-  // Failure: result() reports the status, OCR and failing command. No
-  //   cancellation, retries or legacy SDSC support.
+  // Failure: result() reports the status, OCR, failing command, the ACMD41
+  //   attempts and the first bytes read after the last command, for
+  //   diagnosing what the card answered. No cancellation, retries or legacy
+  //   SDSC support.
   // Lifetime: keep it and its device alive and stationary until result().
   class Initializer {
    public:
@@ -33,6 +36,8 @@ namespace daveos::storage::sd {
       hal::Status status;
       std::uint32_t ocr;
       std::uint32_t command;
+      std::uint32_t attempts = 0;              // ACMD41 idle responses seen
+      std::array<std::uint8_t, 8> response{};  // read after the last command
     };
 
     explicit Initializer(const hal::spi::Device& device) : device_(device) {}
@@ -173,8 +178,11 @@ namespace daveos::storage::sd {
           p.actions_ = {hal::spi::write(p.tx_), hal::spi::read(p.rx_)};
           (void)p.completion_.start(p.device_, p.actions_, kTransferTimeout);
         } else if (state == State::done || state == State::failed) {
-          p.result_ = Result{state == State::done ? hal::Status::ok : p.status_,
-                             p.ocr_, p.command_};
+          Result result{state == State::done ? hal::Status::ok : p.status_,
+                        p.ocr_, p.command_, p.attempts_};
+          std::copy_n(p.rx_.begin(), result.response.size(),
+                      result.response.begin());
+          p.result_ = result;
           p.active_ = false;
         }
       }

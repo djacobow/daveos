@@ -327,23 +327,15 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
      (`platform/stm32/boards/spi1.hpp`) and each board's `spi_board.h`;
      `hal::Controller::reconfigure()` changes a device's configuration between
      transactions (backends borrow the controller's table); SdCard runs on it.
-     Read-only SD HIL passed on the H563 with SD DMA.
-- [ ] H755 SD with a card: initialization fails at CMD55 (response_mismatch)
-  after CMD0 succeeds, on main's code and on the new SPI controller alike, so
-  SD on the H755 has never worked with a card. Check the bench's reader
-  wiring and signal levels at PA5/PA6/PB5/PD14, then H7 SPI timing.
-  2. A `daveos/sd-spi` device binding (`bus: spi1 @ PD14`-style chip select,
-     `dma`) that consumes the SPI device and generates the
-     `storage::sd::Session` owner: scheduler pump, speed and reset hooks,
-     `block_device()`, interrupt routing and counters.
-  3. Migrate examples/storage (`card.hpp`), the console example's `sd` and
-     `fatfs` components (`sd_probe.hpp`, `irqs/sd*.cpp`) and the SD HIL cases
-     (tests/hil/sd_cases.py, sd_timeout_cases.py) to the generated card.
-  4. Delete `sd_card.hpp` (the boards' `sd_board.h` became `spi_board.h` in
-     step 1 and stays, as SPI board support).
-  Test: host generation tests, ARM builds on H563/H755, and the read-only SD
-  HIL cases (including the DMA timeout cleanup) on both benches; no SD writes.
-  Risk is in the DMA and timeout paths.
+     Read-only SD HIL passed on the H563 and the H755, both with SD DMA.
+- [x] H755 SD with a card: initialization had failed at the second CMD55,
+  right after the first ACMD41 (the card browning out as its initialization
+  current rose). The bench's SD reader had no 3.3 V supply (disconnected to
+  make room for the NCA9555); with it reconnected, the read-only SD cases pass
+  on the H755 with SD DMA. The initializer now reports the bytes read after
+  its last command and its ACMD41 count, which is what found this.
+- [ ] H755 bench: the NCA9555 expander is now unpowered (its 3.3 V went to the
+  SD reader); reconnect it before running the expander HIL cases.
 - [x] Each board is one directory, `platform/stm32/boards/<board>/` (was
   `platform/stm32/nucleo/`): its description `board.yaml` (was
   `targets/boards/<board>.yaml`, now without `directory:`/`io:`), `board.io.yaml`,
