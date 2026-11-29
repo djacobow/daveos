@@ -199,7 +199,7 @@ between bounded steps. Pad a final partial write unit with 0xFF, excluding that
 padding from the declared image CRC. Finally read flash incrementally to verify
 the expected installed CRC before committing eligibility/installation counter.
 
-OTA is disabled initially and application-controlled. The demo exposes
+OTA is disabled initially and application-controlled. The console example exposes
 `ota enable`, `ota disable`, and `ota status`; enablement is not retained across
 reset. Require a confirmed running image before accepting uploads, preserving
 its fallback while a trial runs. Accept unlimited replacement uploads before
@@ -393,8 +393,9 @@ Use the existing borrowed context/function-pointer DI idiom, without virtual
 methods or heap allocation. The initial supported geometry is 32 blocks of
 64 bytes; an incompatible backend fails initialization before any mutation.
 Keep the geometry reported by the backend so another target's adapter cannot
-silently inherit H563 assumptions. Do not implement H755 OTP by assuming it is
-identical to H563.
+silently inherit H563 assumptions. Not every part has OTP: the STM32H755 has
+no user OTP area, so the OTP features are H563-only (an H755 build rejects
+them).
 
 The driver provides these synchronous operations:
 
@@ -473,10 +474,11 @@ in command tests. Two maximally escaped 56-byte serials fit in the default
 Keep logging/command availability orthogonal to the Store and backend.
 
 Use Meson composition files to select none, host file, H563 flash emulator or
-H563 hardware backend; never silently fall back between them. Demo H563 testing
-selects the emulator explicitly. Real OTP programming is a separate deliberate
-qualification step, after host and emulator coverage. H755 OTP is outside this
-initial adapter implementation. File paths and injected objects outlive their
+H563 hardware backend; never silently fall back between them. On the H563, the
+console example's OTP testing selects the emulator explicitly. Real OTP
+programming is a separate deliberate qualification step, after host and emulator
+coverage. (The H755 has no OTP to
+adapt.) File paths and injected objects outlive their
 borrowers and remain valid for file-scope construction.
 
 ## Filesystem service

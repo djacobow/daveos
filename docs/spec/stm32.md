@@ -295,7 +295,7 @@ flash uses this arrangement:
 Metadata starts at 0x08008000 and 0x08108000; applications start at 0x0800A000
 and 0x0810A000, each with 984 KiB capacity.
 
-The H563 example's `bootloader=true` Meson option selects the slot-A linker
+On the NUCLEO-H563ZI, the console example's `bootloader=true` option selects the slot-A linker
 script and builds `factory.hex` with the bootloader, confirmed A (installation
 counter 1), and identical initial journal records in both metadata sectors.
 Its programming targets mass-erase main flash before writing and verifying;
@@ -392,7 +392,7 @@ only: 202,088 bytes and 1,545 word patches reconstructed the second link exactly
 
 ## Watchdog startup and application health
 
-The demo starts the watchdog early enough to cover clock/peripheral setup and
+The console example starts the watchdog early enough to cover clock/peripheral setup and
 module initialization, without depending on scheduler dispatch. Do not repeatedly
 feed during initialization. Explicit init failure records diagnostics, attempts
 bounded UART output, and resets; a hang expires the watchdog. One timeout covers
@@ -404,8 +404,8 @@ heartbeat maximum age 1 s; repeating-task completion allowance 100 ms; trial
 confirmation delay 5 s. Confirm after five seconds of healthy scheduler operation;
 USB attachment, Ethernet link and DHCP are not confirmation requirements.
 
-On H563, enable the IWDG early-warning interrupt with a nominal 128 ms
-remaining at the demo timeout. Capture the interrupted basic register frame
+On H5 parts, enable the IWDG early-warning interrupt with a nominal 128 ms
+remaining at the example's timeout. Capture the interrupted basic register frame
 using the reserved fault stack and retained CRC-protected record. Preserve an
 already-latched health failure while adding its frame. Do not feed or return;
 let IWDG reset. If a debugger is attached, break before waiting for reset.
@@ -684,8 +684,8 @@ startup ran. Full-word publication is covered by fault/reset HIL.
 CRC-32/ISO-HDLC results on both board selections. H7 enables CRC through AHB4;
 interrupt callers of the CRC service continue to use its software fallback.
 
-Bootloader/OTA is integrated on both boards using the layouts below. OTP remains
-an H563 integration; no H755 OTP provisioning is part of this work.
+Bootloader/OTA is integrated on both boards using the layouts below. OTP is
+H563-only: the STM32H755 has no user OTP area.
 
 ### Agreed H755 A/B layout
 

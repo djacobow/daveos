@@ -17,41 +17,60 @@ meson compile -C build/blinky flash-plan     # or flash, flash-openocd
 
 The board's CubeMX code supplies startup, clocks, the LED, button and console
 USART; Tasuki's IO checker generates `io.hpp` from the app's description and
-the board's. The H755 build also programs the M4 image, which completes boot
-synchronization and sleeps.
+the board's.
+
+This guide explains Tasuki's hardware features (the console, health
+monitoring, A/B boot and firmware updates) on their own terms. They are the
+same code on every board; [what each board supports](#what-each-board-supports)
+says where each one runs.
 
 ## Boards, features and fixtures
 
-An app's `target:` names a board (a directory under `platform/stm32/boards/`); Tasuki checks it when
-you configure (`tools/target.py`, reading `targets/`). The board says which
-chip it carries (`targets/chips/`, which gives the CPU flags, memory and
-pins), its LEDs, button and console ports, its default features, what it
-cannot support and why, and whether it has an A/B bootloader layout.
+Three separate things decide what a build contains:
 
-Features are components (`uart`, `usb`, `net`, `ssd1306`, `sd`, `ota` and so
-on). An app's features follow from its devices (a console on `vcp` needs
-`uart`, an SSD1306 needs `ssd1306`), plus any listed in `target.features` for
-features no device implies. A feature the board or chip cannot support stops
-the configuration with the reason, for example
-`Feature net needs ETH; stm32h503rb has none`. A fixture (`target.fixture`,
-`targets/fixtures/`) adds what is wired to a test bench, such as the H563's
-MCP3425 or the H533's SSD1306. Tasuki's own builds take the same choices as
-`-Dboard=`, `-Dfeatures=` and `-Dfixture=`.
+- **The board** (`target: {board: ...}`, a directory under
+  `platform/stm32/boards/`) is the hardware: which chip it carries
+  (`targets/chips/`, which gives the CPU flags, memory and pins), its LEDs,
+  button and console ports, its default features, what it cannot support and
+  why, and whether it has an A/B flash layout. Tasuki checks it when you
+  configure (`tools/target.py`, reading `targets/`).
+- **Features** are components (`uart`, `usb`, `net`, `health`, `ssd1306`,
+  `sd`, `ota` and so on). An app's features follow from its devices (a console
+  on `vcp` needs `uart`, an SSD1306 needs `ssd1306`, an SD card needs `sd`),
+  plus any listed in `target.features` for features no device implies. A
+  feature the board or chip cannot support stops the configuration with the
+  reason, for example `Feature net needs ETH; stm32h503rb has none`.
+- **A fixture** (`target.fixture`, `targets/fixtures/`) adds what is wired to
+  a particular test bench, such as an MCP3425 on one board or an SSD1306 on
+  another.
+
+Tasuki's own builds take the same choices as `-Dboard=`, `-Dfeatures=` and
+`-Dfixture=`. The [reference](reference.md#build-features) lists every
+feature and what it needs; [custom components](04-custom-components.md#a-different-board)
+shows how to add a board.
+
+### What each board supports
 
 `python3 tools/target.py list` shows every board with its chip, vendor
-package, console ports, default features, bootloader and fixtures:
+package, console ports, default features, bootloader and fixtures. In
+summary:
 
-| Board | Console | Default features | Status |
-| --- | --- | --- | --- |
-| NUCLEO-H563ZI | USART3 (PD8/PD9), USB, TCP | uart, usb, health | A/B bootloader and OTA; full HIL suite |
-| NUCLEO-H755ZI-Q | USART3 (PD8/PD9), USB, TCP | uart, usb, health | A/B bootloader and OTA; full HIL suite |
-| NUCLEO-H533RE | USART2 (PA2/PA3), USB | uart, usb | USB and SSD1306 HIL suite |
-| NUCLEO-H503RB | USART3 (PA4/PA3), USB | uart, usb | Same suite, not yet run on this board; no bootloader (32 KiB RAM) |
-| NUCLEO-G0B1RE | USART2 (PA2/PA3) | uart | Cortex-M0+; build-checked only |
+| Board | Console ports | Health | A/B boot and OTA | Ethernet | SD card | OTP | Tested on hardware |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| NUCLEO-H563ZI | USART3 (PD8/PD9), USB, TCP | yes, with early-warning capture | yes | yes | yes (bench reader on SPI1) | yes: the chip's user OTP (`otp-h563`), or the emulator (`otp-emulator`) | full HIL suite |
+| NUCLEO-H755ZI-Q | USART3 (PD8/PD9), USB, TCP | yes, no early warning | yes (the M4's image is fixed) | yes | yes (bench reader on SPI1) | none: the part has no user OTP | full HIL suite |
+| NUCLEO-H533RE | USART2 (PA2/PA3), USB | yes, with early-warning capture | no layout yet | no (no ETH) | no board code | not integrated | USB console, health and SSD1306 suite |
+| NUCLEO-H503RB | USART3 (PA4/PA3), USB | yes, with early-warning capture | no, by decision (too small) | no (no ETH) | no board code | not integrated | the same suite, not yet run on the board |
+| NUCLEO-G0B1RE (Cortex-M0+) | USART2 (PA2/PA3) | not yet | no | no (no ETH) | no | not integrated | build-checked only |
 
-The [reference](reference.md#build-features) lists every feature and what it
-needs; [custom components](04-custom-components.md#a-different-board) shows how
-to add a board.
+Two boards carry extra hardware worth knowing about. The NUCLEO-H755ZI-Q is
+dual-core: the Cortex-M7 runs the application, and every image also
+programs a small Cortex-M4 image that completes boot synchronization and
+sleeps. On the test benches, fixtures add what is wired to each board (an
+MCP3425 and an SD reader on the H563's, an NCA9555, an SSD1306, an SD
+reader and a loopback wire on the H755's, an SSD1306 on the H503's and
+H533's; see
+`targets/fixtures/`).
 
 ## The console
 
@@ -86,17 +105,18 @@ the IO the description uses and adds the `io` commands (`io signals`,
 read and written through `io.signals`.
 
 The library's `stm32::Board<Event>` provides `board led`, `board button`,
-`board stats`, `board timer`, `board version`, and `board reset`. Board commands use the configured
-board's hardware functions; the scheduler itself knows nothing about LEDs or
-console ports.
+`board stats`, `board timer`, `board version`, and `board reset`. Board
+commands use the configured board's hardware functions; the scheduler itself
+knows nothing about LEDs or console ports.
 
-The console runs at **1 Mb/s, 8N1**, through ST-LINK's virtual serial port
-(USART3 or USART2, depending on the board).
-The full [STM32 example](../examples/stm32_console/appmain.cpp) adds independently
-selected USB and Ethernet/TCP support. Its Meson-generated header selects objects;
-registration and shutdown behavior live in the library's Console group. The
-[storage example](../examples/storage/README.md) adds an SD card and FAT
-commands using only library components.
+The UART console runs at **1 Mb/s, 8N1**, through ST-LINK's virtual serial
+port (whichever USART the board wires to it; see the table above). The full
+[console example](../examples/stm32_console/appmain.cpp) adds independently
+selected USB and Ethernet/TCP ports, health, A/B boot and updates, the bench's
+devices and SD diagnostics, each by feature; its Meson-generated header
+selects objects, and registration and shutdown behavior live in the library's
+Console group. The [storage example](../examples/storage/README.md) adds an
+SD card and FAT commands using only library components.
 
 All long-lived application objects may have file scope. Generated `main()` calls
 `appmain()` after peripheral setup. `appmain()` initializes the platform timer,
@@ -107,63 +127,99 @@ See the [board/programming reference](reference.md) for cable connections,
 submodule setup, build options, and flashing. See [TODO.md](../TODO.md) for the
 precise hardware validation coverage; a successful cross-build is not a hardware test.
 
-## Factory boot images
+## Health: watchdog and retained faults
 
-The full console example ([`examples/stm32_console`](../examples/stm32_console/appmain.cpp),
-an app like blinky that composes itself from its features) can boot through
-the small CRC-verifying bootloader. With the ARM toolchain on `PATH`, build a
-factory image with the `hil` profile (`meson/profiles/hil.ini`: the consoles,
-health, networking and OTA, with the bootloader):
+The `health` feature (`watchdog::HealthModule`, bound to the board's hardware
+as `stm32::Health`) starts the independent watchdog (IWDG) before clock and
+peripheral initialization and feeds it only after heartbeat and
+repeating-task progress checks pass. `health status`, `health fault`, and
+`health clear` inspect health and retained diagnostics, and
+`health crc "123456789"` checks the hardware CRC against software (expected
+`cbf43926`).
+
+Every health build links assembly HardFault, MemManage, BusFault and
+UsageFault handlers that share a reserved stack and a retained fault record,
+which survives the reset. Startup enables the configurable fault exceptions;
+CubeMX's C fallback handlers stay weak through its preserved USER CODE block.
+Capture never logs from exception context: at the next startup the
+application reports the fault name, CFSR/HFSR, stack pointer and the
+available PC/LR/xPSR. With a debugger attached, capture stops at a breakpoint
+after saving the record; resume past it to let the reset happen.
+
+How much a watchdog hang leaves behind depends on the chip's IWDG:
+
+- **With an early-warning interrupt** (the H5 parts: H563, H533, H503), the
+  interrupt saves the interrupted frame before the watchdog resets the CPU,
+  so a hang is retained with where it happened. Masked interrupts can prevent
+  the capture, but not the reset.
+- **Without one** (the H755's IWDG1), the application still retains a health
+  failure it detected itself (a task that stopped making progress) before the
+  reset, but not a frame from an arbitrary hang.
+
+The HIL suites inject CPU faults and hangs and check the retained records and
+recovery (on the H563 and H755 through GDB, on the small boards through
+OpenOCD); see [Testing](testing.md).
+
+## A/B boot and factory images
+
+With `-Dbootloader=true`, an app's firmware boots through a small
+CRC-verifying bootloader that chooses between two application slots, A and
+B, recorded in redundant metadata. Each board's layout follows from its
+chip's flash geometry and the board's policy (bootloader reservation, any
+fixed images; [flash layouts](design/targets.md#flash-layouts)); the
+[layouts](#layouts) below list them. The console example builds a factory
+image with the `hil` profile (`meson/profiles/hil.ini`: the consoles, health,
+networking and OTA, with the bootloader), on any board with a layout:
 
 ```sh
-python3 tools/app.py setup build/boot-h563 --app examples/stm32_console --profile hil
-meson compile -C build/boot-h563
-meson compile -C build/boot-h563 flash-plan
-meson compile -C build/boot-h563 flash
+python3 tools/app.py setup build/boot --app examples/stm32_console --board <board> --profile hil
+meson compile -C build/boot
+meson compile -C build/boot flash-plan
+meson compile -C build/boot flash
 ```
 
-`subprojects/tasuki/apps/app/factory.hex` under that build directory contains the
-bootloader, two copies of initial metadata, and confirmed application A linked
-at `0x0800A000`. The bootloader reservation is fixed at 32 KiB; each application
-slot has 984 KiB. The factory programming targets erase **all main flash** before
-programming and verification, clearing any previous images and installation
-history while preserving OTP. `flash-openocd` selects OpenOCD instead of
-STM32CubeProgrammer; release any existing debug session before using either.
+`subprojects/tasuki/apps/app/factory.hex` under that build directory contains
+the bootloader, two copies of initial metadata, confirmed application A, and
+any fixed images. The factory programming targets erase **all main flash**
+before programming and verification, clearing any previous images and
+installation history (but not OTP, where the chip has it). `flash-openocd`
+selects OpenOCD instead of STM32CubeProgrammer; release any existing debug
+session before using either. With several boards attached, set
+`-Dtasuki:probe_serial=<ST-LINK serial>`; images for different boards are not
+interchangeable.
 
 At 1 Mb/s on the ST-LINK UART, expect `Boot slot A (confirmed), CRC verified`
 followed by the normal application messages. `board reset` returns through the
-bootloader and repeats CRC verification. Bootloader-enabled builds also provide
+bootloader and repeats CRC verification. Bootloader builds also provide
 `boot status` (executing slot and eligibility) and `boot confirm` (explicit,
-durable, idempotent confirmation by the running application). The shared health
-module confirms automatically after five healthy seconds.
-OTA must still be explicitly enabled as described below.
+durable, idempotent confirmation by the running application). The health
+module confirms automatically after five healthy seconds. The IWDG starts in
+the bootloader and continues through application startup.
 
-The same build links `stm32-console-b.elf` at `0x0810A000`, reusing the exact
-objects compiled for A. It also builds `application.ota`: packaging must reproduce
-the independent B binary byte-for-byte using block-local relocation records, or
-the build fails. The B binary alone does not make the slot bootable: installation
-must verify flash and commit pending metadata. Factory programming still clears
-both slots and installs confirmed A; it is not a slot-B update command.
+The same build links `stm32-console-b.elf` at slot B, reusing the exact
+objects compiled for A. It also builds `application.ota`: packaging must
+reproduce the independent B binary byte-for-byte using block-local relocation
+records, or the build fails. The B binary alone does not make the slot
+bootable: installation must verify flash and commit pending metadata. Factory
+programming still clears both slots and installs confirmed A; it is not a
+slot-B update command.
 
 The [pytest HIL suite](testing.md) provisions a factory image before every
 selected test, then checks UART/USB/TCP commands, reset recovery and networking.
 Use its local board configuration instead of passing port paths to separate
 smoke scripts.
 
-## H755 factory boot image
+### Layouts
 
-Use the same options with `--board nucleo-h755zi-q` and a separate build directory:
+Boards with a layout today are the NUCLEO-H563ZI and the NUCLEO-H755ZI-Q
+(`python3 tools/target.py list` shows each board's).
 
-```sh
-python3 tools/app.py setup build/boot-h755 --app examples/stm32_console --board nucleo-h755zi-q --profile hil
-meson compile -C build/boot-h755
-meson compile -C build/boot-h755 flash-plan
-```
+**NUCLEO-H563ZI** (2 MiB, 8 KiB sectors): the bootloader's 32 KiB at
+`0x08000000`, application A at `0x0800A000` and B at `0x0810A000`, 984 KiB
+each.
 
-Its `factory.hex` includes the bootloader, both metadata copies, confirmed M7
-application A, and the sleeping M4. Factory programming erases both banks. With
-multiple boards attached, set `-Dprobe_serial=<H755-ST-LINK-serial>` before
-programming; the H563 and H755 images are not interchangeable.
+**NUCLEO-H755ZI-Q** (two 1 MiB banks, 128 KiB sectors): factory programming
+erases both banks, and the image includes the sleeping M4.
 
 | Region | Bank 1 | Bank 2 | Size per bank |
 | --- | --- | --- | --- |
@@ -171,26 +227,25 @@ programming; the H563 and H755 images are not interchangeable.
 | Metadata | `0x08020000` | `0x08120000` | 128 KiB |
 | M7 application | A at `0x08040000` | B at `0x08140000` | 768 KiB |
 
-The bootloader still has a 32 KiB code-size limit; the larger reservation follows
-the hardware erase size. OTA changes only the M7 application and metadata; M4 is
-factory-updated only. Both boards expose the same boot/OTA commands and package
-workflow. IWDG starts in the bootloader and continues through application startup.
-
-H755 runtime journal writes use the inactive bank. Before reclaiming its full
-metadata sector, the updater commits and verifies a checkpoint in the executing
-bank. If safe checkpoint space is exhausted, the update fails with `full`; the
-application decides when to reboot. Boot-time maintenance restores checkpoint
-space. Neither runtime updates nor that error reset the application automatically.
+The bootloader still has a 32 KiB code-size limit; the larger reservation
+follows the erase size. Updates change only the M7 application and metadata;
+the M4 is factory-updated only. With 128 KiB sectors, runtime journal writes
+use the inactive bank: before reclaiming its full metadata sector, the
+updater commits and verifies a checkpoint in the executing bank. If safe
+checkpoint space is exhausted, the update fails with `full`; the application
+decides when to reboot, and boot-time maintenance restores checkpoint space.
+Neither runtime updates nor that error reset the application automatically.
 See the [STM32 specification](spec/stm32.md) for the persistence rules.
 
 ## TCP firmware updates
 
-With `-Dbootloader=true` and the `net` and `ota` features, the example includes an independent
-binary OTA listener on **TCP port 1001**. The text console remains on port 1000.
-On any console, run `ota enable`, then upload from the host:
+With `-Dbootloader=true` and the `net` and `ota` features (so on a board with
+both Ethernet and an A/B layout), the console example includes an independent
+binary OTA listener on **TCP port 1001**. The text console remains on port
+1000. On any console, run `ota enable`, then upload from the host:
 
 ```sh
-python3 tools/ota.py 192.168.1.207 build/boot-h563/subprojects/tasuki/apps/app/application.ota --reboot
+python3 tools/ota.py 192.168.1.207 build/boot/subprojects/tasuki/apps/app/application.ota --reboot
 ```
 
 Use the board's current DHCP address from `net status`. The running image must
@@ -213,33 +268,7 @@ The HIL OTA test checks CRC rejection, disconnect abort, bidirectional uploads,
 concurrent TCP timers, reboot and automatic health-based confirmation. It starts
 from a fresh factory image; see [Testing](testing.md).
 
-Without `-Dbootloader=true`, the example retains its standalone linker layout
+Without `-Dbootloader=true`, the example keeps its standalone linker layout
 and normal programming behavior.
 
 Next: [custom components](04-custom-components.md).
-
-The H563 demo starts IWDG before clock/peripheral initialization and feeds it
-only after heartbeat and repeating-task progress checks pass. `health status`,
-`health fault`, and `health clear` inspect health and retained diagnostics.
-An early-warning interrupt saves the interrupted frame before the watchdog
-resets the CPU. With a debugger attached it breaks first; resume past the
-breakpoint to allow the reset. Masked interrupts can prevent capture, but do
-not prevent the watchdog reset. H755 also starts IWDG before initialization
-and checks task progress, but its IWDG has no early-warning interrupt. It can
-retain a detected health failure before reset, but not a frame from an arbitrary hang.
-
-Both boards link assembly HardFault, MemManage, BusFault and
-UsageFault handlers, using the same reserved stack and retained record. Startup
-enables the configurable fault exceptions. CubeMX's C fallback handlers are
-weak through its preserved USER CODE block. Capture never logs from exception
-context; startup reports the fault name, CFSR/HFSR, stack pointer and available
-PC/LR/xPSR. Resume past the debugger breakpoint to reset.
-
-The HIL fault tests independently inject all four CPU faults and verify retained
-frames, status registers and recovery. They build and program matching firmware
-before using GDB; see [Testing](testing.md).
-
-Both board selections provide `health status`, `health fault`, `health clear`,
-and `health crc "123456789"` (expected CRC `cbf43926`). H755 supports IWDG1 health monitoring and retained M7 fault reports, with the
-boot/OTA commands enabled by `bootloader=true`. Its IWDG has no early-warning
-frame capture. H755 OTP support remains unimplemented.

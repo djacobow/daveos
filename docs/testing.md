@@ -56,7 +56,8 @@ test may leave its uniquely named file for inspection. Real OTP is never written
 - CN13 USB-C data connection to the host.
 - CN14 Ethernet connected to a DHCP LAN reachable from the host.
 - ARM compiler, GDB, OpenOCD, Python 3.11+, and the pinned HIL dependencies.
-- A Tasuki H563 build with bootloader, UART, USB, networking and TCP console.
+- A console example build for the board with the bootloader, UART, USB,
+  networking and the TCP console (the `hil` profile).
 
 Every selected hardware test **mass-erases main flash and programs/verifies the
 factory image** before it runs. This includes filtered and single-test runs;

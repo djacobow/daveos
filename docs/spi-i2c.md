@@ -324,9 +324,10 @@ power-loss behavior are unqualified. H755 I2C1 has
 [SSD1306 scan and page-write coverage](ssd1306.md); H755 stuck-bus recovery is
 unqualified.
 
-## H563 MCP3425 fixture
+## MCP3425 on the H563 bench
 
-Build the H563 example with `-Dfixture=bench-h563`. Connect I2C1 PB8 SCL,
+The NUCLEO-H563ZI's bench fixture (`bench-h563`) wires an MCP3425; build the
+console example for that board with `--fixture bench-h563`. Connect I2C1 PB8 SCL,
 PB9 SDA, common ground and suitable power to the MCP3425; external pull-ups
 must bring both bus lines high. The pins use AF4 open-drain, with no internal
 pull-ups. The ADC is `adc0` in `targets/fixtures/bench-h563.io.yaml`, on the
