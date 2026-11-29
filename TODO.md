@@ -497,6 +497,6 @@ that is not wired yet. Software follow-ups stay in their sections above.
   multiblock writes and further file operations separately.
 - [ ] Qualify physical I2C clock stretching and repeated START with suitable
   fixtures; H755 SSD1306 writes do not exercise these cases.
-- [ ] Visually inspect SSD1306 test-pattern pixels and screen-edge coverage.
+- [x] Visually inspect SSD1306 test-pattern pixels and screen-edge coverage: checked by eye on the bench (2026-11-29), and the pattern looks right.
 - [ ] Validate card-removal recovery, fragmented files on hardware, independent
   source-file comparisons and larger directory workloads.
