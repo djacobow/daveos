@@ -15,9 +15,11 @@ Meson keeps the flags a build was first configured with, so a board change
 deletes BUILD and configures it afresh (pass any -D options again).
 
 --board and --fixture override the description, --features replaces its
-feature list (`default` is the board's own set) and --bootloader builds an
-A/B image. --profile takes both from meson/profiles/NAME.ini (hil, network,
-console, storage, full); --features and --bootloader still win. The script resolves the target as
+feature list (`default` keeps it; features the app's devices imply are added
+either way) and --bootloader builds an A/B image. --profile takes both from
+meson/profiles/NAME.ini (hil, network, console, storage, full); --features
+replaces the profile's list too, so name every feature wanted, and
+--bootloader still wins. The script resolves the target as
 Tasuki will (tools/target.py), passes the result to Tasuki (-Dtasuki:...), and
 writes it to BUILD/tasuki-target.ini as machine-file properties
 (tasuki_platform, tasuki_target_board, tasuki_fixture, tasuki_fixture_has,
@@ -159,7 +161,8 @@ def main(argv=None) -> int:
     configure.add_argument("--board", default="", help="override the description's board")
     configure.add_argument("--fixture", default="", help="override the description's fixture")
     configure.add_argument("--features", default="",
-                           help="features to add to the description's, comma-separated")
+                           help="comma-separated features replacing the description's (and a "
+                                "profile's) list; `default` keeps the description's")
     configure.add_argument("--bootloader", action="store_true",
                            help="build an A/B image with the bootloader")
     configure.add_argument("--profile", default="",
