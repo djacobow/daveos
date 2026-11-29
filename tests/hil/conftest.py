@@ -28,6 +28,7 @@ def hil_config(request):
     if hasattr(request.config, 'workerinput') or request.config.getoption('numprocesses', default=0):
         pytest.fail('One board requires serial test execution; do not use pytest-xdist')
     config = tomllib.loads(Path(path).read_text())
+    build_config.ABSENT = set(config.get('absent', []))
     keys = ('usb', 'build') if build_config.small(config) else ('uart', 'usb', 'build', 'gdb')
     for key in keys:
         if key not in config:

@@ -77,9 +77,16 @@ def require(build, *names, reason=''):
         pytest.skip(f'requires features {",".join(missing)}' + (f'; {reason}' if reason else ''))
 
 
+# Facts the local bench lacks right now (the HIL TOML's `absent`, such as
+# "sd-card" while the card is in another board's reader): physical state
+# that changes, so it stays in local configuration (docs/testing.md).
+ABSENT: set[str] = set()
+
+
 def fixture_has(build):
-    """Facts of the build's test fixture (-Dfixture, targets/fixtures/)."""
-    return set(load(build).get('fixture_has', []))
+    """Facts of the build's test fixture (-Dfixture, targets/fixtures/),
+    without those the local configuration marks absent."""
+    return set(load(build).get('fixture_has', [])) - ABSENT
 
 
 def require_fixture(build, *facts, reason=''):
@@ -87,5 +94,7 @@ def require_fixture(build, *facts, reason=''):
     missing = [fact for fact in facts if fact not in fixture_has(build)]
     if missing:
         fixture = load(build).get('fixture') or 'none'
-        pytest.skip(f'requires a fixture with {",".join(missing)} (build fixture: {fixture})'
+        absent = [fact for fact in missing if fact in ABSENT]
+        pytest.skip(f'requires a fixture with {",".join(missing)} (build fixture: {fixture}'
+                    + (f'; absent locally: {",".join(absent)}' if absent else '') + ')'
                     + (f'; {reason}' if reason else ''))

@@ -217,6 +217,16 @@ Portable `version-tool` tests exercise clean/dirty Git state, local/CI build
 numbers, invalid values and artifact mismatches. A separate build can override
 bootloader major/minor to verify they remain independent of application versions.
 
+### Facts a bench lacks right now
+
+A fixture names a bench's intended hardware. When something is temporarily
+missing, such as the SD card while it sits in another board's reader, list
+the fact in the local HIL TOML and the tests that need it skip, saying so:
+
+```toml
+absent = ["sd-card"]
+```
+
 ### OTP emulator selection
 
 `tests/hil/nucleo-h563zi/test_otp.py` requires the `otp-emulator` feature; it skips when
