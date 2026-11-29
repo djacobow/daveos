@@ -123,7 +123,7 @@ Try the [interactive host console](../examples/console/console.cpp):
 ```sh
 python3 tools/app.py setup build/console --app examples/console
 meson compile -C build/console
-./build/console/subprojects/tasuki/apps/app/console
+./build/console/console
 ```
 
 Enter `help`, `console echo "hello world"`, then `console exit`.

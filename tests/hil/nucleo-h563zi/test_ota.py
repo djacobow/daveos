@@ -19,7 +19,7 @@ def test_rejection_and_bidirectional_update(board):
 def test_interrupted_upload_restarts_from_zero(board, failure):
     from ota_helpers import wait_status
 
-    image = (board.firmware / 'application.ota').read_bytes()
+    image = board.artifact('package').read_bytes()
     board.query(board.uart, 'ota enable', 'OTA enabled')
     with socket.create_connection((board.ip, 1001), timeout=5) as sock:
         assert ota.request(sock, 1, image[:128])['status'] == 'ok'
@@ -77,7 +77,7 @@ def test_interrupted_upload_restarts_from_zero(board, failure):
 def test_replace_pending_image_before_reboot(board):
     from ota_helpers import wait_status
 
-    image = (board.firmware / 'application.ota').read_bytes()
+    image = board.artifact('package').read_bytes()
     board.query(board.uart, 'ota enable', 'OTA enabled')
     with socket.create_connection((board.ip, 1001), timeout=30) as sock:
         ota.upload(sock, image)

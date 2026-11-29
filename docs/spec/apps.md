@@ -43,10 +43,16 @@ tasuki = subproject('tasuki', default_options: [
   'app_name=my-app',
   'app_description=' + meson.current_source_dir() / 'app.io.yaml',
 ])
+foreach image : tasuki.get_variable('app_images')     # images at the top
+  custom_target(input: image, output: '@PLAINNAME@',
+    command: tasuki.get_variable('app_image_copy'), build_by_default: true)
+endforeach
 foreach name, command : tasuki.get_variable('programming_commands')
   run_target(name, command: command)   # flash, flash-openocd, flash-plan
 endforeach
 ```
+
+A host app has no programming commands, so it omits the second loop.
 
 - Meson's sandbox stops a subproject from naming the app's files. The app's
   sources therefore travel as the dependency `tasuki-app`, which must be
@@ -155,7 +161,9 @@ include: [app.io.yaml]
 
 ```sh
 python3 subprojects/tasuki/tools/app.py setup BUILD --app DIR[/VARIANT.io.yaml] \
-  [--board B] [--fixture F] [--features A,B] [--bootloader] [-- MESON_OPTIONS...]
+  [--board B] [--fixture F] [--features A,B] [--bootloader] \
+  [--probe-serial S] [--logging | --no-logging] [--openocd P] \
+  [--cubeprogrammer P] [--version-build N] [-- MESON_OPTIONS...]
 meson compile -C BUILD
 ```
 
@@ -166,6 +174,11 @@ meson compile -C BUILD
   Tasuki as `app_description`.
 - **The report:** before configuring, the script prints each resolved feature
   and its source.
+- **Tasuki options:** `--probe-serial`, `--logging`/`--no-logging`,
+  `--openocd`, `--cubeprogrammer` and `--version-build` set the Tasuki
+  options of the same names (`-Dtasuki:probe_serial` and so on). Like any
+  Meson option they persist across reconfigures until set again, except
+  when a board change deletes the build. Anything else goes after `--`.
 - **The resolved target:** the script writes it to `BUILD/tasuki-target.ini`
   as machine-file properties: `tasuki_platform`, `tasuki_target_board`,
   `tasuki_fixture`, `tasuki_fixture_has`, `tasuki_features`,
@@ -192,17 +205,30 @@ With `app_description` set, Tasuki builds the app instead of its own checks:
    feature to its Tasuki libraries. The composition (which modules exist, and
    interrupt routes) is the app's own.
 4. It compiles the app's sources with the board's flags, include paths and
-   generated headers. The outputs are `<app_name>.elf`, `.hex`, `.bin` and
-   `.map`. With the bootloader there are also slot B (`<app_name>-b.elf` and
+   generated headers. The images are `<app_name>.elf`, `.hex` and `.bin`.
+   With the bootloader there are also slot B (`<app_name>-b.elf` and
    `.bin`), the update package (`application.ota`) and the factory image
-   (`factory.hex`, including a second core's fixed image).
+   (`factory.hex`, including a second core's fixed image). Tasuki exports
+   them as `app_images`, with `app_image_copy`, and the app's loop above
+   copies them to the top of its build directory. The link maps stay with
+   Tasuki's outputs.
 5. It defines the programming commands (`flash`, `flash-openocd`,
    `flash-plan`), exported as `programming_commands`. A run target defined
    inside a subproject is not reachable from the app's build directory, so
    the app defines the run targets with the loop above.
 6. It writes per-image memory reports and `memory-summary.md`.
-7. It writes `build-config.json` (the app, board, bootloader, logging,
-   features, fixture and fixture facts), which the HIL harness reads.
+7. It writes `build-config.json` under `subprojects/tasuki/apps/app/`: the
+   app, board, bootloader, logging, features and their sources, fixture and
+   fixture facts, and `artifacts`, each artifact's path by name (`firmware`,
+   `hex`, `bin`, `map`, `version`, `boot_version`, and with the bootloader
+   `slot_b`, `slot_b_bin`, `slot_b_map`, `package`, `factory`,
+   `bootloader`, `boot_layout`; `second_core` on the H755). Tools and the
+   HIL harness find artifacts there, never by the build layout.
+
+Tasuki's own build (no `app_description`) is for developing Tasuki: the
+libraries, tests, ARM compile checks and the bootloader. It makes no
+application firmware and has no programming targets; anything that runs on
+a board is an app build.
 
 The explicit `otp_programming` option reaches app code as
 `TASUKI_OTP_PROGRAMMING`.

@@ -18,7 +18,7 @@ def build(name, work):
     subprocess.run([sys.executable, '-B', str(ROOT / 'tools/app.py'), 'setup', str(directory),
                     '--app', str(ROOT / 'examples' / name)], check=True)
     subprocess.run(['meson', 'compile', '-C', str(directory)], check=True)
-    return directory / 'subprojects/tasuki/apps/app' / name
+    return directory / name  # the app's copy at the top of its build directory
 
 
 @pytest.fixture

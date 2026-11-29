@@ -205,6 +205,11 @@ tasuki = subproject('tasuki', default_options: [
   'app_name=stm32-console',
   'app_description=' + io_description,
 ])
+# The images (or program) also at the top of this build directory.
+foreach image : tasuki.get_variable('app_images')
+  custom_target(input: image, output: '@PLAINNAME@',
+    command: tasuki.get_variable('app_image_copy'), build_by_default: true)
+endforeach
 foreach name, command : tasuki.get_variable('programming_commands')
   run_target(name, command: command)
 endforeach

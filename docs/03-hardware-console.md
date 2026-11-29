@@ -46,8 +46,9 @@ Three separate things decide what a build contains:
   a particular test bench, such as an MCP3425 on one board or an SSD1306 on
   another.
 
-Tasuki's own builds take the same choices as `-Dboard=`, `-Dfeatures=` (the
-whole list) and `-Dfixture=`. The [reference](reference.md#build-features) lists every
+Tasuki's own builds, which are for developing Tasuki rather than running on a
+board, take the same choices as `-Dboard=`, `-Dfeatures=` (the whole list)
+and `-Dfixture=`. The [reference](reference.md#build-features) lists every
 feature and what it needs; [custom components](04-custom-components.md#a-different-board)
 shows how to add a board.
 
@@ -181,14 +182,14 @@ meson compile -C build/boot flash-plan
 meson compile -C build/boot flash
 ```
 
-`subprojects/tasuki/apps/app/factory.hex` under that build directory contains
+`factory.hex` at the top of that build directory contains
 the bootloader, two copies of initial metadata, confirmed application A, and
 any fixed images. The factory programming targets erase **all main flash**
 before programming and verification, clearing any previous images and
 installation history (but not OTP, where the chip has it). `flash-openocd`
 selects OpenOCD instead of STM32CubeProgrammer; release any existing debug
-session before using either. With several boards attached, set
-`-Dtasuki:probe_serial=<ST-LINK serial>`; images for different boards are not
+session before using either. With several boards attached, set up the build
+with `--probe-serial <ST-LINK serial>`; images for different boards are not
 interchangeable.
 
 At 1 Mb/s on the ST-LINK UART, expect `Boot slot A (confirmed), CRC verified`
@@ -248,7 +249,7 @@ binary OTA listener on **TCP port 1001**. The text console remains on port
 1000. On any console, run `ota enable`, then upload from the host:
 
 ```sh
-python3 tools/ota.py 192.168.1.207 build/boot/subprojects/tasuki/apps/app/application.ota --reboot
+python3 tools/ota.py 192.168.1.207 build/boot/application.ota --reboot
 ```
 
 Use the board's current DHCP address from `net status`. The running image must

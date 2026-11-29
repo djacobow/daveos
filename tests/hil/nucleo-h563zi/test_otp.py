@@ -69,7 +69,7 @@ def test_emulator_survives_bidirectional_ota(otp_board):
     board = otp_board
     serial(board, 'OTA-RETAIN')
     original = dump(board, 'otp-before.bin', 0x08100000, 8192)
-    image = (board.firmware / 'application.ota').read_bytes()
+    image = board.artifact('package').read_bytes()
     for destination in ('B', 'A'):
         board.query(board.uart, 'ota enable', 'OTA enabled')
         with socket.create_connection((board.ip, 1001), timeout=30) as sock:
@@ -125,7 +125,7 @@ def test_emulator_writes_during_ota_in_both_banks(otp_board):
     import re
 
     board = otp_board
-    image = (board.firmware / 'application.ota').read_bytes()
+    image = board.artifact('package').read_bytes()
     current = 'CONCURRENT-START'
     serial(board, current)
     for destination in ('B', 'A'):

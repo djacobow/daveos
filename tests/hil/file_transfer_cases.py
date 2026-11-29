@@ -25,7 +25,7 @@ def test_file_transfer(files_board):
     board = files_board
     path = '/tasuki-transfer-' + uuid.uuid4().hex[:12] + '.ota'
     partial = path + '.partial'
-    package = (board.firmware / 'application.ota').read_bytes()
+    package = board.artifact('package').read_bytes()
 
     def connect():
         return socket.create_connection((board.ip, 1002), timeout=60)

@@ -71,14 +71,12 @@ def hil_config(request):
             pytest.fail('Another HIL session owns this board')
         with (output / 'build.log').open('w') as log:
             subprocess.run(['meson', 'compile', '-C', str(build)], check=True, stdout=log, stderr=subprocess.STDOUT)
-        names = ('factory.hex', 'stm32-console.elf', 'stm32-console-b.elf', 'application.ota') if config.get('bootloader', board_name == 'nucleo-h563zi') else ('stm32-console.elf',)
-        firmware = build_config.firmware(build)
-        images = {name: firmware / name for name in names}
-        tasuki = build_config.tasuki(build)
-        if config.get('bootloader', board_name == 'nucleo-h563zi'):
-            images['bootloader.elf'] = tasuki / 'apps/bootloader' / board_name / 'bootloader.elf'
-        if board_name == 'nucleo-h755zi-q':
-            images['stm32h755-sleep-m4.elf'] = tasuki / 'platform/stm32/boards/nucleo-h755zi-q/CM4/stm32h755-sleep-m4.elf'
+        # Every image the run may program or inspect, by artifact name
+        # (build-config.json records the paths).
+        names = (('factory', 'firmware', 'slot_b', 'package', 'bootloader')
+                 if config.get('bootloader', board_name == 'nucleo-h563zi') else ('firmware',))
+        names += ('second_core',) if board_name == 'nucleo-h755zi-q' else ()
+        images = {name: build_config.artifact(build, name) for name in names}
         for image in images.values():
             if not image.is_file():
                 pytest.fail(f'Missing firmware artifact: {image}')

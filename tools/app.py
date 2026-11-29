@@ -3,7 +3,10 @@
 
     app.py setup BUILD [--app DIRECTORY | --app DESCRIPTION.io.yaml]
                        [--board BOARD] [--fixture FIXTURE] [--features A,B]
-                       [--bootloader] [-- MESON-SETUP-ARGUMENTS...]
+                       [--bootloader] [--probe-serial SERIAL]
+                       [--logging | --no-logging] [--openocd PATH]
+                       [--cubeprogrammer PATH] [--version-build N]
+                       [-- MESON-SETUP-ARGUMENTS...]
 
 Reads `target:` from the app's description: DIRECTORY/app.io.yaml (DIRECTORY
 defaults to the current directory), or a variant description beside it
@@ -25,8 +28,12 @@ writes it to BUILD/tasuki-target.ini as machine-file properties
 (tasuki_platform, tasuki_target_board, tasuki_fixture, tasuki_fixture_has,
 tasuki_features, tasuki_bootloader, tasuki_description), for an app whose own meson.build composes
 itself from the features: meson.get_external_property('tasuki_features').
-Meson re-reads the file on reconfigure. Further arguments after `--` go to meson
-setup, for example `-Dtasuki:probe_serial=...`.
+Meson re-reads the file on reconfigure.
+
+--probe-serial, --logging/--no-logging, --openocd, --cubeprogrammer and
+--version-build set Tasuki's options of the same names (-Dtasuki:...); like
+any Meson option they persist across reconfigures until set again. Further
+arguments after `--` go to meson setup, for any other option.
 
 In your own project, run it from Tasuki once Tasuki is in subprojects/:
 
@@ -49,6 +56,8 @@ from tasuki_io.diagnostics import IoError  # noqa: E402
 import target as target_tool  # noqa: E402  (tools/target.py)
 
 TOOLCHAIN = ROOT / "meson/arm-none-eabi.ini"
+# Tasuki options set by flags of the same name (dashes for underscores).
+TASUKI_OPTIONS = ("probe_serial", "logging", "openocd", "cubeprogrammer", "version_build")
 
 
 def quoted(values):
@@ -155,6 +164,12 @@ def setup(args) -> int:
     command += [f"-Dtasuki:app_description={description}",
                 f"-Dtasuki:fixture={fixture}", f"-Dtasuki:features={','.join(added)}",
                 f"-Dtasuki:bootloader={'true' if bootloader else 'false'}"]
+    for name in TASUKI_OPTIONS:
+        value = getattr(args, name)
+        if value is not None:
+            if isinstance(value, bool):
+                value = "true" if value else "false"
+            command.append(f"-Dtasuki:{name}={value}")
     command += args.meson
     print(shlex.join(command), flush=True)
     return subprocess.run(command, check=False).returncode
@@ -174,6 +189,16 @@ def main(argv=None) -> int:
                            help="comma-separated features to add to the description's")
     configure.add_argument("--bootloader", action="store_true",
                            help="build an A/B image with the bootloader")
+    configure.add_argument("--probe-serial", help="ST-LINK serial for flash and flash-openocd")
+    logging = configure.add_mutually_exclusive_group()
+    logging.add_argument("--logging", dest="logging", action="store_true", default=None,
+                         help="build with logging (the default)")
+    logging.add_argument("--no-logging", dest="logging", action="store_false",
+                         help="build without logging")
+    configure.add_argument("--openocd", help="OpenOCD executable for flash-openocd")
+    configure.add_argument("--cubeprogrammer",
+                           help="STM32_Programmer_CLI executable for flash")
+    configure.add_argument("--version-build", help="CI build number stamped into the images")
     argv = list(sys.argv[1:] if argv is None else argv)
     meson = argv[argv.index("--") + 1:] if "--" in argv else []
     args = parser.parse_args(argv[:argv.index("--")] if "--" in argv else argv)

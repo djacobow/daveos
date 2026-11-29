@@ -65,7 +65,7 @@ def _heartbeat(board):
     experiments use it on the H563 and H755)."""
     nm = shutil.which('arm-none-eabi-nm') or str(
         ROOT / 'tools/external/arm-gnu-toolchain-15.2.rel1-x86_64-arm-none-eabi/bin/arm-none-eabi-nm')
-    symbols = subprocess.run([nm, '-C', str(board.firmware / 'stm32-console.elf')],
+    symbols = subprocess.run([nm, '-C', str(board.artifact('firmware'))],
                              capture_output=True, text=True, check=True).stdout
     for line in symbols.splitlines():
         if 'HealthModule<' in line and line.endswith('::Heartbeat()'):

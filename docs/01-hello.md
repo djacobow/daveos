@@ -52,7 +52,7 @@ this program with buffered logging; build and run it as an app:
 ```sh
 python3 tools/app.py setup build/hello --app examples/hello
 meson compile -C build/hello
-./build/hello/subprojects/tasuki/apps/app/hello
+./build/hello/hello
 ```
 
 Next: [logging and commands](02-logging-and-commands.md).

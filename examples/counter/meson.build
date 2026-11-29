@@ -7,14 +7,19 @@
 #   python3 tools/app.py setup build/counter --app examples/counter
 #   meson compile -C build/counter
 #   meson test -C build/counter
-#   ./build/counter/subprojects/tasuki/apps/app/counter
+#   ./build/counter/counter
 project('counter', 'cpp', meson_version: '>=1.3',
   default_options: ['cpp_std=c++20', 'warning_level=3', 'buildtype=debug'])
 meson.override_dependency('tasuki-app', declare_dependency(sources: files('main.cpp'),
   include_directories: include_directories('.')))
-subproject('tasuki', default_options: [
+tasuki = subproject('tasuki', default_options: [
   'app_name=counter',
   'app_description=' + meson.current_source_dir() / 'app.io.yaml',
 ])
+# The images (or program) also at the top of this build directory.
+foreach image : tasuki.get_variable('app_images')
+  custom_target(input: image, output: '@PLAINNAME@',
+    command: tasuki.get_variable('app_image_copy'), build_by_default: true)
+endforeach
 test('counter', executable('counter-test', 'counter_test.cpp',
   dependencies: dependency('tasuki-fake')))

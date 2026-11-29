@@ -34,9 +34,20 @@ def tasuki(build):
     return Path(build).resolve() / 'subprojects/tasuki'
 
 
-def firmware(build):
-    """Where Tasuki puts the app's images, maps and build-config.json."""
-    return tasuki(build) / 'apps/app'
+def config_file(build):
+    """build-config.json: the one path the harness knows; every other
+    artifact's path is recorded in it."""
+    return tasuki(build) / 'apps/app/build-config.json'
+
+
+def artifact(build, name):
+    """An artifact's path by name (firmware, hex, bin, map, slot_b,
+    slot_b_bin, package, factory, bootloader, boot_layout, version,
+    boot_version, second_core), from build-config.json."""
+    found = load(build).get('artifacts', {})
+    if name not in found:
+        pytest.fail(f'build has no {name} artifact (artifacts: {", ".join(sorted(found))})')
+    return Path(found[name])
 
 
 def options(build):
@@ -48,7 +59,7 @@ def options(build):
 
 def load(build):
     """Board, bootloader, logging and the resolved (expanded) feature list."""
-    path = firmware(build) / 'build-config.json'
+    path = config_file(build)
     if not path.is_file():
         pytest.fail(f'{path} is missing; configure the console example with tools/app.py setup '
                     '(docs/testing.md)')

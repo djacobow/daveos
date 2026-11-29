@@ -33,11 +33,12 @@ with the board's CPU flags (so everything in the build, including any code of
 your own, is compiled for that core) and runs `meson setup`. `--board` builds
 for another board without editing the file; Tasuki stops with a reason if the
 board cannot support what the description uses. Pass Meson options after
-`--`, for example `-- -Dtasuki:probe_serial=<ST-LINK-serial>`.
+`--`, for example `--probe-serial <ST-LINK-serial>`.
 
-The firmware is `build/blinky/subprojects/tasuki/apps/app/blinky.elf`, with
-`.hex`, `.bin` and `.map` beside it; the memory report is under
-`build/blinky/subprojects/tasuki/tools/memory/`.
+The firmware is `build/blinky/blinky.elf`, with `.hex` and `.bin` beside it
+(copies of Tasuki's outputs). The link map, memory report and every other
+artifact's path are in
+`build/blinky/build-config.json`.
 
 ## Boards
 

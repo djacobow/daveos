@@ -9,7 +9,8 @@ lists where the build departs from the proposal below. It followed the
 [target configuration work](targets.md), which moved board and chip knowledge
 into `targets/`; the "Today" section describes the starting point.
 [Simpler feature selection](#proposal-simpler-feature-selection) is partly
-built; the other proposals below are not.
+built and [one way to build for a board](#proposal-one-way-to-build-for-a-board)
+is built.
 
 ## Contents
 
@@ -521,7 +522,8 @@ are no known outside users.
 
 ## Proposal: one way to build for a board
 
-**Status: proposed, not built.**
+**Status: built.** The [applications specification](../spec/apps.md#what-tasuki-builds)
+describes the result.
 
 ### The problem
 

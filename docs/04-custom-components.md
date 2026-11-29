@@ -54,7 +54,7 @@ USB and networking remain explicit options with their own upstream submodules.
 Each supported board is a directory under `platform/stm32/boards/` holding its
 description (`board.yaml`), its IO (`board.io.yaml`), its CubeMX script
 (`cubemx.txt`) and its code; its chip is described in `targets/chips/`
-([targets spec](spec/targets.md)). `-Dboard=` names the board directory. The build generates `target.hpp` from them (board and chip names,
+([targets spec](spec/targets.md)). `--board` (or `target.board`) names the board directory. The build generates `target.hpp` from them (board and chip names,
 LED count, and the LED and button pins as `TARGET_LED_PORTS`,
 `TARGET_LED_PINS`, `TARGET_BUTTON_PORT` and `TARGET_BUTTON_PIN`), which the
 board's `board_config.h` and `console.cpp` use.

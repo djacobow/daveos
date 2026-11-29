@@ -31,13 +31,16 @@ class Board:
         self.config = config
         self.output = output
         (output / "openocd.log").write_text("")
-        self.firmware = build_config.firmware(config['build'])
         self.group = WatcherGroup(colorize=False)
         self.sequence = 0
         self.uart = None
         # The console stream on small boards (USB CDC, reopened after resets).
         self.usb = None
         self.ip = None
+
+    def artifact(self, name):
+        """A build artifact's path by name (tests/hil/build_config.py)."""
+        return build_config.artifact(self.config['build'], name)
 
     @property
     def health_heartbeat(self):
@@ -133,22 +136,22 @@ class Board:
             raise RuntimeError(f'OpenOCD must target the configured {family}')
         if build_config.small(self.config):
             # No bootloader: the console image alone, from erased flash.
-            image = tcl_word(str(self.firmware / 'stm32-console.elf'))
+            image = tcl_word(str(self.artifact('firmware')))
             self.control(f'reset halt; stm32h5x mass_erase 0; flash write_image {image}; verify_image {image}')
             self.control('reset run')
             self.ready()
             return
         self.uart = self.connect('uart')
         if family == 'stm32h5':
-            image = tcl_word(str(self.firmware / 'factory.hex'))
+            image = tcl_word(str(self.artifact('factory')))
             self.control(f'reset halt; stm32h5x mass_erase 0; flash write_image {image}; verify_image {image}')
         elif self.config.get('bootloader', False):
-            image = tcl_word(str(self.firmware / 'factory.hex'))
+            image = tcl_word(str(self.artifact('factory')))
             self.control(f'targets stm32h7x.cpu0; reset halt; flash erase_address 0x08000000 0x200000; flash write_image {image}; verify_image {image}')
         else:
             # H755 standalone factory state includes both the sleeping M4 and M7.
-            m4 = tcl_word(str(build_config.tasuki(self.config['build']) / 'platform/stm32/boards/nucleo-h755zi-q/CM4/stm32h755-sleep-m4.elf'))
-            m7 = tcl_word(str(self.firmware / 'stm32-console.elf'))
+            m4 = tcl_word(str(self.artifact('second_core')))
+            m7 = tcl_word(str(self.artifact('firmware')))
             self.control(f'targets stm32h7x.cpu0; reset halt; flash erase_address 0x08000000 0x200000; flash write_image {m4}; verify_image {m4}; flash write_image {m7}; verify_image {m7}')
         # Flash erase does not clear retained RAM; start with no old fault record.
         self.control('mww 0x20000000 0')
@@ -228,8 +231,8 @@ delete breakpoints
 detach
 quit
 ''')
-        elf = 'stm32-console.elf' if slot == 'A' else 'stm32-console-b.elf'
-        self.run('prepare', [self.config['gdb'], '-q', '-batch', str(self.firmware / elf), '-x', str(commands)])
+        elf = self.artifact('firmware' if slot == 'A' else 'slot_b')
+        self.run('prepare', [self.config['gdb'], '-q', '-batch', str(elf), '-x', str(commands)])
         self.control('resume')
 
     def phy_power(self, enabled):
@@ -261,8 +264,8 @@ set $pc = $pc + 2
 detach
 quit
 ''')
-        elf = 'stm32-console.elf' if slot == 'A' else 'stm32-console-b.elf'
-        self.run('gdb', [self.config['gdb'], '-q', '-batch', str(self.firmware / elf), '-x', str(commands)], 30)
+        elf = self.artifact('firmware' if slot == 'A' else 'slot_b')
+        self.run('gdb', [self.config['gdb'], '-q', '-batch', str(elf), '-x', str(commands)], 30)
         data = record.read_bytes()
         assert len(data) == 256 and bool(data[70]) == frame_valid
         assert struct.unpack_from('<3I', data) == (0x46534f44, 1, 256)

@@ -48,7 +48,7 @@ with its own Meson project, laid out like yours would be
 ```sh
 python3 tools/app.py setup build/console --app examples/console
 meson compile -C build/console
-./build/console/subprojects/tasuki/apps/app/console
+./build/console/console
 ```
 
 The console accepts `help`, `console echo "hello world"`, and `console exit`.

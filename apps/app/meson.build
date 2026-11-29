@@ -21,6 +21,10 @@ app_directory = fs.parent(app_description)
 fs.read(app_description)  # reconfigure when the description changes
 app_has_devices = target.get('app_devices', ['0'])[0] != '0'
 app_user_deps = [dependency('tasuki-app')]
+# The app's project copies app_images to the top of its build directory with
+# this command (docs/spec/apps.md#the-shape-of-an-app).
+app_image_copy = [python, '-c', 'import shutil, sys; shutil.copy2(sys.argv[1], sys.argv[2])',
+                  '@INPUT@', '@OUTPUT@']
 foreach name : get_option('app_dependencies')
   app_user_deps += dependency(name)
 endforeach
@@ -34,6 +38,7 @@ if not is_stm32
   app_platform_dep = platform == 'host' ? host_dep : fake_dep
   app_firmware = executable(app_name, dependencies: app_user_deps
     + [core_dep, console_dep, app_platform_dep])
+  app_images = [app_firmware]
   subdir_done()
 endif
 
@@ -117,6 +122,15 @@ app_firmware = executable(app_name, app_sources + [app_io[1]],
   link_args: app_link_args + ['-Wl,--print-memory-usage',
               '-Wl,-Map=' + meson.current_build_dir() / app_name + '.map'],
   link_depends: app_linker)
+# Every artifact a tool or test may need, by name: build-config.json records
+# their paths, so nothing outside this recipe knows the build layout. The
+# images among them are exported (app_images) for the app's project to copy
+# to the top of its build directory (docs/spec/apps.md#what-tasuki-builds).
+app_artifacts = {'firmware': app_firmware.full_path(),
+                 'map': meson.current_build_dir() / app_name + '.map',
+                 'version': version_header[1].full_path(),
+                 'boot_version': boot_version_header[1].full_path()}
+app_images = [app_firmware]
 foreach output_format : [['hex', 'ihex'], ['bin', 'binary']]
   converted = custom_target(app_name + '-' + output_format[0],
     input: app_firmware, output: app_name + '.' + output_format[0],
@@ -125,7 +139,12 @@ foreach output_format : [['hex', 'ihex'], ['bin', 'binary']]
   if output_format[0] == 'bin'
     app_binary = converted
   endif
+  app_artifacts += {output_format[0]: converted.full_path()}
+  app_images += [converted]
 endforeach
+if board == 'nucleo-h755zi-q'
+  app_artifacts += {'second_core': m4_firmware.full_path()}
+endif
 memory_audit_images += [app_firmware]
 
 if get_option('bootloader')
@@ -142,7 +161,7 @@ if get_option('bootloader')
   app_slot_b_binary = custom_target(app_name + '-b-bin', input: app_slot_b,
     output: app_name + '-b.bin', command: [objcopy, '-O', 'binary', '@INPUT@', '@OUTPUT@'],
     build_by_default: true)
-  custom_target('application-package',
+  app_package = custom_target('application-package',
     input: [app_binary, app_slot_b_binary, boot_layout[4], version_header[1]],
     output: 'application.ota',
     command: [python, files('../../tools/package.py'), '--a', '@INPUT0@', '--b', '@INPUT1@',
@@ -161,6 +180,12 @@ if get_option('bootloader')
     depends: boot_size_check)
   firmware_images += [app_factory]
   memory_audit_images += [app_slot_b]
+  app_artifacts += {'slot_b': app_slot_b.full_path(), 'slot_b_bin': app_slot_b_binary.full_path(),
+                    'slot_b_map': meson.current_build_dir() / app_name + '-b.map',
+                    'package': app_package.full_path(), 'factory': app_factory.full_path(),
+                    'bootloader': boot_firmware.full_path(),
+                    'boot_layout': boot_layout[4].full_path()}
+  app_images += [app_slot_b, app_slot_b_binary, app_package, app_factory]
 else
   firmware_images += [app_firmware]
 endif
@@ -181,5 +206,10 @@ app_build_config.set('FIXTURE', fixture)
 app_build_config.set('FIXTURE_HAS',
   fixture_has.length() > 0 ? '"' + '", "'.join(fixture_has) + '"' : '')
 app_build_config.set('APP', app_name)
+app_artifact_lines = []
+foreach name, path : app_artifacts
+  app_artifact_lines += ['"' + name + '": "' + path + '"']
+endforeach
+app_build_config.set('ARTIFACTS', ',\n    '.join(app_artifact_lines))
 configure_file(input: 'build-config.json.in', output: 'build-config.json',
   configuration: app_build_config)

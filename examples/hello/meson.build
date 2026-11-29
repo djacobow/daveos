@@ -5,11 +5,16 @@
 #
 #   python3 tools/app.py setup build/hello --app examples/hello
 #   meson compile -C build/hello
-#   ./build/hello/subprojects/tasuki/apps/app/hello
+#   ./build/hello/hello
 project('hello', 'cpp', meson_version: '>=1.3',
   default_options: ['cpp_std=c++20', 'warning_level=3', 'buildtype=debug'])
 meson.override_dependency('tasuki-app', declare_dependency(sources: files('hello.cpp')))
-subproject('tasuki', default_options: [
+tasuki = subproject('tasuki', default_options: [
   'app_name=hello',
   'app_description=' + meson.current_source_dir() / 'app.io.yaml',
 ])
+# The images (or program) also at the top of this build directory.
+foreach image : tasuki.get_variable('app_images')
+  custom_target(input: image, output: '@PLAINNAME@',
+    command: tasuki.get_variable('app_image_copy'), build_by_default: true)
+endforeach

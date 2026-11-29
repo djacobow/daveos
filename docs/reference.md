@@ -42,7 +42,7 @@ meson test -C build/fake --print-errorlogs
 The examples themselves are apps with their own Meson projects
 ([applications spec](spec/apps.md)): `python3 tools/app.py setup build/system --app
 examples/system`, `meson compile -C build/system`, then run
-`build/system/subprojects/tasuki/apps/app/system`.
+`build/system/system`.
 
 `-Dtests=false` omits Catch2 and unit/integration test executables.
 Meson suites are `smoke`, `unit`, and
@@ -220,7 +220,8 @@ separate, as an explicit switch for permanent writes.
 
 An STM32 app build writes `build-config.json` beside its firmware
 (`subprojects/tasuki/apps/app/`), recording the app, board, bootloader,
-logging, the resolved features and where each came from, and the fixture. The HIL fixtures read
+logging, the resolved features and where each came from, the fixture, and
+every artifact's path (`artifacts`; [applications spec](spec/apps.md#what-tasuki-builds)). The HIL fixtures read
 it, and copy it into `build/hil/manifest.json` with each run.
 
 It also checks its IO description (`examples/stm32_console/app.io.yaml`) on
@@ -295,7 +296,7 @@ dependencies, compiler definitions, and a linker script to the firmware.
 (it configures the directory afresh; initialize the board's vendor submodules
 first).
 
-The NUCLEO-H503RB (`-Dboard=nucleo-h503rb`, `platform/stm32/boards/nucleo-h503rb/`) has 128 KiB
+The NUCLEO-H503RB (`--board nucleo-h503rb`, `platform/stm32/boards/nucleo-h503rb/`) has 128 KiB
 of flash and 32 KiB of RAM. It supports the `uart` and `usb` features (its
 default) and `ssd1306`, without a bootloader: the consoles are the ST-LINK
 virtual COM port (USART3, PA4 TX / PA3 RX, 1,000,000 baud, GPDMA1 channel 0
@@ -306,11 +307,11 @@ matched by the `usb` node's `tx_buffer` in its `board.io.yaml`).
 
 ```sh
 python3 tools/app.py setup build/h503 --app examples/stm32_console/console.io.yaml \
-  --board nucleo-h503rb --features ssd1306 -- -Dtasuki:probe_serial=<ST-LINK-serial>
+  --board nucleo-h503rb --features ssd1306 --probe-serial <ST-LINK-serial>
 meson compile -C build/h503 flash-openocd
 ```
 
-The NUCLEO-H533RE (`-Dboard=nucleo-h533re`, the same MB1814 board with an
+The NUCLEO-H533RE (`--board nucleo-h533re`, the same MB1814 board with an
 STM32H533RE: 512 KiB flash, 272 KiB RAM) is set up the same way, with the
 same `uart`, `usb` and `ssd1306` support and 4 KiB output buffers; its UART
 console is USART2 (PA2 TX / PA3 RX), the board's default ST-LINK virtual COM
@@ -319,7 +320,7 @@ is described by a fixture (`-Dfixture=bench-h503` or `bench-h533`). The H533's
 ST-LINK reports USB product ID `0483:3754`, which needs its own udev rule
 next to the `374e` one the other boards use.
 
-The NUCLEO-G0B1RE (`-Dboard=nucleo-g0b1re`, `platform/stm32/boards/nucleo-g0b1re/`,
+The NUCLEO-G0B1RE (`--board nucleo-g0b1re`, `platform/stm32/boards/nucleo-g0b1re/`,
 an STM32G0B1RE: Cortex-M0+, 512 KiB flash, 144 KiB RAM) is the first ARMv6-M
 target. It builds the `uart` console (its default) on the ST-LINK virtual COM
 port, USART2 PA2 TX / PA3 RX at 1,000,000 baud with DMA1 channel 1 transmit,
@@ -720,7 +721,7 @@ Build and run the host console example with:
 ```sh
 python3 tools/app.py setup build/console --app examples/console
 meson compile -C build/console
-./build/console/subprojects/tasuki/apps/app/console
+./build/console/console
 # Try: help, console echo "Hello World", console exit
 ```
 
@@ -1022,12 +1023,12 @@ setup or later:
 
 ```sh
 python3 tools/app.py setup build/blinky --app examples/blinky --board nucleo-h533re \
-  -- -Dtasuki:probe_serial=003400453434511534313937
-meson configure build/blinky -Dtasuki:probe_serial=003400453434511534313937
+  --probe-serial 003400453434511534313937
 ```
 
-(Tasuki's own builds take `-Dprobe_serial=` without the `tasuki:` prefix.)
-The commands then name the probe (`sn=<serial>` for CubeProgrammer, `adapter
+Like any Meson option it persists across reconfigures, and `meson configure
+build/blinky -Dtasuki:probe_serial=...` sets it too. Tasuki's own builds have
+no programming targets. The commands then name the probe (`sn=<serial>` for CubeProgrammer, `adapter
 serial <serial>` for OpenOCD). **Without a serial, each tool connects to the
 first ST-LINK it finds**, so with several boards attached `flash` may program
 the wrong one: set `probe_serial` on every build of a multi-board bench.
@@ -1042,8 +1043,8 @@ harness only checks that it matches the build's option.
 on `PATH`:
 
 ```sh
-meson configure build/blinky -Dtasuki:openocd=/path/to/openocd \
-  -Dtasuki:cubeprogrammer=/path/to/STM32_Programmer_CLI
+python3 tools/app.py setup build/blinky --app examples/blinky \
+  --openocd /path/to/openocd --cubeprogrammer /path/to/STM32_Programmer_CLI
 ```
 
 OpenOCD needs ST's H5/H7/G0 target scripts and the `stlink-dap` interface; use
@@ -1063,7 +1064,7 @@ Start OpenOCD with both cores and hardware reset configured:
   -f interface/stlink-dap.cfg -c 'transport select dapdirect_swd' \
   -c 'set DUAL_BANK 1; set DUAL_CORE 1' -f target/stm32h7x.cfg \
   -c 'reset_config srst_only srst_nogate connect_assert_srst'
-arm-none-eabi-gdb build/h755/subprojects/tasuki/apps/app/stm32-console.elf
+arm-none-eabi-gdb build/h755/stm32-console.elf
 ```
 
 In GDB, use `target extended-remote localhost:3333`, `bt`, and `continue`.

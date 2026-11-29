@@ -27,7 +27,7 @@ From the repository root, with Meson, Ninja, Python 3 and a C++20 compiler:
 python3 tools/app.py setup build/counter --app examples/counter
 meson compile -C build/counter
 meson test -C build/counter
-./build/counter/subprojects/tasuki/apps/app/counter
+./build/counter/counter
 ```
 
 The test is the app's own: `meson.build` defines it after Tasuki, as an

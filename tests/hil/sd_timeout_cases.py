@@ -61,7 +61,7 @@ continue
     output = board.output / 'dma-timeout-gdb.log'
     with output.open('w') as log:
         process = subprocess.Popen([hil_config['gdb'], '-q', '-batch',
-                                    str(board.firmware / 'stm32-console.elf'), '-x', str(script)],
+                                    str(board.artifact('firmware')), '-x', str(script)],
                                    stdout=log, stderr=subprocess.STDOUT)
         try:
             deadline = time.monotonic() + 10

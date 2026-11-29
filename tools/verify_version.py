@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Verify that a CI build number reaches both stamps and the OTA header.
 
---build is an app build directory (tools/app.py setup) for the console
-example with the bootloader; Tasuki's outputs are under its
-subprojects/tasuki (docs/spec/apps.md).
+--build is an app build directory (tools/app.py setup) with the
+bootloader. The paths come from its build-config.json
+(subprojects/tasuki/apps/app/, docs/spec/apps.md#what-tasuki-builds).
 """
 import argparse
 import json
@@ -12,9 +12,10 @@ import struct
 
 
 def verify(build, number):
-    build = build / 'subprojects/tasuki'
-    identities = [json.loads((build / 'lib/util' / name).read_text())
-                  for name in ('version.json', 'boot_version.json')]
+    config = json.loads((build / 'subprojects/tasuki/apps/app/build-config.json').read_text())
+    artifacts = config['artifacts']
+    identities = [json.loads(Path(artifacts[name]).read_text())
+                  for name in ('version', 'boot_version')]
     for identity in identities:
         if identity['build'] != number:
             raise ValueError(f"wrong build number: {identity['build']}, expected {number}")
@@ -22,8 +23,7 @@ def verify(build, number):
             raise ValueError('missing Git commit identity')
     if identities[0]['commit'] != identities[1]['commit']:
         raise ValueError('application and bootloader built from different commits')
-    package = build / 'apps/app/application.ota'
-    data = package.read_bytes()
+    data = Path(artifacts['package']).read_bytes()
     app = identities[0]
     if struct.unpack_from('<3I', data, 48) != (app['major'], app['minor'], number):
         raise ValueError('OTA version differs from the generated application stamp')

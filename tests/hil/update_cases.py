@@ -10,7 +10,7 @@ import ota
 from memory_cases import inspect_memory
 
 def check_rejection_and_bidirectional_update(board):
-    image = (board.firmware / 'application.ota').read_bytes()
+    image = board.artifact('package').read_bytes()
     # Factory startup leaves the upload service application-disabled.
     with pytest.raises((ConnectionRefusedError, socket.timeout)):
         with socket.create_connection((board.ip, 1001), timeout=1):

@@ -127,10 +127,12 @@ if platform in ['host', 'fake']
 else
   meson.override_dependency('tasuki-' + platform, get_variable(platform + '_dep'))
 endif
-# Programming commands for whatever firmware this build made (the bootloader,
-# or an app's images). Examples are apps with their own Meson projects
-# (docs/spec/apps.md); tests/examples compiles their sources as smoke tests.
-if firmware_images.length() > 0
+# Programming commands for an app's images. Tasuki's own build is for
+# developing Tasuki (libraries, tests, ARM compile checks, the bootloader)
+# and has none: anything that runs on a board is an app build
+# (docs/spec/apps.md). tests/examples compiles the examples' sources as
+# smoke tests.
+if app_mode and firmware_images.length() > 0
   subdir('tools/programming')
 endif
 if memory_audit_images.length() > 0

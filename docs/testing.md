@@ -76,7 +76,7 @@ uv pip install --python build/hil-venv/bin/python --reinstall-package watcher \
 
 export PATH="$PWD/tools/external/arm-gnu-toolchain-15.2.rel1-x86_64-arm-none-eabi/bin:$PATH"
 python3 tools/app.py setup build/boot-h563 --app examples/stm32_console/hil.io.yaml \
-  -- -Dtasuki:probe_serial=<ST-LINK-serial>
+  --probe-serial <ST-LINK-serial>
 cp tests/hil/nucleo-h563zi.toml.example local/hil/nucleo-h563zi.toml
 ```
 
@@ -88,10 +88,9 @@ removed and regenerated at any time.
 Edit `local/hil/nucleo-h563zi.toml` with the ST-LINK UART and Tasuki USB paths from
 `/dev/serial/by-id/`, the build directory, and GDB path. Keep the ARM toolchain's
 `bin/` directory on `PATH` for Meson. The HIL fixtures require the features the
-`hil` profile selects (they read the build's `build-config.json`, under
-`subprojects/tasuki/apps/app/`, since the console example is an app built by
-`tools/app.py`); add others,
-such as `sd` for the SD cases, with `-Dfeatures=`. The suite recompiles the selected build
+`hil` variant selects (they read the build's `build-config.json`, under
+`subprojects/tasuki/apps/app/`, which records every artifact's path); add
+others, such as `sd` for the SD cases, with `--features sd`. The suite recompiles the selected build
 before programming, so the factory HEX, both slot ELFs and OTA package match.
 
 Start a dedicated OpenOCD server for this board if one is not already running:
@@ -108,7 +107,7 @@ this existing server; it does not stop another debugger or start a second
 OpenOCD process. Close GDB before running the suite.
 
 Both Nucleo boards may remain attached. Select each ST-LINK explicitly: set
-`-Dprobe_serial=<ST-LINK-serial>` on its Meson build for programming targets,
+`--probe-serial <ST-LINK-serial>` when setting up its build for programming targets,
 and add `-c 'adapter serial <ST-LINK-serial>'` when starting its OpenOCD server.
 Use `/dev/serial/by-id/` paths rather than numbered `ttyACM` devices. Concurrent
 OpenOCD servers need distinct GDB, Tcl, and Telnet ports; the HIL TOML must name
@@ -146,7 +145,7 @@ untested here.
 ```sh
 python3 tools/app.py setup build/hil-h533 --app examples/stm32_console/console.io.yaml \
   --board nucleo-h533re --fixture bench-h533 --features ssd1306,otp \
-  -- -Dtasuki:probe_serial=<ST-LINK-serial>
+  --probe-serial <ST-LINK-serial>
 cp tests/hil/nucleo-h533re.toml.example local/hil/nucleo-h533re.toml   # then edit
 ~/install/stmicro/openocd/bin/openocd -f interface/stlink-dap.cfg \
   -c 'transport select dapdirect_swd' -c 'adapter serial <ST-LINK-serial>' \
@@ -297,7 +296,7 @@ loopback tests, so the resistor limits any current.
 The H755 suite covers the M7 console and sleeping M4, with networking, UART and
 USB enabled. It has its own A/B tests and does not run H563 OTP tests. For a
 standalone build, set up `build/net-h755` with
-`python3 tools/app.py setup build/net-h755 --app examples/stm32_console/network.io.yaml --board nucleo-h755zi-q -- -Dtasuki:probe_serial=<H755-ST-LINK-serial>`
+`python3 tools/app.py setup build/net-h755 --app examples/stm32_console/network.io.yaml --board nucleo-h755zi-q --probe-serial <H755-ST-LINK-serial>`
 (features `uart,usb,health,net,tcp`, no bootloader), and copy
 [`nucleo-h755zi-q.toml.example`](../tests/hil/nucleo-h755zi-q.toml.example) to `local/hil/nucleo-h755zi-q.toml`.
 Fill in that board's stable serial paths and toolchain path. The fixture verifies

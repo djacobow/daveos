@@ -15,7 +15,7 @@ def heap_trap_linked(board, slot='A', elf=None):
     it, counter and all: a stronger result than a zero count."""
     nm = shutil.which('arm-none-eabi-nm') or str(
         ROOT / 'tools/external/arm-gnu-toolchain-15.2.rel1-x86_64-arm-none-eabi/bin/arm-none-eabi-nm')
-    elf = elf or board.firmware / ('stm32-console.elf' if slot == 'A' else 'stm32-console-b.elf')
+    elf = elf or board.artifact('firmware' if slot == 'A' else 'slot_b')
     symbols = subprocess.run([nm, str(elf)], capture_output=True, text=True, check=True).stdout
     return any(line.split()[-1] == 'tasuki_heap_attempts' for line in symbols.splitlines())
 
@@ -79,8 +79,7 @@ def check_memory_policy(board):
 
     family = build_config.family(board.config)
     if board.config.get('bootloader', family == 'stm32h5'):
-        boot = (build_config.tasuki(board.config['build']) / 'apps/bootloader'
-                / build_config.board_name(board.config) / 'bootloader.elf')
+        boot = board.artifact('bootloader')
         resume_m4 = ('monitor targets stm32h7x.cpu1\nmonitor resume\n'
                      'monitor targets stm32h7x.cpu0') if family == 'stm32h7' else ''
         board.uart.drain()

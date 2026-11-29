@@ -71,6 +71,10 @@ def test_ci_identity_verification(tmp_path, mismatch):
     header[60:100] = app['commit'].encode()
     header[101] = 1
     (firmware / 'application.ota').write_bytes(header)
+    # verify_version.py finds each artifact through build-config.json.
+    (firmware / 'build-config.json').write_text(json.dumps({'artifacts': {
+        'version': str(util / 'version.json'), 'boot_version': str(util / 'boot_version.json'),
+        'package': str(firmware / 'application.ota')}}))
     result = subprocess.run([sys.executable, '-B', str(ROOT / 'tools/verify_version.py'),
                              '--build', str(tmp_path), '--number', '123'], capture_output=True)
     assert (result.returncode == 0) == (mismatch is None)

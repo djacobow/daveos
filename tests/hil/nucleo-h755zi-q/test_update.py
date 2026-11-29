@@ -31,9 +31,9 @@ def install_confirmed(board, slot, full_metadata=False):
     import factory
 
     build = Path(board.config['build'])
-    layout = json.loads((build_config.tasuki(build) / 'apps/bootloader/nucleo-h755zi-q/layout.json').read_text())
-    version = json.loads((build_config.tasuki(build) / 'lib/util/version.json').read_text())
-    application = (board.firmware / ('stm32-console-b.bin' if slot else 'stm32-console.bin')).read_bytes()
+    layout = json.loads(build_config.artifact(build, 'boot_layout').read_text())
+    version = json.loads(build_config.artifact(build, 'version').read_text())
+    application = (board.artifact('slot_b_bin' if slot else 'bin')).read_bytes()
     record = bytearray(factory.metadata(application, layout, version))
     if slot:
         record[120:216] = record[24:120]
@@ -87,7 +87,7 @@ def test_runtime_journal_reclamation(board, slot):
     console = board.connect('tcp')
     latencies = []
     with socket.create_connection((board.ip, 1001), timeout=5) as sock:
-        assert ota.request(sock, 1, (board.firmware / 'application.ota').read_bytes()[:128])['status'] == 'ok'
+        assert ota.request(sock, 1, board.artifact('package').read_bytes()[:128])['status'] == 'ok'
         deadline = time.monotonic() + 10
         while True:
             before = time.monotonic()
@@ -120,7 +120,7 @@ def upload_pending(board):
     import ota
     board.query(board.uart, 'ota enable', 'OTA enabled')
     with socket.create_connection((board.ip, 1001), timeout=30) as sock:
-        ota.upload(sock, (board.firmware / 'application.ota').read_bytes())
+        ota.upload(sock, board.artifact('package').read_bytes())
 
 
 def test_trial_watchdog_rollback(board):
@@ -128,7 +128,7 @@ def test_trial_watchdog_rollback(board):
         pytest.skip('requires H755 bootloader build')
     upload_pending(board)
     board.uart.drain()
-    board.prepare_execution(f'''file {board.firmware / 'stm32-console-b.elf'}
+    board.prepare_execution(f'''file {board.artifact('slot_b')}
 monitor reset halt
 monitor targets stm32h7x.cpu1
 monitor resume
@@ -172,7 +172,7 @@ def test_bootloader_watchdog(board):
     from pathlib import Path
     if not board.config.get('bootloader', False):
         pytest.skip('requires H755 bootloader build')
-    boot = build_config.tasuki(board.config['build']) / 'apps/bootloader/nucleo-h755zi-q/bootloader.elf'
+    boot = build_config.artifact(board.config['build'], 'bootloader')
     board.uart.drain()
     board.prepare_execution(f'''file {boot}
 monitor reset halt

@@ -15,9 +15,9 @@ pytestmark = [pytest.mark.hil, pytest.mark.slow]
 
 
 def test_journal_rollover(board):
-    layout = json.loads((build_config.tasuki(board.config['build']) / 'apps/bootloader/nucleo-h563zi/layout.json').read_text())
+    layout = json.loads(build_config.artifact(board.config['build'], 'boot_layout').read_text())
     records = layout['sector_size'] // 256
-    header = (board.firmware / 'application.ota').read_bytes()[:128]
+    header = board.artifact('package').read_bytes()[:128]
     board.query(board.uart, 'ota enable', 'OTA enabled')
     # Each begin durably invalidates B; abort never advances the install counter.
     # Cross both A->B and B->A, including reclaiming a previously full sector.
@@ -57,8 +57,8 @@ def test_both_images_invalid_reset_loop(board):
     # confirmed A nor a pending B may bypass flash CRC verification.
     board.query(board.uart, 'ota enable', 'OTA enabled')
     with socket.create_connection((board.ip, 1001), timeout=30) as sock:
-        ota.upload(sock, (board.firmware / 'application.ota').read_bytes())
-    layout = json.loads((build_config.tasuki(board.config['build']) / 'apps/bootloader/nucleo-h563zi/layout.json').read_text())
+        ota.upload(sock, board.artifact('package').read_bytes())
+    layout = json.loads(build_config.artifact(board.config['build'], 'boot_layout').read_text())
     board.control('reset halt')
     for address in layout['slots']:
         board.control(f'flash erase_address {address:#x} {layout["sector_size"]}')

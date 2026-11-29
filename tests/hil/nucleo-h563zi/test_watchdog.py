@@ -24,7 +24,7 @@ continue''')
 def test_startup_trial_rollback(board):
     board.query(board.uart, 'ota enable', 'OTA enabled')
     with socket.create_connection((board.ip, 1001), timeout=30) as sock:
-        ota.upload(sock, (board.firmware / 'application.ota').read_bytes())
+        ota.upload(sock, board.artifact('package').read_bytes())
     board.uart.drain()
     data = board.fault_experiment('''monitor reset halt
 hbreak SystemClock_Config
