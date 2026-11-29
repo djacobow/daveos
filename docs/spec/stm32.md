@@ -193,7 +193,8 @@ compiled only when their feature is selected. Disabled components have no
 instances. The build records the resolved selection in `build-config.json`
 beside the firmware. Reusable pieces live in libraries rather than the example:
 `watchdog::HealthModule` (as `stm32::Health` for Nucleo), the SD session
-`storage::sd::Session` and its Nucleo wiring `stm32::SdCard`. The example adds
+`storage::sd::Session` with its generated owner `storage::sd::SpiCard` (an
+`app.io.yaml` `daveos/sd-spi` node on a generated `stm32::SpiController`). The example adds
 board wiring, diagnostics such as the `sd` inspection commands, and composition;
 [`examples/storage`](../../examples/storage/README.md) shows the
 same libraries used without it.
@@ -221,7 +222,7 @@ The USART3 and USB CDC byte-stream providers (`stm32::UartStream`,
 `stm32::UsbStream`) and the Console group live in `platform/stm32/console`;
 the board-support modules that bind library modules to a board's hardware
 (Board commands in `board.hpp`, health hardware in `health.hpp`, Nucleo
-network wiring in `network.hpp`, the bench SD card in `sd_card.hpp`) live
+network wiring in `network.hpp`) live
 beside the board directories in `platform/stm32/boards/`. Both use namespace
 `daveos::platform::stm32`.
 The console over byte-stream ports (`console::Console`, `console::PortSet`),

@@ -4,7 +4,7 @@
 schema: daveos-io/1
 # Buses are `optional`: present only while an application device uses them.
 # C++ traits for I2C1 (pins, clocks, TIMINGR) used by generated code.
-headers: [platform/stm32/boards/i2c1.hpp]
+headers: [platform/stm32/boards/i2c1.hpp, platform/stm32/boards/spi1.hpp]
 devices:
   mcu: {compatible: st/stm32h563zi}
   # Arduino-header I2C (D15 SCL / D14 SDA), HSI 64 MHz, TIMINGR 0xf0421317.

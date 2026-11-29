@@ -23,7 +23,7 @@ BOARD = """
     devices:
       mcu: {compatible: st/stm32h563zi}
       i2c1: {compatible: st/stm32-i2c, instance: I2C1, scl: PB8, sda: PB9, rate: 80 kHz}
-      spi1: {compatible: st/stm32-spi, instance: SPI1, sck: PA5, miso: PG9, mosi: PB5}
+      spi1: {compatible: st/stm32-spi, instance: SPI1, sck: PA5, miso: PG9, mosi: PB5, optional: true}
     """
 
 

@@ -110,12 +110,42 @@ class Accepted(unittest.TestCase):
               - set: {node: spi1, auto_reset: off}
             devices:
               a: {compatible: microchip/mcp3425, bus: i2c1 @ 0x68}
+              b: {compatible: test/bridge, bus: {from: spi1, cs: mcu.PD14, mode: 0, rate: 1 MHz}}
             """)
         from daveos_io.gen_cpp import generate
         text = generate(result, {}, "app", None)
         self.assertIn('{"i2c1", "st/stm32-i2c", 0, 1, 50, 2000}', text)
-        self.assertIn('{"spi1", "st/stm32-spi", 0, daveos::io::NodeInfo::kNoMember, 0, 0}', text)
+        self.assertIn('{"spi1", "st/stm32-spi", 0, 2, 0, 0}', text)
+        # The SPI controller is generated with each device's configuration:
+        # chip select (active low), rate, mode and bit order.
+        self.assertIn("using Spi1 = daveos::platform::stm32::SpiController<Event, Platform, "
+                      "board::io::SPI1Traits, 1>;", text)
+        self.assertIn("Spi1 spi1{platform, false, "
+                      "{{{{GPIOD, GPIO_PIN_14, false}, 1000000, 0, false}}}};", text)
         self.assertIn('{"mcu", "st/stm32h563zi", 0, 0, 100, 5000}', text)  # defaults
+
+    def test_sd_card_on_spi(self):
+        result = model("""
+            devices:
+              a: {compatible: microchip/mcp3425, bus: i2c1 @ 0x68}
+              sd0: {compatible: daveos/sd-spi, bus: {from: spi1, cs: mcu.PD14, mode: 0, rate: 400 kHz}}
+            """)
+        from daveos_io.gen_cpp import generate
+        text = generate(result, {}, "app", None)
+        self.assertIn("inline constexpr std::size_t kSd0Bus = 0;", text)
+        # The card takes its controller itself (to change rate and reset).
+        self.assertIn("using Sd0 = daveos::storage::sd::SpiCard<Event, Spi1, kSd0Bus>;", text)
+        self.assertIn("Sd0 sd0{spi1};", text)
+        self.assertIn("Spi1 spi1{platform, false, "
+                      "{{{{GPIOD, GPIO_PIN_14, false}, 400000, 0, false}}}};", text)
+        for attachment, message in (("mode: 3, rate: 400 kHz", "mode"),
+                                    ("mode: 0, rate: 1 MHz", "rate")):
+            with self.subTest(attachment=attachment):
+                problem = failure(f"""
+                    devices:
+                      sd0: {{compatible: daveos/sd-spi, bus: {{from: spi1, cs: mcu.PD14, {attachment}}}}}
+                    """)
+                self.assertIn(message, str(problem))
 
     def test_auto_reset_errors(self):
         for policy, message in (("sometimes", "is 'off' or"),

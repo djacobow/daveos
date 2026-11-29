@@ -29,7 +29,8 @@ class Lock(unittest.TestCase):
         result = model(APP)
         updated, changed = io_lock.check(result, io_lock.Lock(), "io.lock", update=True)
         self.assertTrue(changed)
-        self.assertEqual(updated.nodes, {"mcu": 1, "i2c1": 2, "spi1": 3, "adc0": 4})
+        # spi1 is optional and unused here, so it is pruned and takes no ID.
+        self.assertEqual(updated.nodes, {"mcu": 1, "i2c1": 2, "adc0": 3})
         self.write(updated.text())
         again = io_lock.load(self.path)
         self.assertEqual(again.nodes, updated.nodes)

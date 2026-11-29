@@ -342,9 +342,11 @@ def load_binding_mapping(root: Mapping, shown: str, interfaces: dict[str, Interf
                 if attribute is None and name not in properties and name not in ("path",):
                     raise error(body.location, f"driver template uses unknown property '${name}'")
                 if attribute is not None and attribute not in (
-                        "count", "size", "table", "device", "bus", "port", "index"):
+                        "count", "size", "table", "device", "bus", "port", "index",
+                        "provider", "type", "slot"):
                     raise error(body.location, f"driver template '${name}.{attribute}': use "
-                                ".count, .size, .table, .device, .bus, .port or .index")
+                                ".count, .size, .table, .device, .bus, .port, .index, "
+                                ".provider, .type or .slot")
     consumes = {name.value: _consumed(name, node, interfaces, properties)
                 for name, node in mapping(root.get("consumes") or Mapping(root.location)).entries}
     provides = {name.value: _provided(name, node, interfaces, properties)

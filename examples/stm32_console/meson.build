@@ -78,10 +78,12 @@ components = {
     'members': ['RemoteDisplay remote_display{io.h755, gen::Io::H755::device<gen::kRoledBus>(io.h755)};'],
     'modules': ['remote_display'],
   } : {},
+  # The SD card is a gen::Io member (app.io.yaml `sd0`, SPI1 DMA with
+  # sd-dma); this adds its read-only `sd` diagnostics and the IRQ routes.
   'sd': {
     'sources': ['irqs/sd.cpp'] + (sd_dma ? ['irqs/sd_dma_' + platform + '.cpp'] : []),
     'include': ['sd_probe.hpp'],
-    'members': ['SdProbe sd{platform, ' + (sd_dma ? 'true' : 'false') + '};'],
+    'members': ['SdProbe sd{io.sd0};'],
     'modules': ['sd'],
   },
   'fatfs': {'include': ['storage/module.hpp'],

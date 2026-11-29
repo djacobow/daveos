@@ -11,3 +11,4 @@ lib/net
 lib/io
 lib/io/remote
 lib/console
+lib/storage/sd

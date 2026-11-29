@@ -103,6 +103,10 @@ namespace daveos::storage::sd {
     Session(const Session&) = delete;
     Session& operator=(const Session&) = delete;
 
+    // Replace the observer (a diagnostics module attaching to a session it
+    // did not construct). Task context, while no request or reset runs.
+    void observe(const Observer& observer) { observer_ = observer; }
+
     // Initialize the card and read its CSD. Clears ready immediately.
     hal::Status request() {
       if (Busy()) {

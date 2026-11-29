@@ -113,6 +113,8 @@ def substitute(model: Model, path: str, template: str) -> str:
             return _device_handle(model, path, name, location)
         if attribute == "bus":
             return _bus_port(model, path, name, location)
+        if attribute in ("provider", "type", "slot"):
+            return _provider_part(model, path, name, attribute, location)
         if attribute in ("port", "index"):
             spec = device.binding.properties.get(name)
             if spec is None or spec.type != "pin":
@@ -130,6 +132,9 @@ def substitute(model: Model, path: str, template: str) -> str:
                             "but its driver needs at least one; gate the node with when:")
             return str(len(users))
         interface = model.interfaces[device.binding.provides[name].interface]
+        if interface.name == "spi":  # each device's configuration, by chip select
+            return ", ".join(_spi_config(model, consumer, port, location)
+                             for consumer, port, _ in users)
         if interface.key != "address":  # plain keys (UDP ports): no wrapper type
             return ", ".join(str(key) for _, _, key in users)
         return ", ".join(_key(key) for _, _, key in users)
@@ -163,6 +168,40 @@ def _device_handle(model: Model, path: str, port: str, location) -> str:
         return f"{identifier(provider)}.{target.port}()"  # a whole port: stream()
     return (f"{camel(provider)}::device<k{camel(path)}{camel(port)}>"
             f"({identifier(provider)})")
+
+
+def _provider_part(model: Model, path: str, port: str, attribute: str, location) -> str:
+    """`$port.provider` (the provider member), `.type` (its type alias) and
+    `.slot` (this consumer's index constant on it), for a driver that needs
+    the provider itself, as an SD card needs its SPI controller to change
+    rate and reset the bus."""
+    device = model.devices[path]
+    if port not in device.binding.consumes:
+        raise error(location, f"driver template names unknown consumed port '{port}'")
+    connection = device.connections.get(port)
+    if connection is None or connection.provider is None:
+        raise error(device.node.location, f"'{path}.{port}' is not connected, but its driver "
+                    "needs its provider")
+    provider = connection.provider.node
+    if model.devices[provider].binding.driver is None:
+        raise error(device.node.location, f"'{path}.{port}' is connected to '{provider}', "
+                    "which has no generated C++ object")
+    if attribute == "provider":
+        return identifier(provider)
+    if attribute == "type":
+        return camel(provider)
+    return f"k{camel(path)}{camel(port)}"
+
+
+def _spi_config(model: Model, consumer: str, port: str, location) -> str:
+    """One SPI device's configuration from its attachment: chip select (active
+    low, the SPI convention), maximum rate, mode and bit order."""
+    attachment = model.devices[consumer].connections[port].attachment
+    line = str(attachment["cs"]).rsplit(".", 1)[-1]  # mcu.gpio.PD14 -> PD14
+    rate = literal(attachment["rate"], location)
+    lsb = "true" if attachment.get("order") == "lsb" else "false"
+    return (f"{{{{GPIO{line[1]}, GPIO_PIN_{int(line[2:])}, false}}, {rate}, "
+            f"{attachment['mode']}, {lsb}}}")
 
 
 def _bus_port(model: Model, path: str, port: str, location) -> str:

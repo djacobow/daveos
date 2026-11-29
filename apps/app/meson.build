@@ -42,7 +42,7 @@ endif
 # with no entry need only the board support every app gets.
 app_feature_deps = {
   'uart': ['stm32_uart_console_dep'],
-  'sd': ['hal_dep'],                       # stm32::SdCard, storage::sd::Session
+  'sd': ['hal_dep'],                       # stm32::SpiController, storage::sd::SpiCard
   'fatfs': ['storage_dep'],                # storage::Module (fs commands)
   'ssd1306': ['util_dep'],
   'health': ['util_dep'],

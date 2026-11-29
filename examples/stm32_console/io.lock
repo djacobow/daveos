@@ -25,6 +25,7 @@ nodes:
   bridge: 21
   ota_tcp: 22
   files_tcp: 23
+  sd0: 24
 signals:
   button: 1
   led1: 2

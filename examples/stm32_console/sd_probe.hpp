@@ -3,7 +3,7 @@
 #include <algorithm>
 
 #include "application.h"
-#include "platform/stm32/boards/sd_card.hpp"
+#include "io.hpp"
 #include "sd_inspect.h"
 
 namespace app {
@@ -12,11 +12,11 @@ namespace app {
   namespace hal = daveos::hal;
   namespace spi = hal::spi;
 
-  // Read-only `sd` diagnostics over the Nucleo SD card (stm32::SdCard):
+  // Read-only `sd` diagnostics over the generated SD card (app.io.yaml
+  // `sd0`, a storage::sd::SpiCard the io runtime initializes and ticks):
   // after the CSD, report the CID, compare repeated CRC-checked reads at
-  // 250 kHz and 1 MHz, and describe the partition layout. SdCard owns the
-  // wiring and the storage::sd::Session; this module adds console commands
-  // and output. Interrupt callbacks only publish HAL completions.
+  // 250 kHz and 1 MHz, and describe the partition layout. This module adds
+  // console commands and output through the session's observer.
   class SdProbe : public core::Module<SdProbe, Event> {
     using Session = daveos::storage::sd::Session;
 
@@ -24,17 +24,13 @@ namespace app {
     static constexpr std::uint32_t kReadHz = Session::kDataHz;
     static constexpr std::uint32_t kReadRepeats = 3;
     static constexpr std::size_t kSectorSize = 512;
-    static constexpr auto kPeriod = std::chrono::milliseconds{1};
 
    public:
-    explicit SdProbe(Platform& platform, bool dma = false)
-        : hardware_(platform, dma, Diagnostics()) {}
+    explicit SdProbe(gen::Io::Sd0& card) : sd_card_(card) {
+      sd_card_.observe(Diagnostics());
+    }
 
     static constexpr const char* name() { return "sd"; }
-
-    static constexpr auto tasks() {
-      return std::array{DAVEOS_PERIODIC(SdProbe, Tick, kPeriod)};
-    }
 
     static constexpr auto commands() {
       return std::array{
@@ -47,17 +43,6 @@ namespace app {
                          "SPI polls and DMA payload counters (since startup)")};
     }
 
-    core::Status init(core::InitStage stage) {
-      if (stage == core::InitStage::stage1) {
-        return hardware_.init(scheduler()) == hal::Status::ok
-                   ? core::Status::ok
-                   : core::Status::initialization_failed;
-      }
-      return core::Status::ok;
-    }
-
-    void interrupt() { hardware_.interrupt(); }
-
     core::Status Probe() {
       return CardSession().request() == hal::Status::ok ? core::Status::ok
                                                         : core::Status::busy;
@@ -69,26 +54,24 @@ namespace app {
     }
 
     core::Status Stats() {
-      [[maybe_unused]] const auto counters = hardware_.counters();
+      [[maybe_unused]] const auto counters = sd_card_.controller().counters();
       I_("SPI1 IRQs={} polls={} DMA chunks={}"
          " bytes={}",
-         counters.interrupts, counters.polls, counters.dma_chunks,
-         counters.dma_bytes);
+         sd_card_.controller().interrupts(), counters.polls,
+         counters.dma_chunks, counters.dma_bytes);
       I_("SPI1 faulted={}; SD ready={}; last error={}",
-         hardware_.faulted() ? "yes" : "no",
+         sd_card_.faulted() ? "yes" : "no",
          CardSession().ready() ? "yes" : "no", CardSession().error());
       return core::Status::ok;
     }
 
     // File-scope wiring only takes the session's address; no card access.
     daveos::storage::BlockDevice block_device() {
-      return hardware_.block_device();
+      return sd_card_.block_device();
     }
 
-    void Tick() { hardware_.tick(); }
-
    private:
-    Session& CardSession() { return hardware_.session(); }
+    Session& CardSession() { return sd_card_.session(); }
 
     Session::Observer Diagnostics() {
       return {this,
@@ -149,7 +132,7 @@ namespace app {
            "(read-only)");
         I_("SD ready: SPI1 {} Hz, OCR 0x{08x}"
            " (read-only probe)",
-           hardware_.rate(), CardSession().ocr());
+           sd_card_.rate(), CardSession().ocr());
       } else {
         if (const auto init = CardSession().initialization();
             init && init->status != hal::Status::ok) {
@@ -218,12 +201,12 @@ namespace app {
       if (reads_ == kReadRepeats) {
         I_("SD LBA {}: {} CRC-checked reads at {}"
            " Hz match",
-           lba_, kReadRepeats, hardware_.rate());
-        hardware_.speed(std::min(kReadHz, card_.maximum_hz));
+           lba_, kReadRepeats, sd_card_.rate());
+        (void)sd_card_.speed(std::min(kReadHz, card_.maximum_hz));
       } else if (reads_ == 2 * kReadRepeats) {
         I_("SD LBA {}: {} CRC-checked reads at {}"
            " Hz match slow baseline",
-           lba_, kReadRepeats, hardware_.rate());
+           lba_, kReadRepeats, sd_card_.rate());
         if (Inspect()) {
           return {Kind::finish};
         }
@@ -287,13 +270,13 @@ namespace app {
         }
         lba_ = part.start;
         reads_ = 0;
-        hardware_.speed(kStartupHz);
+        (void)sd_card_.speed(kStartupHz);
         return false;
       }
       return true;
     }
 
-    daveos::platform::stm32::SdCard<Event> hardware_;
+    gen::Io::Sd0& sd_card_;
     std::array<std::uint8_t, kSectorSize> sector_{};
     std::array<sd::Partition, 4> partitions_{};
     sd::Card card_{};

@@ -1,23 +1,24 @@
 #pragma once
 
-
+#include "io.hpp"
 #include "platform/stm32/app_types.hpp"
-#include "platform/stm32/boards/sd_card.hpp"
 
 namespace app {
 
 
-  // Owns the Nucleo SD card and probes it once dispatch starts. Mount it with
-  // `fs mount`; `card probe` re-initializes after removal or an error.
+  // Probes the generated SD card (app.io.yaml `sd0`, a gen::Io member the io
+  // runtime initializes and ticks) once dispatch starts, and reports the
+  // result. Mount it with `fs mount`; `card probe` re-initializes after
+  // removal or an error.
   class Card : public core::Module<Card> {
    public:
-    explicit Card(board::Platform& platform) : card_(platform, false) {}
+    explicit Card(gen::Io::Sd0& card) : card_(card) {}
 
     static constexpr const char* name() { return "card"; }
 
     static constexpr auto tasks() {
       return std::array{
-          DAVEOS_PERIODIC(Card, Tick, std::chrono::milliseconds{1})};
+          DAVEOS_PERIODIC(Card, Report, std::chrono::milliseconds{1})};
     }
 
     static constexpr auto commands() {
@@ -26,12 +27,7 @@ namespace app {
     }
 
     core::Status init(core::InitStage stage) {
-      if (stage == core::InitStage::stage1) {
-        return card_.init(scheduler()) == daveos::hal::Status::ok
-                   ? core::Status::ok
-                   : core::Status::initialization_failed;
-      }
-      return Probe();
+      return stage == core::InitStage::stage1 ? core::Status::ok : Probe();
     }
 
     core::Status Probe() {
@@ -41,13 +37,8 @@ namespace app {
                  : core::Status::busy;
     }
 
-    void interrupt() { card_.interrupt(); }
-
-    daveos::storage::BlockDevice block_device() { return card_.block_device(); }
-
    private:
-    void Tick() {
-      card_.tick();
+    void Report() {
       auto& session = card_.session();
       if (!reported_ && !session.running()) {
         reported_ = true;
@@ -61,7 +52,7 @@ namespace app {
       }
     }
 
-    daveos::platform::stm32::SdCard<Event> card_;
+    gen::Io::Sd0& card_;
     bool reported_ = true;
   };
 

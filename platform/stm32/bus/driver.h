@@ -35,10 +35,17 @@ provides:
 
 // clang-format off
 /* daveos-io-binding/1
-# STM32 SPI controller (platform/stm32/bus/driver.h); chip selects are GPIO
-# lines owned by the backend, one per attached device.
+# STM32 SPI controller. Generated code instantiates SpiController
+# (platform/stm32/bus/spi_controller.hpp) with board traits
+# board::io::<instance>Traits (clocks, pins, reset, DMA staging) from a
+# header the board description lists under `headers:`. Chip selects are GPIO
+# lines, one per attached device, set up by the controller.
 compatible: st/stm32-spi
 description: STM32 SPI controller with GPIO chip selects and optional DMA.
+driver:
+  type: daveos::platform::stm32::SpiController<Event, Platform, board::io::$instanceTraits, $spi.count>
+  header: platform/stm32/bus/spi_controller.hpp
+  init: "{platform, $dma, {{$spi.table}}}"
 properties:
   instance: {type: instance, required: true}
   sck: {type: pin, required: true}

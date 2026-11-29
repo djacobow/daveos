@@ -8,7 +8,7 @@ commands. It is laid out like your own application would be
 | File | What it is |
 | --- | --- |
 | `app.io.yaml` | The description: the board, the console on `vcp`, and `sd` and `fatfs` (the SD card has no IO binding yet, so these are listed rather than implied). |
-| `card.hpp` | A module owning `stm32::SdCard` (the Nucleo SD wiring driving the reusable `storage::sd::Session`); it probes the card when dispatch starts and offers `card probe`. |
+| `card.hpp` | A module probing the SD card, which `app.io.yaml` declares (`sd0`, a generated `storage::sd::SpiCard` on the generated SPI1 controller); it probes the card when dispatch starts and offers `card probe`. |
 | `appmain.cpp` | The console, board commands, the card, `storage::Module` (`fs mount`, `fs ls`, `fs read`, `fs unmount`) and the SPI1 interrupt route. |
 | `meson.build` | Hands the sources and description to DaveOS and defines the programming targets. |
 

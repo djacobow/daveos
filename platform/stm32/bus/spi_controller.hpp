@@ -72,7 +72,13 @@ namespace daveos::platform::stm32 {
     void deinit() { bus_.deinit(); }
 
     // The peripheral's (and, with DMA, its channels') interrupt.
-    void interrupt() { bus_.interrupt(); }
+    void interrupt() {
+      ++interrupts_;
+      bus_.interrupt();
+    }
+
+    // Interrupts routed here since startup (for diagnostics).
+    std::uint32_t interrupts() const { return interrupts_; }
 
     hal::Statistics statistics() { return bus_.statistics(); }
 
@@ -125,6 +131,7 @@ namespace daveos::platform::stm32 {
     Dma dma_engine_;
     Backend backend_;
     Bus bus_;
+    std::uint32_t interrupts_ = 0;
   };
 
 

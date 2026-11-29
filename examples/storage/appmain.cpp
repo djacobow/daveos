@@ -1,7 +1,7 @@
-// Storage: the UART console (from generated IO), board commands, an SD card
-// on SPI1 (card.hpp, using stm32::SdCard and the reusable storage::sd
-// session) and storage::Module's FAT commands. SD payloads use interrupts,
-// not DMA, so one SPI1 handler serves both boards.
+// Storage: the UART console and the SD card on SPI1 (both from generated IO:
+// app.io.yaml), board commands, a module probing the card (card.hpp) and
+// storage::Module's FAT commands. SD payloads use interrupts, not DMA, so one
+// SPI1 handler, routed to the generated controller, serves both boards.
 #include "appmain.h"
 
 #include "card.hpp"
@@ -29,8 +29,8 @@ namespace app {
   }
 
   stm32::Board<Event> board_commands{platform, LogStatistics};
-  Card card{platform};
-  daveos::storage::Module<Event> filesystem{card.block_device()};
+  Card card{io.sd0};
+  daveos::storage::Module<Event> filesystem{io.sd0.block_device()};
   auto modules = console.modules(io.runtime, board_commands, card, filesystem);
   auto logger = core::make_logger(platform, console.subscribers());
   auto application = core::make_application<Event>(platform, modules, logger,
@@ -44,7 +44,7 @@ extern "C" void TIM2_IRQHandler() {
   }
 }
 
-extern "C" void SPI1_IRQHandler() { app::card.interrupt(); }
+extern "C" void SPI1_IRQHandler() { app::io.spi1.interrupt(); }
 
 // The board's generated main() calls this after clocks and peripherals are set
 // up. Returning from run() means initialization failed: stop and halt.

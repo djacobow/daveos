@@ -333,7 +333,7 @@ class RepositoryBindings(unittest.TestCase):
         self.assertEqual(sorted(name for name in found if name not in chips), [
             "daveos/console", "daveos/file-transfer-tcp", "daveos/i2c-bitbang",
             "daveos/line-loopback", "daveos/lwip", "daveos/lwip-tcp", "daveos/ota-tcp",
-            "daveos/remote-bus", "daveos/remote-bus-server", "daveos/stream-bridge",
+            "daveos/remote-bus", "daveos/remote-bus-server", "daveos/sd-spi", "daveos/stream-bridge",
             "microchip/mcp3425", "microchip/mcp4728", "nxp/nca9555", "solomon/ssd1306",
             "st/stm32-i2c", "st/stm32-spi", "st/stm32-usart", "st/stm32-usb"])
         self.assertEqual(len(found["st/stm32h563zi"].pins), 114)

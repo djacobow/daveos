@@ -242,6 +242,25 @@ for the GPDMA suspend/reset sequence.
 
 ## Nucleo SD fixture and validation
 
+An SD card is an IO node (`daveos/sd-spi`, `lib/storage/sd/card.hpp`) on an
+SPI bus, with its chip select, mode 0 and its startup rate (at most 400 kHz)
+as the attachment:
+
+```yaml
+devices:
+  sd0: {compatible: daveos/sd-spi, bus: {from: spi1, cs: mcu.PD14, mode: 0, rate: 400 kHz}}
+```
+
+The generator builds the bus as an `stm32::SpiController` (each attached
+device's chip select, rate, mode and bit order; `dma: true` on the bus node
+selects its DMA engine) and the card as a `storage::sd::SpiCard`, which owns
+the `storage::sd::Session`, changes its device's rate between transactions
+and resets the bus; the io runtime initializes and ticks both. The
+application routes the bus's interrupts (SPI1, and its DMA channels) to the
+controller (`io.spi1.interrupt()`), probes the card with
+`io.sd0.session().request()` and passes `io.sd0.block_device()` to the
+filesystem. The `sd` feature follows from the node (`implied_by`).
+
 Select the `sd` feature for the console example
 (`tools/app.py setup ... --app examples/stm32_console --features default,sd`) on
 `nucleo-h563zi` or `nucleo-h755zi-q`. Both use SPI1 on PA5 SCK, PB5 MOSI and PD14 GPIO CS.

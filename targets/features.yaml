@@ -19,7 +19,7 @@ features:
   net: {requires: {peripherals: [ETH]}, implied_by: [daveos/lwip]}
   tcp: {requires: {features: [net]}, implied_by: [daveos/lwip-tcp]}
   health: {stm32: true, requires: {peripherals: [IWDG]}}
-  sd: {stm32: true}
+  sd: {stm32: true, implied_by: [daveos/sd-spi]}
   sd-dma: {stm32: true, requires: {features: [sd]}}
   # On STM32 the example mounts the SD card; host builds use file images.
   fatfs: {stm32_requires: {features: [sd]}}

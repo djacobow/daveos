@@ -13,6 +13,9 @@ devices:
   # The console: commands and logs on every byte-stream port this build has
   # (each port is present with its feature: uart, usb, tcp).
   console: {compatible: daveos/console, port0: vcp, port1: usb, port2: tcp1000}
+  # Feature sd: the SD card on SPI1 with chip select PD14 (the bench's
+  # reader), starting at 400 kHz; sd-dma turns on SPI1's DMA (overlay below).
+  sd0: {compatible: daveos/sd-spi, bus: {from: spi1, cs: mcu.PD14, mode: 0, rate: 400 kHz}, when: features has sd}
   # The TCP console port, on the board's lwIP stack.
   tcp1000: {compatible: daveos/lwip-tcp, port: 1000, net: net, when: features has tcp}
   # TCP listeners outside the IO layer, counted against the stack's pool.
@@ -39,3 +42,5 @@ signals:
 overlays:
   - replace: {node: console, with: {compatible: daveos/console, port0: vcp, port2: tcp1000}}
     when: features has stream-bridge
+  - set: {node: spi1, dma: true}
+    when: features has sd-dma

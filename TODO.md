@@ -307,27 +307,19 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
   storage, the host examples and the full console example, with the
   bootloader), tools/app.py configures them, HIL and CI use the app layout,
   and the `examples` option is gone (`stm32_support` means board support).
-- [ ] SD card IO binding, so the card is described in IO rather than hard-wired.
-  Today `platform/stm32/boards/sd_card.hpp` builds its own SPI controller with
-  SPI1 fixed throughout: clock setup (CLKP from HSI), the AF5 pin mux, the PD14
-  GPIO chip select, the SPI1-only DMA engines in
-  `platform/stm32/families/*/spi_dma.h`, and a per-board `sd_board.h` (MISO pin,
-  backend, critical-section and DMA types). The `st/stm32-spi` binding
-  (`platform/stm32/bus/driver.h`) has no `driver:`, so nothing is generated
-  from it. Steps, one commit each, on their own branch:
-  1. A generated SPI controller, modelled on `I2cController`
-     (`platform/stm32/bus/i2c_controller.hpp` plus board-owned
-     `board::io::I2C1Traits` in `platform/stm32/boards/i2c1.hpp`): an
-     `SpiController<Event, Platform, Traits, N>` whose traits give the
-     peripheral, IRQ, clocks/Prepare, Reset and optional DMA; one GPIO chip
-     select per attached device from the description; and a supported way to
-     change a device's rate between transactions (SdCard now keeps a private
-     config copy to do this). Move SdCard onto it first, unchanged in behavior.
-     Done: `platform/stm32/bus/spi_controller.hpp` over `board::io::SPI1Traits`
-     (`platform/stm32/boards/spi1.hpp`) and each board's `spi_board.h`;
-     `hal::Controller::reconfigure()` changes a device's configuration between
-     transactions (backends borrow the controller's table); SdCard runs on it.
-     Read-only SD HIL passed on the H563 and the H755, both with SD DMA.
+- [x] SD card IO binding: the card is described in IO rather than hard-wired.
+  `st/stm32-spi` generates an `stm32::SpiController`
+  (`platform/stm32/bus/spi_controller.hpp`, board traits
+  `board::io::SPI1Traits` in `platform/stm32/boards/spi1.hpp` over each board's
+  `spi_board.h`) with each device's chip select, rate, mode and bit order;
+  `hal::Controller::reconfigure()` changes a device's rate between
+  transactions. `daveos/sd-spi` (`lib/storage/sd/card.hpp`) generates a
+  `storage::sd::SpiCard` owning the session (the generator's `.provider`,
+  `.type` and `.slot` template attributes give a driver its provider). The
+  storage and console examples declare `sd0` in `app.io.yaml`, route SPI1 and
+  DMA interrupts to `io.spi1` and probe through `io.sd0`; `sd` follows from the
+  node; `sd_card.hpp` is gone. Read-only SD HIL passed on the H563 and the
+  H755 with SD DMA.
 - [x] H755 SD with a card: initialization had failed at the second CMD55,
   right after the first ACMD41 (the card browning out as its initialization
   current rose). The bench's SD reader had no 3.3 V supply (disconnected to
@@ -367,8 +359,7 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
   modules to a board's hardware and are used by every STM32 example, so they
   moved to `platform/stm32/boards/` beside `appmain.h` and `i2c1.hpp`;
   `console/` keeps the console group and the UART and USB streams.
-  `sd_card.hpp` still hard-wires the bench's SPI1 and PD14 (see the SD
-  binding item).
+  (`sd_card.hpp` has since been replaced by the generated SD card.)
 - [x] HIL: `pytest tests/hil` collects every board directory at once. pytest
   runs in importlib mode (pytest.ini), so test files in different directories
   may share a name; helpers shared between test files live in `*_cases.py`
