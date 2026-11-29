@@ -22,7 +22,11 @@ pytestmark = pytest.mark.skipif(shutil.which('arm-none-eabi-gcc') is None,
                                 reason='needs the ARM toolchain on PATH')
 
 
-def make_app(work, name='acme-h533', patched=True, block=True):
+# An A/B layout for the board (docs/spec/targets.md#flash-layouts).
+POLICY = 'bootloader:\n  reservation: 32 KiB\n  product: 0x533\n'
+
+
+def make_app(work, name='acme-h533', patched=True, block=True, bootloader=False):
     """Blinky with its own board, in work/own-board."""
     app = work / 'own-board'
     if app.exists():
@@ -35,7 +39,11 @@ def make_app(work, name='acme-h533', patched=True, block=True):
     shutil.copytree(ROOT / 'platform/stm32/boards/nucleo-h533re', board,
                     ignore=shutil.ignore_patterns('*.ioc'))
     yaml = board / 'board.yaml'
-    yaml.write_text(yaml.read_text().replace('board: nucleo-h533re', f'board: {name}'))
+    text = yaml.read_text().replace('board: nucleo-h533re', f'board: {name}')
+    if bootloader:
+        assert 'bootloader: false\n' in text
+        text = text.replace('bootloader: false\n', POLICY)
+    yaml.write_text(text)
     if patched:
         system = board / 'Core/Src/system_stm32h5xx.c'
         system.write_text(system.read_text().replace(VECTOR_TABLE, PATCHED))
@@ -77,6 +85,25 @@ def test_builds_and_plans(work):
                           check=True, capture_output=True, text=True).stdout
     assert str(Path(manifest['artifacts']['firmware'])) in plan
     assert 'target/stm32h5x.cfg' in plan
+
+
+def test_builds_with_the_bootloader(work):
+    """The H5 family bootloader, built from the app board's startup and
+    system files, and the factory image."""
+    app = make_app(work, bootloader=True)
+    build = work / 'own-board-boot'
+    result = setup(app, build, '--bootloader')
+    assert result.returncode == 0, result.stdout + result.stderr
+    subprocess.run(['meson', 'compile', '-C', str(build)], check=True, capture_output=True)
+    manifest = json.loads((build / 'build-config.json').read_text())
+    assert manifest['bootloader'] is True
+    for name in ('factory', 'bootloader', 'slot_b', 'package'):
+        assert Path(manifest['artifacts'][name]).is_file(), name
+    layout = json.loads(Path(manifest['artifacts']['boot_layout']).read_text())
+    assert layout['slots'][0] < 0x08040000 <= layout['slots'][1] < 0x08080000
+    plan = subprocess.run(['meson', 'compile', '-C', str(build), 'flash-plan'],
+                          check=True, capture_output=True, text=True).stdout
+    assert 'factory.hex' in plan
 
 
 def test_needs_the_board_block(work):

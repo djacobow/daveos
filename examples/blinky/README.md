@@ -91,7 +91,8 @@ meson compile -C build
 ```
 
 Rename the project and `app_name` in `meson.build`, change `app.io.yaml` for
-your board and devices, and add sources to the `tasuki-app` dependency. Your
+your board and devices (for a board of your own, see
+[Your own board](../../docs/guides/own-board.md)), and add sources to the `tasuki-app` dependency. Your
 `meson.build` stays an ordinary Meson project: build your own libraries, use
 other subprojects, and hand anything the firmware links to Tasuki with
 `meson.override_dependency()` and `app_dependencies`.

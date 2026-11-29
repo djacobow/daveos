@@ -2,7 +2,7 @@
 # consumer, whose appmain.h/appmain() supply the application entry point.
 objcopy = find_program('objcopy')
 # target.hpp: the board's LEDs, button and names from targets/ (board_config.h).
-configure_file(output: 'target.hpp',
+stm32_target_header = configure_file(output: 'target.hpp',
   command: [python, meson.project_source_root() / 'tools/target.py', 'header',
             '--board', board_ref, '--output', '@OUTPUT@'])
 # A board is described by its board.yaml `build:` section (docs/spec/targets.md,
@@ -114,6 +114,18 @@ elif board_system_source != ''
     vector_table_source,
     include_directories: include_directories('../../..'),
     dependencies: stm32h5_cmsis_dep, pic: false)
+endif
+# What the bootloader takes from the board: its startup file and the system
+# file (patched, in stm32_system_lib, for a Tasuki board; an app's own board
+# hands both over as tasuki-board-boot), and target.hpp.
+if board_is_app
+  stm32_board_boot_dep = declare_dependency(
+    dependencies: dependency('tasuki-board-boot'), link_with: stm32_system_lib,
+    include_directories: include_directories('.'))
+else
+  stm32_board_boot_dep = declare_dependency(
+    sources: files(board / target['board_startup'][0]), link_with: stm32_system_lib,
+    include_directories: include_directories('.'))
 endif
 stm32_board_sources_dep = declare_dependency(sources: board_sources, link_with: stm32_system_lib,
   include_directories: [board_includes, include_directories('.')], dependencies: firmware_deps + [stm32_memory_dep],

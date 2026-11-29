@@ -18,7 +18,7 @@ WORK = ROOT / "build" / "targets_test"
 LOADED = targets.load()
 BOARD_FILES = sorted((ROOT / "platform").glob("*/boards/*/board.yaml"))
 BUILD_KEYS = ("board_linker_script ", "board_system_source ", "board_startup ", "board_hal ",
-              "board_sources ", "board_includes ", "board_defines ")
+              "board_sources ", "board_includes ", "board_defines ", "memory_define ")
 
 
 def resolve(platform, board, features, bootloader=False):
@@ -191,7 +191,8 @@ class MesonOutput(unittest.TestCase):
     def test_board_build(self):
         # The base part, then each selected feature's part; nothing for others.
         lines = self.build("nucleo-h563zi", ("uart", "net"))
-        self.assertEqual([line for line in lines if not line.startswith("board_hal ")], [
+        self.assertEqual([line for line in lines
+                          if not line.startswith(("board_hal ", "memory_define "))], [
             "board_linker_script STM32H563xx_FLASH.ld",
             "board_system_source Core/Src/system_stm32h5xx.c",
             "board_startup startup_stm32h563xx.s",
@@ -207,6 +208,18 @@ class MesonOutput(unittest.TestCase):
         h755 = self.build("nucleo-h755zi-q", ("uart",))
         self.assertIn("board_defines CORE_CM7", h755)
         self.assertFalse(any(line.startswith("board_system_source") for line in h755))
+
+    def test_memory_defines(self):
+        """The chip's memory map, for family code that must not name a part's numbers."""
+        lines = [line for line in self.build("nucleo-h533re", ("uart",))
+                 if line.startswith("memory_define ")]
+        self.assertEqual(lines, [
+            "memory_define TASUKI_FLASH_BASE=0x08000000u", "memory_define TASUKI_FLASH_SIZE=0x80000u",
+            "memory_define TASUKI_FLASH_BANK_SIZE=0x40000u", "memory_define TASUKI_FLASH_SECTOR_SIZE=0x2000u",
+            "memory_define TASUKI_RAM_BASE=0x20000000u", "memory_define TASUKI_RAM_END=0x20044000u"])
+        h563 = self.build("nucleo-h563zi", ("uart",))
+        self.assertIn("memory_define TASUKI_FLASH_BANK_SIZE=0x100000u", h563)
+        self.assertIn("memory_define TASUKI_RAM_END=0x200a0000u", h563)
 
     def test_h755_and_h503(self):
         self.assertIn("cpu_flag -mcpu=cortex-m7", self.lines("nucleo-h755zi-q"))
@@ -590,6 +603,21 @@ class OwnBoards(unittest.TestCase):
         self.assertIn("board acme-h533", lines)
         self.assertIn(f"board_directory {board}", lines)
         self.assertIn("feature uart", lines)
+
+    def test_on_board_devices_imply_their_features(self):
+        """A product board's own parts count; its `optional` buses do not."""
+        app, board = own_board()
+        io = board / "board.io.yaml"
+        io.write_text(io.read_text().replace(
+            "signals:", "  oled: {compatible: solomon/ssd1306, bus: i2c1 @ 0x3c}\nsignals:", 1))
+        loaded = targets.load(boards=[board])
+        implied = targets.implied_features(loaded, app / "app.io.yaml",
+                                           loaded.boards["acme-h533"], None)
+        self.assertEqual(implied["ssd1306"], "implied by oled (solomon/ssd1306)")
+        self.assertEqual(implied["uart"], "implied by vcp (st/stm32-usart), via console")
+        plain = targets.implied_features(LOADED, app / "app.io.yaml",
+                                         LOADED.boards["nucleo-h533re"], None)
+        self.assertEqual(list(plain), ["uart"])   # its i2c1 is optional: nothing
 
     def test_cli_with_a_board_directory(self):
         app, board = own_board()

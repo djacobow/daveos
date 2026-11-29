@@ -2,6 +2,8 @@
 
 #include <cstdint>
 
+#include "platform/stm32/families/stm32h5/memory_map.h"
+
 namespace tasuki::platform::stm32h5::detail {
 
 
@@ -30,10 +32,11 @@ namespace tasuki::platform::stm32h5::detail {
              encoded == kOtpEccAddressBase + (address - kOtpBase) / 4;
     }
     if (region == ReadRegion::flash && !(status & (kRegionMask & ~kBankFlag))) {
-      auto failed =
-          0x08000000 + ((status & kBankFlag) ? 0x100000 : 0) + encoded * 16;
-      return address >= 0x08000000 && address < 0x08200000 &&
-             size <= 0x08200000 - address && failed < address + size &&
+      auto failed = memory::kFlashBase +
+                    ((status & kBankFlag) ? memory::kBankSize : 0) +
+                    encoded * 16;
+      return address >= memory::kFlashBase && address < memory::kFlashEnd &&
+             size <= memory::kFlashEnd - address && failed < address + size &&
              failed + 16 > address;
     }
     return false;

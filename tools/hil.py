@@ -144,7 +144,7 @@ def check(path, config, probes):
     for key in ("uart",):
         if key in config and not Path(config[key]).exists():
             raise Problem(f"{name}: {key} device {config[key]} does not exist")
-    loaded = targets.load()
+    loaded = targets.load_for(built.get("board_directory") or None)
     return loaded.chips[loaded.boards[board].chip].family, options.get("tasuki:openocd", "")
 
 

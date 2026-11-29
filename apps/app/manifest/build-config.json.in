@@ -1,6 +1,7 @@
 {
   "app": "@APP@",
   "board": "@BOARD@",
+  "board_directory": "@BOARD_DIRECTORY@",
   "bootloader": @BOOTLOADER@,
   "logging": @LOGGING@,
   "features": [@FEATURES@],

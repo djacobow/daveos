@@ -822,7 +822,8 @@ _TESTED = re.compile(r"\bfeatures\s+has\s+([a-z][a-z0-9-]*)")
 
 def implied_features(targets: Targets, app: Path, board: Board | None,
                      fixture: Fixture | None, base: list[str] | None = None) -> dict[str, str]:
-    """Features the app's devices and the fixture's need, each with why.
+    """Features the devices present need (the app's, the fixture's and the
+    board's own, apart from its `optional` buses), each with why.
 
     The description is resolved as the IO checker will resolve it (`when:`
     conditions and overlays applied) for the features so far, and the
@@ -860,26 +861,38 @@ def implied_features(targets: Targets, app: Path, board: Board | None,
         description = resolve_io(app, assignment, includes)
         nodes, removed = description.nodes, description.removed
         found: dict[str, str] = {}
-        roots = [path for path, node in nodes.items()
-                 if board_io is None or (ROOT / node.location.file).resolve() != board_io]
+        # Every device present is a root, the board's own included (a product
+        # board's on-board display or card reader), except the board's
+        # `optional` buses, which only what uses them brings in.
+        # The app's and fixture's devices first, each followed to the board
+        # nodes it uses, so a feature names the device that uses a board node
+        # ("implied by vcp, via console"); then the board's own devices.
+        def on_board(node) -> bool:
+            return board_io is not None and (ROOT / node.location.file).resolve() == board_io
+
+        groups = ([path for path, node in nodes.items() if not on_board(node)],
+                  [path for path, node in nodes.items() if on_board(node)
+                   and ("optional" not in node.entries
+                        or to_python(node.entries["optional"].value) is not True)])
         seen: set[str] = set()
-        pending = [(path, path) for path in roots]   # (node, the device that reached it)
-        while pending:
-            path, origin = pending.pop(0)
-            via = "" if path == origin else f", via {origin}"
-            if path in removed:
-                for name in _TESTED.findall(removed[path].when or ""):
-                    found.setdefault(name, f"needed by {path} (when: {removed[path].when}){via}")
-                continue
-            if path in seen or path not in nodes:
-                continue
-            seen.add(path)
-            node = nodes[path]
-            feature = by_compatible.get(node.compatible)
-            if feature:
-                found.setdefault(feature, f"implied by {path} ({node.compatible}){via}")
-            body = {name: to_python(entry.value) for name, entry in node.entries.items()}
-            pending += [(ref, origin) for ref in references(body) if ref != path]
+        for roots in groups:
+            pending = [(path, path) for path in roots]   # (node, the device that reached it)
+            while pending:
+                path, origin = pending.pop(0)
+                via = "" if path == origin else f", via {origin}"
+                if path in removed:
+                    for name in _TESTED.findall(removed[path].when or ""):
+                        found.setdefault(name, f"needed by {path} (when: {removed[path].when}){via}")
+                    continue
+                if path in seen or path not in nodes:
+                    continue
+                seen.add(path)
+                node = nodes[path]
+                feature = by_compatible.get(node.compatible)
+                if feature:
+                    found.setdefault(feature, f"implied by {path} ({node.compatible}){via}")
+                body = {name: to_python(entry.value) for name, entry in node.entries.items()}
+                pending += [(ref, origin) for ref in references(body) if ref != path]
         new = [name for name in found if name in targets.features and name not in features
                and name not in implied]
         for name, why in found.items():
@@ -909,6 +922,15 @@ def meson_lines(targets: Targets, resolved: Resolved) -> list[str]:
         lines += [f"board {board.name}", f"board_io {ROOT / board.io}",
                   f"cmsis_define {chip.cmsis_define}", f"board_directory {board.directory}",
                   f"chip {chip.name}", f"programmer {resolved.family.programmer}"]
+        # The chip's memory map for C++, so family code needs no part's
+        # numbers (the main RAM is the first region).
+        ram = chip.ram[0]
+        lines += [f"memory_define TASUKI_FLASH_BASE=0x{chip.flash.base:08x}u",
+                  f"memory_define TASUKI_FLASH_SIZE=0x{chip.flash.size:x}u",
+                  f"memory_define TASUKI_FLASH_BANK_SIZE=0x{chip.flash.size // chip.flash.banks:x}u",
+                  f"memory_define TASUKI_FLASH_SECTOR_SIZE=0x{chip.flash.sector:x}u",
+                  f"memory_define TASUKI_RAM_BASE=0x{ram.base:08x}u",
+                  f"memory_define TASUKI_RAM_END=0x{ram.base + ram.size:08x}u"]
         lines += _build_lines(board.build, resolved.features)
     if resolved.fixture is not None:
         lines.append(f"fixture {resolved.fixture.name}")
@@ -977,8 +999,33 @@ def header(targets: Targets, board_name: str) -> str:
         f"#define TARGET_BUTTON_PORT {port(board.button.pin)}",
         f"#define TARGET_BUTTON_PIN {bit(board.button.pin)}",
         "",
-    ]
+    ] + _boot_uart_lines(board)
     return "\n".join(lines)
+
+
+# The bootloader's log UART: the board's `vcp` console when it is one of these
+# H5 instances, whose transmit pin is alternate function 7 and whose clock
+# enable is named here (RM0481). Any other board's bootloader does not log.
+_BOOT_UARTS = {"USART1": "RCC->APB2ENR |= RCC_APB2ENR_USART1EN",
+               "USART2": "RCC->APB1LENR |= RCC_APB1LENR_USART2EN",
+               "USART3": "RCC->APB1LENR |= RCC_APB1LENR_USART3EN"}
+
+
+def _boot_uart_lines(board: Board) -> list[str]:
+    vcp = board.console.get("vcp", {})
+    instance, tx = vcp.get("instance"), vcp.get("tx")
+    if instance not in _BOOT_UARTS or not tx:
+        return ["// No bootloader log UART: the board's vcp console is not USART1-3.", ""]
+    return [
+        f"// The bootloader's log UART: the vcp console, {instance} transmitting on {tx}.",
+        f"#define TARGET_BOOT_UART {instance}",
+        f"#define TARGET_BOOT_UART_ENABLE() ({_BOOT_UARTS[instance]})",
+        f"#define TARGET_BOOT_UART_TX_PORT GPIO{tx[1]}",
+        f"#define TARGET_BOOT_UART_TX_PORT_ENABLE() (RCC->AHB2ENR |= RCC_AHB2ENR_GPIO{tx[1]}EN)",
+        f"#define TARGET_BOOT_UART_TX_PIN {int(tx[2:])}u",
+        "#define TARGET_BOOT_UART_TX_AF 7u",
+        "",
+    ]
 
 
 def boot_layout(chip: Chip, policy: BootPolicy) -> dict:

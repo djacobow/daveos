@@ -372,10 +372,17 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
   `platform/stm32/boards/meson.build`; the per-board meson.build files are gone
   except the H755's, which builds the M4 image and patches hal_conf.h
   (docs/spec/targets.md, "Board builds").
-- [ ] Out-of-tree boards: let an app supply its own board directory (the loader
-  takes a platform root already; Meson's sandbox keeps Tasuki from compiling
-  board code outside it, so the board's sources would travel as a dependency,
-  as an app's do).
+- [x] Out-of-tree boards: an app names its own board directory by path
+  (`target.board: boards/acme-h533`); its code travels to Tasuki as the
+  `tasuki-board-firmware` and `tasuki-board-boot` dependencies, and the H5
+  bootloader is a family program (docs/spec/apps.md#an-apps-own-board). The
+  tasuki-app repository is the worked example, checked on a NUCLEO-H533RE.
+- [ ] App boards, follow-ups: a chip the app describes itself; dual-core
+  boards; a board directory shared as its own subproject; a helper that
+  initializes only the vendor submodules a board needs (tasuki-app lists
+  them by hand).
+- [ ] The A/B glue apps copy (`Boot` and `Ota` in examples/stm32_console's
+  boot.hpp and ota.hpp, also copied by tasuki-app) belongs in a library.
 - [x] Layout consistency: the family adapters sit under their vendor
   (`platform/stm32h5` -> `platform/stm32/families/stm32h5`, likewise h7 and g0),
   so vendor, family and board code are one tree; `platform/stm32/meson.build`

@@ -138,7 +138,8 @@ Code is organized by component, with headers and implementations together:
 `lib/core/{foundation,schedule,command,event,logging,queue,platform,enum,state_machine}/` and
 `platform/{host,fake,stm32h5,stm32h7,detail}/`. Optional networking lives in
 `lib/net/` and console helpers in `lib/console/`, with shared hardware support in `platform/stm32/ethernet/`.
-Executable bootloaders live in `apps/bootloader/{h563,h755}/`; their portable
+Executable bootloaders live in `apps/bootloader/` (`stm32h5/` for every H5
+board with an A/B layout, `nucleo-h755zi-q/` for the dual-core H755); their portable
 policy and journal library lives in `lib/boot/`. Vendor submodules live under
 `third_party/`, with configuration and adapters kept in their owning components.
 There is no separate `include/` or `src/` tree. Library include paths start at
@@ -157,7 +158,7 @@ Build definitions follow the dependency and target directories:
 
 - `lib/meson.build`: reusable libraries, each with its own component build file.
 - `lib/core/meson.build`: allocation-free core headers.
-- `apps/bootloader/{h563,h755}/meson.build`: bootloader executables and A/B layouts.
+- `apps/bootloader/{stm32h5,nucleo-h755zi-q}/meson.build`: bootloader executables and A/B layouts.
 - `platform/{host,fake,stm32h5,stm32h7}/meson.build`: reusable adapter libraries.
 - `platform/{stm32h5,stm32h7}/{cmsis,hal}/meson.build`: vendor headers, device flags,
   and HAL component source dependencies.
@@ -175,7 +176,7 @@ STM32 configurations require CMSIS even when examples are disabled.
 
 Test binaries live in their corresponding directories under `build/`.
 Use `meson test -C build/host` to run tests without depending on binary paths.
-Bootloader artifacts live under `build/<configuration>/apps/bootloader/<board>/`,
+Bootloader artifacts live under `build/<configuration>/apps/bootloader/<stm32h5 or board>/`,
 and generated version stamps under `build/<configuration>/lib/util/`.
 After updating an existing checkout, initialize dependencies using the
 `third_party/` paths in [the ARM compile check](#arm-compile-check) and

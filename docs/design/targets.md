@@ -631,7 +631,20 @@ as both features and facts (this design's phase 1 left them so).
 
 ## Proposal: boards in an app's project
 
-**Status: proposed.**
+**Status: built.** [An app's own board](../spec/apps.md#an-apps-own-board)
+describes the result. Beyond the proposal, building it found:
+
+- **A board's own parts imply features.** A product board's display or card
+  reader is described in its `board.io.yaml`, not in each app, so derivation
+  now counts the board's devices that are not `optional`. Tasuki's boards
+  have only optional buses and `when:` ports, so their builds are unchanged.
+- **The family code named the H563's memory.** The flash driver's bank
+  boundary (0x08100000), the flash end, the RAM end and the factory-image
+  checks were H563 numbers, wrong on any smaller H5. The chip's map is now
+  defined for the build (`TASUKI_FLASH_*`, `TASUKI_RAM_*`) and written into
+  `layout.json`.
+- **The startup file is its own key** (`build.startup`), so the bootloader
+  can take it from either kind of board.
 
 ### The problem
 

@@ -4,6 +4,7 @@
 
 #include "flash_read.h"
 #include "platform/stm32/families/stm32h5/device.h"
+#include "platform/stm32/families/stm32h5/memory_map.h"
 #include "util/wire.h"
 
 namespace tasuki::platform::stm32h5 {
@@ -11,8 +12,8 @@ namespace tasuki::platform::stm32h5 {
 
   namespace {
     constexpr std::uint32_t kFailureUartBudget = 64000;
-    constexpr std::uint32_t kFlashBase = 0x08000000;
-    constexpr std::uint32_t kFlashEnd = 0x08200000;
+    constexpr std::uint32_t kFlashBase = memory::kFlashBase;
+    constexpr std::uint32_t kFlashEnd = memory::kFlashEnd;
     constexpr std::uint32_t kCacheWaitBudget = 64000;
     constexpr std::uint32_t kEccWaitBudget = 10000;
     constexpr std::uint32_t kWatchdogUpdateBudget = 1000000;
@@ -121,8 +122,9 @@ namespace tasuki::platform::stm32h5 {
     if (status != core::Status::ok) {
       return status;
     }
-    auto sector = ((address - kFlashBase) % 0x100000) / 8192;
-    auto bank = address >= 0x08100000 ? FLASH_CR_BKSEL : 0u;
+    auto sector =
+        ((address - kFlashBase) % memory::kBankSize) / memory::kSectorSize;
+    auto bank = address >= kFlashBase + memory::kBankSize ? FLASH_CR_BKSEL : 0u;
     FLASH->NSCR = bank | FLASH_CR_SER | (sector << FLASH_CR_SNB_Pos);
     pending_ = true;
     FLASH->NSCR = FLASH->NSCR | FLASH_CR_START;
@@ -399,8 +401,8 @@ extern "C" void Tasuki_FaultCapture(const std::uint32_t* frame,
   constexpr std::uint32_t kStackErrors = (1u << 3) | (1u << 4) | (1u << 5) |
                                          (1u << 11) | (1u << 12) | (1u << 13) |
                                          SCB_CFSR_STKOF_Msk;
-  if (!(data.cfsr & kStackErrors) && address >= 0x20000800 &&
-      address <= 0x200a0000 - 32 && !(address & 3)) {
+  if (!(data.cfsr & kStackErrors) && address >= h5::memory::kRamBase + 0x800 &&
+      address <= h5::memory::kRamEnd - 32 && !(address & 3)) {
     const auto* source =
         reinterpret_cast<const volatile std::uint32_t*>(address);
     for (std::size_t i = 0; i < data.frame.size(); ++i) {

@@ -77,7 +77,10 @@ def main():
               "sector_size": sector, "write_size": plan["write_size"],
               "product": plan["product"], "revision": plan["revision"],
               "otp_emulator_base": plan["otp_emulator_base"],
-              "otp_emulator_size": plan["otp_emulator_size"]}
+              "otp_emulator_size": plan["otp_emulator_size"],
+              # The chip's geometry, for tools/factory.py's checks.
+              "flash_base": base, "bank_size": bank,
+              "ram_base": chip.ram[0].base, "ram_end": chip.ram[0].base + chip.ram[0].size}
     if plan["second_core_address"] is not None:
         layout["m4_address"] = plan["second_core_address"]
         layout["m4_reservation"] = plan["second_core_reservation"]

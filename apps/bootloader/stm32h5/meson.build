@@ -1,15 +1,16 @@
-boot_sources = files('main.cpp', '../../../platform/stm32/families/stm32h5/fault_handlers.S',
-  '../../../platform/stm32/boards/nucleo-h563zi/startup_stm32h563xx.s')
-# The board's CubeMX system file, patched for the vector table (platform/stm32/boards).
+# The bootloader of every H5 board with an A/B layout (main.cpp). The board
+# supplies its startup and system files and target.hpp (stm32_board_boot_dep,
+# platform/stm32/boards/meson.build), from Tasuki or from the app.
+boot_sources = files('main.cpp', '../../../platform/stm32/families/stm32h5/fault_handlers.S')
 boot_dependencies = [stm32_memory_dep, boot_dep, stm32h5_dep, stm32h5_cmsis_dep, boot_version_dep,
-                     declare_dependency(link_with: stm32_system_lib)]
+                     stm32_board_boot_dep]
 boot_compile_args = ['-fno-rtti', '-fno-freestanding', '-D_GLIBCXX_NO_ASSERTIONS']
 boot_link_args = cpu_flags + ['--specs=nosys.specs', '--specs=nano.specs', '-Wl,--gc-sections', '-Wl,--print-memory-usage']
 subdir('probe')
 boot_layout_tool = files('../../../tools/boot_layout.py')
 boot_layout = custom_target('boot-layout', input: boot_probe,
   output: ['layout.h', 'boot.ld', 'slot_a.ld', 'slot_b.ld', 'layout.json'],
-  command: [python, boot_layout_tool, '--probe', '@INPUT@', '--board', board,
+  command: [python, boot_layout_tool, '--probe', '@INPUT@', '--board', board_ref,
     '--source-linker', board_linker_path, '--directory', meson.current_build_dir()],
   depend_files: board_linker_script)
 boot_firmware = executable('bootloader', boot_sources, boot_layout[0],
@@ -24,7 +25,7 @@ boot_layout_directory = meson.current_build_dir()
 boot_size_check = custom_target('boot-size-check', input: [boot_probe, boot_firmware],
   output: 'boot-size.txt', capture: true, build_by_default: true,
   command: [python, boot_layout_tool, '--probe', '@INPUT0@', '--check', '@INPUT1@',
-    '--board', board, '--source-linker', board_linker_path,
+    '--board', board_ref, '--source-linker', board_linker_path,
     '--directory', meson.current_build_dir()])
 boot_binary = custom_target('bootloader-bin', input: boot_firmware,
   output: 'bootloader.bin', command: [objcopy, '-O', 'binary', '@INPUT@', '@OUTPUT@'],

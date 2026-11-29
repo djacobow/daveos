@@ -120,7 +120,8 @@ not ST's board BSP. HAL, USB middleware, and lwIP remain pinned submodules.
 
 - `lib/`: reusable libraries, with headers and implementations together by component.
 - `platform/`: host, fake-time and STM32 adapters, including board support.
-- `apps/bootloader/`: H563 and H755 bootloader executables.
+- `apps/bootloader/`: the H5 family bootloader (any H5 board with an A/B
+  layout) and the dual-core H755's.
 - `targets/`: family, chip and test-fixture descriptions that the build and IO
   checker read ([targets spec](docs/spec/targets.md)). A board's description
   lives in its board directory, `platform/stm32/boards/<board>/` (`board.yaml`,

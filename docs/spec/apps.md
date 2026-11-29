@@ -19,6 +19,7 @@ this way; copying one is how a project starts.
 - [Variants](#variants)
 - [Configuring with tools/app.py](#configuring-with-toolsapppy)
 - [What Tasuki builds](#what-tasuki-builds)
+- [An app's own board](#an-apps-own-board)
 - [Host applications](#host-applications)
 - [In-repository examples](#in-repository-examples)
 
@@ -39,6 +40,14 @@ project('my-app', ['c', 'cpp'], meson_version: '>=1.3',
   default_options: ['cpp_std=c++20', 'cpp_eh=none', 'warning_level=3'])
 meson.override_dependency('tasuki-app', declare_dependency(
   sources: files('appmain.cpp'), include_directories: include_directories('.')))
+if meson.get_external_property('tasuki_board_directory', '') != ''
+  foreach part : ['firmware', 'boot']       # an app's own board (below)
+    meson.override_dependency('tasuki-board-' + part, declare_dependency(
+      sources: files(meson.get_external_property('tasuki_board_' + part + '_sources')),
+      include_directories: include_directories(
+        meson.get_external_property('tasuki_board_includes'))))
+  endforeach
+endif
 tasuki = subproject('tasuki', default_options: [
   'app_name=my-app',
   'app_description=' + meson.current_source_dir() / 'app.io.yaml',
@@ -54,7 +63,10 @@ foreach name, command : tasuki.get_variable('programming_commands')
 endforeach
 ```
 
-A host app has no programming commands, so it omits the last loop.
+A host app has no board and no programming commands, so it omits the board
+block and the last loop. The board block does nothing for a Tasuki board;
+for [an app's own board](#an-apps-own-board) it hands the board's code to
+Tasuki.
 
 - Meson's sandbox stops a subproject from naming the app's files. The app's
   sources therefore travel as the dependency `tasuki-app`, which must be
@@ -80,7 +92,8 @@ A host app has no programming commands, so it omits the last loop.
 ```yaml
 schema: tasuki-io/1
 target:
-  board: nucleo-h533re      # a board directory; or `platform: host` / `fake`
+  board: nucleo-h533re      # a Tasuki board, or a path to the app's own board;
+                            # or `platform: host` / `fake`
   fixture: bench-h533       # optional
   features: [health]        # optional: features no device implies
   bootloader: false         # optional; only a board with an A/B layout may say true
@@ -108,10 +121,13 @@ disagree, so a device turns on the features it needs:
 - A feature's `implied_by` list in `targets/features.yaml` names the binding
   compatibles that imply it: `st/stm32-usart` implies `uart`, and
   `tasuki/lwip-tcp` implies `tcp`.
-- The devices that count are those present for the build: the app's and the
-  fixture's, as the IO checker resolves them, with `when:` conditions and
-  overlays applied for the features so far. A device its own `when:`
-  removes needs nothing.
+- The devices that count are those present for the build: the app's, the
+  fixture's and the board's own parts, as the IO checker resolves them, with
+  `when:` conditions and overlays applied for the features so far. A board's
+  `optional` nodes (its buses) count only when something uses them, and a
+  device its own `when:` removes needs nothing. An app's and a fixture's
+  devices are followed first, so a feature names the device that uses a
+  board node.
 - A present device implies features through its binding. So does every
   board or fixture node it refers to, transitively: `port0: vcp` reaches the
   board's `vcp` node, and `bus: i2c1 @ 0x3c` reaches `i2c1`. A reference is
@@ -235,7 +251,7 @@ With `app_description` set, Tasuki builds the app instead of its own checks:
 7. It writes `build-config.json` when the build is configured, exported as
    `app_build_config`, and the app's `configure_file()` above copies it to
    the top of its build directory (`BUILD/build-config.json`). It records
-   the app, board, bootloader, logging, features and their sources, fixture
+   the app, board (and `board_directory` for an app's own board), bootloader, logging, features and their sources, fixture
    and fixture facts, and `artifacts`, each artifact's path by name
    (`firmware`, and on STM32 `hex`, `bin`, `map`, `version`,
    `boot_version`, and with the bootloader `slot_b`, `slot_b_bin`,
@@ -252,6 +268,62 @@ a board is an app build.
 
 The explicit `otp_programming` option reaches app code as
 `TASUKI_OTP_PROGRAMMING`.
+
+## An app's own board
+
+A product's board can live in the product's repository: `target.board` (or
+`--board`) is then a path to a board directory, relative to the description
+(or, for `--board`, to the current directory):
+
+```yaml
+target: {board: boards/acme-h533, bootloader: true}
+```
+
+Tasuki's board names never contain `/`, so a path cannot be mistaken for
+one. The directory is a board directory as described in the
+[targets specification](targets.md#boards), with these rules:
+
+- **Its name is the directory's.** `board.yaml`'s `board:` must match it, and
+  it must not be a Tasuki board's name.
+- **It lives in the app's source tree,** so the app's `meson.build` can name
+  its files.
+- **Its chip is one Tasuki describes** (`targets/chips/`), single-core. A
+  dual-core board's second image needs board Meson code Tasuki would run,
+  which is not supported for an app's board.
+- **Its system file calls `tasuki_set_vector_table()`** instead of setting
+  VTOR (`SCB->VTOR = FLASH_BASE | VECT_TAB_OFFSET;` in CubeMX's file). Tasuki
+  patches that line in its own boards; it cannot take an app's file as a
+  build input. The configure fails, naming the line, if the file still sets
+  VTOR.
+- **No board `meson.build`.** What `board.yaml` cannot say is the app's own
+  Meson code.
+
+How it is built:
+
+- `tools/app.py` passes the board to Tasuki as its absolute directory and
+  writes its code into `BUILD/tasuki-target.ini`, with paths relative to the
+  app's directory: `tasuki_board_directory`,
+  `tasuki_board_firmware_sources` (the `build:` sources for the selected
+  features, the startup file and the system file),
+  `tasuki_board_boot_sources` (the startup and system files) and
+  `tasuki_board_includes`.
+- The board block in the app's `meson.build` declares those as the
+  dependencies `tasuki-board-firmware` and `tasuki-board-boot`. Meson's
+  sandbox lets a subproject read the app's files and name them in link
+  arguments, but not compile them or use them as build inputs. Without the
+  block the configure fails and says to add it.
+- Tasuki compiles the board's code into the firmware from
+  `tasuki-board-firmware` and reads the linker script and system file by
+  path. With the bootloader, the H5 family bootloader
+  (`apps/bootloader/stm32h5/`) takes the board's startup and system files
+  from `tasuki-board-boot`, and logs on the board's `vcp` console when that
+  is USART1, USART2 or USART3.
+- Every tool that takes `--board` (`tools/target.py`, `tools/boot_layout.py`,
+  `tools/cubemx.py`) takes the directory too.
+
+[`tasuki-app`](https://github.com/djacobow/tasuki-app) is a product laid out
+this way, and `tests/apps/test_own_board.py` builds blinky with a copy of
+the NUCLEO-H533RE as its own board, with and without the bootloader.
 
 ## Host applications
 

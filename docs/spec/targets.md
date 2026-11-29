@@ -98,7 +98,9 @@ io:                              # the MCU binding the IO checker reads
 
 ## Boards
 
-A board is one directory, `platform/<vendor>/boards/<board>/`. It holds
+A board is one directory: a Tasuki board's is
+`platform/<vendor>/boards/<board>/`, and an app may keep its own board's in
+its own project ([an app's own board](apps.md#an-apps-own-board)). It holds
 `board.yaml`, `board.io.yaml` (required), the board's CubeMX script
 (`cubemx.txt`) and its code.
 
@@ -121,7 +123,12 @@ build: {...}                     # see Board builds
 
 - `leds`, `button`, `bootloader` and `build` are required. `active` is
   `high` or `low`.
-- Console ports: every board names its ST-LINK UART port `vcp`.
+- Console ports: every board names its ST-LINK UART port `vcp`. The H5
+  bootloader logs on it when it is USART1, USART2 or USART3.
+- `board.io.yaml` describes the board's buses and parts. Buses that only an
+  app's or fixture's devices use are `optional`; a part soldered to the board
+  (a product board's display) is not, and turns on its features for every
+  app on the board ([features from devices](apps.md#features-from-devices)).
 - A board does not choose features: which to use is the app's decision.
   Each entry under the optional `features.unsupported` refuses that feature
   on this board, with the reason given. `features.default` is an error.
@@ -150,8 +157,9 @@ build:
   hal: [cortex, icache, rcc, rcc_ex, flash, flash_ex, gpio, dma, dma_ex, pwr, pwr_ex, exti,
         uart, uart_ex]                 # the family's HAL components main.c needs
   sources: [Core/Src/main.c, Core/Src/stm32h5xx_it.c, Core/Src/stm32h5xx_hal_msp.c,
-            Core/Src/syscalls.c, startup_stm32h533xx.s, console.cpp]
+            Core/Src/syscalls.c, console.cpp]
   includes: [., Core/Inc]
+  startup: startup_stm32h533xx.s       # required; the bootloader uses it too
   linker_script: STM32H533xx_FLASH.ld  # required
   system_source: Core/Src/system_stm32h5xx.c   # optional; its vector-table line is patched
   features:                            # parts added when a feature is selected
@@ -162,17 +170,22 @@ build:
   `features` must be known.
 - A feature part takes the same `hal`, `sources`, `includes` and `defines`
   keys as the base part.
-- The resolved build is the base part followed by each selected feature's
-  part. Defines apply to the whole firmware.
+- The resolved build is the startup file, the base part, then each selected
+  feature's part. Defines apply to the whole firmware.
+- The chip's memory map reaches C and C++ as `TASUKI_FLASH_BASE`,
+  `TASUKI_FLASH_SIZE`, `TASUKI_FLASH_BANK_SIZE`, `TASUKI_FLASH_SECTOR_SIZE`,
+  `TASUKI_RAM_BASE` and `TASUKI_RAM_END` (the first RAM region), so family
+  code names no part's numbers (`platform/stm32/families/stm32h5/memory_map.h`).
 - `platform/stm32/boards/meson.build` is the one recipe for every board. It
   adds what every board of a family gets: the family's platform library, HAL
   driver and fault handlers, the console, and the Tasuki dependency of each
   selected feature (the USB console, the Ethernet driver). A HAL component
   the family does not provide is a configure error.
-- What a description cannot say goes in an optional `meson.build` in the
-  board directory. The recipe runs it after resolving the description, and it
-  may add to `board_sources`, `firmware_deps` and `firmware_images`.
-- Boards outside the repository are not supported yet (TODO.md).
+- What a description cannot say goes in an optional `meson.build` in a
+  Tasuki board's directory. The recipe runs it after resolving the
+  description, and it may add to `board_sources`, `firmware_deps` and
+  `firmware_images`. An app's own board has none; its code reaches the
+  recipe as dependencies ([an app's own board](apps.md#an-apps-own-board)).
 
 ## Flash layouts
 
@@ -195,8 +208,15 @@ The rule:
 
 `tools/target.py check` applies the rule to every board with a policy and
 reports a layout that cannot work. `tools/boot_layout.py --board <board>`
-writes `layout.json`, `layout.h` and the linker scripts. A board on the same
-chip gets the same layout by reusing the policy.
+writes `layout.json` (with the flash base, bank size and RAM range, which
+`tools/factory.py` checks images against), `layout.h` and the linker
+scripts. A board on the same chip gets the same layout by reusing the
+policy.
+
+The bootloader is a family program, `apps/bootloader/stm32h5/`, for every
+H5 board with a policy, Tasuki's or an app's: the board supplies its startup
+and system files and its log UART. A board needing its own bootloader keeps
+it in `apps/bootloader/<board>/` (the dual-core NUCLEO-H755ZI-Q).
 
 ## Fixtures
 

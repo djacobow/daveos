@@ -4,6 +4,7 @@
 #include <array>
 
 #include "platform/stm32/families/stm32h5/bus.h"
+#include "platform/stm32/families/stm32h5/memory_map.h"
 
 namespace tasuki::platform::stm32h5 {
 
@@ -46,8 +47,8 @@ namespace tasuki::platform::stm32h5 {
 
     hal::Status Init() {
       const auto address = reinterpret_cast<std::uintptr_t>(&buffers_);
-      if (address < 0x20000000 || address > 0x200a0000 - sizeof(Buffers) ||
-          address % 32) {
+      if (address < memory::kRamBase ||
+          address > memory::kRamEnd - sizeof(Buffers) || address % 32) {
         return hal::Status::invalid_argument;
       }
       RCC->AHB1ENR = RCC->AHB1ENR | RCC_AHB1ENR_GPDMA1EN;

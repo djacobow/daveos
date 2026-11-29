@@ -35,21 +35,26 @@ def metadata(application, layout, version):
 
 
 def regions(bootloader, application, layout, version, m4=None):
+    """The factory image's parts. The layout (tools/boot_layout.py) must
+    follow the A/B rule for its chip: in each bank, the bootloader area, a
+    metadata sector, then a slot to the end of the bank."""
     reserve = layout['boot_reservation']
     sector = layout['sector_size']
-    h7 = layout.get('product') == 0x755
-    prefix = 128 * 1024 if h7 else reserve
-    expected_sector, word = (128 * 1024, 32) if h7 else (8192, 16)
-    if (reserve != 32768 or sector != expected_sector or layout['write_size'] != word or
-            layout['metadata'] != [BASE + prefix, BASE + BANK_SIZE + prefix] or
-            layout['slots'] != [BASE + prefix + sector, BASE + BANK_SIZE + prefix + sector] or
-            layout['slot_size'] != BANK_SIZE - prefix - sector):
+    base = layout.get('flash_base', BASE)
+    bank = layout.get('bank_size', BANK_SIZE)
+    h7 = 'm4_address' in layout   # the H755: a second core's image in bank B
+    prefix = layout['boot_erase_reservation']
+    ram_end = layout.get('ram_end', 0x20020000 if h7 else 0x200a0000)
+    if (reserve > prefix or prefix % sector or
+            layout['metadata'] != [base + prefix, base + bank + prefix] or
+            layout['slots'] != [base + prefix + sector, base + bank + prefix + sector] or
+            layout['slot_size'] != bank - prefix - sector):
         raise ValueError('unexpected factory layout')
     if not 8 <= len(bootloader) <= reserve or not 8 <= len(application) <= layout['slot_size']:
         raise ValueError('image is empty, truncated, or exceeds its flash reservation')
-    for image, address in ((bootloader, BASE), (application, layout['slots'][0])):
+    for image, address in ((bootloader, base), (application, layout['slots'][0])):
         stack, entry = struct.unpack_from('<II', image)
-        if (not 0x20000800 < stack <= (0x20020000 if h7 else 0x200a0000) or stack % 8 or not entry & 1 or
+        if (not 0x20000800 < stack <= ram_end or stack % 8 or not entry & 1 or
                 not address <= (entry & ~1) < address + len(image)):
             raise ValueError(f'invalid vectors for image at {address:#010x}')
     record = metadata(application, layout, version)
@@ -59,12 +64,12 @@ def regions(bootloader, application, layout, version, m4=None):
             raise ValueError('H755 factory image requires the fixed M4 image')
         stack, entry = struct.unpack_from('<II', m4)
         if not (0x10000000 < stack <= 0x10048000 and stack % 8 == 0 and entry & 1 and
-                BASE + BANK_SIZE <= (entry & ~1) < BASE + BANK_SIZE + len(m4)):
+                base + bank <= (entry & ~1) < base + bank + len(m4)):
             raise ValueError('invalid M4 vectors')
-        extra = [(BASE + BANK_SIZE, m4)]
+        extra = [(base + bank, m4)]
     elif m4 is not None:
         raise ValueError('M4 image is only valid for H755')
-    return sorted(extra + [(BASE, bootloader), (layout['slots'][0], application),
+    return sorted(extra + [(base, bootloader), (layout['slots'][0], application),
                    *[(address, record) for address in layout['metadata']]])
 
 

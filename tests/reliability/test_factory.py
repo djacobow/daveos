@@ -15,7 +15,8 @@ import flash
 
 class FactoryTests(unittest.TestCase):
     def setUp(self):
-        self.layout = dict(boot_reservation=32768, sector_size=8192, write_size=16,
+        self.layout = dict(boot_reservation=32768, boot_erase_reservation=32768,
+                           sector_size=8192, write_size=16,
                            metadata=[0x08008000, 0x08108000], slots=[0x0800a000, 0x0810a000],
                            slot_size=984 * 1024, product=0x563, revision=1)
         self.version = dict(major=0, minor=1, build=0xffffffff, commit='abc123', dirty=True)
@@ -46,11 +47,28 @@ class FactoryTests(unittest.TestCase):
                     struct.pack('<II', 0x200a0000, 0x08000009) + self.app[8:]):
             with self.assertRaises(ValueError):
                 factory.regions(self.boot, app, self.layout, self.version)
-        with self.assertRaises(ValueError):
-            factory.regions(self.boot, self.app, dict(self.layout, boot_reservation=24576), self.version)
+        for bad in (dict(slots=[0x0800c000, 0x0810a000]), dict(boot_reservation=65536),
+                    dict(bank_size=512 * 1024)):
+            with self.assertRaises(ValueError):
+                factory.regions(self.boot, self.app, dict(self.layout, **bad), self.version)
+
+    def test_smaller_chip_from_its_layout(self):
+        """An H533's 256 KiB banks and 272 KiB RAM come from the layout."""
+        layout = dict(self.layout, flash_base=0x08000000, bank_size=256 * 1024,
+                      ram_base=0x20000000, ram_end=0x20044000,
+                      metadata=[0x08008000, 0x08048000], slots=[0x0800a000, 0x0804a000],
+                      slot_size=216 * 1024, product=0x533)
+        boot = struct.pack('<II', 0x20044000, 0x08000009) + bytes(17)
+        app = struct.pack('<II', 0x20044000, 0x0800a009) + bytes(1000)
+        parts = dict(factory.regions(boot, app, layout, self.version))
+        self.assertEqual(set(parts), {0x08000000, 0x08008000, 0x0800a000, 0x08048000})
+        with self.assertRaises(ValueError):  # a stack above the H533's RAM
+            factory.regions(struct.pack('<II', 0x200a0000, 0x08000009) + bytes(17), app,
+                            layout, self.version)
 
     def test_h755_includes_fixed_m4_and_separate_commit_word(self):
         layout = dict(self.layout, product=0x755, sector_size=131072, write_size=32,
+                      boot_erase_reservation=131072, m4_address=0x08100000,
                       metadata=[0x08020000, 0x08120000], slots=[0x08040000, 0x08140000],
                       slot_size=768 * 1024)
         boot = struct.pack('<II', 0x20020000, 0x08000009) + bytes(24)

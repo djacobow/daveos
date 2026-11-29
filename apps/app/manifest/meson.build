@@ -6,6 +6,8 @@
 # STM32 recipes in ../meson.build, once app_artifacts is complete.
 app_build_values = configuration_data()
 app_build_values.set('BOARD', board)
+# An app's own board's directory (absolute); empty for a Tasuki board.
+app_build_values.set('BOARD_DIRECTORY', board_is_app ? board_directory : '')
 app_build_values.set('BOOTLOADER', get_option('bootloader') ? 'true' : 'false')
 app_build_values.set('LOGGING', get_option('logging') ? 'true' : 'false')
 app_build_values.set('FEATURES', features.length() > 0 ? '"' + '", "'.join(features) + '"' : '')

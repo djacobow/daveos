@@ -142,6 +142,10 @@ jobs:
             meson compile -C build/blinky
             meson compile -C build/blinky flash-plan
           done
+      - name: Build an app with its own board, with and without the bootloader
+        # tests/apps/test_own_board.py: blinky with a copy of the NUCLEO-H533RE
+        # as the app's own board (docs/spec/apps.md#an-apps-own-board).
+        run: python -m pytest -q tests/apps/test_own_board.py --app-work build/own-board
       - name: Build the storage app on the boards with SD support
         run: |
           for board in nucleo-h563zi nucleo-h755zi-q; do

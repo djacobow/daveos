@@ -5,9 +5,16 @@
 #include "core/platform/platform.hpp"
 #include "layout.h"
 #include "platform/stm32/families/stm32h5/crc32.h"
+#include "platform/stm32/families/stm32h5/memory_map.h"
 #include "platform/stm32/families/stm32h5/reliability.h"
-#include "stm32h563xx.h"
+#include TASUKI_CMSIS_HEADER
+#include "target.hpp"  // the board's facts, including its log UART
 #include "util/boot_version_stamp.h"
+
+// The bootloader for every H5 board with an A/B layout, Tasuki's or an
+// app's (docs/spec/apps.md#an-apps-own-board). It logs on the board's vcp
+// console when that is USART1-3 (tools/target.py header), and is silent
+// otherwise.
 
 namespace {
   namespace core = tasuki::core;
@@ -44,16 +51,20 @@ namespace {
   } runtime;
 
   void Uart(std::string_view text) {
+#if defined(TARGET_BOOT_UART)
     for (char byte : text) {
       std::uint32_t budget = kUartWaitBudget;
-      while (!(USART3->ISR & USART_ISR_TXE_TXFNF) && --budget) {
+      while (!(TARGET_BOOT_UART->ISR & USART_ISR_TXE_TXFNF) && --budget) {
         __NOP();
       }
       if (!budget) {
         return;
       }
-      USART3->TDR = static_cast<std::uint8_t>(byte);
+      TARGET_BOOT_UART->TDR = static_cast<std::uint8_t>(byte);
     }
+#else
+    (void)text;
+#endif
   }
 
   core::Subscriber sink{nullptr, [](void*, const core::LogRecord& record) {
@@ -79,18 +90,23 @@ namespace {
     SystemCoreClockUpdate();
     SysTick_Config(SystemCoreClock / 1000);
     __enable_irq();
-    RCC->AHB2ENR = RCC->AHB2ENR | RCC_AHB2ENR_GPIODEN;
-    RCC->APB1LENR = RCC->APB1LENR | RCC_APB1LENR_USART3EN;
+#if defined(TARGET_BOOT_UART)
+    constexpr std::uint32_t pin = TARGET_BOOT_UART_TX_PIN;
+    auto* port = TARGET_BOOT_UART_TX_PORT;
+    TARGET_BOOT_UART_TX_PORT_ENABLE();
+    TARGET_BOOT_UART_ENABLE();
     (void)RCC->APB1LENR;
     // Establish the UART idle level before connecting its alternate function.
     // Selecting AF while the transmitter is disabled creates a false start bit.
-    GPIOD->PUPDR = (GPIOD->PUPDR & ~(3u << 16)) | (1u << 16);
-    GPIOD->AFR[1] = (GPIOD->AFR[1] & ~15u) | 7u;
-    USART3->CR1 = 0;
-    USART3->PRESC = 0;
-    USART3->BRR = SystemCoreClock / 1000000;
-    USART3->CR1 = USART_CR1_TE | USART_CR1_UE;
-    GPIOD->MODER = (GPIOD->MODER & ~(3u << 16)) | (2u << 16);
+    port->PUPDR = (port->PUPDR & ~(3u << (2 * pin))) | (1u << (2 * pin));
+    port->AFR[pin / 8] = (port->AFR[pin / 8] & ~(15u << (4 * (pin % 8)))) |
+                         (TARGET_BOOT_UART_TX_AF << (4 * (pin % 8)));
+    TARGET_BOOT_UART->CR1 = 0;
+    TARGET_BOOT_UART->PRESC = 0;
+    TARGET_BOOT_UART->BRR = SystemCoreClock / 1000000;
+    TARGET_BOOT_UART->CR1 = USART_CR1_TE | USART_CR1_UE;
+    port->MODER = (port->MODER & ~(3u << (2 * pin))) | (2u << (2 * pin));
+#endif
     SCB->SHCSR = SCB->SHCSR | SCB_SHCSR_MEMFAULTENA_Msk |
                  SCB_SHCSR_BUSFAULTENA_Msk | SCB_SHCSR_USGFAULTENA_Msk;
   }
@@ -102,10 +118,12 @@ namespace {
   [[noreturn]] void Jump(std::uint32_t address) {
     auto* vectors = reinterpret_cast<const std::uint32_t*>(address);
     auto stack = vectors[0], entry = vectors[1];
+#if defined(TARGET_BOOT_UART)
     std::uint32_t budget = kUartWaitBudget;
-    while (!(USART3->ISR & USART_ISR_TC) && --budget) {
+    while (!(TARGET_BOOT_UART->ISR & USART_ISR_TC) && --budget) {
       __NOP();
     }
+#endif
     __disable_irq();
     SysTick->CTRL = 0;
     SysTick->VAL = 0;
@@ -114,7 +132,9 @@ namespace {
       NVIC->ICER[i] = 0xffffffff;
       NVIC->ICPR[i] = 0xffffffff;
     }
-    USART3->CR1 = 0;
+#if defined(TARGET_BOOT_UART)
+    TARGET_BOOT_UART->CR1 = 0;
+#endif
     SCB->VTOR = address;
     __set_CONTROL(0);
     __set_BASEPRI(0);
@@ -152,9 +172,9 @@ int main() {  // never mangled; the startup file calls it as main
   if (selection.status == core::Status::ok) {
     const auto address = boot::kLayout.slots[selection.slot];
     const auto* vectors = reinterpret_cast<const std::uint32_t*>(address);
-    if (vectors[0] > 0x20000800 && vectors[0] <= 0x200a0000 &&
-        !(vectors[0] & 7) && (vectors[1] & 1) &&
-        (vectors[1] & ~1u) >= address &&
+    if (vectors[0] > h5::memory::kRamBase + 0x800 &&
+        vectors[0] <= h5::memory::kRamEnd && !(vectors[0] & 7) &&
+        (vectors[1] & 1) && (vectors[1] & ~1u) >= address &&
         (vectors[1] & ~1u) - address < selection.image.size) {
       Log(core::Level::info, "Boot slot {} ({}), CRC verified",
           static_cast<char>('A' + static_cast<int>(selection.slot)),

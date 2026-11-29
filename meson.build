@@ -80,6 +80,13 @@ if is_stm32
                                     '-Os', '-g3']
   add_project_arguments(cpu_flags + ['-ffreestanding', '-ffunction-sections',
     '-fdata-sections'], language: ['c', 'cpp'])
+  # The chip's flash and main RAM (TASUKI_FLASH_BASE, _SIZE, _BANK_SIZE,
+  # TASUKI_RAM_BASE, _END), from its description.
+  memory_args = []
+  foreach define : target.get('memory_define', [])
+    memory_args += '-D' + define
+  endforeach
+  add_project_arguments(memory_args, language: ['c', 'cpp'])
   # Apply to libraries too: GCC's assertion reporter pulls in allocating
   # exception/stdio machinery even with C++ exceptions disabled. Our explicit
   # validation and the existing C-assert policy are unchanged.
@@ -114,7 +121,16 @@ if get_option('bootloader')
   if not is_stm32 or not stm32_board_support
     error('Bootloader requires STM32 and stm32_support=true or an app build')
   endif
-  subdir('apps/bootloader' / board)
+  # A board's own bootloader (the dual-core H755's), else its family's, which
+  # serves every other board with an A/B layout, including an app's own.
+  if not board_is_app and fs.is_dir('apps/bootloader' / board)
+    subdir('apps/bootloader' / board)
+  else
+    if not fs.is_dir('apps/bootloader' / platform)
+      error('No bootloader for ' + board + ' (' + platform + ' has no family bootloader)')
+    endif
+    subdir('apps/bootloader' / platform)
+  endif
 endif
 if app_mode
   subdir('apps/app')
