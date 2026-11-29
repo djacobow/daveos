@@ -172,7 +172,7 @@ class _Resolver:
             return
         self.loaded.add(path)
         root = self.read(path)
-        # `target:` (an app's board, fixture and features, docs/design/apps.md)
+        # `target:` (an app's board, fixture and features, docs/spec/apps.md)
         # is read and checked by tools/target.py before the checker runs.
         known_keys(root, ("schema", "target", "include", "headers", "variables", "devices",
                           "instances", "overlays", "signals") + tuple(NOT_YET),
@@ -190,7 +190,7 @@ class _Resolver:
                 raise error(item.location, f"included file not found: {name}")
             self.description(target, chain + [(path, item.location)])
         if not chain:
-            # Extra includes (a test fixture's IO, docs/design/targets.md) join
+            # Extra includes (a test fixture's IO, docs/spec/targets.md) join
             # after the top file's includes and before its own devices.
             for target in self.extra:
                 if not Path(target).is_file():

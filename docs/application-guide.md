@@ -170,7 +170,7 @@ tested commit in your wrap, and keep upgrades pinned to commits rather than
 branches ([example apps and Tasuki pins](testing.md#example-apps-and-tasuki-pins)). For a device application, start from
 [blinky](../examples/blinky/README.md): Tasuki builds the firmware from its
 description and sources, with the board's CPU flags, startup, linker and HAL
-settings ([apps design](design/apps.md)). Custom boards supply their own
+settings ([applications spec](spec/apps.md)). Custom boards supply their own
 equivalents.
 
 For the guided progression, start with [hello](01-hello.md). Use

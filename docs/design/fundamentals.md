@@ -1,7 +1,7 @@
 # Fundamentals decision record
 
 Probed on branch `fundamentals-probe` from `ef4ef78`, 2026-09-22. Inputs:
-[Claude review](design_review_claude.md) and [Astra review](design_review_astra.md).
+[Claude review](reviews/design_review_claude.md) and [Astra review](reviews/design_review_astra.md).
 
 The reviews contain many organizational suggestions that can be made at any
 time. This record covers only choices that get more expensive with every new

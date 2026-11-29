@@ -1,0 +1,198 @@
+# Applications
+
+Part of the [specifications](README.md). The rationale, the migration from
+the old starters and the open questions are in
+[the applications design](../design/apps.md).
+
+An application (an app) is its own Meson project. Tasuki is a subproject of
+the app and builds the firmware: Meson has no user-defined functions, so the
+project that calls `executable()` must hold the firmware recipe, and Tasuki
+holds it once for every app. Every example under `examples/` is an app built
+this way; copying one is how a project starts.
+
+## Contents
+
+- [The shape of an app](#the-shape-of-an-app)
+- [The target section](#the-target-section)
+- [Features from devices](#features-from-devices)
+- [Feature resolution](#feature-resolution)
+- [Configuring with tools/app.py](#configuring-with-toolsapppy)
+- [What Tasuki builds](#what-tasuki-builds)
+- [Host applications](#host-applications)
+- [In-repository examples](#in-repository-examples)
+
+## The shape of an app
+
+```text
+my-app/
+  app.io.yaml               # target and hardware
+  appmain.cpp               # application code (any number of sources)
+  meson.build               # registers the sources, hands them to Tasuki
+  subprojects/tasuki.wrap   # pins Tasuki to a commit
+```
+
+`meson.build` is boilerplate apart from the name and the sources:
+
+```meson
+project('my-app', ['c', 'cpp'], meson_version: '>=1.3',
+  default_options: ['cpp_std=c++20', 'cpp_eh=none', 'warning_level=3'])
+meson.override_dependency('tasuki-app', declare_dependency(
+  sources: files('appmain.cpp'), include_directories: include_directories('.')))
+tasuki = subproject('tasuki', default_options: [
+  'app_name=my-app',
+  'app_description=' + meson.current_source_dir() / 'app.io.yaml',
+])
+foreach name, command : tasuki.get_variable('programming_commands')
+  run_target(name, command: command)   # flash, flash-openocd, flash-plan
+endforeach
+```
+
+- Meson's sandbox stops a subproject from naming the app's files. The app's
+  sources therefore travel as the dependency `tasuki-app`, which must be
+  registered before `subproject('tasuki', ...)` is called, and the
+  description travels as an absolute path in `app_description`.
+- `app_name` names the firmware (`<app_name>.elf`). An app build without it
+  is an error.
+- Anything else the app builds or finds (a library, generated sources) is
+  registered with `meson.override_dependency()` under a name listed in
+  `app_dependencies`. Tasuki calls `dependency(name)` for each and links it
+  into the firmware.
+- The app stays an ordinary Meson project: its own libraries, tests,
+  subprojects and targets are its business.
+- Tasuki provides default `appmain.h` (which the board's `main.c` includes)
+  and `platform/stm32/app_types.hpp` (`app::Event` and `app::Platform` for
+  generated code). An app overrides either by having its own.
+
+## The target section
+
+`app.io.yaml` names its target in one top-level section, read by
+`tools/target.py` before the IO checker runs:
+
+```yaml
+schema: tasuki-io/1
+target:
+  board: nucleo-h533re      # a board directory; or `platform: host` / `fake`
+  fixture: bench-h533       # optional
+  features: [health]        # optional: features no device implies
+  bootloader: false         # optional; only a board with an A/B layout may say true
+  derive_features: true     # optional, default true; see below
+devices:
+  console: {compatible: tasuki/console, port0: vcp, port1: usb}
+  oled: {compatible: solomon/ssd1306, bus: i2c1 @ 0x3c}
+```
+
+- Allowed keys are `board`, `platform`, `fixture`, `features`, `bootloader`
+  and `derive_features`.
+- `platform` is `stm32`, `host` or `fake`. It defaults to `stm32` when a
+  `board` is named and to `host` otherwise. An STM32 target must name a
+  board.
+- A description without `target:` takes it from the first description it
+  includes that has one (a variant overlaying the app's own).
+- The app does not include the board's IO file. Tasuki adds the board's
+  `board.io.yaml`, and the fixture's IO file, to the IO checker's inputs.
+- The IO checker validates `target:`'s keys and otherwise ignores it.
+
+## Features from devices
+
+Describing the hardware and also listing features would let the two
+disagree, so a device turns on the features it needs:
+
+- A feature's `implied_by` list in `targets/features.yaml` names the binding
+  compatibles that imply it: `st/stm32-usart` implies `uart`, and
+  `tasuki/lwip-tcp` implies `tcp`.
+- The app's devices imply features through their bindings. So does every
+  board or fixture node they refer to, transitively: `port0: vcp` reaches the
+  board's `vcp` node, and `bus: i2c1 @ 0x3c` reaches `i2c1`. A reference is
+  the word before any space, `@` or `.`.
+- Features that no device implies (`health`, `ota`, `fatfs`) stay in
+  `target.features`.
+- `derive_features: false` turns derivation off. A description that picks its
+  nodes with `when:` conditions needs this: the console example names every
+  port and lists `features: [default]`.
+
+## Feature resolution
+
+1. The base list is `target.features`. If the `features` option names any
+   feature other than `default` alone, its list replaces the base list.
+2. The features the devices imply are added, unless derivation is off.
+3. Each feature's required features are added, transitively (`tcp` brings
+   `net`).
+4. The result is resolved as for any build ([targets](targets.md#resolution)).
+   `default` expands to the board's set, and a feature the board cannot meet
+   is refused, with the reason.
+
+The `board`, `fixture` and `bootloader` options override the description.
+An empty `board` option means the description's board.
+
+## Configuring with tools/app.py
+
+```sh
+python3 subprojects/tasuki/tools/app.py setup BUILD --app DIR \
+  [--board B] [--fixture F] [--features A,B] [--bootloader] [--profile NAME] \
+  [-- MESON_OPTIONS...]
+meson compile -C BUILD
+```
+
+- **Overrides:** `--board`, `--fixture`, `--features` and `--bootloader`
+  override the description as above.
+- **Profiles:** `--profile NAME` takes features and the bootloader flag from
+  `meson/profiles/NAME.ini`. `--features` replaces the profile's list, and
+  `--bootloader` still applies.
+- **The resolved target:** the script writes it to `BUILD/tasuki-target.ini`
+  as machine-file properties: `tasuki_platform`, `tasuki_target_board`,
+  `tasuki_fixture`, `tasuki_fixture_has`, `tasuki_features` and
+  `tasuki_bootloader`. An app composes itself from these with
+  `meson.get_external_property()`. A build cannot `fs.read()` its own build
+  directory.
+- **CPU flags:** for STM32 targets the script writes
+  `BUILD/tasuki-board.ini`, which gives the board's CPU flags to every
+  project in the build, and configures with `meson/arm-none-eabi.ini` and
+  that file. Tasuki fails the configure if that file's board differs from the
+  one it resolves.
+- **Changing board:** Meson keeps the cross files a build was first
+  configured with, so a board change deletes BUILD and configures it afresh.
+  Pass any `-D` options again.
+
+## What Tasuki builds
+
+With `app_description` set, Tasuki builds the app instead of its own checks:
+
+1. It resolves the target and configures the platform.
+2. It runs the IO checker on the description, producing `io.hpp`,
+   `io_report.txt`, `io.json` and graphs of the description.
+3. It links what the resolved features need. `apps/app/meson.build` maps each
+   feature to its Tasuki libraries. The composition (which modules exist, and
+   interrupt routes) is the app's own.
+4. It compiles the app's sources with the board's flags, include paths and
+   generated headers. The outputs are `<app_name>.elf`, `.hex`, `.bin` and
+   `.map`. With the bootloader there are also slot B (`<app_name>-b.elf` and
+   `.bin`), the update package (`application.ota`) and the factory image
+   (`factory.hex`, including a second core's fixed image).
+5. It defines the programming commands (`flash`, `flash-openocd`,
+   `flash-plan`), exported as `programming_commands`. A run target defined
+   inside a subproject is not reachable from the app's build directory, so
+   the app defines the run targets with the loop above.
+6. It writes per-image memory reports and `memory-summary.md`.
+7. It writes `build-config.json` (the app, board, bootloader, logging,
+   features, fixture and fixture facts), which the HIL harness reads.
+
+The explicit `otp_programming` option reaches app code as
+`TASUKI_OTP_PROGRAMMING`.
+
+## Host applications
+
+With `platform: host` (or `fake`), the app's sources are linked against
+Tasuki's core, console and platform libraries into one executable, with no
+images or programming targets. Host descriptions cannot list devices yet.
+App tests need no Tasuki option: the app's own `meson.build` defines them
+after calling Tasuki, against the dependencies Tasuki exports (`tasuki-core`,
+`tasuki-console`, `tasuki-host`, `tasuki-fake`), as `examples/counter` does.
+
+## In-repository examples
+
+Each example is an app directory whose `subprojects/tasuki` is a committed
+symlink to the repository root instead of a wrap. Tasuki's own build does not
+build examples; `tests/apps` builds and runs each as a standalone project,
+and CI builds them. Tools that walk the tree must not follow the symlink,
+which would loop (`tools/check.py`'s `rglob` does not follow symlinked
+directories).

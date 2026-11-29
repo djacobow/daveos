@@ -5,7 +5,7 @@ objcopy = find_program('objcopy')
 configure_file(output: 'target.hpp',
   command: [python, meson.project_source_root() / 'tools/target.py', 'header',
             '--board', board, '--output', '@OUTPUT@'])
-# A board is described by its board.yaml `build:` section (docs/design/targets.md,
+# A board is described by its board.yaml `build:` section (docs/spec/targets.md,
 # "Board builds"): tools/target.py resolves it for the selected features into
 # board_* lines, paths relative to the board directory. Each board gets the
 # family's platform library, HAL driver and fault handlers, and the console;

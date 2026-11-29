@@ -1,18 +1,7 @@
 # IO descriptions
 
-## Specification map
-
-These five documents together define the agreed behavior. Tutorials show usage;
-these specifications own the contracts. Change the owning spec when behavior
-changes, and link to it rather than duplicating requirements.
-
-| Specification | Scope |
-| --- | --- |
-| [Concept and core](../../PROJECT.md) | Project principles, modules, scheduling, events, timers, queues, logging, commands, composition, and state machines. |
-| [Utilities and services](services.md) | Reusable networking, console plumbing, CRC/version utilities, boot/update policy, watchdog health checks, and OTP storage/modules. |
-| [Platforms](platforms.md) | Injected platform contract, host/fake adapters, file-backed hardware models, and build/programming conventions. |
-| [STM32 integration](stm32.md) | H563/H755 board support, console integration, H563/H755 boot/OTA, H563 OTP hardware, and qualification boundaries. |
-| [IO descriptions](io.md) | Board IO description language, bindings, checks, stable identities, checker outputs, generated providers and the signal layer. |
+Part of the [specifications](README.md), which lists them all and how they
+relate to the design documents.
 
 This specification states what is implemented. The rationale and the full
 target design are in [the IO design](../design/io.md), and the remaining work
@@ -49,7 +38,7 @@ description.
 | `lib/io/units.yaml` | Dimensions, quantity type names and every accepted unit |
 | `lib/io/interfaces.yaml` | Interface kinds: multiplicity, attachment fields, capabilities, requirements |
 | C++ headers beside each driver or platform backend | Bindings, embedded as YAML block comments, in the directories `lib/io/bindings.txt` lists |
-| `targets/chips/*.yaml` | Chip descriptions ([targets](../design/targets.md)); their `io`, `pins` and `peripherals` form each MCU binding |
+| `targets/chips/*.yaml` | Chip descriptions ([targets](../spec/targets.md)); their `io`, `pins` and `peripherals` form each MCU binding |
 | `*.io.yaml` | Descriptions and components |
 | `lib/io/conversions.yaml` | Signal conversion and filter signatures (check 10) |
 | `lib/io/schema/model.schema.json` | JSON Schema of `io.json` |

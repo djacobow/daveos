@@ -1,6 +1,6 @@
 """Target descriptions: chip families, chips, boards and build features.
 
-Descriptions live in targets/ (docs/design/targets.md), except a board's,
+Descriptions live in targets/ (docs/spec/targets.md), except a board's,
 which lives in its board directory beside the board's code, and use the IO
 layer's strict YAML subset and units:
 
@@ -115,7 +115,7 @@ class BuildPart:
 
 @dataclass
 class BoardBuild:
-    """How Tasuki builds a board (docs/design/targets.md, "Board builds")."""
+    """How Tasuki builds a board (docs/spec/targets.md, "Board builds")."""
     base: BuildPart
     linker_script: str
     system_source: str | None            # CubeMX system file, vector-table patched
@@ -619,7 +619,7 @@ def resolve(targets: Targets, platform: str, board_name: str | None, requested: 
     return Resolved(family.name if family else platform, features, board, chip, family, fixture)
 
 
-# ----- applications (docs/design/apps.md) ------------------------------------
+# ----- applications (docs/spec/apps.md) ------------------------------------
 DEFAULT_BOARD = "nucleo-h563zi"
 
 

@@ -4,7 +4,7 @@
 static_library('tasuki-arm-core-check', 'arm_compile.cpp', dependencies: core_dep,
   cpp_args: ['-fno-freestanding'])
 # The family selects the bus header, not a list of chips. The G0's SPI and
-# DMA differ (docs/design/targets.md), so the shared bus driver is not
+# DMA differ (docs/spec/targets.md), so the shared bus driver is not
 # checked there until it is ported.
 if platform == 'stm32h5'
   bus_cmsis = stm32h5_cmsis_dep

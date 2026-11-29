@@ -40,7 +40,7 @@ meson test -C build/fake --print-errorlogs
 ```
 
 The examples themselves are apps with their own Meson projects
-([apps design](design/apps.md)): `python3 tools/app.py setup build/system --app
+([applications spec](spec/apps.md)): `python3 tools/app.py setup build/system --app
 examples/system`, `meson compile -C build/system`, then run
 `build/system/subprojects/tasuki/apps/app/system`.
 
@@ -66,7 +66,7 @@ Copy an example app into a new repository: [`examples/counter`](../examples/coun
 for a host application with a fake-time test of the same module, or
 [`examples/blinky`](../examples/blinky/README.md) for a Nucleo board. Each is an
 app description, its sources and a short `meson.build` that hands them to
-Tasuki, pulled in as a pinned Meson subproject ([apps design](design/apps.md));
+Tasuki, pulled in as a pinned Meson subproject ([applications spec](spec/apps.md));
 no edits to the framework build are needed.
 See the [application guide](application-guide.md) for task helpers, explicit
 time units, periodic tasks, Application composition, and failure diagnostics.
@@ -150,7 +150,7 @@ formatting and linting; regeneration preserves ST's formatting.
 Features select libraries and components. An app's features come from its
 description (its devices, and `target.features`); `tools/app.py setup
 --features` replaces the description's list, for example for the full console
-example ([apps design](design/apps.md)):
+example ([applications spec](spec/apps.md)):
 
 ```sh
 python3 tools/app.py setup build/h563-storage --app examples/stm32_console \
@@ -163,7 +163,7 @@ H755, `uart,usb` on the H503 and H533) and to nothing on host/fake, so
 list as `-Dfeatures=`.
 
 Features are resolved by `tools/target.py` from the target descriptions in
-`targets/` ([target design](design/targets.md)): `targets/features.yaml` says
+`targets/` ([targets spec](spec/targets.md)): `targets/features.yaml` says
 what each feature needs (other features, a chip peripheral such as `ETH`, an
 STM32 build, a bootloader), and each board file gives its defaults and any
 feature it cannot support yet, with the reason. Setup stops listing every
@@ -276,7 +276,7 @@ list` shows them. The H755 sleeping M4 has its own Cortex-M4/FPv4 flags.
 Board selection applies to the platform libraries as well as the application.
 
 The board console firmware is the full console example, an app with its own
-Meson project ([apps design](design/apps.md)); `tools/app.py` configures it for
+Meson project ([applications spec](spec/apps.md)); `tools/app.py` configures it for
 a board and Tasuki builds it as a subproject:
 
 ```sh
@@ -986,43 +986,70 @@ Remaining work is tracked in [TODO.md](../TODO.md).
 
 ## Programming STM32 targets
 
-With examples enabled, both STM32 build directories provide:
+Every STM32 build that makes firmware has three programming targets. In an
+app build the app's `meson.build` defines them from the `programming_commands`
+Tasuki exports ([applications spec](spec/apps.md#what-tasuki-builds)):
 
 ```sh
-meson compile -C build/h755 flash-plan     # Build images and preview commands
-meson compile -C build/h755 flash          # STM32CubeProgrammer: both H755 images
-meson compile -C build/h755 flash-openocd  # OpenOCD: both H755 images
-meson compile -C build/arm flash           # STM32CubeProgrammer: H563 image
+meson compile -C build/blinky flash-plan     # build, then print both commands; no hardware
+meson compile -C build/blinky flash          # STM32CubeProgrammer
+meson compile -C build/blinky flash-openocd  # OpenOCD
 ```
 
-Programming uses ST-LINK over SWD, connects under hardware reset, writes and
-verifies the ELF images, then resets to run. Connect the probe's NRST signal.
-For H755, both core images are built and programmed in one invocation before
-resetting. Flash addresses come from the ELFs. These targets do not change boot
-option bytes. Standalone builds request no whole-chip erase; with
-`-Dbootloader=true` they erase all main flash (not OTP) before programming the
-factory image (`factory.hex`). Configure both H755 cores' boot
-addresses as described above. Programming targets are explicit actions and never
-run as part of a normal build or test.
+Each builds its images first, then runs `tools/flash.py`. Programming uses
+ST-LINK over SWD, connects under hardware reset (connect the probe's NRST),
+writes and verifies each image, then resets to run. Flash addresses come from
+the images. The targets never change option bytes and never run as part of a
+normal build or test.
 
-Tools are discovered under `~/install/stmicro/openocd/bin`,
-`~/install/stmicro/STM32CubeProgrammer/bin` (also
-`~/install/STM32CubeProgrammer/bin`), then on `PATH`. Override paths or select a
-particular probe when needed:
+**Which images.** Without the bootloader, the app's `<app>.elf`; programming
+erases only the sectors it writes. With `bootloader=true`, the factory image
+(`factory.hex`: the bootloader, a confirmed slot A and its metadata), after
+erasing all main flash. OTP is never erased. On the NUCLEO-H755ZI-Q the
+sleeping M4's image is included (inside `factory.hex` with the bootloader,
+as a second ELF without), so both cores are programmed in one invocation
+before the reset; set
+both cores' boot addresses as described under
+[the H755 console](#stm32h755-console-m7-and-sleeping-m4).
+
+**Which probe.** The ST-LINK serial comes only from the Meson option
+`probe_serial`, fixed when the build is configured: nothing is looked up
+when a target runs, and no target, board or HIL file supplies it. Set it at
+setup or later:
 
 ```sh
-meson configure build/h755 \
-  -Dopenocd=/path/to/openocd \
-  -Dcubeprogrammer=/path/to/STM32_Programmer_CLI \
-  -Dprobe_serial=YOUR_STLINK_SERIAL
+python3 tools/app.py setup build/blinky --app examples/blinky --board nucleo-h533re \
+  -- -Dtasuki:probe_serial=003400453434511534313937
+meson configure build/blinky -Dtasuki:probe_serial=003400453434511534313937
+```
+
+(Tasuki's own builds take `-Dprobe_serial=` without the `tasuki:` prefix.)
+The commands then name the probe (`sn=<serial>` for CubeProgrammer, `adapter
+serial <serial>` for OpenOCD). **Without a serial, each tool connects to the
+first ST-LINK it finds**, so with several boards attached `flash` may program
+the wrong one: set `probe_serial` on every build of a multi-board bench.
+`flash-plan` shows whether a build names its probe. A HIL configuration's
+`probe_serial` (`local/hil/<board>.toml`) is not used for programming; the
+harness only checks that it matches the build's option.
+
+**Which tools.** `STM32_Programmer_CLI` and `openocd` are found from the
+`cubeprogrammer` and `openocd` options if set, then under
+`~/install/stmicro/STM32CubeProgrammer/bin` (also
+`~/install/STM32CubeProgrammer/bin`) and `~/install/stmicro/openocd/bin`, then
+on `PATH`:
+
+```sh
+meson configure build/blinky -Dtasuki:openocd=/path/to/openocd \
+  -Dtasuki:cubeprogrammer=/path/to/STM32_Programmer_CLI
 ```
 
 OpenOCD needs ST's H5/H7/G0 target scripts and the `stlink-dap` interface; use
-the installed ST distribution for H5 support. `flash-plan` never contacts hardware
-and prints both commands even when programming tools are not installed.
-Command construction is tested automatically. OpenOCD/GDB programming and image
-verification have been exercised on both boards; those checks do not certify
-every programmer backend or probe configuration.
+the installed ST distribution for H5 support. `flash-plan` never contacts
+hardware and prints both commands even when the tools are not installed, so
+it also works on CI. Command construction is tested automatically. OpenOCD
+and GDB programming and image verification have been exercised on the H5 and
+H7 boards; that does not certify every programmer backend or probe
+configuration.
 
 ### Debugging the H755
 
@@ -1256,7 +1283,7 @@ its former pinned standalone device starter (now replaced by blinky) passed
 periodic-worker, UART commands and reset on hardware too. Read-only SD checks
 pass on both the H563 and the H755 (the storage example and the console
 example's `sd` diagnostics, with SD DMA). See the
-[2026-09-23 validation record](hil-review-2026-09-23.md). The
+[2026-09-23 validation record](design/reviews/hil-review-2026-09-23.md). The
 [factory-image guide](03-hardware-console.md#layouts) describes
 H755 A/B builds, which include the fixed M4 in one factory HEX file.
 

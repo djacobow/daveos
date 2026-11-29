@@ -154,7 +154,7 @@ Commands `otp status` and `otp serial` use the RAM cache. `otp_hw inspect <block
 performs a guarded read and reports halfword counts, lock state and a fingerprint;
 it does not expose unknown payload contents or write anything.
 
-The H563 adapter checks the board's existing noncacheable/XN MPU mapping and
+The H5 adapter checks the board's existing noncacheable/XN MPU mapping and
 uses volatile 16-bit reads. Its NMI guard matches the OTP region and reported
 address group, captures ECCDR before acknowledgement, and stays active through
 the delayed exception. Programmed `0xFFFF` with no ECC indication is consumed;
@@ -169,6 +169,13 @@ stored `dave_nucleoh563_sn001` in block 1 at `0x08FFF040` and verified its
 permanent lock. Block 0 and blocks 2–31 retained their fingerprints and locks.
 The read-only firmware was restored; factory programming and reset preserved
 the serial and all OTP fingerprints/locks (read-only HIL passed).
+
+The NUCLEO-H533RE's read-only scan found all 32 blocks virgin, unlocked and
+free of read errors, unchanged across repeated scans and reset: the virgin-cell
+ECC classification (the `0x600` address-group bias) holds on that part too. The
+H503 adapter is build-checked only; its reference manual (RM0492) is separate
+from the H563/H533's (RM0481), so run the same read-only scan before relying
+on it.
 
 The hardware-validated provisioning path programs each
 halfword once (type last), temporarily changes only the selected MPU region's

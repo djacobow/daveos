@@ -91,7 +91,7 @@ splitting objects; with DTCM two thirds free that is not worth doing yet.
 ## Build reports
 
 ARM board builds automatically produce reports under `tools/memory/` in their
-build directory; in an app build (docs/design/apps.md) that is Tasuki's part,
+build directory; in an app build (docs/spec/apps.md) that is Tasuki's part,
 `subprojects/tasuki/tools/memory/`. Tasuki's own builds can refresh them
 explicitly with `meson compile -C build/arm memory-report`.
 

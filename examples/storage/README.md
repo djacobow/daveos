@@ -3,7 +3,7 @@
 A Nucleo app built only from Tasuki libraries: the UART console (from
 generated IO) with the board commands, an SPI SD card, and read-only FAT
 commands. It is laid out like your own application would be
-([apps design](../../docs/design/apps.md)):
+([applications spec](../../docs/spec/apps.md)):
 
 | File | What it is |
 | --- | --- |

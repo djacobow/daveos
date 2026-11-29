@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check Tasuki target descriptions and resolve builds (targets/, docs/design/targets.md).
+"""Check Tasuki target descriptions and resolve builds (targets/, docs/spec/targets.md).
 
     target.py check                      check every description
     target.py list                       boards: chip, vendor package, console,
@@ -11,7 +11,7 @@
                                          the same for an application: its `target:`
                                          section and devices give platform, board,
                                          fixture and features; options override
-                                         (docs/design/apps.md)
+                                         (docs/spec/apps.md)
     target.py header --board nucleo-h563zi --output target.hpp
                                          the board's C++ facts
 """

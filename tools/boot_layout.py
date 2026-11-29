@@ -2,7 +2,7 @@
 """Emit a board's A/B layout and check the final bootloader code-size limit.
 
 The layout follows from the board's chip flash geometry and its bootloader
-policy (targets/, docs/design/targets.md "Flash layouts")."""
+policy (targets/, docs/spec/targets.md "Flash layouts")."""
 import argparse
 import json
 from pathlib import Path

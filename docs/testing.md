@@ -275,7 +275,7 @@ them on a build without `stream-bridge`.
 
 These tests run through the `io` runtime's commands
 ([IO specification](spec/io.md)). Each needs its bench: build with the board's
-fixture (`-Dfixture=bench-h563` or `bench-h755`, [targets](design/targets.md#test-fixtures)),
+fixture (`-Dfixture=bench-h563` or `bench-h755`, [targets](spec/targets.md#fixtures)),
 whose facts `build-config.json` records. A test whose fact the build's
 fixture lacks skips and names it.
 Select them by file as for the bridge.

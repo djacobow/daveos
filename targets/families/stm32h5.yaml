@@ -1,4 +1,4 @@
-# STM32H5: Cortex-M33 parts on STM32CubeH5 (docs/design/targets.md).
+# STM32H5: Cortex-M33 parts on STM32CubeH5 (docs/spec/targets.md).
 schema: tasuki-family/1
 family: stm32h5
 platform: platform/stm32/families/stm32h5  # platform adapter, CMSIS and HAL Meson files

@@ -1,16 +1,13 @@
 # Applications: one shape for every Tasuki app
 
-**Status: steps 1 to 5 done.** `examples/blinky` builds on all five boards
-(and runs on the NUCLEO-H533RE), configured by `tools/app.py`, and has
-replaced `starters/stm32`; the host examples and `examples/counter` (which
-replaced `starters/application`) and `examples/storage` (which replaced the
-storage starter) are apps too, so `starters/` is gone;
-[what the prototype changed](#what-the-prototype-changed) lists where it
-departs from the proposal below. It follows the target
-configuration work ([targets.md](targets.md)), which moved board and chip
-knowledge into `targets/`. Today an application still needs a lot of
-build code of its own, and the repository's examples are built differently
-from a user's application.
+**Status: design rationale.** The [applications specification](../spec/apps.md)
+states the built behavior and wins where the two differ; this document keeps
+the reasoning, the migration and the open questions. All six migration steps
+are done: every example is an app configured by `tools/app.py`, and
+`starters/` is gone. [What the prototype changed](#what-the-prototype-changed)
+lists where the build departs from the proposal below. It followed the
+[target configuration work](targets.md), which moved board and chip knowledge
+into `targets/`; the "Today" section describes the starting point.
 
 ## Contents
 

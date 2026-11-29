@@ -13,13 +13,13 @@ console:
 features:
   default: [uart, usb, health]
 # A/B layout policy; slots and metadata sectors follow from the chip's flash
-# (tools/boot_layout.py, docs/design/targets.md "Flash layouts").
+# (tools/boot_layout.py, docs/spec/targets.md "Flash layouts").
 bootloader:
   reservation: 32 KiB          # bootloader code-size limit
   product: 0x563               # package product ID (a product property)
   otp_emulator: 8 KiB          # bank-B OTP emulator sector, at bank B's start
 # The board's code for the build (paths relative to this directory); Tasuki
-# adds the family's HAL driver and fault handlers (docs/design/targets.md,
+# adds the family's HAL driver and fault handlers (docs/spec/targets.md,
 # "Board builds"). Keep `hal` aligned with the peripherals CubeMX's main.c
 # sets up.
 build:

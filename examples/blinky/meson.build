@@ -1,5 +1,5 @@
 # Blinky as a standalone Meson project: register the sources, then hand them
-# and app.io.yaml to Tasuki, which builds the firmware (docs/design/apps.md).
+# and app.io.yaml to Tasuki, which builds the firmware (docs/spec/apps.md).
 # In this repository Tasuki is subprojects/tasuki, a symlink to the
 # repository root; in your own project it is a wrap pinned to a commit.
 #

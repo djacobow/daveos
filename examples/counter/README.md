@@ -3,7 +3,7 @@
 One module (`counter.hpp`) with a 1 ms periodic task. `main.cpp` runs it on
 the real-time host platform; `counter_test.cpp` tests the same module on the
 fake-time platform. It is laid out like your own application
-([apps design](../../docs/design/apps.md)):
+([applications spec](../../docs/spec/apps.md)):
 
 | File | What it is |
 | --- | --- |

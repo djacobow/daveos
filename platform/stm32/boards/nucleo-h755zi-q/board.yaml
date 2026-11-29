@@ -18,7 +18,7 @@ bootloader:
   product: 0x755
   second_core: m4              # the M4 image takes bank B's first sector
 # The Cortex-M7's code for the build (paths relative to this directory);
-# Tasuki adds the family's HAL driver and fault handlers (docs/design/targets.md,
+# Tasuki adds the family's HAL driver and fault handlers (docs/spec/targets.md,
 # "Board builds"). meson.build here adds what this cannot say: the sleeping
 # M4 image and the patched hal_conf.h, which `.` puts ahead of CM7/Core/Inc.
 build:

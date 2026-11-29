@@ -26,7 +26,7 @@ option('fixture', type: 'string', value: '', description: 'Test fixture (targets
 # Kept separate from features on purpose: permanent, board-altering writes.
 option('otp_programming', type: 'boolean', value: false, description: 'Explicit real OTP provisioning; never enable for automated HIL')
 
-# An application built by Tasuki (docs/design/apps.md): the app's own Meson
+# An application built by Tasuki (docs/spec/apps.md): the app's own Meson
 # project passes these when it calls subproject('tasuki', ...), after
 # registering its sources as the dependency `tasuki-app` with
 # meson.override_dependency() (Meson's sandbox keeps a subproject from reading

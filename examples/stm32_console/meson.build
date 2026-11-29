@@ -1,4 +1,4 @@
-# The full STM32 console as an app (docs/design/apps.md). Unlike blinky, it
+# The full STM32 console as an app (docs/spec/apps.md). Unlike blinky, it
 # composes itself from the resolved features: its module list
 # (composition.hpp) and interrupt-route sources depend on them, so it reads
 # the target tools/app.py resolved (machine-file properties in

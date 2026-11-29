@@ -1,18 +1,7 @@
 # Utilities, functions, and portable services
 
-## Specification map
-
-These five documents together define the agreed behavior. Tutorials show usage;
-these specifications own the contracts. Change the owning spec when behavior
-changes, and link to it rather than duplicating requirements.
-
-| Specification | Scope |
-| --- | --- |
-| [Concept and core](../../PROJECT.md) | Project principles, modules, scheduling, events, timers, queues, logging, commands, composition, and state machines. |
-| [Utilities and services](services.md) | Reusable networking, console plumbing, CRC/version utilities, boot/update policy, watchdog health checks, and OTP storage/modules. |
-| [Platforms](platforms.md) | Injected platform contract, host/fake adapters, file-backed hardware models, and build/programming conventions. |
-| [STM32 integration](stm32.md) | H563/H755 board support, console integration, H563/H755 boot/OTA, H563 OTP hardware, and qualification boundaries. |
-| [IO descriptions](io.md) | Board IO description language, bindings, checks, stable identities, checker outputs, generated providers and the signal layer. |
+Part of the [specifications](README.md), which lists them all and how they
+relate to the design documents.
 
 These components sit outside the scheduler. Their service contracts remain
 portable through dependency injection. The currently supported hardware bindings
@@ -238,6 +227,7 @@ has been tested on a previously provisioned H563. One explicitly authorized
 write stored `dave_nucleoh563_sn001` in block 1 and verified its permanent lock;
 all other blocks retained their fingerprints and locks. Read-only firmware was
 restored and HIL verified retention through factory programming and reset.
+The same adapter serves the H533 and H503; a read-only scan passed on the H533.
 Further automated real OTP tests are read-only. Physical power-cut qualification remains deferred.
 
 Provide an optional OTP service outside the scheduler core, with injected

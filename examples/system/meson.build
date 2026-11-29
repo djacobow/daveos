@@ -1,5 +1,5 @@
 # System as a standalone Meson project: register the sources, then hand them and
-# app.io.yaml to Tasuki, which builds the program (docs/design/apps.md).
+# app.io.yaml to Tasuki, which builds the program (docs/spec/apps.md).
 # subprojects/tasuki is a symlink to this repository; in your own project it
 # is a wrap pinned to a commit.
 #

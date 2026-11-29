@@ -43,7 +43,7 @@ meson test -C build/host --print-errorlogs
 
 That builds and tests Tasuki itself. Each example under `examples/` is an app
 with its own Meson project, laid out like yours would be
-([apps design](docs/design/apps.md)); build and run one with:
+([applications spec](docs/spec/apps.md)); build and run one with:
 
 ```sh
 python3 tools/app.py setup build/console --app examples/console
@@ -60,7 +60,7 @@ Build outputs stay under the ignored `build/` directory.
 - `platform/`: host, fake-time and STM32 adapters, including board support.
 - `apps/bootloader/`: H563 and H755 bootloader executables.
 - `targets/`: family, chip and test-fixture descriptions that the build and IO
-  checker read ([target design](docs/design/targets.md)). A board's description
+  checker read ([targets spec](docs/spec/targets.md)). A board's description
   lives in its board directory, `platform/stm32/boards/<board>/` (`board.yaml`,
   `board.io.yaml`, the CubeMX script `cubemx.txt` and the board code).
 - `third_party/`: pinned vendor submodules; integration code stays in `lib/` or `platform/`.
@@ -81,13 +81,13 @@ the repository root. Meson dependencies supply both include roots.
 - [Build, board setup, programming, and API reference](docs/reference.md)
 - [Counter](examples/counter/README.md): a host app with its own fake-time test
 - [Blinky](examples/blinky/README.md): the smallest STM32 app, laid out like
-  your own project; any Tasuki board ([apps design](docs/design/apps.md))
+  your own project; any Tasuki board ([applications spec](docs/spec/apps.md))
 - [Storage](examples/storage/README.md): an SD card and FAT commands built only
   from the libraries (H563 and H755)
-- [Concept and core specification](PROJECT.md)
-- [Utilities and portable services specification](docs/spec/services.md)
-- [Platform specification](docs/spec/platforms.md)
-- [STM32 integration and support matrix](docs/spec/stm32.md)
+- [Specifications](docs/spec/README.md): the contracts. The concept and core
+  ([PROJECT.md](PROJECT.md)), services, platforms, STM32 integration and
+  support matrix, IO descriptions, targets and applications
+- [Design documents](docs/design/): rationale, plans and dated reviews
 - [Outstanding work and hardware validation](TODO.md)
 
 STM32 apps reuse our CubeMX-generated startup and peripheral support,

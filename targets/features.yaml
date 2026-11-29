@@ -8,7 +8,7 @@
 #   bootloader: needs -Dbootloader=true
 #   boards: limited to these boards
 #   implied_by: binding compatibles whose devices need this feature; an app
-#     description (docs/design/apps.md) turns it on by using such a device
+#     description (docs/spec/apps.md) turns it on by using such a device
 # Bench hardware (an attached ADC, expander, loopback wire) is not a feature:
 # it comes from the selected fixture (targets/fixtures/, -Dfixture=).
 schema: tasuki-features/1

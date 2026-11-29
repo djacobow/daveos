@@ -20,7 +20,7 @@ features:
     i2c-bitbang: I2C not brought up on the G0
 bootloader: false
 # The board's code for the build (paths relative to this directory); Tasuki
-# adds the family's HAL driver (docs/design/targets.md, "Board builds").
+# adds the family's HAL driver (docs/spec/targets.md, "Board builds").
 # system_stm32g0xx.c leaves VTOR alone (no USER_VECT_TAB_ADDRESS), so it is
 # compiled as CubeMX wrote it; the vector-table patch is for A/B images.
 build:

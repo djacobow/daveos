@@ -1,4 +1,4 @@
-# Builds an application for its own Meson project (docs/design/apps.md). The
+# Builds an application for its own Meson project (docs/spec/apps.md). The
 # app registers its sources (and include directory) as the dependency
 # `tasuki-app`, then calls subproject('tasuki', default_options: [...]) with
 # its name and description (app.io.yaml); meson.build has already resolved the
@@ -29,7 +29,7 @@ endforeach
 # platform libraries. No images or programming targets.
 if not is_stm32
   if app_has_devices
-    error('Host app descriptions cannot list devices yet (docs/design/apps.md)')
+    error('Host app descriptions cannot list devices yet (docs/spec/apps.md)')
   endif
   app_platform_dep = platform == 'host' ? host_dep : fake_dep
   app_firmware = executable(app_name, dependencies: app_user_deps

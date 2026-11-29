@@ -6,10 +6,10 @@ fs = import('fs')
 platform = get_option('platform')
 board = get_option('board')
 
-# Target descriptions (targets/, docs/design/targets.md) give the board's chip
+# Target descriptions (targets/, docs/spec/targets.md) give the board's chip
 # family, CPU flags and CMSIS device, and resolve the requested features
 # against the board and its chip, or explain what cannot be built.
-# An application build (docs/design/apps.md): an app's project passes its
+# An application build (docs/spec/apps.md): an app's project passes its
 # description and sources; Tasuki builds that firmware, not its own checks.
 app_description = get_option('app_description')
 app_mode = app_description != ''
@@ -119,7 +119,7 @@ else
 endif
 # Programming commands for whatever firmware this build made (the bootloader,
 # or an app's images). Examples are apps with their own Meson projects
-# (docs/design/apps.md); tests/examples compiles their sources as smoke tests.
+# (docs/spec/apps.md); tests/examples compiles their sources as smoke tests.
 if firmware_images.length() > 0
   subdir('tools/programming')
 endif

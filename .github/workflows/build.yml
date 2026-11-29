@@ -75,7 +75,7 @@ jobs:
             meson configure build/arm -Dboard="$board"
             meson compile -C build/arm
           done
-      # The console example is an app (docs/design/apps.md): tools/app.py
+      # The console example is an app (docs/spec/apps.md): tools/app.py
       # configures it, with --features replacing the board's default set.
       # One build directory per board; a reconfigure changes features.
       - name: Build the console example on every board
@@ -128,7 +128,7 @@ jobs:
             meson configure "build/hil-$board" -Dtasuki:logging=false
             meson compile -C "build/hil-$board" -j 2
           done
-      - name: Build the blinky app on every board (docs/design/apps.md)
+      - name: Build the blinky app on every board (docs/spec/apps.md)
         run: |
           for board in nucleo-h563zi nucleo-h755zi-q nucleo-h533re nucleo-h503rb nucleo-g0b1re; do
             python tools/app.py setup build/blinky --app examples/blinky --board "$board"

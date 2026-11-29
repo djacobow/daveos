@@ -52,7 +52,7 @@ subdir('usability')
 subdir('application')
 subdir('console_library')
 if platform == 'host' and get_option('b_sanitize') == 'none'
-  # The host example apps, built as their own projects (docs/design/apps.md).
+  # The host example apps, built as their own projects (docs/spec/apps.md).
   subdir('apps')
 endif
 

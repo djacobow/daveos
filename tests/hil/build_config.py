@@ -28,7 +28,7 @@ def small(config):
 
 
 def tasuki(build):
-    """Tasuki's part of an app build (docs/design/apps.md): the console
+    """Tasuki's part of an app build (docs/spec/apps.md): the console
     example is an app, configured with tools/app.py, and Tasuki builds as its
     subproject."""
     return Path(build).resolve() / 'subprojects/tasuki'

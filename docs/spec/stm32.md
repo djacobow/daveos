@@ -1,18 +1,7 @@
 # STM32 modules and board integration
 
-## Specification map
-
-These five documents together define the agreed behavior. Tutorials show usage;
-these specifications own the contracts. Change the owning spec when behavior
-changes, and link to it rather than duplicating requirements.
-
-| Specification | Scope |
-| --- | --- |
-| [Concept and core](../../PROJECT.md) | Project principles, modules, scheduling, events, timers, queues, logging, commands, composition, and state machines. |
-| [Utilities and services](services.md) | Reusable networking, console plumbing, CRC/version utilities, boot/update policy, watchdog health checks, and OTP storage/modules. |
-| [Platforms](platforms.md) | Injected platform contract, host/fake adapters, file-backed hardware models, and build/programming conventions. |
-| [STM32 integration](stm32.md) | H563/H755 board support, console integration, H563/H755 boot/OTA, H563 OTP hardware, and qualification boundaries. |
-| [IO descriptions](io.md) | Board IO description language, bindings, checks, stable identities, checker outputs, generated providers and the signal layer. |
+Part of the [specifications](README.md), which lists them all and how they
+relate to the design documents.
 
 This document owns the hardware-specific integration. Portable algorithms and
 modules retain their contracts in the [services specification](services.md).
@@ -127,7 +116,7 @@ networking, SD or bootloader support; health and OTP are shared H5 code. Its aut
 0x08FFF000 must be non-cacheable here too: the USB serial number reads the
 unique ID, which bus-faults through the instruction cache.
 
-The [2026-09-23 HIL record](../hil-review-2026-09-23.md) records the latest
+The [2026-09-23 HIL record](../design/reviews/hil-review-2026-09-23.md) records the latest
 instance-naming/integration checks and their exact scope.
 
 Host/file models validate portable behavior; they do not qualify physical flash,
@@ -257,7 +246,7 @@ also provides a sleeping M4 image; programming must include both images.
 `examples/blinky` is a separate Meson project, laid out as a user's app: its
 description (`app.io.yaml`, whose `target:` names the board), its
 `appmain.cpp`, and a `meson.build` that hands both to Tasuki, which builds the
-firmware ([apps design](../design/apps.md)). `tools/app.py setup` configures
+firmware ([applications spec](../spec/apps.md)). `tools/app.py setup` configures
 it with a cross file carrying the board's CPU flags. It replaced the
 `starters/stm32` library consumer, as `examples/storage` replaced the storage
 starter. Startup uses our CubeMX configuration, not a board BSP. The examples
@@ -278,7 +267,7 @@ standalone device starter (replaced by blinky) passed periodic-worker, UART
 help/timer and reset checks.
 The pinned H563 storage starter passes read-only SD mount/list/unmount and
 command/reset checks; H755 storage starter remains build/programming-plan only
-without an attached card. See the [latest HIL record](../hil-review-2026-09-23.md).
+without an attached card. See the [latest HIL record](../design/reviews/hil-review-2026-09-23.md).
 
 ## Flash layout and executable images
 

@@ -54,7 +54,7 @@ USB and networking remain explicit options with their own upstream submodules.
 Each supported board is a directory under `platform/stm32/boards/` holding its
 description (`board.yaml`), its IO (`board.io.yaml`), its CubeMX script
 (`cubemx.txt`) and its code; its chip is described in `targets/chips/`
-([target design](design/targets.md)). `-Dboard=` names the board directory. The build generates `target.hpp` from them (board and chip names,
+([targets spec](spec/targets.md)). `-Dboard=` names the board directory. The build generates `target.hpp` from them (board and chip names,
 LED count, and the LED and button pins as `TARGET_LED_PORTS`,
 `TARGET_LED_PINS`, `TARGET_BUTTON_PORT` and `TARGET_BUTTON_PIN`), which the
 board's `board_config.h` and `console.cpp` use.
@@ -99,7 +99,7 @@ The NUCLEO-H533RE was added this way, mostly from files:
    layout), `board_config.h`, `console.cpp`, `board.io.yaml`, and the
    `build:` section of `board.yaml` (HAL components, sources, includes,
    linker script and, on the H5, `system_source`; see
-   [board builds](design/targets.md#board-builds)). A board needs no
+   [board builds](spec/targets.md#board-builds)). A board needs no
    `meson.build` of its own.
 5. **Optionally describe a bench** in `targets/fixtures/`, then build, add the
    board to CI and the docs, and test it on hardware.

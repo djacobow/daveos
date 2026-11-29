@@ -19,7 +19,7 @@ They can be fixed without introducing another framework layer.
 
 This review uses the earlier [Astra review](design_review_astra.md),
 [Claude review](design_review_claude.md), and especially the accepted/rejected
-choices in [the fundamentals decision record](fundamentals.md). Deferred ideas
+choices in [the fundamentals decision record](../fundamentals.md). Deferred ideas
 are not treated as outstanding promises to implement.
 I subsequently compared these findings with the other
 [review of the same HEAD](review-2026-09-23.md), as requested; the comparison

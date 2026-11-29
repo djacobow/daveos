@@ -1,5 +1,5 @@
 # The host examples (examples/hello, console, system) are apps with their own
-# Meson projects (docs/design/apps.md). Tasuki's own build compiles the same
+# Meson projects (docs/spec/apps.md). Tasuki's own build compiles the same
 # sources as smoke tests, on the fake and host platforms, so they run with the
 # sanitizer builds too.
 example_platforms = {'fake': fake_dep}

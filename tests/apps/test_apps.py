@@ -2,7 +2,7 @@
 
 Each example under examples/ is configured with tools/app.py into its own
 build directory, compiled, and run (counter also runs its own Meson test),
-exactly as a user builds an app (docs/design/apps.md).
+exactly as a user builds an app (docs/spec/apps.md).
 """
 from pathlib import Path
 import subprocess

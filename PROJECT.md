@@ -1,18 +1,7 @@
 # Tasuki: concept and core facilities
 
-## Specification map
-
-These five documents together define the agreed behavior. Tutorials show usage;
-these specifications own the contracts. Change the owning spec when behavior
-changes, and link to it rather than duplicating requirements.
-
-| Specification | Scope |
-| --- | --- |
-| [Concept and core](PROJECT.md) | Project principles, modules, scheduling, events, timers, queues, logging, commands, composition, and state machines. |
-| [Utilities and services](docs/spec/services.md) | Reusable networking, console plumbing, CRC/version utilities, boot/update policy, watchdog health checks, and OTP storage/modules. |
-| [Platforms](docs/spec/platforms.md) | Injected platform contract, host/fake adapters, file-backed hardware models, and build/programming conventions. |
-| [STM32 integration](docs/spec/stm32.md) | H563/H755 board support, console integration, H563/H755 boot/OTA, H563 OTP hardware, and qualification boundaries. |
-| [IO descriptions](docs/spec/io.md) | Board IO description language, bindings, checks, stable identities, checker outputs, generated providers and the signal layer. |
+Part of the [specifications](docs/spec/README.md), which lists them all and how
+they relate to the design documents.
 
 ## Contents
 
@@ -870,7 +859,7 @@ must reserve that name. Direct application wiring remains supported.
 
 The `examples/counter` app supplies one application module, a real-time host
 binary, and a fake-time test, as a standalone Meson project that hands its
-sources to Tasuki (docs/design/apps.md). Export `tasuki-core`, `tasuki-console`, the selected adapter
+sources to Tasuki (docs/spec/apps.md). Export `tasuki-core`, `tasuki-console`, the selected adapter
 (`tasuki-host`/`tasuki-fake`/`tasuki-stm32h5`/`tasuki-stm32h7`), and optional
 `tasuki-network`. The host configuration also exports the fake adapter. Consumers
 can disable framework examples/tests and pin the wrap revision independently.

@@ -1,24 +1,15 @@
 # Target configuration: CPUs, families, chips and boards
 
-**Status: phases 1 to 3 done.** Phase 1's five steps are implemented: `targets/`
-holds family, chip and board descriptions and the feature requirements;
-`tools/target.py` (module `tools/tasuki_io/targets.py`, in the IO checker's
-package) checks them and resolves each build for Meson; the chip files are
-the MCU bindings the IO checker reads; the generated `target.hpp` gives
-board code its LEDs, button and names; test fixtures add bench hardware
-(`-Dfixture=`); and boot layouts follow from the chip's flash geometry. Phase
-2 added the NUCLEO-H533RE, mostly by files, and fixed the shared places it
-still needed (listed under phase 2 below). Phase 3 gave the H503 and H533
-CubeMX projects generated from committed scripts (`tools/cubemx.py`). Phases
-4 to 7 are still a proposal. It follows the
-NUCLEO-H503RB bring-up (commit `b3afc64`), which showed how much
-board knowledge is scattered, and plans for the NUCLEO-H533RE and the
-NUCLEO-G0B1RE. An H533 board is available, so phase 2 is tested on hardware.
-No G0 hardware is available yet: the G0 path is designed and build-validated
-only. G0B1 and H503 facts here were checked against DS13560 Rev 6 (G0B1
-datasheet), RM0444 Rev 6 (G0 reference manual), UM2324 Rev 5 (NUCLEO-G0B1RE)
-DS14053 Rev 4 (H503 datasheet), DS14539 Rev 3 (H533 datasheet) and UM3121
-Rev 6 (NUCLEO-H503RB and NUCLEO-H533RE, board MB1814). Facts still marked
+**Status: design rationale.** The [targets specification](../spec/targets.md)
+states the built behavior and wins where the two differ; this document keeps
+the reasoning, the alternatives considered, the phased plan and its
+measurements. Phases 1 to 6 are done; phase 7 (G0 hardware bring-up) waits for
+a board, so the G0 path is designed and build-validated only. The work
+followed the NUCLEO-H503RB bring-up (commit `b3afc64`), which showed how much
+board knowledge was scattered. G0B1 and H503 facts here were checked against
+DS13560 Rev 6 (G0B1 datasheet), RM0444 Rev 6 (G0 reference manual), UM2324
+Rev 5 (NUCLEO-G0B1RE), DS14053 Rev 4 (H503 datasheet), DS14539 Rev 3 (H533
+datasheet) and UM3121 Rev 6 (NUCLEO-H503RB and NUCLEO-H533RE, board MB1814). Facts still marked
 *(verify)* are not in those documents.
 
 ## Contents

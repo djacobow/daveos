@@ -3,7 +3,7 @@
 Completed validation entries describe their respective phases. The H755 parity
 section supersedes older H755 hardware deferrals; remaining gaps are explicit.
 
-Latest regression: [2026-09-23 HIL record](docs/hil-review-2026-09-23.md):
+Latest regression: [2026-09-23 HIL record](docs/design/reviews/hil-review-2026-09-23.md):
 65 passing H563/H755 cases and three pinned hardware starter smoke checks.
 This supersedes older H755 device-starter deferrals. H755 storage-starter
 hardware testing still requires a card; SD DMA timeout injection was deferred.
@@ -276,6 +276,11 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
 
 ## For STM32
 
+- [ ] Guard programming against the wrong probe: `tools/flash.py` uses the
+  first ST-LINK it finds when a build has no `probe_serial`. Refuse to program
+  (or warn) when none is set and more than one ST-LINK is attached;
+  `flash-plan` keeps printing. See docs/reference.md, "Programming STM32
+  targets".
 - [ ] H503 OTP: run the read-only OTP scan (tests/hil/nucleo-h503rb/
   test_otp_hardware.py, a build with `otp`) before relying on the adapter;
   the H503's reference manual (RM0492) is not the H563/H533's (RM0481).
@@ -345,7 +350,7 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
   file to patch, and per-feature parts) and one recipe in
   `platform/stm32/boards/meson.build`; the per-board meson.build files are gone
   except the H755's, which builds the M4 image and patches hal_conf.h
-  (docs/design/targets.md, "Board builds").
+  (docs/spec/targets.md, "Board builds").
 - [ ] Out-of-tree boards: let an app supply its own board directory (the loader
   takes a platform root already; Meson's sandbox keeps Tasuki from compiling
   board code outside it, so the board's sources would travel as a dependency,

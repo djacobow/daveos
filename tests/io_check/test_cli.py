@@ -35,7 +35,7 @@ def bindings_for(board):
 
 def board_io(board):
     """The board's own description, which Tasuki adds to an app's
-    (docs/design/apps.md); the console example no longer includes it."""
+    (docs/spec/apps.md); the console example no longer includes it."""
     return ROOT / "platform/stm32/boards" / board / "board.io.yaml"
 
 

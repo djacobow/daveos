@@ -380,7 +380,7 @@ class Listing(unittest.TestCase):
 
 
 class Applications(unittest.TestCase):
-    """App descriptions (docs/design/apps.md): target: and features from devices."""
+    """App descriptions (docs/spec/apps.md): target: and features from devices."""
 
     def write(self, text):
         import tempfile

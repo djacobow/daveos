@@ -3,7 +3,7 @@
 
 --build is an app build directory (tools/app.py setup) for the console
 example with the bootloader; Tasuki's outputs are under its
-subprojects/tasuki (docs/design/apps.md).
+subprojects/tasuki (docs/spec/apps.md).
 """
 import argparse
 import json

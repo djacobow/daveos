@@ -16,7 +16,7 @@ features:
     i2c-bitbang: no bit-banged I2C description for PB6/PB7
 bootloader: false
 # The board's code for the build (paths relative to this directory); Tasuki
-# adds the family's HAL driver and fault handlers (docs/design/targets.md,
+# adds the family's HAL driver and fault handlers (docs/spec/targets.md,
 # "Board builds"). Keep `hal` aligned with the peripherals CubeMX's main.c
 # sets up.
 build:

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Configure a Tasuki application's build (docs/design/apps.md).
+"""Configure a Tasuki application's build (docs/spec/apps.md).
 
     app.py setup BUILD [--app DIRECTORY] [--board BOARD] [--fixture FIXTURE]
                        [--features A,B] [--bootloader] [--profile NAME]

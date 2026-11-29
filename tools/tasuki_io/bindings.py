@@ -283,7 +283,7 @@ def is_chip_description(path: Path) -> bool:
 
 
 def load_chip(path: Path, interfaces: dict[str, Interface]) -> list[Binding]:
-    """The MCU binding of a chip description (targets/chips, docs/design/targets.md):
+    """The MCU binding of a chip description (targets/chips, docs/spec/targets.md):
     `io` gives the compatible, driver and GPIO capabilities, `pins` the named
     lines and `peripherals` the instances. A chip without `io` has no binding."""
     shown = display(path)

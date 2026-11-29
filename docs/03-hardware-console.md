@@ -7,7 +7,7 @@ files and Tasuki:
 - `app.io.yaml` names the board (`target:`) and the devices the app uses;
 - `appmain.cpp` is the application;
 - `meson.build` hands both to Tasuki, which builds the firmware
-  ([apps design](design/apps.md)).
+  ([applications spec](spec/apps.md)).
 
 ```sh
 python3 tools/app.py setup build/blinky --app examples/blinky [--board nucleo-h533re]
@@ -166,7 +166,7 @@ With `-Dbootloader=true`, an app's firmware boots through a small
 CRC-verifying bootloader that chooses between two application slots, A and
 B, recorded in redundant metadata. Each board's layout follows from its
 chip's flash geometry and the board's policy (bootloader reservation, any
-fixed images; [flash layouts](design/targets.md#flash-layouts)); the
+fixed images; [flash layouts](spec/targets.md#flash-layouts)); the
 [layouts](#layouts) below list them. The console example builds a factory
 image with the `hil` profile (`meson/profiles/hil.ini`: the consoles, health,
 networking and OTA, with the bootloader), on any board with a layout:

@@ -1,4 +1,4 @@
-# STM32G0: Cortex-M0+ (ARMv6-M) parts on STM32CubeG0 (docs/design/targets.md,
+# STM32G0: Cortex-M0+ (ARMv6-M) parts on STM32CubeG0 (docs/spec/targets.md,
 # "The Cortex-M0+ family layer"). Build-validated only: no G0 board attached.
 schema: tasuki-family/1
 family: stm32g0

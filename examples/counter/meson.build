@@ -1,4 +1,4 @@
-# Counter as a standalone Meson project (docs/design/apps.md). Tasuki builds
+# Counter as a standalone Meson project (docs/spec/apps.md). Tasuki builds
 # the program from main.cpp; the project's own test, of the same module on
 # Tasuki's fake-time platform, is an ordinary Meson test defined here.
 # subprojects/tasuki is a symlink to this repository; in your own project it
