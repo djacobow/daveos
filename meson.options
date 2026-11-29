@@ -12,13 +12,13 @@ option('cubeprogrammer', type: 'string', value: '', description: 'STM32_Programm
 option('probe_serial', type: 'string', value: '', description: 'ST-LINK serial number for programming targets')
 
 # One list selects libraries and console components. targets/features.yaml
-# states what each needs; see docs/reference.md#build-features. 'default' is
-# the board's default set on STM32 and nothing on host/fake. Named sets live
-# in meson/profiles/*.ini.
-option('features', type: 'array', value: ['default'],
-  choices: ['default', 'uart', 'usb', 'net', 'tcp', 'health', 'sd', 'sd-dma',
-            'fatfs', 'file-transfer', 'ssd1306', 'i2c-bitbang', 'remote-bus', 'stream-bridge', 'ota', 'otp-emulator', 'otp'],
-  description: 'Selected features (see meson/profiles/ for named sets)')
+# states what each needs; see docs/reference.md#build-features. In an app
+# build these add to the app description's features; in Tasuki's own builds
+# they are the whole list. Required features are added either way.
+option('features', type: 'array', value: [],
+  choices: ['uart', 'usb', 'net', 'tcp', 'health', 'sd', 'sd-dma',
+            'fatfs', 'file-transfer', 'ssd1306', 'remote-bus', 'stream-bridge', 'ota', 'otp-emulator', 'otp'],
+  description: 'Features to add (docs/spec/apps.md#feature-resolution)')
 # A test bench: a board plus what is wired to it (targets/fixtures/). Its
 # devices join the IO description; empty builds the bare board.
 option('fixture', type: 'string', value: '', description: 'Test fixture (targets/fixtures/ file name), or empty')

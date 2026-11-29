@@ -262,7 +262,7 @@ controller (`io.spi1.interrupt()`), probes the card with
 filesystem. The `sd` feature follows from the node (`implied_by`).
 
 Select the `sd` feature for the console example
-(`tools/app.py setup ... --app examples/stm32_console --features default,sd`) on
+(`tools/app.py setup ... --app examples/stm32_console/console.io.yaml --features sd`) on
 `nucleo-h563zi` or `nucleo-h755zi-q`. Both use SPI1 on PA5 SCK, PB5 MOSI and PD14 GPIO CS.
 MISO is PG9 on H563 and PA6 on H755, selected by the board's `spi_board.h`
 (SPI1's traits are in `platform/stm32/boards/spi1.hpp`).

@@ -31,28 +31,30 @@ Three separate things decide what a build contains:
 - **The board** (`target: {board: ...}`, a directory under
   `platform/stm32/boards/`) is the hardware: which chip it carries
   (`targets/chips/`, which gives the CPU flags, memory and pins), its LEDs,
-  button and console ports, its default features, what it cannot support and
-  why, and whether it has an A/B flash layout. Tasuki checks it when you
+  button and console ports, what it cannot support and why, and whether it
+  has an A/B flash layout. It does not choose features. Tasuki checks it when you
   configure (`tools/target.py`, reading `targets/`).
 - **Features** are components (`uart`, `usb`, `net`, `health`, `ssd1306`,
   `sd`, `ota` and so on). An app's features follow from its devices (a console
   on `vcp` needs `uart`, an SSD1306 needs `ssd1306`, an SD card needs `sd`),
-  plus any listed in `target.features` for features no device implies. A
-  feature the board or chip cannot support stops the configuration with the
-  reason, for example `Feature net needs ETH; stm32h503rb has none`.
+  plus any listed in `target.features` for features no device implies, plus
+  any `tools/app.py --features` adds for one build. Setup prints each one and
+  why it is there. A feature the board or chip cannot support stops the
+  configuration with the reason, for example `Feature net needs ETH;
+  stm32h503rb has none`.
 - **A fixture** (`target.fixture`, `targets/fixtures/`) adds what is wired to
   a particular test bench, such as an MCP3425 on one board or an SSD1306 on
   another.
 
-Tasuki's own builds take the same choices as `-Dboard=`, `-Dfeatures=` and
-`-Dfixture=`. The [reference](reference.md#build-features) lists every
+Tasuki's own builds take the same choices as `-Dboard=`, `-Dfeatures=` (the
+whole list) and `-Dfixture=`. The [reference](reference.md#build-features) lists every
 feature and what it needs; [custom components](04-custom-components.md#a-different-board)
 shows how to add a board.
 
 ### What each board supports
 
 `python3 tools/target.py list` shows every board with its chip, vendor
-package, console ports, default features, bootloader and fixtures. In
+package, console ports, bootloader, fixtures and the features it refuses. In
 summary:
 
 | Board | Console ports | Health | A/B boot and OTA | Ethernet | SD card | OTP | Tested on hardware |
@@ -168,11 +170,12 @@ B, recorded in redundant metadata. Each board's layout follows from its
 chip's flash geometry and the board's policy (bootloader reservation, any
 fixed images; [flash layouts](spec/targets.md#flash-layouts)); the
 [layouts](#layouts) below list them. The console example builds a factory
-image with the `hil` profile (`meson/profiles/hil.ini`: the consoles, health,
-networking and OTA, with the bootloader), on any board with a layout:
+image with its `hil` variant (`examples/stm32_console/hil.io.yaml`: the
+consoles, health, networking and OTA, with the bootloader), on any board with a
+layout:
 
 ```sh
-python3 tools/app.py setup build/boot --app examples/stm32_console --board <board> --profile hil
+python3 tools/app.py setup build/boot --app examples/stm32_console/hil.io.yaml --board <board>
 meson compile -C build/boot
 meson compile -C build/boot flash-plan
 meson compile -C build/boot flash

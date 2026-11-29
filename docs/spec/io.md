@@ -542,8 +542,9 @@ The binding `tasuki/i2c-bitbang` (`platform/stm32/bus/bitbang.hpp`, provider
 40 kHz) and `name`, the bus name the commands print. Pin properties expose
 `$pin.port` and `$pin.index` to driver templates.
 
-**Swapping providers.** The console's `i2c-bitbang` feature selects
-`examples/stm32_console/bitbang.io.yaml`. It includes the normal description
+**Swapping providers.** The console example's `bitbang` variant
+(`examples/stm32_console/bitbang.io.yaml`, chosen with `tools/app.py setup
+--app examples/stm32_console/bitbang.io.yaml`) includes the normal description
 and replaces node `i2c1` with the bit-banged provider on the same pins.
 Because the node keeps its label and lock ID, consumers, generated indexes
 and commands are unchanged.

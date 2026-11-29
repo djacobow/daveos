@@ -45,15 +45,16 @@ def hil_config(request):
         # The bench's SSD1306 on I2C1 and the USB console (docs/testing.md).
         missing = {'usb', 'ssd1306'} - build_config.features(build)
         if missing or 'ssd1306' not in build_config.fixture_has(build):
-            pytest.fail(f'HIL build requires features usb,ssd1306 and its bench fixture; configure '
-                        f'with -Dfeatures=default,ssd1306 -Dfixture=bench-{board_name[7:11]}')
+            pytest.fail('HIL build requires features usb,ssd1306 and its bench fixture; configure '
+                        'with tools/app.py setup BUILD --app examples/stm32_console/console.io.yaml '
+                        f'--board {board_name} --fixture bench-{board_name[7:11]} --features ssd1306')
     else:
-        # meson/profiles/hil.ini selects these (with bootloader=true).
+        # The console example's hil variant selects these (with bootloader=true).
         required = {'usb', 'net', 'tcp'} | ({'ota'} if bootloader else set())
         missing = required - build_config.features(build)
         if missing:
-            pytest.fail(f'HIL build requires features {",".join(sorted(missing))}; '
-                        'configure with --cross-file meson/profiles/hil.ini')
+            pytest.fail(f'HIL build requires features {",".join(sorted(missing))}; configure '
+                        'with tools/app.py setup BUILD --app examples/stm32_console/hil.io.yaml')
     if options.get('otp_programming', False):
         pytest.fail('Automated HIL forbids real OTP programming; use -Dotp_programming=false')
     if config.get('probe_serial') and options.get('probe_serial') != config['probe_serial']:

@@ -1,7 +1,8 @@
 # Build features (meson.options `features`), in resolved order, and what each
 # needs. tools/target.py resolves a request against these and the target.
 #   stm32: needs an STM32 build
-#   requires: {features: [...], peripherals: [...]} (peripherals: STM32 only)
+#   requires: {features: [...], peripherals: [...]}: required features are
+#     added to the build; peripherals must be on the chip (STM32 only)
 #   stm32_requires: {features: [...]} only on STM32 builds
 #   requires_any: alternatives, each a list of features
 #   conflicts: features that cannot be selected together
@@ -12,7 +13,6 @@
 # Bench hardware (an attached ADC, expander, loopback wire) is not a feature:
 # it comes from the selected fixture (targets/fixtures/, -Dfixture=).
 schema: tasuki-features/1
-default_host: []
 features:
   uart: {stm32: true, implied_by: [st/stm32-usart]}
   usb: {stm32: true, implied_by: [st/stm32-usb]}
@@ -25,8 +25,6 @@ features:
   fatfs: {stm32_requires: {features: [sd]}}
   file-transfer: {stm32: true, requires: {features: [net, fatfs]}}
   ssd1306: {stm32: true, implied_by: [solomon/ssd1306]}
-  # I2C1 as software I2C on PB8/PB9 (examples/stm32_console/bitbang.io.yaml).
-  i2c-bitbang: {stm32: true}
   # Two-board remote bus (docs/spec/io.md "Remote bus").
   remote-bus: {stm32: true, requires: {features: [net]}}
   # TCP 2000 bridged to the USB CDC port (byte streams, docs/spec/io.md).

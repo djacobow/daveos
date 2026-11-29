@@ -4,6 +4,7 @@
   "bootloader": @BOOTLOADER@,
   "logging": @LOGGING@,
   "features": [@FEATURES@],
+  "feature_sources": {@FEATURE_SOURCES@},
   "fixture": "@FIXTURE@",
   "fixture_has": [@FIXTURE_HAS@]
 }

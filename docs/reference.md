@@ -147,29 +147,45 @@ formatting and linting; regeneration preserves ST's formatting.
 
 ## Build features
 
-Features select libraries and components. An app's features come from its
-description (its devices, and `target.features`); `tools/app.py setup
---features` replaces the description's list, for example for the full console
-example ([applications spec](spec/apps.md)):
+Features select libraries and components. A build has the features its app
+asks for and nothing more ([applications spec](spec/apps.md#feature-resolution)):
+
+- **The app's description:** `target.features`, plus the features its devices
+  imply (a `st/stm32-usart` console port implies `uart`).
+- **`tools/app.py setup --features`:** adds features for one build. Nothing
+  removes one: to build less, change the description or choose a variant.
+- **Required features are added:** `tcp` brings `net`, `fatfs` brings `sd` on
+  STM32.
+
+Setup prints each feature with where it came from, and `build-config.json`
+records the same. The console example's own list is empty, so `--features`
+names a combination exactly; its variants (`examples/stm32_console/NAME.io.yaml`)
+name the usual sets:
 
 ```sh
-python3 tools/app.py setup build/h563-storage --app examples/stm32_console \
-  --features uart,usb,health,sd,sd-dma,fatfs
+python3 tools/app.py setup build/h563-storage --app examples/stm32_console/storage.io.yaml
+python3 tools/app.py setup build/h563-mix --app examples/stm32_console --features uart,health,net
 ```
 
-`default` expands to the board's defaults (`uart,usb,health` on the H563 and
-H755, `uart,usb` on the H503 and H533) and to nothing on host/fake, so
-`--features default,net,tcp` adds to it. Tasuki's own builds take the same
-list as `-Dfeatures=`.
+| Variant | Features |
+| --- | --- |
+| `console.io.yaml` | `uart,usb,health` |
+| `network.io.yaml` | console plus `net,tcp` |
+| `storage.io.yaml` | console plus `sd,sd-dma,fatfs` |
+| `hil.io.yaml` | A/B, console plus `net,tcp,ota`: what `tests/hil` requires |
+| `full.io.yaml` | A/B, console plus `net,tcp,sd,sd-dma,fatfs,file-transfer,ota` |
+| `bitbang.io.yaml` | I2C1 as software I2C on the same pins (an overlay); no features of its own |
+
+Tasuki's own builds have no description: `-Dfeatures=` is their whole list.
 
 Features are resolved by `tools/target.py` from the target descriptions in
 `targets/` ([targets spec](spec/targets.md)): `targets/features.yaml` says
 what each feature needs (other features, a chip peripheral such as `ETH`, an
-STM32 build, a bootloader), and each board file gives its defaults and any
-feature it cannot support yet, with the reason. Setup stops listing every
-problem, e.g. `Feature tcp requires net` or `Feature net needs ETH;
-stm32h503rb has none`. `python3 tools/target.py list` shows the boards, and
-`tools/target.py check` checks every description.
+STM32 build, a bootloader), and each board file lists any feature it cannot
+support yet, with the reason. Setup stops listing every problem, e.g.
+`Feature net needs ETH; stm32h503rb has none`. `python3 tools/target.py list`
+shows the boards and what each refuses, and `tools/target.py check` checks
+every description.
 
 | Feature | Provides | Needs |
 | --- | --- | --- |
@@ -183,7 +199,6 @@ stm32h503rb has none`. `python3 tools/target.py list` shows the boards, and
 | `fatfs` | FatFs library; on STM32 the `fs` module on the SD card | `sd` on STM32 |
 | `file-transfer` | Files and directories on TCP port 1002 | STM32, `net,fatfs` |
 | `ssd1306` | 128×64 I2C display and shared bus diagnostics | STM32 |
-| `i2c-bitbang` | I2C1 as software I2C on the same pins (IO overlay) | STM32 |
 | `remote-bus` | Serve I2C1 and LD3 over UDP and use the other board's ([remote bus](spec/io.md#remote-bus)) | STM32, `net` |
 | `stream-bridge` | TCP 2000 bridged to the USB port, which leaves the console ([byte streams](spec/io.md#byte-streams)) | STM32, `net,usb` |
 | `ota` | Firmware updates; over TCP with `net`, from an SD file with `fatfs` | `-Dbootloader=true`, and `net` or `fatfs` |
@@ -203,26 +218,9 @@ fixture must be on the selected board.
 layout, linking or attached hardware, not just which components are built. `otp_programming` also stays
 separate, as an explicit switch for permanent writes.
 
-Named profiles in `meson/profiles/` give a feature list and the bootloader
-switch; `tools/app.py setup --profile NAME` uses one for an app (its
-`--features` and `--bootloader` still win), and Tasuki's own builds can layer
-them after the board cross file:
-
-| Profile | Features |
-| --- | --- |
-| `console.ini` | `uart,usb,health` (the STM32 default) |
-| `network.ini` | console plus `net,tcp` |
-| `storage.ini` | console plus `sd,sd-dma,fatfs` |
-| `hil.ini` | A/B, console plus `net,tcp,ota`: what `tests/hil` requires |
-| `full.ini` | A/B, console plus `net,tcp,sd,sd-dma,fatfs,file-transfer,ota` |
-
-```sh
-python3 tools/app.py setup build/hil-h563 --app examples/stm32_console --profile hil
-```
-
 An STM32 app build writes `build-config.json` beside its firmware
 (`subprojects/tasuki/apps/app/`), recording the app, board, bootloader,
-logging and the resolved feature list. The HIL fixtures read
+logging, the resolved features and where each came from, and the fixture. The HIL fixtures read
 it, and copy it into `build/hil/manifest.json` with each run.
 
 It also checks its IO description (`examples/stm32_console/app.io.yaml`) on
@@ -235,6 +233,9 @@ Build directories set up before `features` existed record the removed options
 `spi_sd_probe`, `spi_sd_dma`, `i2c_adc_probe`, `otp_backend`) and fail to
 regenerate with `Unknown options`. Set them up again, or delete those lines from
 `meson-private/cmd_line.txt` and run `meson configure <dir> -Dfeatures=...`.
+Build directories that stored `features=default` (before `default` was
+removed) fail the same way: configure them again with `tools/app.py setup`
+(an app) or `-Dfeatures=` naming the features (Tasuki's own builds).
 
 ## ARM compile check
 
@@ -304,8 +305,8 @@ have 1 KiB output buffers to fit the RAM (`kTxCapacity`, and `kUsbTxCapacity`
 matched by the `usb` node's `tx_buffer` in its `board.io.yaml`).
 
 ```sh
-python3 tools/app.py setup build/h503 --app examples/stm32_console --board nucleo-h503rb \
-  --features default,ssd1306 -- -Dtasuki:probe_serial=<ST-LINK-serial>
+python3 tools/app.py setup build/h503 --app examples/stm32_console/console.io.yaml \
+  --board nucleo-h503rb --features ssd1306 -- -Dtasuki:probe_serial=<ST-LINK-serial>
 meson compile -C build/h503 flash-openocd
 ```
 
@@ -884,7 +885,9 @@ Registration borrows the dispatcher, which must outlive all submissions. Sources
 submit from scheduled callbacks, never interrupts. An empty `CommandSourceList{}`
 is valid; the existing direct `dispatcher.dispatch(line)` API remains available.
 
-For example, `meson configure build/h755 -Dfeatures=usb,health`, then rebuild.
+For example, `python3 tools/app.py setup build/h755 --app examples/stm32_console
+--board nucleo-h755zi-q --features usb,health` builds the console with only its
+USB port.
 Disabled ports are absent from the console's ports and from the build.
 The always-present board commands live in `platform/stm32/boards/board.hpp`.
 There are no feature preprocessor branches in the application.
@@ -1130,7 +1133,7 @@ Initialize the additional pinned submodules and build:
 
 ```sh
 git submodule update --init third_party/lwip third_party/lan8742
-python3 tools/app.py setup build/net-h755 --app examples/stm32_console --board nucleo-h755zi-q --profile network
+python3 tools/app.py setup build/net-h755 --app examples/stm32_console/network.io.yaml --board nucleo-h755zi-q
 meson compile -C build/net-h755
 # H563: use build/net-h563 and omit --board (or pass --board nucleo-h563zi).
 ```
@@ -1291,7 +1294,7 @@ H755 A/B builds, which include the fixed M4 in one factory HEX file.
 For the full H563 console matching the H755 configuration:
 
 ```sh
-python3 tools/app.py setup build/net-h563 --app examples/stm32_console --profile network
+python3 tools/app.py setup build/net-h563 --app examples/stm32_console/network.io.yaml
 meson compile -C build/net-h563
 meson compile -C build/net-h563 flash-openocd
 ```

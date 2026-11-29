@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Configure a Tasuki application's build (docs/spec/apps.md).
 
-    app.py setup BUILD [--app DIRECTORY] [--board BOARD] [--fixture FIXTURE]
-                       [--features A,B] [--bootloader] [--profile NAME]
-                       [-- MESON-SETUP-ARGUMENTS...]
+    app.py setup BUILD [--app DIRECTORY | --app DESCRIPTION.io.yaml]
+                       [--board BOARD] [--fixture FIXTURE] [--features A,B]
+                       [--bootloader] [-- MESON-SETUP-ARGUMENTS...]
 
-Reads `target:` from the app's app.io.yaml (DIRECTORY defaults to the current
-directory), and for an STM32 board writes BUILD/tasuki-board.ini: the board's
+Reads `target:` from the app's description: DIRECTORY/app.io.yaml (DIRECTORY
+defaults to the current directory), or a variant description beside it
+(such as examples/stm32_console/hil.io.yaml). Prints each resolved feature
+and where it came from. For an STM32 board it writes BUILD/tasuki-board.ini: the board's
 CPU and float-ABI flags as global compile and link arguments, so every
 project in the build (the app's own libraries, other subprojects, Tasuki) is
 compiled for the board's core. Then runs `meson setup BUILD DIRECTORY` with
@@ -14,16 +16,14 @@ Tasuki's toolchain cross file and that one, or reconfigures an existing build.
 Meson keeps the flags a build was first configured with, so a board change
 deletes BUILD and configures it afresh (pass any -D options again).
 
---board and --fixture override the description, --features replaces its
-feature list (`default` keeps it; features the app's devices imply are added
-either way) and --bootloader builds an A/B image. --profile takes both from
-meson/profiles/NAME.ini (hil, network, console, storage, full); --features
-replaces the profile's list too, so name every feature wanted, and
---bootloader still wins. The script resolves the target as
+--board and --fixture override the description, --features adds features to
+the description's (nothing removes one: to build less, change the
+description or choose a variant), and --bootloader builds an A/B image
+(docs/spec/apps.md#feature-resolution). The script resolves the target as
 Tasuki will (tools/target.py), passes the result to Tasuki (-Dtasuki:...), and
 writes it to BUILD/tasuki-target.ini as machine-file properties
 (tasuki_platform, tasuki_target_board, tasuki_fixture, tasuki_fixture_has,
-tasuki_features, tasuki_bootloader), for an app whose own meson.build composes
+tasuki_features, tasuki_bootloader, tasuki_description), for an app whose own meson.build composes
 itself from the features: meson.get_external_property('tasuki_features').
 Meson re-reads the file on reconfigure. Further arguments after `--` go to meson
 setup, for example `-Dtasuki:probe_serial=...`.
@@ -35,8 +35,6 @@ In your own project, run it from Tasuki once Tasuki is in subprojects/:
     meson compile -C build
 """
 import argparse
-import ast
-import configparser
 from pathlib import Path
 import shlex
 import shutil
@@ -73,39 +71,44 @@ def cross_file(board_name: str, loaded) -> str:
             f"tasuki_board = '{board.name}'\n")
 
 
-def profile(name: str) -> tuple[list[str], bool]:
-    """Features and bootloader from meson/profiles/NAME.ini."""
-    path = ROOT / "meson/profiles" / f"{name}.ini"
-    if not path.is_file():
-        available = ", ".join(sorted(item.stem for item in path.parent.glob("*.ini")))
-        raise SystemExit(f"unknown profile '{name}' (one of: {available})")
-    parser = configparser.ConfigParser()
-    parser.read(path)
-    options = parser["project options"]
-    return (ast.literal_eval(options.get("features", "[]")),
-            options.get("bootloader", "false").strip() == "true")
+def description_of(path: Path) -> tuple[Path, Path]:
+    """The app's project directory and description: a directory's
+    app.io.yaml, or a variant description file in the app's directory."""
+    path = path.resolve()
+    if path.is_file():
+        if not path.name.endswith(".io.yaml"):
+            raise SystemExit(f"{path} is not an IO description (*.io.yaml)")
+        app, description = path.parent, path
+    else:
+        app, description = path, path / "app.io.yaml"
+    if not description.is_file():
+        raise SystemExit(f"no app.io.yaml in {app}")
+    if not (app / "meson.build").is_file():
+        raise SystemExit(f"{app} has no meson.build: --app names the app's directory "
+                         "or a description in it")
+    return app, description
 
 
 def setup(args) -> int:
-    if args.profile:
-        features, bootloader = profile(args.profile)
-        args.features = args.features or ",".join(features)
-        args.bootloader = args.bootloader or bootloader
-    app = Path(args.app).resolve()
-    description = app / "app.io.yaml"
-    if not description.is_file():
-        raise SystemExit(f"no app.io.yaml in {app}")
+    app, description = description_of(Path(args.app))
     loaded = targets.load()
     request = targets.app_request(description)
     board = args.board or request.board
     resolution = target_tool.app_lines(loaded, argparse.Namespace(
         app=description, board=args.board, fixture=args.fixture,
-        features=args.features or "default", bootloader=args.bootloader))
+        features=args.features, bootloader=args.bootloader))
     facts = [line for line in resolution
              if line.split(" ", 1)[0] in ("platform", "board", "fixture", "fixture_has",
-                                          "feature")]
+                                          "feature", "feature_source")]
+    sources = dict(line.split(" ", 2)[1:] for line in facts
+                   if line.startswith("feature_source "))
     bootloader = args.bootloader or request.bootloader
     features = [line.split(" ", 1)[1] for line in facts if line.startswith("feature ")]
+    width = max((len(name) for name in features), default=0)
+    print(f"Features for {description.relative_to(app.parent)}:" if features else
+          "Features: none", flush=True)
+    for name in features:
+        print(f"  {name:<{width}}  {sources.get(name, '')}", flush=True)
     fixture = next((line.split(" ", 1)[1] for line in facts if line.startswith("fixture ")), "")
     value = {line.split(" ", 1)[0]: line.split(" ", 1)[1] for line in facts
              if line.split(" ", 1)[0] in ("platform", "board")}
@@ -116,6 +119,7 @@ def setup(args) -> int:
                   f"tasuki_fixture = '{fixture}'\n"
                   f"tasuki_fixture_has = {quoted([line.split(' ', 1)[1] for line in facts if line.startswith('fixture_has ')])}\n"
                   f"tasuki_features = {quoted(features)}\n"
+                  f"tasuki_description = '{description}'\n"
                   f"tasuki_bootloader = {'true' if bootloader else 'false'}\n")
     build = Path(args.build).resolve()
     existing = (build / "meson-private/coredata.dat").exists()
@@ -145,7 +149,11 @@ def setup(args) -> int:
         command.append(f"-Dtasuki:board={board}")
     elif not existing:
         command += ["--native-file", str(resolved)]
-    command += [f"-Dtasuki:fixture={fixture}", f"-Dtasuki:features={','.join(features)}",
+    # Only the added features: Tasuki resolves the rest from the description,
+    # so each feature's source stays what the description says.
+    added = [name for name in args.features.split(",") if name]
+    command += [f"-Dtasuki:app_description={description}",
+                f"-Dtasuki:fixture={fixture}", f"-Dtasuki:features={','.join(added)}",
                 f"-Dtasuki:bootloader={'true' if bootloader else 'false'}"]
     command += args.meson
     print(shlex.join(command), flush=True)
@@ -157,16 +165,15 @@ def main(argv=None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     configure = commands.add_parser("setup", help="configure (or reconfigure) an app's build")
     configure.add_argument("build")
-    configure.add_argument("--app", default=".", help="the app's directory (default: .)")
+    configure.add_argument("--app", default=".",
+                           help="the app's directory (default: .), or a variant description "
+                                "in it (DIRECTORY/NAME.io.yaml)")
     configure.add_argument("--board", default="", help="override the description's board")
     configure.add_argument("--fixture", default="", help="override the description's fixture")
     configure.add_argument("--features", default="",
-                           help="comma-separated features replacing the description's (and a "
-                                "profile's) list; `default` keeps the description's")
+                           help="comma-separated features to add to the description's")
     configure.add_argument("--bootloader", action="store_true",
                            help="build an A/B image with the bootloader")
-    configure.add_argument("--profile", default="",
-                           help="features and bootloader from meson/profiles/NAME.ini")
     argv = list(sys.argv[1:] if argv is None else argv)
     meson = argv[argv.index("--") + 1:] if "--" in argv else []
     args = parser.parse_args(argv[:argv.index("--")] if "--" in argv else argv)

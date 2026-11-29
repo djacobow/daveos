@@ -138,8 +138,7 @@ class Board:
     leds: list[Led]
     button: Led
     console: dict[str, dict[str, str]]
-    default_features: list[str]
-    unsupported: dict[str, str]
+    unsupported: dict[str, str]      # features this board refuses, with the reason
     bootloader: BootPolicy | None
     build: BoardBuild
     location: Location
@@ -174,7 +173,6 @@ class Targets:
     chips: dict[str, Chip]
     boards: dict[str, Board]
     features: dict[str, Feature]      # in resolved order
-    default_host: list[str]
     fixtures: dict[str, Fixture] = field(default_factory=dict)
     inputs: list[Path] = field(default_factory=list)   # every description read
 
@@ -183,6 +181,7 @@ class Targets:
 class Resolved:
     platform: str                     # host, fake, or the chip family (stm32h5...)
     features: list[str]
+    sources: dict[str, str] = field(default_factory=dict)   # why each feature is in
     board: Board | None = None
     chip: Chip | None = None
     family: Family | None = None
@@ -364,10 +363,12 @@ def _board(path: Path) -> Board:
         body = mapping(value, f"console port '{key.value}'")
         known_keys(body, ("instance", "tx", "rx"), f"console port '{key.value}'")
         console[key.value] = {name.value: _text(item) for name, item in body.entries}
-    features = mapping(_need(root, "features", "board"), "board features")
-    known_keys(features, ("default", "unsupported"), "board features")
-    default = [_name(item, "feature")
-               for item in sequence(_need(features, "default", "board features")).items]
+    features = mapping(root.get("features") or Mapping(root.location), "board features")
+    if "default" in features:
+        raise error(features.key("default").location,
+                    "board features.default was removed: an app lists its own features "
+                    "(docs/spec/apps.md#feature-resolution)")
+    known_keys(features, ("unsupported",), "board features")
     unsupported = {key.value: _text(value) for key, value in
                    mapping(features.get("unsupported") or Mapping(features.location),
                            "unsupported features").entries}
@@ -375,7 +376,7 @@ def _board(path: Path) -> Board:
     return Board(path.parent.name, _name(_need(root, "chip", "board"), "chip"),
                  str(directory), str(directory / "board.io.yaml"),
                  [_led(item, "LED") for item in sequence(_need(root, "leds", "board")).items],
-                 _led(_need(root, "button", "board"), "button"), console, default, unsupported,
+                 _led(_need(root, "button", "board"), "button"), console, unsupported,
                  _boot_policy(_need(root, "bootloader", "board")), build, root.location)
 
 
@@ -428,7 +429,10 @@ def _fixture(path: Path) -> Fixture:
 
 def _features(path: Path) -> tuple[dict[str, Feature], list[str]]:
     root = mapping(load_file(path, _display(path)), "features file")
-    known_keys(root, ("schema", "default_host", "features"), "features file")
+    if "default_host" in root:
+        raise error(root.key("default_host").location,
+                    "default_host was removed: a build lists its own features")
+    known_keys(root, ("schema", "features"), "features file")
     if _text(_need(root, "schema", "features file")) != "tasuki-features/1":
         raise error(root.location, "needs 'schema: tasuki-features/1'")
 
@@ -470,7 +474,7 @@ def _features(path: Path) -> tuple[dict[str, Feature], list[str]]:
             if other not in result:
                 raise error(root.location, f"feature '{feature.name}' names unknown feature "
                             f"'{other}'")
-    return result, names(root.get("default_host"))
+    return result
 
 
 def load(root: Path = TARGETS, platform: Path = PLATFORM) -> Targets:
@@ -506,10 +510,10 @@ def load(root: Path = TARGETS, platform: Path = PLATFORM) -> Targets:
             problems.extend(problem.diagnostics)
     failed = {path.stem for path in (root / "chips").glob("*.yaml")} - set(chips)
     try:
-        features, default_host = _features(root / "features.yaml")
+        features = _features(root / "features.yaml")
     except IoError as problem:
         problems.extend(problem.diagnostics)
-        features, default_host = {}, []
+        features = {}
     for board in boards.values():
         if board.chip in chips and board.bootloader is not None:
             try:
@@ -529,7 +533,7 @@ def load(root: Path = TARGETS, platform: Path = PLATFORM) -> Targets:
         if board.chip not in chips and board.chip not in failed:
             problems.append(error(board.location, f"board '{board.name}' names unknown chip "
                                   f"'{board.chip}'").diagnostics[0])
-        for name in board.default_features + list(board.unsupported) + list(board.build.features):
+        for name in list(board.unsupported) + list(board.build.features):
             if features and name not in features:
                 problems.append(error(board.location, f"board '{board.name}' names unknown "
                                       f"feature '{name}'").diagnostics[0])
@@ -547,13 +551,19 @@ def load(root: Path = TARGETS, platform: Path = PLATFORM) -> Targets:
     inputs = sorted(path for directory in ("families", "chips", "fixtures")
                     for path in (root / directory).glob("*.yaml")) + board_files + [
                         root / "features.yaml"]
-    return Targets(families, chips, boards, features, default_host, fixtures, inputs)
+    return Targets(families, chips, boards, features, fixtures, inputs)
 
 
 # ----- resolution ------------------------------------------------------------
 def resolve(targets: Targets, platform: str, board_name: str | None, requested: list[str],
-            bootloader: bool, fixture_name: str | None = None) -> Resolved:
-    """Resolve a build request; raises IoError listing every problem."""
+            bootloader: bool, fixture_name: str | None = None,
+            sources: dict[str, str] | None = None) -> Resolved:
+    """Resolve a build request; raises IoError listing every problem.
+
+    `requested` is the whole list (nothing is added by default); `sources`
+    says where each requested feature came from, for reports. Each selected
+    feature's required features are added, recorded as "required by ...".
+    """
     problems: list[str] = []
     stm32 = platform == "stm32"
     board = chip = family = fixture = None
@@ -579,14 +589,27 @@ def resolve(targets: Targets, platform: str, board_name: str | None, requested: 
                 problems.append(f"fixture {fixture.name} needs an STM32 build")
             elif fixture.board != board.name:
                 problems.append(f"fixture {fixture.name} is on {fixture.board}, not {board.name}")
+    why = dict(sources or {})
     wanted: list[str] = []
     for name in requested:
         if name == "default":
-            wanted += board.default_features if board else targets.default_host
+            problems.append("`default` was removed: name the features "
+                            "(docs/spec/targets.md#resolution)")
         elif name not in targets.features:
             problems.append(f"unknown feature '{name}'")
-        else:
+        elif name not in wanted:
             wanted.append(name)
+            why.setdefault(name, "requested")
+    # A feature brings the features it requires (tcp needs net).
+    pending = list(wanted)
+    while pending:
+        name = pending.pop(0)
+        rule = targets.features[name]
+        for other in rule.features + (rule.stm32_features if stm32 else []):
+            if other not in wanted:
+                wanted.append(other)
+                why[other] = f"required by {name}"
+                pending.append(other)
     features = [name for name in targets.features if name in wanted]
     for name in features:
         rule = targets.features[name]
@@ -602,9 +625,6 @@ def resolve(targets: Targets, platform: str, board_name: str | None, requested: 
             for peripheral in rule.peripherals:
                 if peripheral not in chip.peripherals:
                     problems.append(f"Feature {name} needs {peripheral}; {chip.name} has none")
-        for other in rule.features + (rule.stm32_features if stm32 else []):
-            if other not in features:
-                problems.append(f"Feature {name} requires {other}")
         if rule.requires_any and not any(all(f in features for f in group)
                                          for group in rule.requires_any):
             options = " or ".join("+".join(group) for group in rule.requires_any)
@@ -616,7 +636,26 @@ def resolve(targets: Targets, platform: str, board_name: str | None, requested: 
             problems.append(f"Feature {name} requires -Dbootloader=true")
     if problems:
         raise IoError([error(None, problem).diagnostics[0] for problem in problems])
-    return Resolved(family.name if family else platform, features, board, chip, family, fixture)
+    return Resolved(family.name if family else platform, features,
+                    {name: why[name] for name in features}, board, chip, family, fixture)
+
+
+def unavailable(targets: Targets, board: Board) -> dict[str, str]:
+    """Features a board refuses, each with the reason: its own `unsupported`
+    list, peripherals its chip lacks, and features limited to other boards."""
+    chip = targets.chips[board.chip]
+    refused: dict[str, str] = {}
+    for name, rule in targets.features.items():
+        missing = [p for p in rule.peripherals if p not in chip.peripherals]
+        if name in board.unsupported:
+            refused[name] = board.unsupported[name]
+        elif missing:
+            refused[name] = f"{chip.name} has no {', '.join(missing)}"
+        elif rule.boards is not None and board.name not in rule.boards:
+            refused[name] = f"only on {', '.join(rule.boards)}"
+        elif rule.bootloader and board.bootloader is None:
+            refused[name] = "needs a bootloader layout"
+    return refused
 
 
 # ----- applications (docs/spec/apps.md) ------------------------------------
@@ -665,17 +704,31 @@ def app_request(path: Path) -> AppRequest:
                       else True)
 
 
-def _devices(path: Path | None) -> dict[str, dict]:
+def _devices(path: Path | None, seen: set[Path] | None = None) -> dict[str, dict]:
+    """A description's devices, after those of the descriptions it includes
+    (a variant's own devices win). The IO checker reports include errors."""
     if path is None:
         return {}
+    seen = set() if seen is None else seen
+    path = path.resolve()
+    if path in seen:
+        return {}
+    seen.add(path)
     root = to_python(load_file(path, _display(path)))
-    return root.get("devices") or {}
+    devices: dict[str, dict] = {}
+    for name in root.get("include") or []:
+        included = path.parent / str(name)
+        if "$" not in str(name) and included.is_file():
+            devices.update(_devices(included, seen))
+    devices.update(root.get("devices") or {})
+    return devices
 
 
 def implied_features(targets: Targets, app: Path, board: Board | None,
-                     fixture: Fixture | None) -> list[str]:
-    """Features the app's devices need: each device's binding, and each board
-    or fixture node they refer to (transitively), by `implied_by` compatibles.
+                     fixture: Fixture | None) -> dict[str, str]:
+    """Features the app's devices need, each with why: each device's binding,
+    and each board or fixture node they refer to (transitively), by
+    `implied_by` compatibles. Returned in resolved order.
 
     App descriptions list their devices unconditionally; a reference such as
     `port0: vcp` or `bus: i2c1 @ 0x3c` names another node by the word before
@@ -699,20 +752,24 @@ def implied_features(targets: Targets, app: Path, board: Board | None,
                 found += references(value)
         return found
 
-    seen, pending, implied = set(), list(own), []
+    seen: set[str] = set()
+    pending = [(name, name) for name in own]      # (node, the app device that reached it)
+    implied: dict[str, str] = {}
     while pending:
-        name = pending.pop()
+        name, origin = pending.pop(0)
         if name in seen or name not in nodes:
             continue
         seen.add(name)
         body = nodes[name] or {}
-        feature = by_compatible.get(body.get("compatible", "")) if isinstance(body, dict) else None
+        compatible = body.get("compatible", "") if isinstance(body, dict) else ""
+        feature = by_compatible.get(compatible)
         if feature and feature not in implied:
-            implied.append(feature)
-        pending += [ref for ref in references({k: v for k, v in body.items()
-                                               if k not in ("compatible", "when")})
+            via = "" if name == origin else f", via {origin}"
+            implied[feature] = f"implied by {name} ({compatible}){via}"
+        pending += [(ref, origin) for ref in references({k: v for k, v in body.items()
+                                                         if k not in ("compatible", "when")})
                     if ref != name]
-    return [name for name in targets.features if name in implied]
+    return {name: implied[name] for name in targets.features if name in implied}
 
 
 def meson_lines(targets: Targets, resolved: Resolved) -> list[str]:
@@ -721,6 +778,8 @@ def meson_lines(targets: Targets, resolved: Resolved) -> list[str]:
     lines = [f"input {path}" for path in targets.inputs]
     lines.append(f"platform {resolved.platform}")
     lines += [f"feature {name}" for name in resolved.features]
+    lines += [f"feature_source {name} {resolved.sources[name]}" for name in resolved.features
+              if name in resolved.sources]
     if resolved.board is not None:
         chip, board = resolved.chip, resolved.board
         lines += [f"cpu_flag {flag}" for flag in chip.cores["main"].flags()]

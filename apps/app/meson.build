@@ -172,6 +172,11 @@ app_build_config.set('BOARD', board)
 app_build_config.set('BOOTLOADER', get_option('bootloader') ? 'true' : 'false')
 app_build_config.set('LOGGING', get_option('logging') ? 'true' : 'false')
 app_build_config.set('FEATURES', features.length() > 0 ? '"' + '", "'.join(features) + '"' : '')
+app_feature_sources = []
+foreach name : features
+  app_feature_sources += ['"' + name + '": "' + feature_sources.get(name, '') + '"']
+endforeach
+app_build_config.set('FEATURE_SOURCES', ', '.join(app_feature_sources))
 app_build_config.set('FIXTURE', fixture)
 app_build_config.set('FIXTURE_HAS',
   fixture_has.length() > 0 ? '"' + '", "'.join(fixture_has) + '"' : '')

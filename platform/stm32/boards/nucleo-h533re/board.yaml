@@ -10,10 +10,8 @@ console:
   vcp: {instance: USART2, tx: PA2, rx: PA3}       # board default (UM3121 Table 13)
   usb: {instance: USB_DRD_FS}
 features:
-  default: [uart, usb, health]
   unsupported:
     sd: no SD fixture or board code
-    i2c-bitbang: no bit-banged I2C description for PB6/PB7
 bootloader: false
 # The board's code for the build (paths relative to this directory); Tasuki
 # adds the family's HAL driver and fault handlers (docs/spec/targets.md,

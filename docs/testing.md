@@ -75,7 +75,7 @@ uv pip install --python build/hil-venv/bin/python --reinstall-package watcher \
   -r requirements-hil.txt
 
 export PATH="$PWD/tools/external/arm-gnu-toolchain-15.2.rel1-x86_64-arm-none-eabi/bin:$PATH"
-python3 tools/app.py setup build/boot-h563 --app examples/stm32_console --profile hil \
+python3 tools/app.py setup build/boot-h563 --app examples/stm32_console/hil.io.yaml \
   -- -Dtasuki:probe_serial=<ST-LINK-serial>
 cp tests/hil/nucleo-h563zi.toml.example local/hil/nucleo-h563zi.toml
 ```
@@ -144,8 +144,8 @@ and installs the console ELF. The UART console is present in the image but
 untested here.
 
 ```sh
-python3 tools/app.py setup build/hil-h533 --app examples/stm32_console \
-  --board nucleo-h533re --fixture bench-h533 --features default,ssd1306,otp \
+python3 tools/app.py setup build/hil-h533 --app examples/stm32_console/console.io.yaml \
+  --board nucleo-h533re --fixture bench-h533 --features ssd1306,otp \
   -- -Dtasuki:probe_serial=<ST-LINK-serial>
 cp tests/hil/nucleo-h533re.toml.example local/hil/nucleo-h533re.toml   # then edit
 ~/install/stmicro/openocd/bin/openocd -f interface/stlink-dap.cfg \
@@ -297,14 +297,14 @@ loopback tests, so the resistor limits any current.
 The H755 suite covers the M7 console and sleeping M4, with networking, UART and
 USB enabled. It has its own A/B tests and does not run H563 OTP tests. For a
 standalone build, set up `build/net-h755` with
-`python3 tools/app.py setup build/net-h755 --app examples/stm32_console --board nucleo-h755zi-q --profile network -- -Dtasuki:probe_serial=<H755-ST-LINK-serial>`
+`python3 tools/app.py setup build/net-h755 --app examples/stm32_console/network.io.yaml --board nucleo-h755zi-q -- -Dtasuki:probe_serial=<H755-ST-LINK-serial>`
 (features `uart,usb,health,net,tcp`, no bootloader), and copy
 [`nucleo-h755zi-q.toml.example`](../tests/hil/nucleo-h755zi-q.toml.example) to `local/hil/nucleo-h755zi-q.toml`.
 Fill in that board's stable serial paths and toolchain path. The fixture verifies
 that the Meson board/options and probe selection match its configuration.
 
-For A/B coverage, configure `build/boot-h755` the same way with `--profile hil`
-(which adds `ota` and the bootloader); set `build = "build/boot-h755"` and `bootloader = true` in the
+For A/B coverage, configure `build/boot-h755` the same way with the `hil`
+variant (`hil.io.yaml`, which adds `ota` and the bootloader); set `build = "build/boot-h755"` and `bootloader = true` in the
 local HIL TOML. The suite then provisions `factory.hex`, including the fixed M4,
 and records the bootloader, both M7 ELFs, package, and factory image in its
 artifact manifest. A/B cases skip for a standalone configuration.

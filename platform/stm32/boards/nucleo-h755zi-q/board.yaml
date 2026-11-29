@@ -10,8 +10,6 @@ button: {name: B1, pin: PC13, active: high}
 console:
   vcp: {instance: USART3, tx: PD8, rx: PD9}
   usb: {instance: USB2_OTG_FS}
-features:
-  default: [uart, usb, health]
 # A/B layout policy; slots and metadata sectors follow from the chip's flash.
 bootloader:
   reservation: 32 KiB          # bootloader code-size limit

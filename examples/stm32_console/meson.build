@@ -5,7 +5,7 @@
 # BUILD/tasuki-target.ini) before handing its sources to Tasuki, which links
 # the libraries and builds the images.
 #
-#   python3 tools/app.py setup build/console --app examples/stm32_console \
+#   python3 tools/app.py setup build/console --app examples/stm32_console[/VARIANT.io.yaml] \
 #       [--board ...] [--fixture ...] [--features uart,usb,...] [--bootloader]
 #   meson compile -C build/console
 project('stm32-console', ['c', 'cpp'], meson_version: '>=1.3',
@@ -194,15 +194,16 @@ composition.set('EARLY', '\n'.join(component_early))
 composition.set('FAILURE', '\n'.join(component_failure))
 configure_file(input: 'composition.hpp.in', output: 'composition.hpp', configuration: composition)
 
-# The IO description: i2c-bitbang selects an overlay that replaces I2C1's
-# provider. Tasuki adds the board's and fixture's descriptions.
-io_description = 'i2c-bitbang' in features ? 'bitbang.io.yaml' : 'app.io.yaml'
+# The IO description: app.io.yaml, or the variant tools/app.py was given
+# (hil.io.yaml, bitbang.io.yaml...). Tasuki adds the board's and fixture's.
+io_description = meson.get_external_property('tasuki_description',
+  meson.current_source_dir() / 'app.io.yaml')
 meson.override_dependency('tasuki-app', declare_dependency(
   sources: files('appmain.cpp') + component_sources,
   include_directories: include_directories('.')))
 tasuki = subproject('tasuki', default_options: [
   'app_name=stm32-console',
-  'app_description=' + meson.current_source_dir() / io_description,
+  'app_description=' + io_description,
 ])
 foreach name, command : tasuki.get_variable('programming_commands')
   run_target(name, command: command)

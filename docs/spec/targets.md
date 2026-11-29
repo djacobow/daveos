@@ -113,19 +113,18 @@ console:
   vcp: {instance: USART2, tx: PA2, rx: PA3}   # the ST-LINK virtual COM port
   usb: {instance: USB_DRD_FS}
 features:
-  default: [uart, usb, health]
   unsupported:
     sd: no SD fixture or board code
 bootloader: false                # or a policy mapping, below
 build: {...}                     # see Board builds
 ```
 
-- `leds`, `button`, `features`, `bootloader` and `build` are required.
-  `active` is `high` or `low`.
+- `leds`, `button`, `bootloader` and `build` are required. `active` is
+  `high` or `low`.
 - Console ports: every board names its ST-LINK UART port `vcp`.
-- `features.default` is the set that `default` expands to. Each entry under
-  `features.unsupported` refuses that feature on this board, with the reason
-  given.
+- A board does not choose features: which to use is the app's decision.
+  Each entry under the optional `features.unsupported` refuses that feature
+  on this board, with the reason given. `features.default` is an error.
 - `bootloader: false` means the board has no A/B layout, so it refuses
   `-Dbootloader=true` and every feature that needs a bootloader.
   `bootloader: true` is an error: an A/B board gives a policy mapping, which
@@ -229,15 +228,13 @@ in resolved order, and what each needs:
 | Key | Meaning |
 | --- | --- |
 | `stm32: true` | Needs an STM32 build |
-| `requires: {features: [...], peripherals: [...]}` | Every named feature, and every named chip peripheral (STM32 only) |
-| `stm32_requires: {features: [...]}` | Features required only on STM32 builds |
+| `requires: {features: [...], peripherals: [...]}` | Named features, which resolution adds, and chip peripherals that must exist (STM32 only) |
+| `stm32_requires: {features: [...]}` | Features added only on STM32 builds |
 | `requires_any: [[a], [b, c]]` | At least one group, all of whose features are selected |
 | `conflicts: [...]` | Features that cannot be selected with this one |
 | `bootloader: true` | Needs `-Dbootloader=true` |
 | `boards: [...]` | Only these boards. Use it only for what a description cannot state yet |
 | `implied_by: [compatible, ...]` | Bindings whose devices turn this feature on ([applications](apps.md#features-from-devices)) |
-
-`default_host` is the set that `default` means on host and fake builds.
 
 A feature states requirements on the target, not lists of boards: `net`
 requires the `ETH` peripheral, and `otp` requires `OTP`. A feature the
@@ -249,28 +246,33 @@ ETH; stm32h533re has none`.
 A build request is a platform, a board (STM32), a fixture, a feature list and
 the bootloader flag. Resolution:
 
-1. `default` expands to the board's `features.default` (STM32) or
-   `default_host`. Other names must be known features.
-2. Features are put in the order of `targets/features.yaml`.
-3. Every selected feature's rules are checked: `stm32`, `boards`, the board's
-   `unsupported`, required peripherals, `requires`, `stm32_requires`,
-   `requires_any`, `conflicts` and `bootloader`.
-4. The bootloader flag needs a board with a bootloader policy. A fixture
+1. The requested names are the whole list: nothing is added by default.
+   Each must be a known feature (`default` is an error).
+2. Each feature's required features (`requires`, and `stm32_requires` on
+   STM32) are added, transitively, and recorded as "required by" the
+   feature that needed them.
+3. Features are put in the order of `targets/features.yaml`.
+4. Every selected feature's rules are checked: `stm32`, `boards`, the board's
+   `unsupported`, required peripherals, `requires_any`, `conflicts` and
+   `bootloader`.
+5. The bootloader flag needs a board with a bootloader policy. A fixture
    needs an STM32 build on its own board.
 
-Every problem is reported together, and any problem fails the configure. In
-Tasuki's own builds an unmet `requires` is an error; app builds first add
-the required features ([applications](apps.md#feature-resolution)).
+Every problem is reported together, and any problem fails the configure.
+Each resolved feature carries its source: "required by tcp", or what the
+request said (`target.features`, a device, `--features`, `-Dfeatures`).
+Tasuki's own builds take the request from `-Dfeatures`; app builds from the
+app ([applications](apps.md#feature-resolution)).
 
 ## Tools and generated outputs
 
 - `tools/target.py check`: loads and cross-checks every description and
   every board's flash layout.
 - `tools/target.py list`: each board's chip, vendor package, console ports,
-  default features, bootloader and fixtures.
+  bootloader, fixtures, and each feature it refuses with the reason.
 - `tools/target.py meson`: resolves a build and prints `key value` lines for
   Meson (platform, chip, CPU flags, float ABI, CMSIS define, programmer,
-  features, fixture and its facts and IO file, and the board's directory, IO
+  features and their sources, fixture and its facts and IO file, and the board's directory, IO
   file, linker script, system source and resolved build parts). Configure
   fails with its diagnostics. `--app` resolves an
   [application](apps.md#feature-resolution) instead.

@@ -69,58 +69,61 @@ jobs:
           git -C third_party/STM32CubeG0 submodule update --init Drivers/CMSIS/Device/ST/STM32G0xx Drivers/STM32G0xx_HAL_Driver
       - name: Tasuki's own STM32 build (libraries and ARM compile checks) on each family
         run: |
-          meson setup build/arm --cross-file meson/stm32.ini
+          # Its features are the whole list: what each board's compile checks cover.
+          meson setup build/arm --cross-file meson/stm32.ini -Dfeatures=uart,usb,health
           meson compile -C build/arm
-          for board in nucleo-h755zi-q nucleo-g0b1re; do
-            meson configure build/arm -Dboard="$board"
-            meson compile -C build/arm
-          done
-      # The console example is an app (docs/spec/apps.md): tools/app.py
-      # configures it, with --features replacing the board's default set.
-      # One build directory per board; a reconfigure changes features.
+          meson configure build/arm -Dboard=nucleo-h755zi-q
+          meson compile -C build/arm
+          meson configure build/arm -Dboard=nucleo-g0b1re -Dfeatures=uart
+          meson compile -C build/arm
+      # The console example is an app (docs/spec/apps.md) whose own feature
+      # list is empty: --features names a combination exactly, and its
+      # variants (examples/stm32_console/NAME.io.yaml) name the usual sets,
+      # to which --features adds. One build directory per board; a
+      # reconfigure changes features.
       - name: Build the console example on every board
         run: |
-          console() {  # board, then tools/app.py options
-            board=$1; shift
-            python tools/app.py setup "build/console-$board" --app examples/stm32_console --board "$board" "$@"
+          console() {  # board, description, then tools/app.py options
+            board=$1; app=$2; shift 2
+            python tools/app.py setup "build/console-$board" --app "examples/stm32_console/$app" --board "$board" "$@"
             meson compile -C "build/console-$board" -j 2
           }
-          console nucleo-h563zi
-          console nucleo-h755zi-q
-          console nucleo-h503rb --features default,ssd1306
+          console nucleo-h563zi console.io.yaml
+          console nucleo-h755zi-q console.io.yaml
+          console nucleo-h563zi bitbang.io.yaml --features uart,usb,health
+          console nucleo-h503rb console.io.yaml --features ssd1306
           meson compile -C build/console-nucleo-h503rb flash-plan
-          console nucleo-h533re --fixture bench-h533 --features default,ssd1306
+          console nucleo-h533re console.io.yaml --fixture bench-h533 --features ssd1306
           meson compile -C build/console-nucleo-h533re flash-plan
-          console nucleo-g0b1re
+          console nucleo-g0b1re . --features uart
           meson compile -C build/console-nucleo-g0b1re flash-plan
-          console nucleo-g0b1re -- -Dtasuki:logging=false
+          console nucleo-g0b1re . --features uart -- -Dtasuki:logging=false
       - name: Build console feature combinations on both STM32 families
         run: |
-          console() {
-            board=$1; shift
-            python tools/app.py setup "build/console-$board" --app examples/stm32_console --board "$board" "$@"
+          console() {  # board, description, then tools/app.py options
+            board=$1; app=$2; shift 2
+            python tools/app.py setup "build/console-$board" --app "examples/stm32_console/$app" --board "$board" "$@"
             meson compile -C "build/console-$board" -j 2
           }
           for board in nucleo-h563zi nucleo-h755zi-q; do
-            for features in uart,health usb,health health default,net,tcp default,net health,net,tcp; do
-              console "$board" --features "$features" -- -Dtasuki:logging=true
+            # Exact combinations: which console transports are built.
+            for features in uart,health usb,health health uart,usb,health,net,tcp uart,usb,health,net health,net,tcp; do
+              console "$board" . --features "$features" -- -Dtasuki:logging=true
             done
-            console "$board" --features health,net,tcp -- -Dtasuki:logging=false
-            console "$board" --features default,sd,sd-dma,fatfs,ota --bootloader -- -Dtasuki:logging=true
+            console "$board" . --features health,net,tcp -- -Dtasuki:logging=false
+            console "$board" storage.io.yaml --features ota --bootloader -- -Dtasuki:logging=true
             # Each board's bench: the H563's MCP3425, the H755's expander and wire.
             fixture=bench-h755
             if [ "$board" = nucleo-h563zi ]; then fixture=bench-h563; fi
-            console "$board" --fixture "$fixture" --bootloader \
-              --features default,net,tcp,sd,sd-dma,fatfs,file-transfer,ota,ssd1306
+            console "$board" full.io.yaml --fixture "$fixture" --features ssd1306
             meson compile -C "build/console-$board" flash-plan
           done
-          python tools/app.py setup build/console-nucleo-h563zi --app examples/stm32_console --board nucleo-h563zi --features default,sd,fatfs,ota --bootloader
-          meson compile -C build/console-nucleo-h563zi -j 2
+          console nucleo-h563zi . --features uart,usb,health,sd,fatfs,ota --bootloader
       - name: Build the HIL images and verify CI version propagation
         run: |
           for board in nucleo-h563zi nucleo-h755zi-q; do
-            python tools/app.py setup "build/hil-$board" --app examples/stm32_console --board "$board" \
-              --features uart,usb,health,net,tcp,ota --bootloader -- -Dtasuki:version_build="$GITHUB_RUN_NUMBER"
+            python tools/app.py setup "build/hil-$board" --app examples/stm32_console/hil.io.yaml --board "$board" \
+              -- -Dtasuki:version_build="$GITHUB_RUN_NUMBER"
             meson compile -C "build/hil-$board" -j 2
             meson compile -C "build/hil-$board" flash-plan
             python tools/verify_version.py --build "build/hil-$board" --number "$GITHUB_RUN_NUMBER"

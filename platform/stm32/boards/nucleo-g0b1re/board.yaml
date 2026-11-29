@@ -11,13 +11,11 @@ button: {name: B1, pin: PC13, active: low}        # UM2324 6.11: pull-up, presse
 console:
   vcp: {instance: USART2, tx: PA2, rx: PA3}       # UM2324 Table 8 (SB16/SB18 on)
 features:
-  default: [uart]
   unsupported:
     usb: no user USB connector on the board
     health: watchdog and fault capture not written for Cortex-M0+
     sd: no SD fixture or board code
     ssd1306: I2C not brought up on the G0
-    i2c-bitbang: I2C not brought up on the G0
 bootloader: false
 # The board's code for the build (paths relative to this directory); Tasuki
 # adds the family's HAL driver (docs/spec/targets.md, "Board builds").

@@ -3,8 +3,8 @@
 
     target.py check                      check every description
     target.py list                       boards: chip, vendor package, console,
-                                         default features, bootloader, fixtures
-    target.py meson --platform stm32 --board nucleo-h563zi --features default,ssd1306
+                                         bootloader, fixtures, features refused
+    target.py meson --platform stm32 --board nucleo-h563zi --features uart,usb,health
                     [--bootloader] [--fixture bench-h563]
                                          resolved values for meson.build
     target.py meson --app app.io.yaml [--board ...] [--features ...] [--fixture ...]
@@ -26,7 +26,8 @@ from tasuki_io import targets  # noqa: E402
 
 
 def describe(loaded, board):
-    """What a board offers, for choosing one: chip, console, defaults, fixtures."""
+    """What a board offers, for choosing one: chip, console, what it refuses,
+    fixtures."""
     chip = loaded.chips[board.chip]
     family = loaded.families[chip.family]
     ram = sum(region.size for region in chip.ram) // 1024
@@ -40,18 +41,19 @@ def describe(loaded, board):
     return [f"{board.name}: {chip.name} ({chip.family}, {family.vendor})",
             f"    flash {targets.flash_summary(chip)}; RAM {ram} KiB",
             f"    console ports: {ports}",
-            f"    default features: {', '.join(board.default_features) or 'none'}; "
-            f"bootloader: {boot}",
-            f"    fixtures: {', '.join(fixtures) or 'none'}"]
+            f"    bootloader: {boot}",
+            f"    fixtures: {', '.join(fixtures) or 'none'}"] + [
+            f"    no {name}: {reason}" for name, reason in targets.unavailable(loaded, board).items()]
 
 
 def app_lines(loaded, args):
     """Resolve an application: its description, then any option overrides.
 
-    Features are `target.features` (or, when the option names any, the
-    option's list instead: `default` alone means "the description's"), plus
-    those the devices imply unless `target.derive_features` is false (a
-    description that picks nodes with `when:` conditions)."""
+    Features are `target.features`, those the devices imply (unless
+    `target.derive_features` is false: a description that picks nodes with
+    `when:` conditions), and the option's (`--features`), which only adds.
+    Resolution then adds each feature's required features
+    (docs/spec/apps.md#feature-resolution)."""
     request = targets.app_request(args.app)
     board_name = args.board or request.board
     if request.platform == "stm32" and not board_name:
@@ -60,20 +62,17 @@ def app_lines(loaded, args):
     board = loaded.boards.get(board_name) if request.platform == "stm32" else None
     fixture = loaded.fixtures.get(fixture_name) if fixture_name else None
     implied = (targets.implied_features(loaded, args.app, board, fixture)
-               if request.derive else [])
-    chosen = [name for name in args.features.split(",") if name]
-    base = request.features if chosen in ([], ["default"]) else chosen
-    wanted = base + implied
-    # A feature brings the features it requires (tcp needs net).
-    pending = list(wanted)
-    while pending:
-        rule = loaded.features.get(pending.pop())
-        for other in (rule.features + rule.stm32_features) if rule else []:
-            if other not in wanted:
-                wanted.append(other)
-                pending.append(other)
+               if request.derive else {})
+    sources: dict[str, str] = {}
+    for name in request.features:
+        sources.setdefault(name, "target.features")
+    for name, why in implied.items():
+        sources.setdefault(name, why)
+    for name in (name for name in args.features.split(",") if name):
+        sources.setdefault(name, "--features")
     resolved = targets.resolve(loaded, request.platform, board_name if board else None,
-                               wanted, args.bootloader or request.bootloader, fixture_name)
+                               list(sources), args.bootloader or request.bootloader,
+                               fixture_name, sources)
     devices = len(targets._devices(args.app))
     return (targets.meson_lines(loaded, resolved) + [f"input {args.app.resolve()}"]
             + [f"implied {name}" for name in implied] + [f"app_devices {devices}"])
@@ -116,7 +115,8 @@ def main(argv=None):
             requested = [name for name in args.features.split(",") if name]
             board = args.board or (targets.DEFAULT_BOARD if args.platform == "stm32" else None)
             resolved = targets.resolve(loaded, args.platform, board, requested,
-                                       args.bootloader, args.fixture)
+                                       args.bootloader, args.fixture,
+                                       {name: "-Dfeatures" for name in requested})
             print("\n".join(targets.meson_lines(loaded, resolved)))
     except IoError as problem:
         print(problem, file=sys.stderr)

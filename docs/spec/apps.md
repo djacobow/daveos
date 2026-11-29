@@ -16,6 +16,7 @@ this way; copying one is how a project starts.
 - [The target section](#the-target-section)
 - [Features from devices](#features-from-devices)
 - [Feature resolution](#feature-resolution)
+- [Variants](#variants)
 - [Configuring with tools/app.py](#configuring-with-toolsapppy)
 - [What Tasuki builds](#what-tasuki-builds)
 - [Host applications](#host-applications)
@@ -108,42 +109,69 @@ disagree, so a device turns on the features it needs:
   `target.features`.
 - `derive_features: false` turns derivation off. A description that picks its
   nodes with `when:` conditions needs this: the console example names every
-  port and lists `features: [default]`.
+  port, chooses them with `when: features has ...`, and lists no features
+  of its own.
 
 ## Feature resolution
 
-1. The base list is `target.features`. If the `features` option names any
-   feature other than `default` alone, its list replaces the base list.
-2. The features the devices imply are added, unless derivation is off.
-3. Each feature's required features are added, transitively (`tcp` brings
-   `net`).
-4. The result is resolved as for any build ([targets](targets.md#resolution)).
-   `default` expands to the board's set, and a feature the board cannot meet
-   is refused, with the reason.
+A build's features come from two places, the app's description and the
+command line, and nothing is added by default:
+
+1. `target.features`.
+2. The features the devices imply, unless derivation is off.
+3. The `features` option (`tools/app.py --features`, `-Dtasuki:features`),
+   which only adds. Nothing removes a feature: to build less, change the
+   description or choose a [variant](#variants).
+4. Each feature's required features, transitively (`tcp` brings `net`).
+
+The result is resolved as for any build ([targets](targets.md#resolution)):
+a feature the board cannot meet is refused, with the reason. Each feature
+keeps its source (`target.features`; `implied by vcp (st/stm32-usart), via
+console`; `--features`; `required by tcp`). `tools/app.py setup` and the
+Meson configure print them, and `build-config.json` records them as
+`feature_sources`.
 
 The `board`, `fixture` and `bootloader` options override the description.
 An empty `board` option means the description's board.
 
+## Variants
+
+A variant is another description beside the app's `app.io.yaml`, named
+`<name>.io.yaml`. It includes `app.io.yaml` (and may overlay or add to it)
+and has its own `target:`; a variant without `target:` takes the included
+description's. Its devices are the included ones plus its own. Variants
+replace named feature sets: the console example's `console`, `network`,
+`storage`, `hil` and `full` variants each list a set, and `bitbang` swaps
+I2C1's provider.
+
+```yaml
+# examples/stm32_console/hil.io.yaml
+schema: tasuki-io/1
+target: {board: nucleo-h563zi, features: [uart, usb, health, net, tcp, ota], bootloader: true, derive_features: false}
+include: [app.io.yaml]
+```
+
 ## Configuring with tools/app.py
 
 ```sh
-python3 subprojects/tasuki/tools/app.py setup BUILD --app DIR \
-  [--board B] [--fixture F] [--features A,B] [--bootloader] [--profile NAME] \
-  [-- MESON_OPTIONS...]
+python3 subprojects/tasuki/tools/app.py setup BUILD --app DIR[/VARIANT.io.yaml] \
+  [--board B] [--fixture F] [--features A,B] [--bootloader] [-- MESON_OPTIONS...]
 meson compile -C BUILD
 ```
 
-- **Overrides:** `--board`, `--fixture`, `--features` and `--bootloader`
-  override the description as above.
-- **Profiles:** `--profile NAME` takes features and the bootloader flag from
-  `meson/profiles/NAME.ini`. `--features` replaces the profile's list, and
-  `--bootloader` still applies.
+- **Overrides:** `--board`, `--fixture` and `--bootloader` override the
+  description; `--features` adds to it.
+- **Variants:** `--app` names the app's directory (its `app.io.yaml`) or a
+  [variant](#variants) in it. The script passes the chosen description to
+  Tasuki as `app_description`.
+- **The report:** before configuring, the script prints each resolved feature
+  and its source.
 - **The resolved target:** the script writes it to `BUILD/tasuki-target.ini`
   as machine-file properties: `tasuki_platform`, `tasuki_target_board`,
-  `tasuki_fixture`, `tasuki_fixture_has`, `tasuki_features` and
-  `tasuki_bootloader`. An app composes itself from these with
-  `meson.get_external_property()`. A build cannot `fs.read()` its own build
-  directory.
+  `tasuki_fixture`, `tasuki_fixture_has`, `tasuki_features`,
+  `tasuki_bootloader` and `tasuki_description` (the chosen description). An
+  app composes itself from these with `meson.get_external_property()`. A
+  build cannot `fs.read()` its own build directory.
 - **CPU flags:** for STM32 targets the script writes
   `BUILD/tasuki-board.ini`, which gives the board's CPU flags to every
   project in the build, and configures with `meson/arm-none-eabi.ini` and

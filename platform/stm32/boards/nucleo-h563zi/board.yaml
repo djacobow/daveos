@@ -10,8 +10,6 @@ button: {name: B1, pin: PC13, active: high}
 console:
   vcp: {instance: USART3, tx: PD8, rx: PD9}       # ST-LINK virtual COM port
   usb: {instance: USB_DRD_FS}
-features:
-  default: [uart, usb, health]
 # A/B layout policy; slots and metadata sectors follow from the chip's flash
 # (tools/boot_layout.py, docs/spec/targets.md "Flash layouts").
 bootloader:

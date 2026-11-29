@@ -83,8 +83,18 @@ endif
 if get_option('otp_programming') and 'otp' not in features
   error('otp_programming requires the otp feature')
 endif
-message('Features: ' + (features.length() > 0 ? ', '.join(features) : 'none')
-  + (fixture != '' ? '; fixture ' + fixture + ' (' + ', '.join(fixture_has) + ')' : ''))
+# Each feature with where it came from (docs/spec/apps.md#feature-resolution).
+feature_sources = {}
+foreach line : target.get('feature_source', [])
+  parts = line.split(' ')
+  feature_sources += {parts[0]: ' '.join(parts.slice(1, parts.length()))}
+endforeach
+feature_report = []
+foreach name : features
+  feature_report += ['  ' + name + ': ' + feature_sources.get(name, '?')]
+endforeach
+message('Features' + (features.length() > 0 ? ':\n' + '\n'.join(feature_report) : ': none')
+  + (fixture != '' ? '\nFixture ' + fixture + ' (' + ', '.join(fixture_has) + ')' : ''))
 
 subdir('tools')
 subdir('lib')

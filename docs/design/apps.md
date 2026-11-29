@@ -8,8 +8,8 @@ are done: every example is an app configured by `tools/app.py`, and
 lists where the build departs from the proposal below. It followed the
 [target configuration work](targets.md), which moved board and chip knowledge
 into `targets/`; the "Today" section describes the starting point.
-[Simpler feature selection](#proposal-simpler-feature-selection) is a
-proposal, not built.
+[Simpler feature selection](#proposal-simpler-feature-selection) is partly
+built; the other proposals below are not.
 
 ## Contents
 
@@ -365,9 +365,12 @@ Each step leaves everything building; the old path is removed last.
 
 ## Proposal: simpler feature selection
 
-**Status: proposed, not built.** Nothing below has changed yet; the
-[applications specification](../spec/apps.md#feature-resolution) describes
-today's behavior.
+**Status: steps 1 and 2 built** (each feature's source is reported;
+`--features` adds; requirements are always added; board defaults, `default`,
+profiles and the `i2c-bitbang` feature are gone, replaced by console-example
+variants). Step 3 lands with [bench hardware in fixtures](targets.md#proposal-bench-hardware-in-fixtures).
+The [applications specification](../spec/apps.md#feature-resolution)
+describes the built behavior.
 
 ### The problem
 

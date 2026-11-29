@@ -42,7 +42,7 @@ The firmware is `build/blinky/subprojects/tasuki/apps/app/blinky.elf`, with
 ## Boards
 
 `python3 tools/target.py list` shows every board with its chip, vendor
-package, console ports and default features. The console runs at
+package, console ports and the features it refuses. The console runs at
 **1,000,000 baud, 8N1** on the ST-LINK virtual COM port:
 
 | Board | Console USART | Vendor package | Notes |

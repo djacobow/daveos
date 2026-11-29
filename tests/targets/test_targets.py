@@ -58,13 +58,29 @@ class Descriptions(unittest.TestCase):
 
 
 class Resolution(unittest.TestCase):
-    def test_board_defaults(self):
-        self.assertEqual(resolve("stm32", "nucleo-h563zi", ["default"]).features,
-                         ["uart", "usb", "health"])
-        self.assertEqual(resolve("stm32", "nucleo-h503rb", ["default"]).features,
-                         ["uart", "usb", "health"])
-        self.assertEqual(resolve("stm32", "nucleo-g0b1re", ["default"]).features, ["uart"])
-        self.assertEqual(resolve("host", None, ["default"]).features, [])
+    def test_nothing_by_default(self):
+        """A build has the features it names, and nothing more."""
+        self.assertEqual(resolve("stm32", "nucleo-h563zi", []).features, [])
+        self.assertEqual(resolve("host", None, []).features, [])
+        self.assertIn("`default` was removed", problems("stm32", "nucleo-h563zi", ["default"]))
+
+    def test_required_features_are_added_with_their_source(self):
+        result = resolve("stm32", "nucleo-h563zi", ["tcp", "fatfs"])
+        self.assertEqual(result.features, ["net", "tcp", "sd", "fatfs"])
+        self.assertEqual(result.sources["net"], "required by tcp")
+        self.assertEqual(result.sources["sd"], "required by fatfs")
+        self.assertEqual(result.sources["tcp"], "requested")
+        # stm32_requires only on STM32: a host fatfs build needs no sd.
+        self.assertEqual(resolve("host", None, ["fatfs"]).features, ["fatfs"])
+        lines = targets.meson_lines(LOADED, result)
+        self.assertIn("feature_source net required by tcp", lines)
+
+    def test_board_lists_what_it_refuses(self):
+        refused = targets.unavailable(LOADED, LOADED.boards["nucleo-h503rb"])
+        self.assertEqual(refused["net"], "stm32h503rb has no ETH")
+        self.assertEqual(refused["sd"], "no SD fixture or board code")
+        self.assertEqual(refused["ota"], "needs a bootloader layout")
+        self.assertNotIn("otp", refused)
 
     def test_resolved_order_ignores_request_order(self):
         result = resolve("stm32", "nucleo-h563zi", ["ssd1306", "tcp", "net", "uart"])
@@ -78,8 +94,8 @@ class Resolution(unittest.TestCase):
 
     def test_rules(self):
         cases = [
-            (("stm32", "nucleo-h563zi", ["tcp"]), "Feature tcp requires net"),
-            (("stm32", "nucleo-h563zi", ["fatfs"]), "Feature fatfs requires sd"),
+            (("stm32", "nucleo-h563zi", ["tcp"]), None),     # net is added
+            (("stm32", "nucleo-h503rb", ["fatfs"]), "sd is not supported on nucleo-h503rb"),
             (("stm32", "nucleo-h755zi-q", ["otp"], True), "needs OTP; stm32h755zi has none"),
             (("stm32", "nucleo-h563zi", ["ota", "net"], True), None),
             (("stm32", "nucleo-h563zi", ["ota"], True), "Feature ota needs one of: net or fatfs"),
@@ -124,7 +140,7 @@ class Fixtures(unittest.TestCase):
         self.assertIsNone(LOADED.fixtures["bench-h503"].io)
 
     def test_resolution(self):
-        result = targets.resolve(LOADED, "stm32", "nucleo-h563zi", ["default"], False,
+        result = targets.resolve(LOADED, "stm32", "nucleo-h563zi", ["uart"], False,
                                  "bench-h563")
         lines = targets.meson_lines(LOADED, result)
         self.assertIn("fixture bench-h563", lines)
@@ -144,10 +160,10 @@ class Fixtures(unittest.TestCase):
 
 
 class MesonOutput(unittest.TestCase):
-    def lines(self, board, features=("default",)):
+    def lines(self, board, features=("uart", "usb", "health")):
         resolved = resolve("stm32", board, list(features))
         return [line for line in targets.meson_lines(LOADED, resolved)
-                if not line.startswith(("input ", "board_io ") + BUILD_KEYS)]
+                if not line.startswith(("input ", "board_io ", "feature_source ") + BUILD_KEYS)]
 
     def build(self, board, features):
         resolved = resolve("stm32", board, list(features))
@@ -184,7 +200,7 @@ class MesonOutput(unittest.TestCase):
         self.assertIn("cmsis_define STM32H503xx", self.lines("nucleo-h503rb"))
 
     def test_g0b1re_soft_float(self):
-        self.assertEqual(self.lines("nucleo-g0b1re"), [
+        self.assertEqual(self.lines("nucleo-g0b1re", ["uart"]), [
             "platform stm32g0", "feature uart", "cpu_flag -mcpu=cortex-m0plus", "float_abi soft",
             "board nucleo-g0b1re", "cmsis_define STM32G0B1xx", "board_directory platform/stm32/boards/nucleo-g0b1re",
             "chip stm32g0b1re", "programmer stm32g0"])
@@ -373,10 +389,11 @@ class Listing(unittest.TestCase):
         lines = target.describe(LOADED, LOADED.boards["nucleo-h533re"])
         self.assertEqual(lines[0], "nucleo-h533re: stm32h533re (stm32h5, third_party/STM32CubeH5)")
         self.assertIn("    console ports: vcp USART2 (PA2 TX / PA3 RX), usb USB_DRD_FS", lines)
-        self.assertIn("    default features: uart, usb, health; bootloader: none", lines)
+        self.assertIn("    bootloader: none", lines)
+        self.assertIn("    no net: stm32h533re has no ETH", lines)
         self.assertIn("    fixtures: bench-h533", lines)
         h563 = target.describe(LOADED, LOADED.boards["nucleo-h563zi"])
-        self.assertIn("bootloader: A/B, 32 KiB bootloader", h563[3])
+        self.assertIn("    bootloader: A/B, 32 KiB bootloader", h563)
 
 
 class Applications(unittest.TestCase):
@@ -416,15 +433,34 @@ class Applications(unittest.TestCase):
               oled: {compatible: solomon/ssd1306, bus: i2c1 @ 0x3c}
             """)
         board = LOADED.boards["nucleo-h533re"]
-        self.assertEqual(targets.implied_features(LOADED, path, board, None),
-                         ["uart", "usb", "ssd1306"])
+        implied = targets.implied_features(LOADED, path, board, None)
+        self.assertEqual(list(implied), ["uart", "usb", "ssd1306"])
+        self.assertEqual(implied["uart"], "implied by vcp (st/stm32-usart), via console")
+        self.assertEqual(implied["ssd1306"], "implied by oled (solomon/ssd1306)")
         console_only = self.write("""\
             schema: tasuki-io/1
             target: {board: nucleo-h533re}
             devices:
               console: {compatible: tasuki/console, port0: vcp}
             """)
-        self.assertEqual(targets.implied_features(LOADED, console_only, board, None), ["uart"])
+        self.assertEqual(list(targets.implied_features(LOADED, console_only, board, None)),
+                         ["uart"])
+
+    def test_a_variant_includes_the_app_devices(self):
+        app = self.write("""\
+            schema: tasuki-io/1
+            target: {board: nucleo-h533re}
+            devices:
+              console: {compatible: tasuki/console, port0: vcp}
+            """)
+        variant = app.parent / "extra.io.yaml"
+        variant.write_text("schema: tasuki-io/1\n"
+                           "target: {board: nucleo-h533re, features: [health]}\n"
+                           "include: [app.io.yaml]\n")
+        self.assertEqual(targets.app_request(variant).features, ["health"])
+        self.assertEqual(list(targets.implied_features(LOADED, variant,
+                                                       LOADED.boards["nucleo-h533re"], None)),
+                         ["uart"])
 
     def test_cli_resolves_and_overrides(self):
         sys.path.insert(0, str(ROOT / "tools"))
@@ -436,12 +472,19 @@ class Applications(unittest.TestCase):
             devices:
               console: {compatible: tasuki/console, port0: vcp}
             """)
-        args = argparse.Namespace(app=path, board="", fixture="", features="default",
+        args = argparse.Namespace(app=path, board="", fixture="", features="",
                                   bootloader=False)
         lines = target.app_lines(LOADED, args)
         self.assertIn("board nucleo-h533re", lines)
         self.assertIn("feature uart", lines)
         self.assertIn("implied uart", lines)
+        self.assertIn("feature_source uart implied by vcp (st/stm32-usart), via console", lines)
+        # --features adds: the device's uart stays, health joins it.
+        args.features = "health"
+        lines = target.app_lines(LOADED, args)
+        self.assertIn("feature uart", lines)
+        self.assertIn("feature_source health --features", lines)
+        args.features = ""
         args.board = "nucleo-g0b1re"
         self.assertIn("board nucleo-g0b1re", target.app_lines(LOADED, args))
 

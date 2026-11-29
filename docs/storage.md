@@ -67,12 +67,13 @@ One request may be active at a time; another returns `busy`.
 ## Nucleo SD example
 
 Use SPI1 with GPIO-controlled CS: H563 uses PA5/PG9/PB5 for SCK/MISO/MOSI;
-H755 uses PA5/PA6/PB5. Both use PD14 for CS. Select `-Dboard=nucleo-h563zi` or
-`-Dboard=nucleo-h755zi-q` with the `sd` and `fatfs` features (`meson/profiles/storage.ini`).
-See [SPI/I2C](spi-i2c.md) for the bus contract.
+H755 uses PA5/PA6/PB5. Both use PD14 for CS. Build the console example's
+`storage` variant (the `sd`, `sd-dma` and `fatfs` features) for
+`nucleo-h563zi` or `nucleo-h755zi-q`. See [SPI/I2C](spi-i2c.md) for the bus
+contract.
 
 ```sh
-meson configure build/spi-h563 -Dfeatures=default,sd,sd-dma,fatfs
+python3 tools/app.py setup build/spi-h563 --app examples/stm32_console/storage.io.yaml
 meson compile -C build/spi-h563
 ```
 

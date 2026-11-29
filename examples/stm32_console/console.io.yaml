@@ -1,0 +1,6 @@
+# The console example, console variant: The consoles and health: UART, USB and the watchdog.
+#   python3 tools/app.py setup BUILD --app examples/stm32_console/console.io.yaml [--board ...]
+# --features adds to this list (docs/spec/apps.md#feature-resolution).
+schema: tasuki-io/1
+target: {board: nucleo-h563zi, features: [uart, usb, health], derive_features: false}
+include: [app.io.yaml]
