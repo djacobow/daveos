@@ -42,6 +42,12 @@ foreach description : target['input']
 endforeach
 platform = target['platform'][0]
 board = target.get('board', [''])[0]
+# An app's own board (docs/spec/apps.md#an-apps-own-board) is a directory
+# outside Tasuki; tools take it by path. A Tasuki board's directory is
+# relative to this repository, and tools take its name.
+board_directory = target.get('board_directory', [''])[0]
+board_is_app = board_directory != '' and fs.is_absolute(board_directory)
+board_ref = board_is_app ? board_directory : board
 features = target.get('feature', [])
 # The selected test fixture: its IO additions and the facts components key on.
 fixture = target.get('fixture', [''])[0]

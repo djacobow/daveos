@@ -42,15 +42,17 @@ def linker(source, origin, length):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--probe", type=Path)
-    parser.add_argument("--board", required=True, help="a board name (platform/*/boards/<board>/)")
+    parser.add_argument("--board", required=True,
+                        help="a board name (platform/*/boards/<board>/) or an app's board directory")
     parser.add_argument("--source-linker", type=Path, required=True)
     parser.add_argument("--directory", type=Path, required=True)
     parser.add_argument("--check", type=Path)
     args = parser.parse_args()
-    loaded = targets.load()
-    if args.board not in loaded.boards:
+    loaded = targets.load_for(args.board)
+    name = targets.board_name(args.board)
+    if name not in loaded.boards:
         parser.error(f"unknown board '{args.board}'")
-    board = loaded.boards[args.board]
+    board = loaded.boards[name]
     if board.bootloader is None:
         parser.error(f"{board.name} has no bootloader policy")
     chip = loaded.chips[board.chip]

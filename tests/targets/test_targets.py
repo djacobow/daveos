@@ -2,6 +2,7 @@
 import argparse
 from pathlib import Path
 import shutil
+import subprocess
 import sys
 import textwrap
 import unittest
@@ -16,8 +17,8 @@ from tasuki_io.diagnostics import IoError  # noqa: E402
 WORK = ROOT / "build" / "targets_test"
 LOADED = targets.load()
 BOARD_FILES = sorted((ROOT / "platform").glob("*/boards/*/board.yaml"))
-BUILD_KEYS = ("board_linker_script ", "board_system_source ", "board_hal ", "board_sources ",
-              "board_includes ", "board_defines ")
+BUILD_KEYS = ("board_linker_script ", "board_system_source ", "board_startup ", "board_hal ",
+              "board_sources ", "board_includes ", "board_defines ")
 
 
 def resolve(platform, board, features, bootloader=False):
@@ -193,9 +194,11 @@ class MesonOutput(unittest.TestCase):
         self.assertEqual([line for line in lines if not line.startswith("board_hal ")], [
             "board_linker_script STM32H563xx_FLASH.ld",
             "board_system_source Core/Src/system_stm32h5xx.c",
+            "board_startup startup_stm32h563xx.s",
+            "board_sources startup_stm32h563xx.s",
             "board_sources Core/Src/main.c", "board_sources Core/Src/stm32h5xx_it.c",
             "board_sources Core/Src/stm32h5xx_hal_msp.c", "board_sources Core/Src/syscalls.c",
-            "board_sources startup_stm32h563xx.s", "board_sources console.cpp",
+            "board_sources console.cpp",
             "board_sources ethernet/ethernet_board.cpp",
             "board_includes .", "board_includes Core/Inc", "board_includes ethernet",
             "board_defines ETH_RX_DESC_CNT=8"])
@@ -532,6 +535,75 @@ class Applications(unittest.TestCase):
         args.features = ""
         args.board = "nucleo-g0b1re"
         self.assertIn("board nucleo-g0b1re", target.app_lines(LOADED, args))
+
+
+def own_board(name="acme-h533"):
+    """An app with its own board: a copy of the NUCLEO-H533RE's directory,
+    renamed, under build/targets_test/own-board/."""
+    app = WORK / "own-board" / name
+    if app.exists():
+        shutil.rmtree(app)
+    board = app / "boards" / name
+    shutil.copytree(ROOT / "platform/stm32/boards/nucleo-h533re", board)
+    text = (board / "board.yaml").read_text().replace("board: nucleo-h533re", f"board: {name}")
+    (board / "board.yaml").write_text(text)
+    (app / "app.io.yaml").write_text(textwrap.dedent(f"""\
+        schema: tasuki-io/1
+        target: {{board: boards/{name}}}
+        devices:
+          console: {{compatible: tasuki/console, port0: vcp}}
+        """))
+    return app, board
+
+
+class OwnBoards(unittest.TestCase):
+    """An app's own board: a board directory named by path (docs/spec/apps.md)."""
+
+    def test_loaded_beside_tasukis(self):
+        _app, board = own_board()
+        loaded = targets.load(boards=[board])
+        self.assertIn("acme-h533", loaded.boards)
+        own = loaded.boards["acme-h533"]
+        self.assertFalse(own.in_tasuki)
+        self.assertEqual(own.directory, str(board))
+        self.assertTrue(loaded.boards["nucleo-h533re"].in_tasuki)
+        self.assertIn(board / "board.io.yaml", loaded.inputs)
+        self.assertEqual(targets.board_name("boards/acme-h533/"), "acme-h533")
+        self.assertEqual(targets.board_name("nucleo-h533re"), "nucleo-h533re")
+
+    def test_name_of_a_tasuki_board_is_refused(self):
+        _app, board = own_board("nucleo-h533re")
+        with self.assertRaisesRegex(IoError, "name of a Tasuki board"):
+            targets.load(boards=[board])
+
+    def test_directory_needs_board_yaml(self):
+        with self.assertRaisesRegex(IoError, "has no board.yaml"):
+            targets.load(boards=[WORK / "own-board" / "nowhere"])
+
+    def test_description_names_it_by_path(self):
+        app, board = own_board()
+        request = targets.app_request(app / "app.io.yaml")
+        self.assertEqual((request.board, request.board_directory), ("acme-h533", board))
+        import target  # tools/target.py
+        lines = target.app_lines(targets.load(boards=[board]), argparse.Namespace(
+            app=app / "app.io.yaml", board=None, fixture="", features="", bootloader=False))
+        self.assertIn("board acme-h533", lines)
+        self.assertIn(f"board_directory {board}", lines)
+        self.assertIn("feature uart", lines)
+
+    def test_cli_with_a_board_directory(self):
+        app, board = own_board()
+        out = subprocess.run([sys.executable, "-B", str(ROOT / "tools/target.py"), "meson",
+                              "--platform", "stm32", "--app", str(app / "app.io.yaml")],
+                             capture_output=True, text=True)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("board acme-h533", out.stdout.splitlines())
+        header = WORK / "own-board" / "target.hpp"
+        out = subprocess.run([sys.executable, "-B", str(ROOT / "tools/target.py"), "header",
+                              "--board", str(board), "--output", str(header)],
+                             capture_output=True, text=True)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("acme-h533", header.read_text())
 
 
 class AppSetup(unittest.TestCase):

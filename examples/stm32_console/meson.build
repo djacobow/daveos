@@ -215,6 +215,16 @@ io_description = meson.get_external_property('tasuki_description',
 meson.override_dependency('tasuki-app', declare_dependency(
   sources: files('appmain.cpp') + component_sources,
   include_directories: include_directories('.')))
+# An app's own board (docs/spec/apps.md#an-apps-own-board): its code goes to
+# Tasuki as dependencies. Nothing happens for a Tasuki board.
+if meson.get_external_property('tasuki_board_directory', '') != ''
+  foreach part : ['firmware', 'boot']
+    meson.override_dependency('tasuki-board-' + part, declare_dependency(
+      sources: files(meson.get_external_property('tasuki_board_' + part + '_sources')),
+      include_directories: include_directories(
+        meson.get_external_property('tasuki_board_includes'))))
+  endforeach
+endif
 tasuki = subproject('tasuki', default_options: [
   'app_name=stm32-console',
   'app_description=' + io_description,

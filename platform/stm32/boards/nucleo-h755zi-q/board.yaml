@@ -24,9 +24,10 @@ build:
         uart, uart_ex]
   sources: [CM7/Core/Src/main.c, CM7/Core/Src/stm32h7xx_it.c, CM7/Core/Src/stm32h7xx_hal_msp.c,
             CM7/Core/Src/syscalls.c, Common/Src/system_stm32h7xx_dualcore_boot_cm4_cm7.c,
-            CM7/Core/Startup/startup_stm32h755xx_CM7.s, CM7/console.cpp]
+            CM7/console.cpp]
   includes: [., CM7, CM7/Core/Inc]
   defines: [CORE_CM7, USE_PWR_DIRECT_SMPS_SUPPLY, USER_VECT_TAB_ADDRESS]
+  startup: CM7/Core/Startup/startup_stm32h755xx_CM7.s
   linker_script: CM7/stm32h755xx_flash_CM7.ld
   features:
     usb: {hal: [pcd, pcd_ex, ll_usb], sources: [CM7/usb/usb_device.c], includes: [CM7/usb]}

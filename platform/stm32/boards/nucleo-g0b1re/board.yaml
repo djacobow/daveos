@@ -25,7 +25,7 @@ build:
   hal: [cortex, rcc, rcc_ex, flash, flash_ex, gpio, dma, dma_ex, pwr, pwr_ex, exti, uart,
         uart_ex]
   sources: [Core/Src/main.c, Core/Src/stm32g0xx_it.c, Core/Src/stm32g0xx_hal_msp.c,
-            Core/Src/system_stm32g0xx.c, Core/Src/syscalls.c, startup_stm32g0b1xx.s,
-            console.cpp]
+            Core/Src/system_stm32g0xx.c, Core/Src/syscalls.c, console.cpp]
   includes: [., Core/Inc]
+  startup: startup_stm32g0b1xx.s
   linker_script: STM32G0B1xE_FLASH.ld

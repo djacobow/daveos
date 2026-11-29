@@ -54,7 +54,7 @@ def app_lines(loaded, args):
     (resolved to a fixed point, targets.implied_features). Resolution then
     adds each feature's required features (docs/spec/apps.md#feature-resolution)."""
     request = targets.app_request(args.app)
-    board_name = args.board or request.board
+    board_name = targets.board_name(args.board) if args.board else request.board
     if request.platform == "stm32" and not board_name:
         raise IoError(targets.error(None, f"{args.app}: target names no board"))
     fixture_name = args.fixture or request.fixture
@@ -96,7 +96,11 @@ def main(argv=None):
     generated.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(argv)
     try:
-        loaded = targets.load()
+        # An app's own board is a directory: --board's, else the description's.
+        own = args.board if getattr(args, "board", None) else None
+        if own is None and getattr(args, "app", None) is not None:
+            own = targets.app_request(args.app).board_directory
+        loaded = targets.load_for(own)
         if args.command == "check":
             print(f"{len(loaded.boards)} boards, {len(loaded.chips)} chips, "
                   f"{len(loaded.families)} families, {len(loaded.fixtures)} fixtures, "
@@ -105,16 +109,18 @@ def main(argv=None):
             for board in loaded.boards.values():
                 print("\n".join(describe(loaded, board)))
         elif args.command == "header":
-            if args.board not in loaded.boards:
+            name = targets.board_name(args.board)
+            if name not in loaded.boards:
                 raise IoError(targets.error(None, f"unknown board '{args.board}'"))
-            text = targets.header(loaded, args.board)
+            text = targets.header(loaded, name)
             if not args.output.exists() or args.output.read_text() != text:
                 args.output.write_text(text)
         elif args.app is not None:
             print("\n".join(app_lines(loaded, args)))
         else:
             requested = [name for name in args.features.split(",") if name]
-            board = args.board or (targets.DEFAULT_BOARD if args.platform == "stm32" else None)
+            board = (targets.board_name(args.board) if args.board else
+                     targets.DEFAULT_BOARD if args.platform == "stm32" else None)
             resolved = targets.resolve(loaded, args.platform, board, requested,
                                        args.bootloader, args.fixture,
                                        {name: "-Dfeatures" for name in requested})

@@ -15,6 +15,9 @@ scripts and CMake files in the board directory carry Tasuki changes and are
 never overwritten; CubeMX's copies stay in the scratch directory. Files come
 back with LF line endings, so regenerating an unchanged .ioc changes nothing.
 
+<board> is a Tasuki board's name or an app's board directory (a path, as
+in an app's `target.board`).
+
 --user-code-from copies USER CODE blocks from another board's Core/ (same
 file names, same block names, except each file's Header), which is how a new
 board starts with Tasuki's hooks. Use it once, when creating a board's Core/;
@@ -60,15 +63,22 @@ def run(lines: list[str], scratch: Path) -> None:
         raise SystemExit(f"CubeMX script failed: {failed or result.stdout[-2000:]}")
 
 
-def board_directory(name: str) -> Path:
-    loaded = targets.load()
+def board_directory(board: str) -> tuple[str, Path]:
+    """The board's name and directory: a Tasuki board's name, or an app's
+    board directory (a path)."""
+    loaded = targets.load_for(board)
+    name = targets.board_name(board)
     if name not in loaded.boards:
-        raise SystemExit(f"unknown board '{name}'")
-    return ROOT / loaded.boards[name].directory
+        raise SystemExit(f"unknown board '{board}'")
+    return name, ROOT / loaded.boards[name].directory
 
 
-def configure(name: str) -> None:
-    directory = board_directory(name)
+def shown(path: Path) -> Path:
+    return path.relative_to(ROOT) if path.is_relative_to(ROOT) else path
+
+
+def configure(board: str) -> None:
+    name, directory = board_directory(board)
     source = directory / "cubemx.txt"
     if not source.is_file():
         raise SystemExit(f"no CubeMX script {source}")
@@ -80,7 +90,7 @@ def configure(name: str) -> None:
                      f"project path {scratch}", f"config saveas {scratch / (name + '.ioc')}"],
             scratch)
         shutil.copy(scratch / name / f"{name}.ioc", directory / f"{name}.ioc")
-    print(f"wrote {(directory / (name + '.ioc')).relative_to(ROOT)}")
+    print(f"wrote {shown(directory / (name + '.ioc'))}")
 
 
 def transplant(target: Path, donor: Path) -> int:
@@ -100,11 +110,11 @@ def transplant(target: Path, donor: Path) -> int:
     return count
 
 
-def generate(name: str, donor: Path | None) -> None:
-    directory = board_directory(name)
+def generate(board: str, donor: Path | None) -> None:
+    name, directory = board_directory(board)
     ioc = directory / f"{name}.ioc"
     if not ioc.is_file():
-        raise SystemExit(f"no {ioc.relative_to(ROOT)}; run `cubemx.py configure {name}` first")
+        raise SystemExit(f"no {shown(ioc)}; run `cubemx.py configure {name}` first")
     with tempfile.TemporaryDirectory() as temporary:
         project = Path(temporary) / name
         project.mkdir()
@@ -129,9 +139,9 @@ def generate(name: str, donor: Path | None) -> None:
                     if source is not None and source.is_file():
                         filled = transplant(destination, source)
                         if filled:
-                            print(f"{destination.relative_to(ROOT)}: {filled} USER CODE blocks "
-                                  f"from {donor.relative_to(ROOT)}")
-        print("regenerated " + ", ".join(str((directory / core).relative_to(ROOT))
+                            print(f"{shown(destination)}: {filled} USER CODE blocks "
+                                  f"from {shown(donor)}")
+        print("regenerated " + ", ".join(str(shown(directory / core))
                                          for core in cores))
 
 

@@ -629,6 +629,149 @@ as both features and facts (this design's phase 1 left them so).
    how a fixture names the intended wiring; building without it means
    building without the fixture.
 
+## Proposal: boards in an app's project
+
+**Status: proposed.**
+
+### The problem
+
+A product's board is the product's, not Tasuki's. Today every board is a
+directory under `platform/stm32/boards/`, so building for a board Tasuki
+does not ship means changing Tasuki. Two things stand in the way:
+
+- **Discovery.** `targets.load()` and every tool that takes `--board`
+  (`tools/target.py`, `tools/app.py`, `tools/boot_layout.py`, the IO
+  checker's board input, `tools/cubemx.py`) find boards only under
+  `platform/*/boards/`.
+- **Meson's sandbox.** Tasuki is a subproject of the app, and a subproject
+  cannot compile the app's files or use them as build inputs. Checked: a
+  subproject may `fs.read()` an app file and pass its absolute path in
+  `link_args`/`link_depends`, but `files()` and a `custom_target` input
+  outside it fail with `Sandbox violation`. The board's code therefore has to
+  arrive as a dependency the app declares, as the app's own sources do.
+
+The A/B bootloader adds a third: each bootloader is a board directory of its
+own (`apps/bootloader/nucleo-h563zi/`), whose `main.cpp` hard-codes the
+H563's device header and its log UART (USART3 on PD8, AF7), and which
+compiles the board's startup file and patched system file itself.
+
+### Proposal
+
+**Naming.** `target.board` (and `--board`) takes either a Tasuki board name
+or a path to a board directory, relative to the description:
+`board: boards/acme-h533`. Tasuki board names never contain `/`, so the two
+cannot be confused. The directory's `board.yaml` `board:` name must match the
+directory name and must not be a Tasuki board's name.
+
+**The contract is the existing one.** An app's board directory holds what a
+Tasuki board's does: `board.yaml` (chip, LEDs, button, console, bootloader
+policy, `build:`), `board.io.yaml`, the CubeMX code, linker script and
+startup file, and optionally `cubemx.txt`. The chip must be one Tasuki
+describes (`targets/chips/`); new chips are a later step.
+
+**Discovery.** `targets.load()` takes extra board directories. `tools/app.py`
+and `tools/target.py` resolve a path board, check it like any other, and pass
+the absolute directory on (a new `board_directory` option, set by
+`tools/app.py` with the board name); every tool that takes `--board` accepts
+a directory.
+
+**Building.** `tools/app.py` writes the board's resolved build into
+`tasuki-target.ini`, with paths relative to the app's directory:
+`tasuki_board_directory`, `tasuki_board_firmware_sources` (the `build:`
+sources for the selected features), `tasuki_board_boot_sources` (the startup
+and system files) and `tasuki_board_includes`. The app's `meson.build` gains
+one block, before `subproject('tasuki')`:
+
+```meson
+# An app's own board (docs/spec/apps.md): its code travels as dependencies.
+if meson.get_external_property('tasuki_board_directory', '') != ''
+  foreach part : ['firmware', 'boot']
+    meson.override_dependency('tasuki-board-' + part, declare_dependency(
+      sources: files(meson.get_external_property('tasuki_board_' + part + '_sources')),
+      include_directories: include_directories(
+        meson.get_external_property('tasuki_board_includes'))))
+  endforeach
+endif
+```
+
+The block does nothing for a Tasuki board, so it goes in every example and
+in blinky's copy-me layout. Tasuki then takes the board's code from
+`dependency('tasuki-board-firmware')` instead of `files()`, and reads the
+linker script and system file by path. What differs for an app's board:
+
+- **The system file is not patched.** The patch is a `custom_target` on the
+  board's file, which the sandbox forbids. An app's board ships its
+  `system_stm32h5xx.c` with the vector-table line already replaced by
+  `tasuki_set_vector_table()`; Tasuki reads it and fails the configure,
+  naming the line to change, if it still sets VTOR itself. It compiles as an
+  ordinary board source, so slot A and slot B keep identical layouts (the
+  reason Tasuki's patched copy is a library).
+- **No board `meson.build`.** What a description cannot say about an app's
+  board is the app's own Meson code. Dual-core boards (the H755's M4 image)
+  are therefore not supported as app boards yet.
+
+**The bootloader becomes a family program.** `apps/bootloader/stm32h5/`
+replaces `apps/bootloader/nucleo-h563zi/` and serves every H5 board with a
+bootloader policy, Tasuki's or an app's:
+
+- Its log UART (instance, TX pin and alternate function) comes from the
+  board's `vcp` console, through a header `tools/target.py` generates, and
+  its device header from the chip's CMSIS define. A board without a `vcp`
+  console builds a bootloader that does not log.
+- Its startup and system files come from the board: `files()` for a Tasuki
+  board, `dependency('tasuki-board-boot')` for an app's.
+- The H755's bootloader stays board-specific (dual core).
+
+**The demo: `tasuki-app`.** A public repository, `djacobow/tasuki-app`, laid
+out as a user's product would be: Tasuki pinned by a wrap, an app, and its
+own board `boards/acme-h533`, a made-up product on the STM32H533RE with an
+A/B layout, its LED, and the SSD1306 as an on-board part in its
+`board.io.yaml`. Its CI builds the factory image and runs `flash-plan`. It is
+the first project to use Tasuki from outside the repository, so it also
+tests the "start your own project" path (the wrap, and initializing only
+the vendor submodules a board needs).
+
+**Inside Tasuki, a test keeps it working.** The demo pins a Tasuki commit, so
+it cannot catch a regression. `tests/apps` gains a case that copies
+`platform/stm32/boards/nucleo-h533re` into a temporary app as its own board
+(renamed, with the patched system file), builds it with and without the
+bootloader, and checks `flash-plan`; CI runs it.
+
+### Steps
+
+1. **Boards by path.** The loader, `tools/target.py`, `tools/app.py`,
+   `tools/boot_layout.py`, the IO checker and `tools/cubemx.py` accept a
+   board directory; the name and collision checks; unit tests.
+2. **Board code as dependencies.** The properties, the app block in every
+   example, `platform/stm32/boards/meson.build` taking
+   `tasuki-board-firmware`, the system-file check, and the in-Tasuki app-board
+   test (without the bootloader).
+3. **The H5 family bootloader.** Generate the boot UART header, move the
+   H563's bootloader to `apps/bootloader/stm32h5/`, take startup and system
+   files from either source, and give the test case the bootloader. The H563
+   HIL suite (A/B, OTA, watchdog) is the regression check.
+4. **The demo repository.** Create `djacobow/tasuki-app` with the
+   `acme-h533` board, pin it to the Tasuki commit from step 3, add its CI,
+   and check it on the NUCLEO-H533RE: the factory image boots slot A through
+   the bootloader, the console and display work, and slot B boots when
+   selected.
+5. **Docs.** The applications and targets specifications, a guide
+   ("Your own board"), blinky's start-your-own-project section, and the
+   TODO item.
+
+### Decisions and open questions
+
+1. **Validating A/B on the H533.** Updates need `net` (TCP) or `fatfs` (an SD
+   file), and the H533 has neither Ethernet nor an SD reader on the bench. On
+   that board the demo can show the bootloader choosing slot A, and slot B
+   after it is programmed and selected through the debugger, but not an
+   update installing itself. The H563 HIL suite keeps covering updates with
+   the shared bootloader.
+2. **Boards outside the app's source tree** (a board shared by several
+   products, as its own subproject) are not covered: the app's `files()`
+   cannot reach into a subproject either. A board package would declare the
+   dependencies itself; that can follow once one exists.
+
 ## Open questions
 
 1. **Where CubeMX output lives** (settled for new boards in phase 3): each

@@ -19,6 +19,7 @@ list and the values Meson needs, or raises IoError with every problem.
 """
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from fractions import Fraction
 from pathlib import Path
@@ -120,6 +121,7 @@ class BoardBuild:
     linker_script: str
     system_source: str | None            # CubeMX system file, vector-table patched
     features: dict[str, BuildPart]       # added when the feature is selected
+    startup: str = ""                    # the startup file (the bootloader's too)
 
 
 @dataclass
@@ -142,6 +144,11 @@ class Board:
     bootloader: BootPolicy | None
     build: BoardBuild
     location: Location
+
+    @property
+    def in_tasuki(self) -> bool:
+        """A Tasuki board (platform/*/boards/), not an app's own."""
+        return not Path(self.directory).is_absolute()
 
 
 @dataclass
@@ -378,7 +385,7 @@ def _board(path: Path) -> Board:
     directory = path.parent
     if not (directory / "board.io.yaml").is_file():
         raise error(root.location, f"board directory '{_display(directory)}' has no board.io.yaml")
-    if directory.is_relative_to(ROOT):
+    if directory.is_relative_to(PLATFORM):  # a Tasuki board; an app's stays absolute
         directory = directory.relative_to(ROOT)
     console = {}
     for key, value in mapping(root.get("console") or Mapping(root.location), "console").entries:
@@ -423,17 +430,19 @@ def _build_part(node: Node, what: str, directory: Path, extra=()) -> BuildPart:
 def _board_build(node: Node, directory: Path) -> BoardBuild:
     body = mapping(node, "board build")
     base = _build_part(body, "board build", directory,
-                       ("linker_script", "system_source", "features"))
+                       ("linker_script", "system_source", "startup", "features"))
     linker = _text(_need(body, "linker_script", "board build"))
     system = _text(body.get("system_source")) if "system_source" in body else None
-    for relative, key in ((linker, "linker_script"), (system, "system_source")):
+    startup = _text(_need(body, "startup", "board build"))
+    for relative, key in ((linker, "linker_script"), (system, "system_source"),
+                          (startup, "startup")):
         if relative is not None and not (directory / relative).is_file():
             raise error(body.get(key).location, f"board build: '{relative}' does not exist in "
                         f"{_display(directory)}")
     features = {key.value: _build_part(value, f"board build feature '{key.value}'", directory)
                 for key, value in mapping(body.get("features") or Mapping(body.location),
                                           "board build features").entries}
-    return BoardBuild(base, linker, system, features)
+    return BoardBuild(base, linker, system, features, startup)
 
 
 def _fixture(path: Path) -> Fixture:
@@ -502,11 +511,42 @@ def _features(path: Path) -> tuple[dict[str, Feature], list[str]]:
     return result
 
 
-def load(root: Path = TARGETS, platform: Path = PLATFORM) -> Targets:
-    """Read and cross-check every description under `root`, and the board
-    descriptions under `platform` (<vendor>/boards/<board>/board.yaml)."""
+def is_board_path(value: str) -> bool:
+    """A board given as a directory (an app's own board), not a name: Tasuki
+    board names never contain '/'."""
+    return "/" in value
+
+
+def board_name(value: str) -> str:
+    """The board a `board` value names: a name, or a directory's name."""
+    return Path(value.rstrip("/")).name if is_board_path(value) else value
+
+
+def load_for(*values: str | Path | None) -> Targets:
+    """load(), adding each value that is a board directory (an app's own
+    board; relative paths from the current directory)."""
+    return load(boards=[Path(value).resolve() for value in values
+                        if value and is_board_path(str(value))])
+
+
+def load(root: Path = TARGETS, platform: Path = PLATFORM,
+         boards: Iterable[Path] = ()) -> Targets:
+    """Read and cross-check every description under `root`, the board
+    descriptions under `platform` (<vendor>/boards/<board>/board.yaml), and
+    each board directory in `boards` (an app's own boards)."""
     problems: list = []
     board_files = sorted(platform.glob("*/boards/*/board.yaml"))
+    tasuki_boards = {path.parent.name for path in board_files}
+    for directory in dict.fromkeys(Path(item) for item in boards):
+        if not (directory / "board.yaml").is_file():
+            problems.append(error(None, f"board directory '{_display(directory)}' has no "
+                                  "board.yaml").diagnostics[0])
+        elif directory.name in tasuki_boards:
+            problems.append(error(None, f"board directory '{_display(directory)}' has the name "
+                                  f"of a Tasuki board, '{directory.name}': name it "
+                                  "differently").diagnostics[0])
+        else:
+            board_files.append(directory / "board.yaml")
 
     def each(directory: str, reader):
         found = {}
@@ -576,7 +616,9 @@ def load(root: Path = TARGETS, platform: Path = PLATFORM) -> Targets:
         raise IoError(problems)
     inputs = sorted(path for directory in ("families", "chips", "fixtures")
                     for path in (root / directory).glob("*.yaml")) + board_files + [
-                        root / "features.yaml"]
+                        root / "features.yaml"] + [
+                        Path(board.directory) / "board.io.yaml" for board in boards.values()
+                        if not board.in_tasuki]
     return Targets(families, chips, boards, features, fixtures, inputs)
 
 
@@ -692,10 +734,11 @@ DEFAULT_BOARD = "nucleo-h563zi"
 class AppRequest:
     """An application description's `target:` section."""
     platform: str              # stm32, host or fake
-    board: str | None
+    board: str | None          # the board's name
     fixture: str | None
     features: list[str]
     bootloader: bool
+    board_directory: Path | None = None   # an app's own board (`board:` a path)
 
 
 def app_request(path: Path) -> AppRequest:
@@ -716,7 +759,16 @@ def app_request(path: Path) -> AppRequest:
                     "present for the build; choose nodes with `when:` "
                     "(docs/spec/apps.md#features-from-devices)")
     known_keys(body, ("board", "platform", "fixture", "features", "bootloader"), "target")
-    board = _name(body.get("board"), "board") if "board" in body else None
+    board, board_directory = None, None
+    if "board" in body and is_board_path(_text(body.get("board"))):
+        # An app's own board: a directory, relative to this description.
+        board_directory = (path.parent / _text(body.get("board"))).resolve()
+        board = board_directory.name
+        if not _NAME.match(board):
+            raise error(body.get("board").location, f"board directory '{board}' must be named "
+                        "like a board (lower case, digits and '-')")
+    elif "board" in body:
+        board = _name(body.get("board"), "board")
     platform = _text(body.get("platform")) if "platform" in body else None
     if board and platform and platform != "stm32":
         raise error(body.location, f"target names board {board} but platform {platform}")
@@ -728,7 +780,8 @@ def app_request(path: Path) -> AppRequest:
                 if "features" in body else [])
     return AppRequest(platform, board, _name(body.get("fixture"), "fixture")
                       if "fixture" in body else None, features,
-                      boolean(body.get("bootloader")) if "bootloader" in body else False)
+                      boolean(body.get("bootloader")) if "bootloader" in body else False,
+                      board_directory)
 
 
 def _devices(path: Path | None, seen: set[Path] | None = None) -> dict[str, dict]:
@@ -872,8 +925,11 @@ def _build_lines(build: BoardBuild, features: list[str]) -> list[str]:
     lines = [f"board_linker_script {build.linker_script}"]
     if build.system_source is not None:
         lines.append(f"board_system_source {build.system_source}")
+    if build.startup is not None:
+        lines.append(f"board_startup {build.startup}")
     for key in ("hal", "sources", "includes", "defines"):
-        seen: list[str] = []
+        # The startup file is a source of the firmware too, compiled first.
+        seen: list[str] = [build.startup] if key == "sources" else []
         for part in parts:
             seen += [item for item in getattr(part, key) if item not in seen]
         lines += [f"board_{key} {item}" for item in seen]

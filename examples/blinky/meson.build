@@ -10,6 +10,16 @@ project('blinky', ['c', 'cpp'], meson_version: '>=1.3',
   default_options: ['cpp_std=c++20', 'cpp_eh=none', 'warning_level=3', 'buildtype=debug'])
 meson.override_dependency('tasuki-app', declare_dependency(
   sources: files('appmain.cpp'), include_directories: include_directories('.')))
+# An app's own board (docs/spec/apps.md#an-apps-own-board): its code goes to
+# Tasuki as dependencies. Nothing happens for a Tasuki board.
+if meson.get_external_property('tasuki_board_directory', '') != ''
+  foreach part : ['firmware', 'boot']
+    meson.override_dependency('tasuki-board-' + part, declare_dependency(
+      sources: files(meson.get_external_property('tasuki_board_' + part + '_sources')),
+      include_directories: include_directories(
+        meson.get_external_property('tasuki_board_includes'))))
+  endforeach
+endif
 tasuki = subproject('tasuki', default_options: [
   'app_name=blinky',
   'app_description=' + meson.current_source_dir() / 'app.io.yaml',

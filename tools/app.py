@@ -147,11 +147,41 @@ def description_of(path: Path) -> tuple[Path, Path]:
     return app, description
 
 
+def board_properties(app: Path, board, resolution: list[str]) -> str:
+    """For an app's own board: its code, which the app's meson.build hands to
+    Tasuki as dependencies (Meson's sandbox keeps Tasuki from compiling the
+    app's files), with paths relative to the app's directory
+    (docs/spec/apps.md#an-apps-own-board)."""
+    directory = Path(board.directory)
+    if not directory.is_relative_to(app):
+        raise SystemExit(f"board directory {directory} is outside the app's directory {app}: "
+                         "an app's own board lives in the app's source tree")
+
+    def values(key: str) -> list[str]:
+        return [line.split(" ", 1)[1] for line in resolution if line.startswith(key + " ")]
+
+    def relative(paths: list[str]) -> list[str]:
+        return [str((directory / path).relative_to(app)) for path in paths]
+
+    system = values("board_system_source")
+    boot = values("board_startup") + system
+    return (f"tasuki_board_directory = '{directory.relative_to(app)}'\n"
+            f"tasuki_board_firmware_sources = {quoted(relative(values('board_sources') + system))}\n"
+            f"tasuki_board_boot_sources = {quoted(relative(boot))}\n"
+            f"tasuki_board_includes = {quoted(relative(values('board_includes')))}\n")
+
+
 def setup(args) -> int:
     app, description = description_of(Path(args.app))
-    loaded = targets.load()
     request = targets.app_request(description)
-    board = args.board or request.board
+    # A board given as a path is an app's own board directory: --board's is
+    # relative to the current directory, the description's to the description.
+    if args.board and targets.is_board_path(args.board):
+        args.board = str(Path(args.board).resolve())
+    own = args.board if args.board and targets.is_board_path(args.board) else (
+        None if args.board else request.board_directory)
+    loaded = targets.load_for(own)
+    board = targets.board_name(args.board) if args.board else request.board
     resolution = target_tool.app_lines(loaded, argparse.Namespace(
         app=description, board=args.board, fixture=args.fixture,
         features=args.features, bootloader=args.bootloader))
@@ -179,6 +209,8 @@ def setup(args) -> int:
                   f"tasuki_features = {quoted(features)}\n"
                   f"tasuki_description = '{description}'\n"
                   f"tasuki_bootloader = {'true' if bootloader else 'false'}\n")
+    if board and board in loaded.boards and not loaded.boards[board].in_tasuki:
+        properties += board_properties(app.resolve(), loaded.boards[board], resolution)
     build = Path(args.build).resolve()
     existing = (build / "meson-private/coredata.dat").exists()
     command = ["meson", "setup"]
@@ -208,7 +240,8 @@ def setup(args) -> int:
         if not existing:
             command += ["--cross-file", str(TOOLCHAIN), "--cross-file", str(cross),
                         "--cross-file", str(resolved)]
-        command.append(f"-Dtasuki:board={board}")
+        # An app's own board goes to Tasuki as its directory.
+        command.append(f"-Dtasuki:board={own or board}")
     elif not existing:
         command += ["--native-file", str(resolved)]
     # Only the added features: Tasuki resolves the rest from the description,

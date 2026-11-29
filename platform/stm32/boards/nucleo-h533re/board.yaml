@@ -21,8 +21,9 @@ build:
   hal: [cortex, icache, rcc, rcc_ex, flash, flash_ex, gpio, dma, dma_ex, pwr, pwr_ex, exti,
         uart, uart_ex]
   sources: [Core/Src/main.c, Core/Src/stm32h5xx_it.c, Core/Src/stm32h5xx_hal_msp.c,
-            Core/Src/syscalls.c, startup_stm32h533xx.s, console.cpp]
+            Core/Src/syscalls.c, console.cpp]
   includes: [., Core/Inc]
+  startup: startup_stm32h533xx.s
   linker_script: STM32H533xx_FLASH.ld
   system_source: Core/Src/system_stm32h5xx.c   # vector-table patched
   features:
