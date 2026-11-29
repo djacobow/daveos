@@ -99,6 +99,50 @@ namespace daveos::platform::stm32 {
     static bool High() { return (Registers()->IDR & kMask) != 0; }
   };
 
+  // Enable a GPIO port's clock from its register block, for pins chosen at
+  // run time (an SPI device's chip select). Task context.
+  inline void EnablePortClock(GPIO_TypeDef* port) {
+    if (port == GPIOA) {
+      __HAL_RCC_GPIOA_CLK_ENABLE();
+    } else if (port == GPIOB) {
+      __HAL_RCC_GPIOB_CLK_ENABLE();
+    } else if (port == GPIOC) {
+      __HAL_RCC_GPIOC_CLK_ENABLE();
+    } else if (port == GPIOD) {
+      __HAL_RCC_GPIOD_CLK_ENABLE();
+#if defined(GPIOE)
+    } else if (port == GPIOE) {
+      __HAL_RCC_GPIOE_CLK_ENABLE();
+#endif
+#if defined(GPIOF)
+    } else if (port == GPIOF) {
+      __HAL_RCC_GPIOF_CLK_ENABLE();
+#endif
+#if defined(GPIOG)
+    } else if (port == GPIOG) {
+      __HAL_RCC_GPIOG_CLK_ENABLE();
+#endif
+#if defined(GPIOH)
+    } else if (port == GPIOH) {
+      __HAL_RCC_GPIOH_CLK_ENABLE();
+#endif
+    }
+  }
+
+  // A push-pull output at full speed, set to `level` before it is driven (so
+  // a chip select starts deasserted). Task context.
+  inline void ConfigureOutput(GPIO_TypeDef* port, std::uint16_t mask,
+                              bool level) {
+    EnablePortClock(port);
+    port->BSRR = level ? mask : std::uint32_t{mask} << 16;
+    GPIO_InitTypeDef gpio{};
+    gpio.Pin = mask;
+    gpio.Mode = GPIO_MODE_OUTPUT_PP;
+    gpio.Pull = GPIO_NOPULL;
+    gpio.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
+    HAL_GPIO_Init(port, &gpio);
+  }
+
   // io::gpio::Line for one pin: BSRR/IDR accesses (ISR-safe), and a
   // task-context configure() through the HAL.
   template <char Port, unsigned Index>

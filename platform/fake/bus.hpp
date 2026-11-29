@@ -191,7 +191,7 @@ namespace daveos::platform::fake {
     }
 
     hal::Status init(std::span<const Config> configs) {
-      std::copy(configs.begin(), configs.end(), configs_.begin());
+      configs_ = configs;  // borrowed, as hal::Controller requires
       return initialization_result;
     }
 
@@ -304,7 +304,7 @@ namespace daveos::platform::fake {
     };
 
     mutable std::optional<std::size_t> invalid_device_;
-    std::array<Config, Devices> configs_{};
+    std::span<const Config> configs_;
     std::span<const Step> steps_{};
     std::size_t position_ = 0, device_ = 0;
     std::uint8_t address_ = 0;

@@ -245,7 +245,8 @@ for the GPDMA suspend/reset sequence.
 Select the `sd` feature for the console example
 (`tools/app.py setup ... --app examples/stm32_console --features default,sd`) on
 `nucleo-h563zi` or `nucleo-h755zi-q`. Both use SPI1 on PA5 SCK, PB5 MOSI and PD14 GPIO CS.
-MISO is PG9 on H563 and PA6 on H755, selected by the board's `sd_board.h`.
+MISO is PG9 on H563 and PA6 on H755, selected by the board's `spi_board.h`
+(SPI1's traits are in `platform/stm32/boards/spi1.hpp`).
 The H755 AF5 assignments are listed in the [ST datasheet](https://www.st.com/resource/en/datasheet/stm32h755zi.pdf).
 The kernel
 clock is HSI/CKPER. Startup uses 250 kHz, and sector verification also uses

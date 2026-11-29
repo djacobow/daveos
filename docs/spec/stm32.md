@@ -77,8 +77,13 @@ contract. For this SD-card fixture, that GPIO is PD14.
 
 The H755 fixture uses SPI1 with PA5 SCK, PA6 MISO, PB5 MOSI (AF5), and PD14
 GPIO CS. The same HSI/CKPER 64 MHz source yields 250 kHz startup and 1 MHz
-reads. Board-selected `sd_board.h` supplies the bus adapter and MISO mapping;
-the initialization, inspection and filesystem code is shared. H755's fixed
+reads. SPI1 is an `stm32::SpiController` (`platform/stm32/bus/spi_controller.hpp`)
+over board-owned `board::io::SPI1Traits` (`platform/stm32/boards/spi1.hpp`:
+clocks, pins, reset, DMA staging); the board's `spi_board.h` supplies the
+family backend, DMA engine and MISO mapping. The controller sets up each
+device's chip select and changes a device's rate between transactions
+(`set_rate`, through `hal::Controller::reconfigure`). The initialization,
+inspection and filesystem code is shared. H755's fixed
 lwIP pools live in AXI SRAM to preserve DTCM stack headroom with this fixture.
 Pin assignments follow the [STM32H755 datasheet](https://www.st.com/resource/en/datasheet/stm32h755zi.pdf).
 

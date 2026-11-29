@@ -96,6 +96,42 @@ namespace daveos::hal {
       initialized_ = false;
     }
 
+    // Backends borrow the configuration table init() passes them (they must
+    // not copy it): it lives here, and changes only through reconfigure(),
+    // between transactions.
+    //
+    // Task context, between transactions: replace one device's configuration,
+    // such as an SD card moving from its startup rate to its data rate. The
+    // whole table is re-validated with the new entry; on failure, or while a
+    // transaction or reset is active (busy), the old configuration stays.
+    Status reconfigure(std::size_t index, const Config& config) {
+      if (index >= N) {
+        return Status::invalid_argument;
+      }
+      if (!TryLock()) {
+        return Status::busy;
+      }
+      if (active_ || resetting_) {
+        Unlock();
+        return Status::busy;
+      }
+      const auto previous = configs_[index];
+      configs_[index] = config;
+      const auto status = validate();
+      if (status != Status::ok) {
+        configs_[index] = previous;
+      }
+      Unlock();
+      return status;
+    }
+
+    const Config& configuration(std::size_t index) const {
+      return configs_[index];
+    }
+
+    // The device's effective bus rate, as the backend sets it.
+    std::uint32_t rate(std::size_t index) const { return backend_.rate(index); }
+
     // This static factory only takes an address; it may be used while wiring
     // file-scope objects without dereferencing an unconstructed dependency.
     template <std::size_t Index>

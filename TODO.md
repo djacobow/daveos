@@ -323,6 +323,15 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
      select per attached device from the description; and a supported way to
      change a device's rate between transactions (SdCard now keeps a private
      config copy to do this). Move SdCard onto it first, unchanged in behavior.
+     Done: `platform/stm32/bus/spi_controller.hpp` over `board::io::SPI1Traits`
+     (`platform/stm32/boards/spi1.hpp`) and each board's `spi_board.h`;
+     `hal::Controller::reconfigure()` changes a device's configuration between
+     transactions (backends borrow the controller's table); SdCard runs on it.
+     Read-only SD HIL passed on the H563 with SD DMA.
+- [ ] H755 SD with a card: initialization fails at CMD55 (response_mismatch)
+  after CMD0 succeeds, on main's code and on the new SPI controller alike, so
+  SD on the H755 has never worked with a card. Check the bench's reader
+  wiring and signal levels at PA5/PA6/PB5/PD14, then H7 SPI timing.
   2. A `daveos/sd-spi` device binding (`bus: spi1 @ PD14`-style chip select,
      `dma`) that consumes the SPI device and generates the
      `storage::sd::Session` owner: scheduler pump, speed and reset hooks,
@@ -330,7 +339,8 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
   3. Migrate examples/storage (`card.hpp`), the console example's `sd` and
      `fatfs` components (`sd_probe.hpp`, `irqs/sd*.cpp`) and the SD HIL cases
      (tests/hil/sd_cases.py, sd_timeout_cases.py) to the generated card.
-  4. Delete `sd_card.hpp` and both boards' `sd_board.h`.
+  4. Delete `sd_card.hpp` (the boards' `sd_board.h` became `spi_board.h` in
+     step 1 and stays, as SPI board support).
   Test: host generation tests, ARM builds on H563/H755, and the read-only SD
   HIL cases (including the DMA timeout cleanup) on both benches; no SD writes.
   Risk is in the DMA and timeout paths.

@@ -696,3 +696,30 @@ TEST_CASE(
   CHECK(completion.result()->status == hal::Status::timeout);
   CHECK_FALSE(f.backend.selected);
 }
+
+TEST_CASE("Reconfiguring a device changes its rate between transactions only") {
+  Fixture f;
+  REQUIRE(f.bus.rate(0) == 100000);
+  // A valid change takes effect at once; the backend reads the new table.
+  REQUIRE(f.bus.reconfigure(0, {1, 400000}) == hal::Status::ok);
+  REQUIRE(f.bus.rate(0) == 400000);
+  REQUIRE(f.bus.configuration(0).rate == 400000);
+  // An invalid table (rate 0, or a chip select already in use) keeps the old.
+  REQUIRE(f.bus.reconfigure(0, {1, 0}) == hal::Status::invalid_argument);
+  REQUIRE(f.bus.reconfigure(0, {2, 400000}) == hal::Status::invalid_argument);
+  REQUIRE(f.bus.rate(0) == 400000);
+  REQUIRE(f.bus.reconfigure(2, {3, 400000}) == hal::Status::invalid_argument);
+  // While a transaction is active: busy, unchanged.
+  std::array<std::uint8_t, 1> tx{1};
+  const std::array actions{spi::write(tx)};
+  const std::array script{fake::SpiBus::Step{actions[0]}};
+  f.backend.script(script);
+  spi::Completion done;
+  REQUIRE(done.start(f.bus.device<0>(), actions) == hal::Status::ok);
+  REQUIRE(f.bus.reconfigure(0, {1, 1000000}) == hal::Status::busy);
+  REQUIRE(f.bus.rate(0) == 400000);
+  f.pump();
+  REQUIRE(done.ready());
+  REQUIRE(f.bus.reconfigure(0, {1, 1000000}) == hal::Status::ok);
+  REQUIRE(f.bus.rate(0) == 1000000);
+}
