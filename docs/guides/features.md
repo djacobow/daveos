@@ -1,10 +1,10 @@
 # Features and fixtures
 
 How to choose what a build contains. The rules are in the
-[applications](../spec/apps.md#feature-resolution) and
+[applications](../spec/apps.md#app-006) and
 [targets](../spec/targets.md) specifications; the features themselves, and
 what each needs, are listed in
-[the targets specification](../spec/targets.md#the-features).
+[the targets specification](../spec/targets.md#tgt-012).
 
 ## Where a build's features come from
 
@@ -41,10 +41,10 @@ tools/target.py check` checks every description.
 
 The console example's own feature list is empty, so `--features` names a
 combination exactly. Its variants, other descriptions beside its
-`app.io.yaml` ([variants](../spec/apps.md#variants)), name the usual sets:
+`app.io.yaml` ([variants](../spec/apps.md#app-007)), name the usual sets:
 
 ```sh
-python3 tools/app.py setup build/h563-storage --app examples/stm32_console/storage.io.yaml
+python3 tools/app.py setup build/h563-storage --app examples/stm32_console/storage.io.yaml --fixture bench-h563
 python3 tools/app.py setup build/h563-mix --app examples/stm32_console --features uart,health,net
 ```
 
@@ -64,7 +64,7 @@ The H563 and H755 hardware test suites use `hil.io.yaml`. The
 
 Tasuki's own builds have no description: `-Dfeatures=` is their whole list.
 
-To include the [machine checks](../spec/services.md#machine-checks) on the H563
+To include the [machine checks](../spec/services.md#svc-002) on the H563
 console, build with a UART port and use `machine status` to see sweep progress.
 
 ```sh
@@ -89,7 +89,7 @@ fixture in `targets/fixtures/` (`target.fixture` or `tools/app.py
 --fixture`), whose devices turn on the features they need: building with
 `--fixture bench-h755` turns on `ssd1306` and `sd`. The fixtures and their
 devices are listed in
-[the targets specification](../spec/targets.md#the-fixtures). A fixture
+[the targets specification](../spec/targets.md#tgt-009). A fixture
 must be on the selected board.
 
 The console example chooses the modules that drive the devices by the
@@ -106,7 +106,7 @@ An app build writes `build-config.json` at the top of its build directory
 (`build/h563-storage/build-config.json`) when it is configured. It records
 the app, board, bootloader, logging, the resolved features and where each
 came from, the fixture and its facts, and every artifact's path
-(`artifacts`; [what Tasuki builds](../spec/apps.md#what-tasuki-builds)).
+(`artifacts`; [what Tasuki builds](../spec/apps.md#app-009)).
 Tools and the HIL harness read it; the harness also copies it into
 `build/hil/manifest.json` with each run.
 

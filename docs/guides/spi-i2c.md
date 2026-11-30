@@ -20,6 +20,8 @@ I2C transactions. It is separate from the scheduler: applications inject bus
 backends, synchronization, and timing. SPI uses eight-bit words; I2C uses
 **unshifted seven-bit addresses from 0x08 through 0x77**.
 
+The [SPI and I2C HAL contract](../spec/platforms.md#plat-006) defines transfer ownership, completion and timeout behavior.
+
 ## Device driver interface
 
 A portable driver holds a borrowed `hal::spi::Device` or `hal::i2c::Device`.
@@ -261,9 +263,9 @@ controller (`io.spi1.interrupt()`), probes the card with
 `io.sd0.session().request()` and passes `io.sd0.block_device()` to the
 filesystem. The `sd` feature follows from the node (`implied_by`).
 
-Select the `sd` feature for the console example
-(`tools/app.py setup ... --app examples/stm32_console/console.io.yaml --features sd`) on
-`nucleo-h563zi` or `nucleo-h755zi-q`. Both use SPI1 on PA5 SCK, PB5 MOSI and PD14 GPIO CS.
+Select the bench that describes the SD reader. For example, configure the H563
+with `python3 tools/app.py setup build/sd-h563 --app examples/stm32_console/console.io.yaml --fixture bench-h563`.
+For H755, also pass `--board nucleo-h755zi-q` and select `--fixture bench-h755`. Both use SPI1 on PA5 SCK, PB5 MOSI and PD14 GPIO CS.
 MISO is PG9 on H563 and PA6 on H755, selected by the board's `spi_board.h`
 (SPI1's traits are in `platform/stm32/boards/spi1.hpp`).
 The H755 AF5 assignments are listed in the [ST datasheet](https://www.st.com/resource/en/datasheet/stm32h755zi.pdf).
@@ -353,7 +355,7 @@ Bus commands come from the `io` runtime ([IO specification](../spec/io.md)).
   backoff (`auto_reset`).
 - `io read probe_V`: the MCP3425's latest 16-bit, gain-1 conversion in volts,
   with its age; the `probe_V` signal samples it every 200 ms through the io
-  runtime (see [signals](../spec/io.md#signals)). No scheduler task blocks.
+  runtime (see [signals](../spec/io.md#io-016)). No scheduler task blocks.
 - `io stats`: read/write/transaction/error counters for every IO node that
   keeps them, labelled by node path. Values above `UINT32_MAX` display as
   `4294967295+`; counters retain their full 64-bit values.

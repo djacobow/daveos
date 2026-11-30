@@ -69,6 +69,6 @@ longer match the implementation.
 - A behavior is specified once, in its specification; guides link to it
   rather than restating it.
 - The [documentation tests](../tests/docs/test_docs.py) check relative links,
-  heading anchors and allowed link destinations. They also compare Tutorial 1
+  anchors, allowed link destinations, and the section and clause IDs in each specification. They also compare Tutorial 1
   with the Hello example and the features guide with the resolver and console
   variant descriptions. Meson runs these checks in the host unit suite.

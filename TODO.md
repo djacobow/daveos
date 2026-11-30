@@ -3,6 +3,8 @@
 Completed validation entries describe their respective phases. The H755 parity
 section supersedes older H755 hardware deferrals; remaining gaps are explicit.
 
+Earlier storage and display measurements are in the [validation record](docs/design/reviews/storage-display-validation-2026-11-30.md).
+
 Latest regression: [2026-09-23 HIL record](docs/design/reviews/hil-review-2026-09-23.md):
 65 passing H563/H755 cases and three pinned hardware starter smoke checks.
 This supersedes older H755 device-starter deferrals. H755 storage-starter

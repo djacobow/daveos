@@ -1,33 +1,8 @@
 # STM32 memory and allocation
 
-Each image gives its main stack all remaining space in its contiguous RAM
-region, above static data. `_sstack` is the aligned end of static allocations;
-`_estack` is the region's top. `_Min_Stack_Size` is a link-time minimum-headroom
-check, not a fixed stack allocation. The linker reports static RAM usage without
-adding that minimum to the total. Bootloader and application have separate
-layouts and lifetimes; H755 M4 has its own RAM and stack.
-
-H563 uses its main SRAM region; H755 M7 uses DTCM. DMA buffers remain in the
-appropriate separate SRAM regions. H755 also places lwIP's fixed packet pools
-(`.bss.memp_memory_*`) in a dedicated `.lwip_bss` section in AXI SRAM. Startup
-zeros that section before constructors on every boot. This preserves DTCM
-stack headroom when SD/FatFs is enabled; the pools remain fixed storage, not a
-runtime heap. Preserve both the linker section and startup clearing loop when
-regenerating CubeMX files. One stack cannot span disjoint RAM banks.
-The retained fault record and emergency exception stack remain separately
-reserved below ordinary RAM. H563's MSPLIM guards `_sstack`; Cortex-M7/M4 do
-not provide that guard.
-
-The CubeMX heap setting is zero. Meson excludes generated `sysmem.c` and links
-`platform/stm32/memory/no_heap.c` for board applications and bootloaders. Its
-`_sbrk` always returns failure with `ENOMEM`, including for a zero-size query.
-There is no growing runtime heap. Debugger-visible `tasuki_heap_attempts` and
-`tasuki_heap_last_request` record rejected calls without logging recursively.
-These symbols are garbage-collected in an image that never references them:
-since Tasuki formats text itself (no newlib printf), that is every Tasuki image,
-not only the sleeping M4. The HIL memory check then records "no allocator
-linked" instead of a zero count (`tests/hil/memory_cases.py`); an application
-that links an allocating libc function brings the trap, and the check, back.
+Start with the build's [memory reports](#build-reports) to find the largest
+static allocations and remaining stack headroom. The [STM32 memory contract](../spec/stm32.md#stm32-006)
+defines the stack bounds, reserved regions and heap trap.
 
 ## What the binary audit found
 

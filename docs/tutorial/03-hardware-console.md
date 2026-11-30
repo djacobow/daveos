@@ -10,7 +10,7 @@ python3 tools/app.py setup build/blinky --app examples/blinky
 meson compile -C build/blinky flash-plan
 ```
 
-This builds `build/blinky/blinky.elf` and prints the programming commands.
+This builds `build/blinky/blinky.elf` and prints the [programming commands](../spec/apps.md#app-009).
 For another Nucleo, use [Blinky’s board table](../../examples/blinky/README.md#boards)
 to choose the vendor package, then pass the board name at setup. For
 example, the H533 uses the same H5 package:

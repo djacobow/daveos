@@ -3,42 +3,62 @@
 Part of the [specifications](README.md), which lists them all and how they
 relate to the design documents.
 
-This document owns the hardware-specific integration. Portable algorithms and
+## Contents
+
+- [STM32-001 Scope](#stm32-001)
+- [STM32-002 SPI/I2C validation fixtures](#stm32-002)
+- [STM32-003 Support and validation matrix](#stm32-003)
+- [STM32-004 Remaining platform validation](#stm32-004)
+- [STM32-005 Networking and application composition](#stm32-005)
+  - [STM32-006 Stack and allocation](#stm32-006)
+- [STM32-007 Console library and apps](#stm32-007)
+- [STM32-008 Flash layout and executable images](#stm32-008)
+  - [STM32-009 SD-file update workflow](#stm32-009)
+  - [STM32-010 OTA package representation](#stm32-010)
+- [STM32-011 Watchdog startup and application health](#stm32-011)
+- [STM32-012 Fault-handler integration](#stm32-012)
+- [STM32-013 Implementation and validation gates](#stm32-013)
+- [STM32-014 Test organization and board-specific HIL](#stm32-014)
+- [STM32-015 OTP integration](#stm32-015)
+  - [STM32-016 Bank-B flash emulator](#stm32-016)
+  - [STM32-017 H563 hardware adapter and ECC integration](#stm32-017)
+  - [STM32-018 OTP qualification](#stm32-018)
+- [STM32-019 H755 reliability binding](#stm32-019)
+  - [STM32-020 H755 A/B layout](#stm32-020)
+  - [STM32-021 H755 journal responsiveness](#stm32-021)
+  - [STM32-022 H755 boot handoff analysis](#stm32-022)
+  - [STM32-023 H755 A/B qualification](#stm32-023)
+  - [STM32-024 H755 journal format and flash timing](#stm32-024)
+
+<a name="scope"></a>
+<a name="stm32-001"></a>
+
+## STM32-001 Scope
+
+<a name="stm32-001-01" href="#stm32-001-01">STM32-001-01</a> This document owns the hardware-specific integration. Portable algorithms and
 modules retain their contracts in the [services specification](services.md).
 The support matrix identifies which services have drivers for each family.
 
-## Contents
+<a name="spii2c-validation-fixtures"></a>
+<a name="stm32-002"></a>
 
-- [Support and validation matrix](#support-and-validation-matrix)
-- [Remaining platform validation](#remaining-platform-validation)
-- [SPI/I2C validation fixtures](#spii2c-validation-fixtures)
-- [Networking and application composition](#networking-and-application-composition)
-- [Console library and apps](#console-library-and-apps)
-- [Flash layout and executable images](#flash-layout-and-executable-images)
-- [Watchdog startup and application health](#watchdog-startup-and-application-health)
-- [Fault-handler integration](#fault-handler-integration)
-- [Implementation and validation gates](#implementation-and-validation-gates)
-- [Test organization and board-specific HIL](#test-organization-and-board-specific-hil)
-- [OTP integration](#otp-integration)
+## STM32-002 SPI/I2C validation fixtures
 
-## SPI/I2C validation fixtures
-
-The optional `ssd1306` fixture uses I2C1 PB8/PB9 and a 128×64 panel at 0x3c,
+<a name="stm32-002-01" href="#stm32-002-01">STM32-002-01</a> The H755 bench fixture connects an SSD1306 to I2C1 on PB8/PB9. The 128×64 panel is at 0x3c,
 without a reset GPIO. H755 scan and asynchronous page-write tests exercise the
-shared I2C driver. The user visually confirmed "Tasuki H755" on the panel;
+shared I2C driver. Visual inspection confirmed "Tasuki H755" on the panel;
 test-pattern inspection remains pending. See [SSD1306](../guides/ssd1306.md).
 
-The user has connected an SD card to the NUCLEO-H563ZI connector marked
-"SPI A", with this wiring:
+<a name="stm32-002-02" href="#stm32-002-02">STM32-002-02</a> The H563 bench connects the SD reader to the connector marked "SPI A".
 
-| Signal | MCU pin |
-| --- | --- |
-| SCK | PA5 |
-| MISO | PG9 |
-| MOSI | PB5 |
-| CS | PD14 |
+| ID | Signal | MCU pin |
+| --- | --- | --- |
+| <a name="stm32-002-03" href="#stm32-002-03">STM32-002-03</a> | SCK | PA5 |
+| <a name="stm32-002-04" href="#stm32-002-04">STM32-002-04</a> | MISO | PG9 |
+| <a name="stm32-002-05" href="#stm32-002-05">STM32-002-05</a> | MOSI | PB5 |
+| <a name="stm32-002-06" href="#stm32-002-06">STM32-002-06</a> | CS | PD14 |
 
-The CubeMX H563 device database confirms SPI1 with AF5 on these bus pins.
+<a name="stm32-002-07" href="#stm32-002-07">STM32-002-07</a> The CubeMX H563 device database confirms SPI1 with AF5 on these bus pins.
 The optional `sd` feature's module uses HSI/CKPER, starting at 250 kHz and
 checking sector reads at 1 MHz. Five complete read-only inspections passed,
 including CSD/CID, OCR, and 60 CRC-checked sector reads across both rates.
@@ -53,7 +73,7 @@ It made zero heap requests and used 2,936 bytes of the painted stack.
 A later populated-card check passed 69 reads across six files, including
 subdirectories, a long filename, sector/cluster boundaries and EOF behavior;
 watchdog/fault checks stayed healthy. No card sectors were written. See the
-[storage validation notes](../guides/storage.md#validation) for scope and limits.
+[storage guide](../guides/storage.md#validation) for test instructions.
 See [SPI/I2C](../guides/spi-i2c.md).
 The optional filesystem now supports explicit read-write mounting and
 create-only text files. H563 write/sync/close/remount/readback passed, with
@@ -64,7 +84,7 @@ not through the SPI peripheral's hardware NSS output. The backend owns GPIO
 assertion/deassertion according to the portable transaction and error-cleanup
 contract. For this SD-card fixture, that GPIO is PD14.
 
-The H755 fixture uses SPI1 with PA5 SCK, PA6 MISO, PB5 MOSI (AF5), and PD14
+<a name="stm32-002-08" href="#stm32-002-08">STM32-002-08</a> The H755 fixture uses SPI1 with PA5 SCK, PA6 MISO, PB5 MOSI (AF5), and PD14
 GPIO CS. The same HSI/CKPER 64 MHz source yields 250 kHz startup and 1 MHz
 reads. SPI1 is an `stm32::SpiController` (`platform/stm32/bus/spi_controller.hpp`)
 over board-owned `board::io::SPI1Traits` (`platform/stm32/boards/spi1.hpp`:
@@ -76,54 +96,64 @@ inspection and filesystem code is shared. H755's fixed
 lwIP pools live in AXI SRAM to preserve DTCM stack headroom with this fixture.
 Pin assignments follow the [STM32H755 datasheet](https://www.st.com/resource/en/datasheet/stm32h755zi.pdf).
 
-H563 I2C has been validated with an MCP3425 on PB8/PB9 at 0x68, including
+<a name="stm32-002-09" href="#stm32-002-09">STM32-002-09</a> H563 I2C has been validated with an MCP3425 on PB8/PB9 at 0x68, including
 scan, conversion and interrupted-read recovery. An SSD1306 display is not
 available; repeated START and physical clock stretching remain unqualified.
 
-The portable API contract is in the
-[SPI/I2C HAL section](platforms.md#spi-and-i2c-hal).
+<a name="stm32-002-10" href="#stm32-002-10">STM32-002-10</a> The portable API contract is in the
+[SPI/I2C HAL section](platforms.md#plat-006).
 
-## Support and validation matrix
+<a name="support-and-validation-matrix"></a>
+<a name="stm32-003"></a>
 
-| Component | H563 | H755 M7 / M4 |
-| --- | --- | --- |
-| SPI/I2C HAL | IRQ adapters and optional SPI1 GPDMA payloads implemented; SD CRC-checked reads, read-only FatFs and temporary-file write/readback/remove tested; I2C MCP3425 scan/conversion and GPIO recovery tested | SPI SD initialization, CRC-checked 250 kHz/1 MHz reads, read-only FatFs and opt-in create/readback/remove HIL passed, including optional RX/TX DMA payloads; I2C SSD1306 ACK scanning and initialization/page writes tested, while reads, repeated START, clock stretching and recovery remain unqualified |
-| Scheduler platform, TIM2, critical sections, sleep, reset | Implemented; hardware tested | M7 implemented; current console and reset paths hardware tested. M4 only performs boot synchronization and sleeps. |
-| UART DMA/FIFO, USB CDC, board commands, shared console | Implemented; current HIL and earlier physical checks | Implemented; current UART/USB/TCP command and UART burst HIL. |
-| lwIP Ethernet and TCP console | Implemented; hardware tested | Implemented; DHCP, large-packet ping, TCP reconnect and reset HIL. |
-| A/B bootloader, flash journal, OTA integration | Implemented; hardware HIL plus host fault models | Implemented; 23-case HIL covers A/B OTA, journal rollover, watchdog/fault recovery and invalid-image fallback. |
-| SD-file OTA | DMA A→B→A, byte-exact flash verification, unchanged flash during preparation, trial boots and confirmation tested | Same A→B→A checks tested with DMA and a compatible older package |
-| IWDG, startup/trial health policy, retained fault handlers | Implemented; hardware HIL | IWDG1, startup health, and retained fault capture implemented and hardware tested; no IWDG early-warning IRQ. Bootloader starts IWDG; the application confirms healthy trial boots. |
-| TCP file service (port 1002) | Temporary-file upload/download, directory operations, mount-mode rejection and disconnect/timeout cleanup tested; see [file-transfer record](../guides/file-transfer.md) | Builds pass; file-service hardware testing remains pending. |
-| SSD1306 and automatic status display | Adapter and ADC/display composition build; no attached-display hardware qualification | ACK scan and page writes tested; static text visually confirmed. Automatic startup, 1 Hz updates and manual pause/resume tested by HIL; full live-view appearance remains unconfirmed. See [display record](../guides/ssd1306.md). |
-| Real OTP and bank-B emulator | Implemented; emulator HIL, one authorized real write/lock, then read-only hardware checks | None: the part has no user OTP area. |
+## STM32-003 Support and validation matrix
 
-**NUCLEO-H533RE** (STM32H533RE: 512 KiB flash, 272 KiB RAM) runs the same
-UART and USB consoles and SSD1306 support as the H503 below, checked by hand
-on hardware; it was added from target description files and a board directory
+| ID | Component | H563 | H755 M7 / M4 |
+| --- | --- | --- | --- |
+| <a name="stm32-003-01" href="#stm32-003-01">STM32-003-01</a> | SPI/I2C HAL | IRQ adapters and optional SPI1 GPDMA payloads implemented; SD CRC-checked reads, read-only FatFs and temporary-file write/readback/remove tested; I2C MCP3425 scan/conversion and GPIO recovery tested | SPI SD initialization, CRC-checked 250 kHz/1 MHz reads, read-only FatFs and opt-in create/readback/remove HIL passed, including optional RX/TX DMA payloads; I2C SSD1306 ACK scanning and initialization/page writes tested, while reads, repeated START, clock stretching and recovery remain unqualified |
+| <a name="stm32-003-02" href="#stm32-003-02">STM32-003-02</a> | Scheduler platform, TIM2, critical sections, sleep, reset | Implemented; hardware tested | M7 implemented; current console and reset paths hardware tested. M4 only performs boot synchronization and sleeps. |
+| <a name="stm32-003-03" href="#stm32-003-03">STM32-003-03</a> | UART DMA/FIFO, USB CDC, board commands, shared console | Implemented; current HIL and earlier physical checks | Implemented; current UART/USB/TCP command and UART burst HIL. |
+| <a name="stm32-003-04" href="#stm32-003-04">STM32-003-04</a> | lwIP Ethernet and TCP console | Implemented; hardware tested | Implemented; DHCP, large-packet ping, TCP reconnect and reset HIL. |
+| <a name="stm32-003-05" href="#stm32-003-05">STM32-003-05</a> | A/B bootloader, flash journal, OTA integration | Implemented; hardware HIL plus host fault models | Implemented; 23-case HIL covers A/B OTA, journal rollover, watchdog/fault recovery and invalid-image fallback. |
+| <a name="stm32-003-06" href="#stm32-003-06">STM32-003-06</a> | SD-file OTA | DMA A→B→A, byte-exact flash verification, unchanged flash during preparation, trial boots and confirmation tested | Same A→B→A checks tested with DMA and a compatible older package |
+| <a name="stm32-003-07" href="#stm32-003-07">STM32-003-07</a> | IWDG, startup/trial health policy, retained fault handlers | Implemented; hardware HIL | IWDG1, startup health, and retained fault capture implemented and hardware tested; no IWDG early-warning IRQ. Bootloader starts IWDG; the application confirms healthy trial boots. |
+| <a name="stm32-003-08" href="#stm32-003-08">STM32-003-08</a> | TCP file service (port 1002) | Temporary-file upload/download, directory operations, mount-mode rejection and disconnect/timeout cleanup tested | Builds pass; file-service hardware testing remains pending. |
+| <a name="stm32-003-09" href="#stm32-003-09">STM32-003-09</a> | SSD1306 and automatic status display | Adapter and ADC/display composition build; no attached-display hardware qualification | ACK scan and page writes tested; static text visually confirmed. Automatic startup, 1 Hz updates and manual pause/resume tested by HIL; full live-view appearance remains unconfirmed. |
+| <a name="stm32-003-10" href="#stm32-003-10">STM32-003-10</a> | Real OTP and bank-B emulator | Implemented; emulator HIL, one authorized real write/lock, then read-only hardware checks | None: the part has no user OTP area. |
+
+<a name="stm32-003-11" href="#stm32-003-11">STM32-003-11</a> **NUCLEO-H533RE** (STM32H533RE: 512 KiB flash, 272 KiB RAM) runs the same
+UART and USB consoles and SSD1306 support as the H503. Its small-board HIL suite
+and read-only OTP checks have run on hardware; it was added from target description files and a board directory
 first copied from the H503's. Both small boards' `Core/` directories are now
 generated by STM32CubeMX from committed scripts (`tools/cubemx.py`).
 
-**NUCLEO-H503RB** (Cortex-M33, 128 KiB flash, 32 KiB RAM) shares the H5
+<a name="stm32-003-12" href="#stm32-003-12">STM32-003-12</a> **NUCLEO-H503RB** (Cortex-M33, 128 KiB flash, 32 KiB RAM) shares the H5
 platform. Its USB CDC console, board commands, I2C1 (PB6/PB7) scan and the
 SSD1306 status display and text were checked by hand on hardware (the panel
 visually confirmed). Its UART console (USART3 on the ST-LINK virtual COM
 port, 1 KiB output buffers) is build-checked only; the H533's identical
 setup on USART2 was checked by hand on hardware (commands, a 40-command
 burst with no drops or line errors, alongside the USB console). It has no
-networking, SD or bootloader support; health and OTP are shared H5 code. Its automated HIL suite
-(USB console and SSD1306, shared with the H533) has run on the H533 only. The read-only area at
+networking, SD or bootloader support; health and OTP are shared H5 code. On 2026-11-30 the H503 passed all seven non-display small-board HIL cases
+twice. The bench had no panel attached during those runs. The automated H503
+display case still requires a run with the panel attached. The read-only area at
 0x08FFF000 must be non-cacheable here too: the USB serial number reads the
 unique ID, which bus-faults through the instruction cache.
 
-Host/file models validate portable behavior; they do not qualify physical flash,
+<a name="stm32-003-13" href="#stm32-003-13">STM32-003-13</a> Host/file models validate portable behavior; they do not qualify physical flash,
 ECC, or brownout behavior. Physical power-cut testing remains deferred. See
 [TODO.md](../../TODO.md) for outstanding qualification and [testing instructions](../guides/testing.md)
 for repeatable checks. Security work remains deferred.
 
-## Remaining platform validation
+<a name="stm32-003-14" href="#stm32-003-14">STM32-003-14</a> **NUCLEO-G0B1RE** supports the USART2 console. The board is build-validated.
+Health, A/B boot, Ethernet, SD and user OTP are unavailable on this Tasuki target.
 
-The H563 and H755 M7 examples share the board console implementation: LED
+<a name="remaining-platform-validation"></a>
+<a name="stm32-004"></a>
+
+## STM32-004 Remaining platform validation
+
+<a name="stm32-004-01" href="#stm32-004-01">STM32-004-01</a> The H563 and H755 M7 examples share the board console implementation: LED
 control, button input, scheduler/DMA statistics, reset, UART echo, and formatted
 logging. USART3 runs at 1 Mb/s on PD8/PD9 with interrupt-fed input and two
 ping-pong TX DMA buffers (4 KiB each on H563, 8 KiB each on H755).
@@ -135,7 +165,7 @@ The shared STM32 board console includes `board timer <microseconds>`: a positive
 unsigned decimal delay starts a one-shot Tasuki timer; its interrupt-time callback
 logs `Timer fired` for deferred delivery. Reissuing replaces the pending timer.
 
-H563 LEDs are PB0/PF4/PG4; H755 LEDs are PB0/PE1/PB14. Both read PC13.
+<a name="stm32-004-02" href="#stm32-004-02">STM32-004-02</a> H563 LEDs are PB0/PF4/PG4; H755 LEDs are PB0/PE1/PB14. Both read PC13.
 H563's CPU runs at nominal 250 MHz, H755 M7 at 400 MHz. H563 hardware checks
 passed for boot, UART bursts and TX DMA, USB/TCP commands, timer completion,
 Ethernet, and software-reset recovery. Earlier physical checks also confirmed
@@ -149,15 +179,18 @@ timers, statistics, button reads, LED acknowledgements, large-packet ping, TCP
 reconnect, and software-reset recovery; no new physical LED/button confirmation. See TODO.md for
 remaining work. Shared code changes require both board selections to build.
 
-The application may call `platform.reset()` directly, independently of the
+<a name="stm32-004-03" href="#stm32-004-03">STM32-004-03</a> The application may call `platform.reset()` directly, independently of the
 scheduler. STM32 H5/H7 request an immediate system reset without returning
 (both cores on H755); no initialization, shutdown, or log drain is required.
 Host/fake return `Status::unsupported` without changing state. Each STM32 board
 module exposes this as `board reset` with no arguments.
 
-## Networking and application composition
+<a name="networking-and-application-composition"></a>
+<a name="stm32-005"></a>
 
-Both STM32 board selections use ST HAL and LAN8742, with
+## STM32-005 Networking and application composition
+
+<a name="stm32-005-01" href="#stm32-005-01">STM32-005-01</a> Both STM32 board selections use ST HAL and LAN8742, with
 fixed DMA buffers and board-specific RMII wiring. H755 hardware validation
 passed for DHCP/static IPv4, ping, cable reconnection, and USB console
 responsiveness. H563 initial hardware validation passed for UART/USB commands,
@@ -193,18 +226,50 @@ sleeping M4 image with separate CPU flags. Both
 generated `Core/Src/main.c` entry points include `appmain.h` and call `appmain()`
 after CubeMX peripheral setup; `appmain()` initializes the platform and calls
 `application.run()`. Hardware setup waits for initialization;
-Application binds command sources after both initialization stages succeed. The
-old 64 KiB reservation addressed a 34,216-byte application stack frame before
-objects moved to static storage. It now specifies minimum headroom only; the
-stack uses the whole remaining RAM gap and no heap is reserved. H755 likewise
-uses the remaining DTCM above static objects, with a 16 KiB minimum check. Both
-boards reserve retained fault data and an emergency exception stack separately.
-Startup stack painting, binary allocation reports and HIL counters are described
-in [STM32 memory](../guides/memory.md).
+Application binds command sources after both initialization stages succeed. The [stack and allocation contract](#stm32-006) defines the memory layout.
 
-## Console library and apps
+<a name="stack-and-allocation"></a>
+<a name="stm32-006"></a>
 
-The USART3 and USB CDC byte-stream providers (`stm32::UartStream`,
+### STM32-006 Stack and allocation
+
+<a name="stm32-006-01" href="#stm32-006-01">STM32-006-01</a> Each image gives its main stack all remaining space in its contiguous RAM
+region, above static data. `_sstack` is the aligned end of static allocations;
+`_estack` is the region's top. `_Min_Stack_Size` is a link-time minimum-headroom
+check, not a fixed stack allocation. The linker reports static RAM usage without
+adding that minimum to the total. Bootloader and application have separate
+layouts and lifetimes; H755 M4 has its own RAM and stack.
+
+<a name="stm32-006-02" href="#stm32-006-02">STM32-006-02</a> H563 uses its main SRAM region; H755 M7 uses DTCM. DMA buffers remain in the
+appropriate separate SRAM regions. H755 also places lwIP's fixed packet pools
+(`.bss.memp_memory_*`) in a dedicated `.lwip_bss` section in AXI SRAM. Startup
+zeros that section before constructors on every boot. This preserves DTCM
+stack headroom when SD/FatFs is enabled; the pools remain fixed storage, not a
+runtime heap. Preserve both the linker section and startup clearing loop when
+regenerating CubeMX files. One stack cannot span disjoint RAM banks.
+The retained fault record and emergency exception stack remain separately
+reserved below ordinary RAM. H563's MSPLIM guards `_sstack`; Cortex-M7/M4 do
+not provide that guard.
+
+<a name="stm32-006-03" href="#stm32-006-03">STM32-006-03</a> The CubeMX heap setting is zero. Meson excludes generated `sysmem.c` and links
+`platform/stm32/memory/no_heap.c` for board applications and bootloaders. Its
+`_sbrk` always returns failure with `ENOMEM`, including for a zero-size query.
+There is no growing runtime heap. Debugger-visible `tasuki_heap_attempts` and
+`tasuki_heap_last_request` record rejected calls without logging recursively.
+These symbols are garbage-collected in an image that never references them:
+since Tasuki formats text itself (no newlib printf), that is every Tasuki image,
+not only the sleeping M4. The HIL memory check then records "no allocator
+linked" instead of a zero count (`tests/hil/memory_cases.py`); an application
+that links an allocating libc function brings the trap, and the check, back.
+
+<a name="stm32-006-04" href="#stm32-006-04">STM32-006-04</a> For the map, symbol reports and stack-painting procedure, see the [memory guide](../guides/memory.md).
+
+<a name="console-library-and-apps"></a>
+<a name="stm32-007"></a>
+
+## STM32-007 Console library and apps
+
+<a name="stm32-007-01" href="#stm32-007-01">STM32-007-01</a> The USART3 and USB CDC byte-stream providers (`stm32::UartStream`,
 `stm32::UsbStream`) and the Console group live in `platform/stm32/console`;
 the board-support modules that bind library modules to a board's hardware
 (Board commands in `board.hpp`, health hardware in `health.hpp`, Nucleo
@@ -216,23 +281,23 @@ the `console::Module` base and the input/output helpers live in `lib/console/`, 
 stream is `net::TcpStream` (`lib/net/tcp_stream.h`). Library code depends on
 core/console/net and a consumer-supplied board contract, never on example
 headers. A second active USART3/USB instance is rejected; C callback routing
-pointers own no state. See [byte streams](io.md#byte-streams).
+pointers own no state. See [byte streams](io.md#io-015).
 
-The full STM32 example has one console over the ports its IO description
+<a name="stm32-007-02" href="#stm32-007-02">STM32-007-02</a> The full STM32 example has one console over the ports its IO description
 gives it (USART3, USB, TCP 1000, by feature): the providers are generated
 `io` members, and the composition builds `console::Console` from the
 generated `console_ports`. `stm32::UartConsole<Event>` is a standalone UART
 console (it owns a `UartStream` and starts it at stage 1) for programs
 without a description.
 
-`stm32::Console{...}` borrows any number of console modules. It provides
+<a name="stm32-007-03" href="#stm32-007-03">STM32-007-03</a> `stm32::Console{...}` borrows any number of console modules. It provides
 modules(other_modules...), subscribers(), sources(), log_statistics(), and
 reverse-order stop(). It creates no scheduler/module of its own and reserves no
 names. Network services remain separately owned and outlive their TCP ports.
 The STM32 example's generated header selects objects; registration and console
 shutdown use this library group.
 
-Configured Nucleo startup, linker scripts, and peripheral glue live in
+<a name="stm32-007-04" href="#stm32-007-04">STM32-007-04</a> Configured Nucleo startup, linker scripts, and peripheral glue live in
 `platform/stm32/boards/{h563,h755}`. App builds always have their dependencies;
 `stm32_support=true` enables them in Tasuki's own build. Export `tasuki-board`, `tasuki-stm32-console`,
 `tasuki-stm32-uart`, and conditional `tasuki-stm32-usb` Meson dependencies.
@@ -240,7 +305,7 @@ The board dependency propagates CPU/ABI and linker settings and compiles sources
 in the consuming application. The consumer provides appmain.h/appmain(). H755
 also provides a sleeping M4 image; programming must include both images.
 
-`examples/blinky` is a separate Meson project, laid out as a user's app: its
+<a name="stm32-007-05" href="#stm32-007-05">STM32-007-05</a> `examples/blinky` is a separate Meson project, laid out as a user's app: its
 description (`app.io.yaml`, whose `target:` names the board), its
 `appmain.cpp`, and a `meson.build` that hands both to Tasuki, which builds the
 firmware ([applications spec](apps.md)). `tools/app.py setup` configures
@@ -249,7 +314,7 @@ it with a cross file carrying the board's CPU flags. It replaced the
 starter. Startup uses our CubeMX configuration, not a board BSP. The examples
 use a symlink to this repository instead of a pinned wrap.
 
-The documentation learning path has four levels: a small hello, logging and
+<a name="stm32-007-06" href="#stm32-007-06">STM32-007-06</a> The documentation learning path has four levels: a small hello, logging and
 commands, hardware console, and custom components. README links to these levels;
 The guides in `docs/guides/` hold the detailed build, board, programming and API
 instructions.
@@ -257,7 +322,7 @@ Validate actual host stdout/stderr/exit codes, common console registration and
 reverse shutdown, existing USB/TCP behavior, and blinky's builds and
 programming plans on every board. Hardware claims remain distinct from build coverage.
 
-The reusable full console has passed H563 UART/USB/TCP, Ethernet ping, timer,
+<a name="stm32-007-07" href="#stm32-007-07">STM32-007-07</a> The reusable full console has passed H563 UART/USB/TCP, Ethernet ping, timer,
 and software-reset recovery checks. The standalone H563 starter has passed
 periodic-worker, UART help/timer/statistics, and reset-recovery checks. The H755
 full console also has current hardware coverage. The former pinned H755
@@ -267,22 +332,25 @@ The pinned H563 storage starter passes read-only SD mount/list/unmount and
 command/reset checks; H755 storage starter remains build/programming-plan only
 without an attached card.
 
-## Flash layout and executable images
+<a name="flash-layout-and-executable-images"></a>
+<a name="stm32-008"></a>
 
-Reserve 32 KiB (four 8 KiB sectors) for the bootloader, including room to grow.
+## STM32-008 Flash layout and executable images
+
+<a name="stm32-008-01" href="#stm32-008-01">STM32-008-01</a> Reserve 32 KiB (four 8 KiB sectors) for the bootloader, including room to grow.
 Measure the feature-complete bootloader at `-Os` and fail the build if it exceeds
 that fixed reservation; never silently move the application slots. H563 main
 flash uses this arrangement:
 
-| Bank | Layout |
-| --- | --- |
-| 1, 0x08000000 | bootloader, metadata A (8 KiB), application A |
-| 2, 0x08100000 | placeholder equal to bootloader reservation, metadata B (8 KiB), application B |
+| ID | Bank | Layout |
+| --- | --- | --- |
+| <a name="stm32-008-02" href="#stm32-008-02">STM32-008-02</a> | 1, 0x08000000 | bootloader, metadata A (8 KiB), application A |
+| <a name="stm32-008-03" href="#stm32-008-03">STM32-008-03</a> | 2, 0x08100000 | placeholder equal to bootloader reservation, metadata B (8 KiB), application B |
 
-Metadata starts at 0x08008000 and 0x08108000; applications start at 0x0800A000
+<a name="stm32-008-04" href="#stm32-008-04">STM32-008-04</a> Metadata starts at 0x08008000 and 0x08108000; applications start at 0x0800A000
 and 0x0810A000, each with 984 KiB capacity.
 
-On the NUCLEO-H563ZI, the console example's `bootloader=true` option selects the slot-A linker
+<a name="stm32-008-05" href="#stm32-008-05">STM32-008-05</a> On the NUCLEO-H563ZI, the console example's `bootloader=true` option selects the slot-A linker
 script and builds `factory.hex` with the bootloader, confirmed A (installation
 counter 1), and identical initial journal records in both metadata sectors.
 Its programming targets mass-erase main flash before writing and verifying;
@@ -296,25 +364,28 @@ application can otherwise read cached erased metadata despite a successful
 physical write. Boot-time reads alone do not cover this condition because the
 minimal bootloader leaves ICACHE disabled.
 
-Application capacities and within-bank offsets are equal. No bank swapping is
+<a name="stm32-008-06" href="#stm32-008-06">STM32-008-06</a> Application capacities and within-bank offsets are equal. No bank swapping is
 used. Generate linker bounds, flash geometry and package metadata from one
 layout definition. Enforce bounds before any erase/program operation. Metadata
 A/B are a redundant journal of shared boot state, not exclusively per-slot
 descriptors. Brief metadata-operation stalls are acceptable; bulk OTA must
 yield to normal application work.
 
-### SD-file update workflow
+<a name="sd-file-update-workflow"></a>
+<a name="stm32-009"></a>
 
-Reuse the existing OTA package format for SD files. The user mounts the
+### STM32-009 SD-file update workflow
+
+<a name="stm32-009-01" href="#stm32-009-01">STM32-009-01</a> Reuse the existing OTA package format for SD files. The user mounts the
 filesystem, runs `ota init <path>`, then `ota install`, and explicitly reboots
 when installation succeeds, using the existing `board reset` command.
 No automatic reboot is performed and no command rename is needed.
 
-`ota init <path>` requires an already mounted read-only filesystem. Reject
+<a name="stm32-009-02" href="#stm32-009-02">STM32-009-02</a> `ota init <path>` requires an already mounted read-only filesystem. Reject
 an unmounted or read-write-mounted volume without changing its mode or touching
 flash; explain that the user must mount read-only (unmount first if necessary).
 
-`ota init <path>` cooperatively validates the complete package, including its
+<a name="stm32-009-03" href="#stm32-009-03">STM32-009-03</a> `ota init <path>` cooperatively validates the complete package, including its
 structure, target/layout compatibility and the reconstructed image CRC for the
 destination slot, without erasing or programming flash. It prints package
 information (version, target, size and destination) and prepares installation.
@@ -329,7 +400,7 @@ return busy while reserved. A second `ota init` returns busy while a file is
 prepared or installing; it never replaces the current selection. `ota disable`
 abandons preparation and releases it before another file can be selected.
 
-`ota install` uses the existing updater to erase/program the inactive slot,
+<a name="stm32-009-04" href="#stm32-009-04">STM32-009-04</a> `ota install` uses the existing updater to erase/program the inactive slot,
 verify the installed image from flash, and commit it for trial boot. Release
 the file and filesystem reservation on success and on any preparation or
 installation failure. Cleanup must wait for accepted I/O to release borrowed
@@ -338,36 +409,39 @@ A failed preparation/installation is no longer prepared: another attempt
 requires `ota init <path>` again. Failure cleanup does not imply that a damaged
 or removed card is immediately usable without recovery/remounting.
 
-`ota init <path>` itself authorizes the SD-file update; no preceding
+<a name="stm32-009-05" href="#stm32-009-05">STM32-009-05</a> `ota init <path>` itself authorizes the SD-file update; no preceding
 `ota enable` is required. This does not enable network uploads, which retain
 the explicit `ota enable` gate.
 
-SD preparation and TCP uploads share exclusive updater ownership. The first
+<a name="stm32-009-06" href="#stm32-009-06">STM32-009-06</a> SD preparation and TCP uploads share exclusive updater ownership. The first
 accepted `ota init` or TCP upload reserves it, including the SD validation
 phase. An active TCP upload makes `ota init` return busy; SD validation,
 prepared state and installation reject incoming TCP uploads as busy until
 ownership is released. Merely enabling network uploads does not reserve the
 updater. Failed admission must release any partially acquired reservations.
 
-Extend `ota status` to report the update source, selected file path for SD,
+<a name="stm32-009-07" href="#stm32-009-07">STM32-009-07</a> Extend `ota status` to report the update source, selected file path for SD,
 phase (including validating, prepared, installing, done and failed), progress,
 and last error. Successful preparation prints the image details once;
 installation logs progress periodically rather than for every chunk. Keep a
 copied diagnostic summary after success or failure without retaining the file
 handle or filesystem reservation.
 
-The reusable `update::FileUpdate` uses an injected `storage::ReadFile` source
+<a name="stm32-009-08" href="#stm32-009-08">STM32-009-08</a> The reusable `update::FileUpdate` uses an injected `storage::ReadFile` source
 and the existing flash engine. It has no FatFs, network or platform dependency.
 The filesystem module provides a reserved read-only file adapter; file work
 runs in an optional one-shot OTA task because FatFs reads can yield. The engine
 continues to tick independently. `Module<Event, true>` adds `init`/`install`;
 the default module retains network-only commands. Example composition enables
 SD updates when bootloader, SPI SD and FatFs are selected, independently of
-networking. Tests and hardware qualification are recorded in [storage](../guides/storage.md).
+networking. See the [support and validation matrix](#stm32-003) for board coverage.
 
-### OTA package representation
+<a name="ota-package-representation"></a>
+<a name="stm32-010"></a>
 
-Prefer one package containing a base image, block-local relocation records,
+### STM32-010 OTA package representation
+
+<a name="stm32-010-01" href="#stm32-010-01">STM32-010-01</a> Prefer one package containing a base image, block-local relocation records,
 and the expected installed CRC for each slot. Link the same objects at both
 addresses and verify reconstructed outputs byte-for-byte against independent
 links during packaging. Apply relocations on-device in the transport-independent
@@ -377,21 +451,24 @@ validation, use separate slot-specific images with explicit destination and
 load-address metadata. The initial `-Os` full-console study is build evidence
 only: 202,088 bytes and 1,545 word patches reconstructed the second link exactly.
 
-## Watchdog startup and application health
+<a name="watchdog-startup-and-application-health"></a>
+<a name="stm32-011"></a>
 
-The console example starts the watchdog early enough to cover clock/peripheral setup and
+## STM32-011 Watchdog startup and application health
+
+<a name="stm32-011-01" href="#stm32-011-01">STM32-011-01</a> The console example starts the watchdog early enough to cover clock/peripheral setup and
 module initialization, without depending on scheduler dispatch. Do not repeatedly
 feed during initialization. Explicit init failure records diagnostics, attempts
 bounded UART output, and resets; a hang expires the watchdog. One timeout covers
 startup and normal execution; pre-start checks must be safe before module init.
 
-Keep these named constexpr durations near the top of the application file:
+<a name="stm32-011-02" href="#stm32-011-02">STM32-011-02</a> Keep these named constexpr durations near the top of the application file:
 watchdog timeout 5 s; health-check/feed period 100 ms; heartbeat period 100 ms;
 heartbeat maximum age 1 s; repeating-task completion allowance 100 ms; trial
 confirmation delay 5 s. Confirm after five seconds of healthy scheduler operation;
 USB attachment, Ethernet link and DHCP are not confirmation requirements.
 
-On H5 parts, enable the IWDG early-warning interrupt with a nominal 128 ms
+<a name="stm32-011-03" href="#stm32-011-03">STM32-011-03</a> On H5 parts, enable the IWDG early-warning interrupt with a nominal 128 ms
 remaining at the example's timeout. Capture the interrupted basic register frame
 using the reserved fault stack and retained CRC-protected record. Preserve an
 already-latched health failure while adding its frame. Do not feed or return;
@@ -400,29 +477,35 @@ Interrupt masking or an unpreemptible handler may prevent capture; watchdog
 reset must remain independent. Freeze the scheduler clock with IWDG during
 debugger halts to avoid false task-progress failures after resuming.
 
-## Fault-handler integration
+<a name="fault-handler-integration"></a>
+<a name="stm32-012"></a>
 
-H563 Nucleo board support supplies the assembly handlers and enables configurable
+## STM32-012 Fault-handler integration
+
+<a name="stm32-012-01" href="#stm32-012-01">STM32-012-01</a> H563 Nucleo board support supplies the assembly handlers and enables configurable
 fault exceptions before application initialization. CubeMX USER CODE weak
 pragmas keep generated fallback handlers from replacing the assembly entry points.
 At the next boot (and on `health fault`), health reports the record:
 
-- the failure's identity and status, and for a late task how many runs were
+- <a name="stm32-012-02" href="#stm32-012-02">STM32-012-02</a> the failure's identity and status, and for a late task how many runs were
   expected and completed;
-- CFSR, HFSR and the stack pointer in hex, then the names of their set bits
+- <a name="stm32-012-03" href="#stm32-012-03">STM32-012-03</a> CFSR, HFSR and the stack pointer in hex, then the names of their set bits
   (`Fault bits: UNDEFINSTR`);
-- MMFAR or BFAR, only while CFSR's MMARVALID or BFARVALID says the address is
+- <a name="stm32-012-04" href="#stm32-012-04">STM32-012-04</a> MMFAR or BFAR, only while CFSR's MMARVALID or BFARVALID says the address is
   real;
-- the stacked frame (PC, LR, xPSR, then R0-R3, R12 and EXC_RETURN) when it was
+- <a name="stm32-012-05" href="#stm32-012-05">STM32-012-05</a> the stacked frame (PC, LR, xPSR, then R0-R3, R12 and EXC_RETURN) when it was
   readable, or `Exception frame unavailable`;
-- the version, Git commit and installation of the image that failed, marked
+- <a name="stm32-012-06" href="#stm32-012-06">STM32-012-06</a> the version, Git commit and installation of the image that failed, marked
   `(not this image)` when that is not the running image.
 
-`health clear` explicitly removes the record.
+<a name="stm32-012-07" href="#stm32-012-07">STM32-012-07</a> `health clear` explicitly removes the record.
 
-## Implementation and validation gates
+<a name="implementation-and-validation-gates"></a>
+<a name="stm32-013"></a>
 
-Implement CRC/version/flash/fault/watchdog foundations first, then the small
+## STM32-013 Implementation and validation gates
+
+<a name="stm32-013-01" href="#stm32-013-01">STM32-013-01</a> Implement CRC/version/flash/fault/watchdog foundations first, then the small
 bootloader and measured layout, prove both slot executions, and add journal/OTA
 integration. Power-loss tests interrupt every flash erase/program/commit boundary,
 including journal rollover. Exercise corrupt images/metadata, trial rejection,
@@ -432,23 +515,25 @@ fragmentation/coalescing, retries, abort/disable/disconnect/timeout, and reboot
 refusal. Verify watchdog startup, latching, task rates, schedule changes, counter
 resets, and retained diagnostics on host/fake.
 
-On H563 repeatedly test A/B updates, rollback, faults, early init hangs/errors,
+<a name="stm32-013-02" href="#stm32-013-02">STM32-013-02</a> On H563 repeatedly test A/B updates, rollback, faults, early init hangs/errors,
 debugger/watchdog behavior, and UART/USB/TCP responsiveness during OTA. Measure
 bootloader size and metadata stalls against the 100 ms progress allowance. Run
 all repository tests, formatting, lint and existing H563/H755 builds; identify
-hardware-tested results separately. H755 reliability HIL is separate from its
-future bootloader/OTA integration.
+hardware-tested results separately. The H755 reliability suite also exercises A/B updates.
 
-## Test organization and board-specific HIL
+<a name="test-organization-and-board-specific-hil"></a>
+<a name="stm32-014"></a>
 
-Keep Catch2 for C++ tests. Run Python tests through pytest, including Meson-driven
-host process and consumer checks. Hardware tests live in tests/hil/nucleo-h563zi,
-tests/hil/nucleo-h755zi-q and tests/hil/pair (both boards, `--hil-pair`) and are excluded from ordinary pytest collection and normal CI.
-Explicit --hil selection requires a local configuration and matching firmware:
-H563 bootloader/network/USB/TCP or H755 standalone/network/USB/TCP,
-ST-LINK UART/SWD, USB CDC and reachable DHCP Ethernet.
+## STM32-014 Test organization and board-specific HIL
 
-Every selected HIL test starts with a main-flash mass erase, factory programming
+<a name="stm32-014-01" href="#stm32-014-01">STM32-014-01</a> Keep Catch2 for C++ tests. Run Python tests through pytest, including Meson-driven
+host process and consumer checks. Hardware tests live in board-specific directories under `tests/hil/`; the
+paired H563/H755 suite lives in `tests/hil/pair`. Ordinary pytest collection
+and normal CI exclude these suites. Explicit `--hil` selection requires a
+local configuration, a matching build and the fixture required by that board.
+The [testing guide](../guides/testing.md) describes bench setup.
+
+<a name="stm32-014-02" href="#stm32-014-02">STM32-014-02</a> Every selected HIL test starts with a main-flash mass erase, factory programming
 and verification (both core images for standalone H755), clearing the retained
 RAM fault record as well. There is no
 reuse-installed-image option. A shared fixture
@@ -459,7 +544,7 @@ and resets the board even on failure. Store all generated artifacts under
 build/. Watcher is a pinned test-only dependency for asynchronous text streams;
 OTA binary protocol and byte-level UART stress retain appropriate direct I/O.
 
-Cover all three console ports, reset/reconnect, Ethernet ping, UART bursts,
+<a name="stm32-014-03" href="#stm32-014-03">STM32-014-03</a> Cover all three console ports, reset/reconnect, Ethernet ping, UART bursts,
 CPU fault frames, watchdog failures, startup trial rollback, and bidirectional
 OTA with concurrent command traffic. Also cover PSP and invalid-stack capture,
 interrupt-masked watchdog reset, faults with core debugging disabled, journal
@@ -468,9 +553,12 @@ interruption and replacement. PHY power-down and CPU reset tests do not replace
 physical cable-unplug or power-interruption qualification. Watcher fixes belong upstream with tests;
 update the pinned published commit after validation.
 
-## OTP integration
+<a name="otp-integration"></a>
+<a name="stm32-015"></a>
 
-After the host-file tests pass, implement a second test backend using flash in
+## STM32-015 OTP integration
+
+<a name="stm32-015-01" href="#stm32-015-01">STM32-015-01</a> After the host-file tests pass, implement a second test backend using flash in
 the reserved bank-B placeholder. Use it to exercise the OTP module on H563 before
 programming real OTP. This backend is part of the initial implementation plan.
 Reserve one 8 KiB erase sector from the bank-B placeholder. Expose the same
@@ -486,13 +574,13 @@ as part of its main-flash mass erase; actual hardware OTP remains untouched by
 factory programming. Keep emulated OTP programming and permanent-lock semantics
 consistent with the host backend despite the underlying flash being erasable.
 
-Real H5 OTP support requires coordinated MPU/cache configuration and NMI
+<a name="stm32-015-02" href="#stm32-015-02">STM32-015-02</a> Real H5 OTP support requires coordinated MPU/cache configuration and NMI
 handling. Use the reference OTP driver and interrupt handler below to guide the
 hardware adapter. The reference distinguishes 16-bit programming units from
 64-byte lockable blocks; do not equate these sizes or silently assume the same
 geometry on H755. Keep device geometry in the platform adapter.
 
-The NMI path must inspect FLASH ECC status and ECCDR, acknowledge ECCDETR as
+<a name="stm32-015-03" href="#stm32-015-03">STM32-015-03</a> The NMI path must inspect FLASH ECC status and ECCDR, acknowledge ECCDETR as
 required for reads of unwritten OTP, and preserve handling of genuine ECC errors
 and unrelated NMIs. Integrate with the existing main-flash ECC handler rather
 than installing competing NMI handlers. MPU configuration must coexist with
@@ -500,35 +588,38 @@ existing board memory attributes. Exact ECC classification and the hardware
 sequence for applying and verifying permanent block locks require reference
 verification; do not simply treat any ECC error as a free slot.
 
-References reviewed:
+<a name="stm32-015-04" href="#stm32-015-04">STM32-015-04</a> References reviewed:
 
-- ST guidance: https://community.st.com/stm32-mcus-60/handling-ecc-errors-in-stm32h5-series-reading-unwritten-otp-and-flash-data-area-143933
-- Pinned STM32CubeH5 HAL: stm32h5xx_hal_flash.c (HAL_FLASH_OB_Launch),
+- <a name="stm32-015-05" href="#stm32-015-05">STM32-015-05</a> ST guidance: https://community.st.com/stm32-mcus-60/handling-ecc-errors-in-stm32h5-series-reading-unwritten-otp-and-flash-data-area-143933
+- <a name="stm32-015-06" href="#stm32-015-06">STM32-015-06</a> Pinned STM32CubeH5 HAL: stm32h5xx_hal_flash.c (HAL_FLASH_OB_Launch),
   stm32h5xx_hal_flash_ex.c (OTP lock programming/current-state readback), and
   stm32h563xx.h (OTP geometry and ECC register fields).
-- RM0481, FLASH OTP access/read operations and OTPBLR/ECC register descriptions,
+- <a name="stm32-015-07" href="#stm32-015-07">STM32-015-07</a> RM0481, FLASH OTP access/read operations and OTPBLR/ECC register descriptions,
   for the real-adapter qualification checklist; emulator success is not a
   substitute for verifying those hardware semantics.
 
-### Bank-B flash emulator
+<a name="bank-b-flash-emulator"></a>
+<a name="stm32-016"></a>
 
-Reserve 0x08100000..0x08101FFF, the first 8 KiB of the existing 32 KiB bank-B
+### STM32-016 Bank-B flash emulator
+
+<a name="stm32-016-01" href="#stm32-016-01">STM32-016-01</a> Reserve 0x08100000..0x08101FFF, the first 8 KiB of the existing 32 KiB bank-B
 placeholder. Generate/export the reservation from the same layout tooling as
 boot metadata, with overlap/alignment assertions and programming-plan coverage.
 The rest of the placeholder, metadata B at 0x08108000 and application B at
 0x0810A000 remain unchanged. Require a compatible boot-layout build when this
 backend is selected; do not assume a standalone firmware image reserves it.
 
-Use 32 physical slots of 256 bytes each. A slot contains:
+<a name="stm32-016-02" href="#stm32-016-02">STM32-016-02</a> Use 32 physical slots of 256 bytes each. A slot contains:
 
-| Relative offset | Physical contents |
-| --- | --- |
-| 0..15 | Claim marker identifying format and logical block, with integrity check |
-| 16..79 | 64-byte record body, with the type field left at 0xFFFF |
-| 80..95 | Commit marker containing final type and record identity/integrity check |
-| 96..255 | Ten independent 16-byte lock-attempt cells |
+| ID | Relative offset | Physical contents |
+| --- | --- | --- |
+| <a name="stm32-016-03" href="#stm32-016-03">STM32-016-03</a> | 0..15 | Claim marker identifying format and logical block, with integrity check |
+| <a name="stm32-016-04" href="#stm32-016-04">STM32-016-04</a> | 16..79 | 64-byte record body, with the type field left at 0xFFFF |
+| <a name="stm32-016-05" href="#stm32-016-05">STM32-016-05</a> | 80..95 | Commit marker containing final type and record identity/integrity check |
+| <a name="stm32-016-06" href="#stm32-016-06">STM32-016-06</a> | 96..255 | Ten independent 16-byte lock-attempt cells |
 
-Write the claim first, then the body, then the commit marker. All-0xFF body
+<a name="stm32-016-07" href="#stm32-016-07">STM32-016-07</a> Write the claim first, then the body, then the commit marker. All-0xFF body
 flash words carry no data and remain virgin; never program them merely as padding. Only a complete
 valid commit marker supplies the type when reconstructing the logical record.
 The service still sees the same 64-byte format and CRC convention; physical
@@ -536,7 +627,7 @@ markers are backend bookkeeping. A nonvirgin or ECC-damaged claim/body/commit
 consumes the slot even when no valid record can be reconstructed. Unexpected
 contents must never cause the emulator to erase itself.
 
-Successful locking appends one valid lock marker tied to that block. Torn lock
+<a name="stm32-016-08" href="#stm32-016-08">STM32-016-08</a> Successful locking appends one valid lock marker tied to that block. Torn lock
 cells are consumed and a retry uses the next virgin lock cell, without changing
 the logical record or consuming another logical block. Any valid lock marker
 makes the block permanently locked. Exhausting the ten lock-attempt cells returns
@@ -544,7 +635,7 @@ io_error with lock-phase diagnostics; do not rewrite a physical flash word or
 erase the sector to recover. This bound is an emulator implementation limit,
 not a limit imposed on the Store API or a hardware OTP lock operation.
 
-Wrap the injected flash driver and poll only operations the emulator itself
+<a name="stm32-016-09" href="#stm32-016-09">STM32-016-09</a> Wrap the injected flash driver and poll only operations the emulator itself
 started. Reject busy hardware before claiming a slot; never poll or clear another
 owner's completion. Keep all waits bounded and leave interrupts enabled. The
 emulator must coordinate with OTA/boot flash operations and use the existing
@@ -554,16 +645,19 @@ has a finite polling budget for a stalled clock. A timeout retains the write
 buffer and makes that emulator instance unavailable until reset. Factory
 main-flash mass erase is the only normal reset of this backend.
 
-### H563 hardware adapter and ECC integration
+<a name="h563-hardware-adapter-and-ecc-integration"></a>
+<a name="stm32-017"></a>
 
-Real-DUT policy: this board may already be provisioned. Scan read-only and report
+### STM32-017 H563 hardware adapter and ECC integration
+
+<a name="stm32-017-01" href="#stm32-017-01">STM32-017-01</a> Real-DUT policy: this board may already be provisioned. Scan read-only and report
 existing blocks and locks before proposing any new record. Preserve unfamiliar
 records. After the initial explicitly approved write/lock validation, all
 automated real-OTP tests are read-only. Further real writes require explicit user
 instruction. Repeated writes/failure injection remain on FileOtp/FlashOtp. The
 HIL runner rejects builds with `otp_programming=true`.
 
-On the qualified H563 and H533, ADDR_ECC identifies OTP 32-bit address groups as
+<a name="stm32-017-02" href="#stm32-017-02">STM32-017-02</a> On the qualified H563 and H533, ADDR_ECC identifies OTP 32-bit address groups as
 `0x600 + (address - 0x08FFF000) / 4`; actual loads remain 16-bit. NMI delivery can
 lag the load by several cycles. Keep the borrowed read context through ECC
 status synchronization and acknowledgement, then remove it before returning.
@@ -571,21 +665,21 @@ Tests pin the region/bank/address matching and check both halfwords of every
 OTP address group without broadening recovery to unrelated NMI sources.
 
 
-Use the existing Nucleo MPU mapping (region 0, 0x08FFF000..0x08FFFFFF,
+<a name="stm32-017-03" href="#stm32-017-03">STM32-017-03</a> Use the existing Nucleo MPU mapping (region 0, 0x08FFF000..0x08FFFFFF,
 non-cacheable, execute-never) as the starting point. It is currently read-only.
 The board owns the mapping: the driver must request a scoped programming access
 change and restore permissions on every exit rather than resetting unrelated MPU
 regions or globally disabling the MPU for a whole scan/write. Preserve access
 to engineering/calibration bytes. Barriers accompany permission changes.
 
-Read OTP through volatile 16-bit accesses only. Program length first, then every
+<a name="stm32-017-04" href="#stm32-017-04">STM32-017-04</a> Read OTP through volatile 16-bit accesses only. Program length first, then every
 remaining halfword other than type, and type last. Never program an OTP halfword
 twice; 0xFFFF data still has programmed ECC state and must not be mistaken for
 virgin storage. A locked blank block is consumed. A block with any programmed or
 uncertain halfword is consumed. In the running process, retain consumption after
 an attempted write even if subsequent readback fails.
 
-Centralize recovery of flash ECC NMIs. During an explicit read, publish a narrow
+<a name="stm32-017-05" href="#stm32-017-05">STM32-017-05</a> Centralize recovery of flash ECC NMIs. During an explicit read, publish a narrow
 borrowed read context identifying main flash versus OTP and the address/unit
 being read; remove it before returning. Inspect ECCDETR's ECCD, OTP/region and
 address information and capture ECCDR before acknowledging the event. The OTP
@@ -601,14 +695,14 @@ the matching guarded read retains the existing fault capture/reset behavior.
 Clear relevant stale ECC flags before the next read, preserve diagnostics, and
 avoid logging or dereferencing the failing location from NMI context.
 
-Peripherals cannot supply a historical record of a write attempt that leaves no
+<a name="stm32-017-06" href="#stm32-017-06">STM32-017-06</a> Peripherals cannot supply a historical record of a write attempt that leaves no
 observable change. Do not claim that an all-ones data read alone proves a block
 was never touched: classification must include ECC and lock evidence. Real-hardware
 qualification must establish the supported interrupted-programming behavior;
 ambiguous/damaged cells are never reused. Host failure injection does not replace
 this qualification, and physical power-interruption testing remains deferred.
 
-For locks, first finish and verify data programming, then update only the selected
+<a name="stm32-017-07" href="#stm32-017-07">STM32-017-07</a> For locks, first finish and verify data programming, then update only the selected
 OTP lock bit while preserving existing locks and unrelated option bytes. The
 pinned HAL programs OTPBLR_PRG and applies options using OPTSTART; it reads locks
 from OTPBLR_CUR. Verify the effective lock there before reporting success, and
@@ -617,60 +711,40 @@ is insufficient. Do not add an implicit MCU reset to the setter. If hardware
 requires a reset to make the lock effective, bring that constraint back for a
 behavior decision instead of silently changing the synchronous contract.
 
-The existing flash adapters and the new OTP adapter need shared controller
+<a name="stm32-017-08" href="#stm32-017-08">STM32-017-08</a> The existing flash adapters and the new OTP adapter need shared controller
 ownership for program/erase/option updates, including pending asynchronous OTA
 operations. A separate driver object is not proof that the peripheral is free.
 Busy rejection must not alter another owner's flags, permissions or lock state.
 Test contention both while OTA writes B from A and writes A from B.
 
-### Implementation and validation sequence
+<a name="implementation-and-validation-sequence"></a>
+<a name="stm32-018"></a>
 
-1. Add record encoding, Store, injected driver, diagnostics and unit tests.
-   Cover empty storage, all slot boundaries, unknown/invalid/repeated records,
-   read-only scans, unlocked valid records, full storage, exact deduplication,
-   string validation, cache/view behavior, and all error paths.
-2. Add FileOtp and reopen-based fault tests. Interrupt each halfword/commit/lock
-   boundary; verify previous-value recovery or a valid unlocked new value,
-   consumed slots, no data reprogramming, and lock-only retry. Test genuine ECC
-   failure separately from expected virgin reads and fatal backend failures.
-3. Add the module/commands and Meson composition. Test stage1 independence,
-   stage2 consumers, count/confirmation errors, exact whitespace/case behavior,
-   serial/status output, and logging-disabled operation.
-4. Add the flash emulator and exercise it against FileFlash first. Test every
-   claim/body/commit/lock boundary, physical write-once rules, retry exhaustion,
-   layout overlap checks, resets/reopens, no erase-on-full and controller busy.
-5. Add H563 HIL cases starting from the factory image: serial read/set/duplicate/
-   mismatch, reset retention, A/B OTA retention, exhaustion, lock retries via
-   test injection, and factory clearing. Verify adjacent placeholder bytes,
-   metadata and both application slots are untouched by OTP operations. Preserve
-   existing console, boot, OTA and watchdog coverage.
-6. Integrate the real H563 backend with guarded ECC/MPU/controller handling.
-   Exercise classification and register-operation seams in host tests, then
-   validate non-programming hardware access before any deliberate OTP write.
-   Real fuse/lock qualification and physical power-cut evidence remain distinct
-   from emulator success; do not claim them from a passing file/flash suite.
+### STM32-018 OTP qualification
 
-No new tick-driven state machine is needed for these synchronous operations.
-If implementation introduces one, use core::StateMachine and the AGENTS.md
-single-transition structure. Keep named constants for geometry, formats and
-operation timeouts at the top of their relevant files. Run the full supported
-host/fake/sanitizer, ARM, formatting/lint and selected HIL checks before pushing.
+<a name="stm32-018-01" href="#stm32-018-01">STM32-018-01</a> Qualification covers record encoding, reset/reopen behavior, emulator failure injection
+and flash controller contention. Emulator qualification and physical fuse qualification
+are recorded separately. The [integration design](../design/stm32-reliability.md#otp-implementation-sequence)
+records the implementation sequence.
 
-## H755 reliability binding
+<a name="h755-reliability-binding"></a>
+<a name="stm32-019"></a>
 
-The shared Health module uses the board-selected reliability adapter. H563 and
+## STM32-019 H755 reliability binding
+
+<a name="stm32-019-01" href="#stm32-019-01">STM32-019-01</a> The shared Health module uses the board-selected reliability adapter. H563 and
 H755 configure watchdog/debug freeze, consume reset flags, record initialization
 failures, and perform bounded emergency UART output/reset through their own
 platform implementation. Constructors remain passive; `app_early_init()` starts
 health checks and IWDG before clock/peripheral setup on either board.
 
-H755 M7 owns IWDG1; M4 remains asleep. Unlike H563, H755 IWDG has no early-warning
+<a name="stm32-019-02" href="#stm32-019-02">STM32-019-02</a> H755 M7 owns IWDG1; M4 remains asleep. Unlike H563, H755 IWDG has no early-warning
 interrupt. A detected health failure is retained and feeding stops; an arbitrary
 hang or interrupt-masked stall resets without a pre-reset frame. TIM2 and IWDG1
 freeze together when M7 is halted by the debugger. Standalone builds report
 confirmation as not configured and do not claim an image was confirmed.
 
-Reserve the first 2 KiB of M7 DTCM for a 256-byte retained record followed by the
+<a name="stm32-019-03" href="#stm32-019-03">STM32-019-03</a> Reserve the first 2 KiB of M7 DTCM for a 256-byte retained record followed by the
 emergency exception stack; exclude it from startup data/BSS initialization.
 Assembly fault entries preserve the original MSP/PSP before switching stacks.
 Validate stacking status, alignment, and RAM bounds before reading core registers;
@@ -679,45 +753,51 @@ cache. Publish the retained record in complete 32-bit stores, with magic last:
 H755 bring-up observed byte-written magic lose its high byte at reset before
 startup ran. Full-word publication is covered by fault/reset HIL.
 
-`health crc "text"` compares hardware, software and split incremental
+<a name="stm32-019-04" href="#stm32-019-04">STM32-019-04</a> `health crc "text"` compares hardware, software and split incremental
 CRC-32/ISO-HDLC results on both board selections. H7 enables CRC through AHB4;
 interrupt callers of the CRC service continue to use its software fallback.
 
-Bootloader/OTA is integrated on both boards using the layouts below. The
+<a name="stm32-019-05" href="#stm32-019-05">STM32-019-05</a> Bootloader/OTA is integrated on both boards using the layouts below. The
 STM32H755 has no user OTP area; OTP is H5-only.
 
-### Agreed H755 A/B layout
+<a name="agreed-h755-ab-layout"></a>
+<a name="stm32-020"></a>
 
-Keep the sleeping M4 image at its existing boot address and preserve equal M7
+### STM32-020 H755 A/B layout
+
+<a name="stm32-020-01" href="#stm32-020-01">STM32-020-01</a> Keep the sleeping M4 image at its existing boot address and preserve equal M7
 application slots. Each bank has eight 128 KiB erase sectors:
 
-| Bank | Sector 0 (128 KiB) | Sector 1 (128 KiB) | Sectors 2–7 (768 KiB) |
-| --- | --- | --- | --- |
-| 1 | M7 bootloader at 0x08000000 | Metadata A at 0x08020000 | Application A at 0x08040000 |
-| 2 | Sleeping M4 at 0x08100000 | Metadata B at 0x08120000 | Application B at 0x08140000 |
+| ID | Bank | Sector 0 (128 KiB) | Sector 1 (128 KiB) | Sectors 2–7 (768 KiB) |
+| --- | --- | --- | --- | --- |
+| <a name="stm32-020-02" href="#stm32-020-02">STM32-020-02</a> | 1 | M7 bootloader at 0x08000000 | Metadata A at 0x08020000 | Application A at 0x08040000 |
+| <a name="stm32-020-03" href="#stm32-020-03">STM32-020-03</a> | 2 | Sleeping M4 at 0x08100000 | Metadata B at 0x08120000 | Application B at 0x08140000 |
 
-The bootloader keeps a 32 KiB code-size limit initially; the rest of its erase
+<a name="stm32-020-04" href="#stm32-020-04">STM32-020-04</a> The bootloader keeps a 32 KiB code-size limit initially; the rest of its erase
 sector stays reserved. The M4 image is fixed during OTA and can be replaced only
 through factory programming. It is excluded from M7 OTA packages. OTA must never
 erase either bank's sector 0. No bank swapping or boot-address option-byte
 changes are planned.
 
-The H755 integration covers the M4 boot handshake, 32-byte flash program
+<a name="stm32-020-05" href="#stm32-020-05">STM32-020-05</a> The H755 integration covers the M4 boot handshake, 32-byte flash program
 units, commit-marker isolation, M7 cache maintenance, and bounded metadata work
 while the application keeps running.
 Existing H563 layouts and persisted formats must remain compatible. The layout
 and fixed-M4 policy are implemented; qualification limits are tracked in TODO.md.
 
-### H755 journal responsiveness
+<a name="h755-journal-responsiveness"></a>
+<a name="stm32-021"></a>
 
-Preserve the existing 100 ms task-progress allowance during runtime OTA and
+### STM32-021 H755 journal responsiveness
+
+<a name="stm32-021-01" href="#stm32-021-01">STM32-021-01</a> Preserve the existing 100 ms task-progress allowance during runtime OTA and
 metadata operations. Do not relax health checks or feed the watchdog blindly to
 hide flash stalls. Journal reclamation must respect the executing application's
 bank: no runtime erase of that bank's metadata sector. Schedule inactive-bank
 erases cooperatively, avoid reads from a busy bank, and preserve a verified,
 committed snapshot elsewhere before erasing the latest copy.
 
-Without an executing-bank constraint, the journal retains the H563 policy:
+<a name="stm32-021-02" href="#stm32-021-02">STM32-021-02</a> Without an executing-bank constraint, the journal retains the H563 policy:
 append to the newest sector and switch when full. H755 supplies that constraint:
 append in the inactive bank; before reclaiming it, copy and verify the latest
 record into a free checkpoint entry in the executing bank. During boot, prepare
@@ -729,15 +809,18 @@ budget in both application slots, including journal rollover, with console and
 health tasks running. Preserve crash consistency at every new checkpoint and
 erase boundary in host fault-injection tests.
 
-If no safe runtime journal operation is possible within these constraints,
+<a name="stm32-021-03" href="#stm32-021-03">STM32-021-03</a> If no safe runtime journal operation is possible within these constraints,
 return an explicit update error and leave reboot under application control.
 Do not silently erase the executing bank or reboot to make space. Preserve the
 last committed metadata and follow the existing failed-update eligibility rules;
 an error must not make a partial image bootable.
 
-### H755 boot handoff analysis
+<a name="h755-boot-handoff-analysis"></a>
+<a name="stm32-022"></a>
 
-The current M7 application waits for M4 to enter STOP, configures clocks, then
+### STM32-022 H755 boot handoff analysis
+
+<a name="stm32-022-01" href="#stm32-022-01">STM32-022-01</a> The current M7 application waits for M4 to enter STOP, configures clocks, then
 releases M4 through HSEM. The bootloader must not perform that handshake and
 then let the application repeat it. Leave M4 in its initial wait until
 the selected application initializes it. Before handoff, disable both USART3 and
@@ -745,7 +828,7 @@ its APB clock: the boot UART clock otherwise keeps D2 awake and makes the
 application's normal M4 STOP check fail. Preserve the standalone application's startup
 path and avoid persistent handoff flags when hardware state suffices.
 
-Start IWDG1 early in the H755 bootloader, before peripheral initialization and
+<a name="stm32-022-02" href="#stm32-022-02">STM32-022-02</a> Start IWDG1 early in the H755 bootloader, before peripheral initialization and
 image selection/verification, so cold-boot hangs also reset. Carry the running
 watchdog through handoff; the application must adopt it without assuming reset
 state or an interval with watchdog protection disabled. Bootloader feeding must
@@ -756,43 +839,22 @@ Preserve reset-cause evidence and the retained fault record through handoff so
 the application can report the preceding failure. Verify debugger freeze and
 watchdog expiry in the bootloader as well as during application initialization.
 
-### H755 A/B implementation sequence
+<a name="h755-ab-implementation-sequence"></a>
+<a name="stm32-023"></a>
 
-1. Extend host/file-backed flash and journal tests for the H755 geometry and
-   executing-bank constraint before adding hardware writes. Support 32-byte
-   programming, with the commit marker in a separately programmed final unit.
-   Keep H563's existing 16-byte programming and persisted journal format
-   compatible; version any distinct H755 record format explicitly in both
-   firmware and factory tools. Test interrupted checkpoint/erase/commit,
-   exhaustion, reboot recovery, and both executing banks.
-2. Add the injected H755 flash backend, cache maintenance and flash-error/ECC
-   handling. Enforce region ownership, reject runtime erases in the executing
-   bank, and keep bootloader/M4 sectors outside application write permissions.
-   Preserve the current CRC, watchdog and retained-fault integrations.
-3. Generate both slot linkers, layout descriptors and package metadata from the
-   agreed layout. Build the M7 bootloader with the 32 KiB size check and create
-   a factory image containing bootloader, fixed M4, initial journal records and
-   confirmed application A. Preserve the standalone build. Use existing H563
-   boot eligibility, installation ordering, trial/confirmation and CRC rules.
-4. Validate factory boot, watchdog-protected handoff, M4 startup and execution
-   from both M7 slots before enabling network OTA. Check vector relocation,
-   UART/USB/TCP, timers, health and retained faults in both slots.
-5. Wire the existing cooperative TCP OTA protocol and uploader to the H755
-   layout/backend. Validate paired-image reconstruction, writes/readback CRC,
-   confirmation, failed-trial/corrupt-image fallback, and repeated A/B installs
-   while console and health tasks keep running. Exercise journal reclamation
-   and safe exhaustion explicitly; measure stalls against the 100 ms budget.
-6. Extend board-selected HIL to factory-provision H755 A/B images and retain
-   standalone coverage. Run host/sanitizer/fake tests, H563 and H755 builds,
-   formatting/lint, programming plans and H755 hardware qualification. Keep
-   physical power-cut testing separately deferred and do not program real OTP.
+### STM32-023 H755 A/B qualification
 
-The implementation follows these stages. See TODO.md for completed validation
-and remaining qualification; this sequence is not a claim of full qualification.
+<a name="stm32-023-01" href="#stm32-023-01">STM32-023-01</a> The H755 qualification sequence exercises both application slots, confirmation,
+fallback, concurrent console traffic and journal reclamation. See the
+[support matrix](#stm32-003) for completed checks and the
+[integration design](../design/stm32-reliability.md#h755-ab-implementation-sequence) for the original plan.
 
-### H755 journal format and flash timing
+<a name="h755-journal-format-and-flash-timing"></a>
+<a name="stm32-024"></a>
 
-Both journal formats occupy 256 bytes. H563 keeps format v1 unchanged, with CRC
+### STM32-024 H755 journal format and flash timing
+
+<a name="stm32-024-01" href="#stm32-024-01">STM32-024-01</a> Both journal formats occupy 256 bytes. H563 keeps format v1 unchanged, with CRC
 at byte 236 and a 16-byte commit trailer at byte 240. H755 uses format v2, with
 CRC at byte 220 and the final 32-byte commit unit at byte 224. The commit unit
 contains the marker, duplicated sequence, complementary marker and 16 zero
@@ -801,7 +863,7 @@ masquerade as a complete duplicate. The decoder accepts both versions; new
 records use the platform's write granularity. Factory tooling agrees byte for
 byte with these encodings.
 
-Scan identifying headers newest-first and fully validate only records that can
+<a name="stm32-024-02" href="#stm32-024-02">STM32-024-02</a> Scan identifying headers newest-first and fully validate only records that can
 replace or conflict with the newest validated snapshot. This bounds normal
 foreground scan work even when a sector is full. Free-entry searches inspect
 the whole candidate before reuse; ECC/read errors make an entry unavailable.
@@ -812,7 +874,7 @@ status; unrelated faults retain the normal fault/reset path. Cache invalidation
 after mutation precedes readback. Programming uses the controller/memory barriers
 required before writing each 32-byte flash word.
 
-The layout supplies a flash-operation timeout: one second on H563, five seconds
+<a name="stm32-024-03" href="#stm32-024-03">STM32-024-03</a> The layout supplies a flash-operation timeout: one second on H563, five seconds
 on H755. This bounds cooperative flash waits and does not change the 100 ms
 scheduler-progress allowance. Host console round-trip timing and watchdog task-progress checks assess runtime
 responsiveness; they do not constitute direct CPU-stall measurements. Host models

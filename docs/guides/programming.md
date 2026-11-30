@@ -2,7 +2,7 @@
 
 Every STM32 build that makes firmware has three programming targets. In an
 app build the app's `meson.build` defines them from the `programming_commands`
-Tasuki exports ([applications spec](../spec/apps.md#what-tasuki-builds)):
+Tasuki exports ([applications spec](../spec/apps.md#app-009)):
 
 ```sh
 meson compile -C build/blinky flash-plan     # build, then print both commands; no hardware
@@ -96,5 +96,5 @@ python3 tools/ota.py 192.168.1.207 build/boot/application.ota --reboot
 ```
 
 After reboot, use `boot status` to see the new slot and its confirmation
-after five healthy seconds. See [OTA and trial boot](../spec/services.md#bootloader-ota-and-reliability-services)
+after five healthy seconds. See [OTA and trial boot](../spec/services.md#svc-004)
 for image eligibility, interrupted transfers and rollback.

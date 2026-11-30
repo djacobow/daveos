@@ -19,7 +19,7 @@ programming targets and memory report.
 To add a task, declare the module next to `Blink`, construct its instance
 and pass it alongside `blink` to `board::console::MakeApplication`. The
 board supplies the timer, console and standard commands through its
-[optional startup helper](../../docs/spec/apps.md#optional-board-console-startup).
+[optional startup helper](../../docs/spec/apps.md#app-003).
 
 ## Build it here
 

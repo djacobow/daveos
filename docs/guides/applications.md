@@ -130,7 +130,7 @@ USB controller, and board watchdog still have their documented ownership limits.
 
 Logs, statistics and command routes use the instance name; duplicates fail
 initialization with `duplicate_name` before any module's `init()` runs. See the
-[core API](core-api.md#commands) for the full rules.
+[command specification](../../PROJECT.md#core-025) for naming and routing rules.
 
 Custom applications can still assemble `make_scheduler`, `CommandDispatcher`,
 and `bind_sources` directly. The existing CommandBinding helper provides stage2

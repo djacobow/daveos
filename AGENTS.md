@@ -23,7 +23,13 @@ with a build system in meson and tools written in Python
 * Tutorials and guides link to specifications, never into `docs/design/`.
   Only design documents and TODO.md link into `docs/design/reviews/`, whose
   dated snapshots are not maintained and are not updated when files move.
-* Specify a behavior once, in its specification; guides link to it.
+* Top-level README.md, tutorials and guides can and should use informal,
+  friendly language, whereas specification docs should be formal and clear.
+* When a picture might help, make a diagram
+* Specify a behavior once, in its specification; guides link to it. Cite the
+  stable section or clause ID in tests and reviews of that behavior. Follow
+  [the numbering convention](docs/spec/README.md#citing-and-maintaining-a-contract)
+  when adding, moving or retiring a clause.
 * When starting a user-visible change, identify the owning specification in
   [the spec map](docs/spec/README.md) and the test that demonstrates the
   behavior. Update the specification as you work and add a test if needed.

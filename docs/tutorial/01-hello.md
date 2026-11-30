@@ -63,7 +63,7 @@ int main() {
 }
 ```
 
-`Poll` is a periodic task: it first becomes due 1 ms after the Application
+`Poll` is a [periodic task](../../PROJECT.md#core-032): it first becomes due 1 ms after the Application
 starts running, and runs to completion each time. Here it stops the
 Application the first time. `host::run` turns the Application's result into
 the process's exit code and prints any failure to stderr. There is no logger

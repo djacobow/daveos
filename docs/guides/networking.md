@@ -7,7 +7,7 @@ UART, and USB. No networking methods are added to the scheduler/platform API.
 Networking supports IPv4 ARP, ping, DHCP/static addressing, and a single-client
 TCP console. IPv6, DNS, TLS, fragmentation/reassembly, and a general connection
 API are not implemented yet. Besides DHCP, UDP serves fixed-port sockets
-(`net::UdpSockets`, `lib/net/udp.h`) such as the [remote bus](../spec/io.md#remote-bus).
+(`net::UdpSockets`, `lib/net/udp.h`) such as the [remote bus](../spec/io.md#io-018).
 
 Initialize the additional pinned submodules and build:
 
@@ -106,18 +106,18 @@ open while waiting for command output.
 
 Omitting the `tcp` feature removes this port from the console while retaining
 networking. UART, USB, and logging remain independently selectable. The port
-is the `tcp1000` node's `port` in the board description (`tasuki/lwip-tcp`,
-`net::TcpStream`; [byte streams](../spec/io.md#byte-streams)). `lib/net/tcp_server.h`
+is the `tcp1000` node's `port` in the console application's description (`tasuki/lwip-tcp`,
+`net::TcpStream`; [byte streams](../spec/io.md#io-015)). `lib/net/tcp_server.h`
 exposes the Tasuki-independent, nonblocking `TcpServer` used by it. Its service
 must outlive it (a server built with only a port checks lwIP's interface
 instead); stop the server before stopping the service. Call both from the
 same serialized context. It uses fixed 4 KiB input and 8 KiB output buffers;
-TCP receive-window flow control handles full input buffers, and slow-client
-output overflow drops whole records (`dropped_output()` counts these drops).
+TCP receive-window flow control handles full input buffers, and direct writes that exceed available room fail. The console waits for space
+before delivering a log record to a connected TCP port.
 No logs are saved for disconnected clients. lwIP has fixed pools for four simultaneous listeners (console, OTA, file
 service and the stream bridge), five TCP PCBs (one connection per listener plus
 one spare for handshakes), and 24 segments. The IO checker counts the
-listeners in the description against this pool ([byte streams](../spec/io.md#byte-streams)).
+listeners in the description against this pool ([byte streams](../spec/io.md#io-015)).
 
 Earlier H755 hardware checks passed for TCP `help`, `net status`, asynchronous
 timer logs, rejection of a second client, and reconnect after an unfinished command.

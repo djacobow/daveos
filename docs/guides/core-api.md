@@ -450,15 +450,15 @@ Fake-time tests distinguish and exercise both scheduler paths.
 aliased device handles, and a polling completion helper. SPI uses eight-bit
 words and GPIO chip selects; I2C uses unshifted seven-bit addresses.
 See [SPI/I2C API and wiring](spi-i2c.md) and the
-[platform contract](../spec/platforms.md#spi-and-i2c-hal).
+[platform contract](../spec/platforms.md#plat-006).
 
 ## Background work
 
 Use `TASUKI_BACKGROUND(Worker, Chunk)` for a task you schedule explicitly, or
 `TASUKI_BACKGROUND_PERIODIC(Worker, Chunk, 10ms)` to run one bounded chunk
 in spare time at least 10 ms after the preceding start. See
-[dispatch ordering](../../PROJECT.md#dispatch-ordering) and
-[task timing statistics](../../PROJECT.md#task-timing-statistics) for fairness
+[dispatch ordering](../../PROJECT.md#core-013) and
+[task timing statistics](../../PROJECT.md#core-015) for fairness
 and for observing a task waiting for its first turn.
 
 For a long listing, or other work you start from a command and finish in
@@ -485,21 +485,16 @@ struct Lister : core::Module<Lister, Event> {
 };
 ```
 
-The built-in `help` works this way. See [jobs](../../PROJECT.md#jobs).
+The built-in `help` works this way. See [jobs](../../PROJECT.md#core-014).
 
 ## Cooperative task yielding
 
-`scheduler().yield()` dispatches at most one other due normal task and returns; it
-never sleeps, advances fake time, dispatches events, or drains logs. Calls
-outside this scheduler's task call chain return and count `invalid_context`.
-Active task callbacks cannot reenter, even if rescheduled. Nesting is bounded
-by `Capacities::yield_depth` (default 4). Full contract and examples:
-[Task yielding](yield.md).
+To wait inside a task, follow the [yield guide](yield.md). Consult the
+[scheduler contract](../../PROJECT.md#core-006) for return values,
+reentry and accounting. Compare self and nested durations when investigating
+a long callback.
 
-Task durations retain elapsed-time semantics. `total_self_duration` excludes
-nested task callback durations; `total_nested_duration` records that excluded
-time. Self time still includes ISR time and waiting. The statistics table
-includes both totals and the `invalid_yields`/`yield_depth_errors` counters.
+## Peripheral drivers
 
 The optional `tasuki-drivers` dependency adds peripheral drivers over the HAL.
 `lib/drivers/mcp3425.h` provides `tasuki::drivers::Mcp3425`. The H563 bench

@@ -67,11 +67,15 @@ class Resolution(unittest.TestCase):
         self.assertIn("`default` was removed", problems("stm32", "nucleo-h563zi", ["default"]))
 
     def test_required_features_are_added_with_their_source(self):
+        """APP-006-05: required features are added transitively."""
         result = resolve("stm32", "nucleo-h563zi", ["tcp", "fatfs"])
         self.assertEqual(result.features, ["net", "tcp", "sd", "fatfs"])
         self.assertEqual(result.sources["net"], "required by tcp")
         self.assertEqual(result.sources["sd"], "required by fatfs")
         self.assertEqual(result.sources["tcp"], "requested")
+        chained = resolve("stm32", "nucleo-h563zi", ["file-transfer"])
+        self.assertEqual(chained.sources["sd"], "required by fatfs")
+        self.assertEqual(chained.sources["fatfs"], "required by file-transfer")
         # stm32_requires only on STM32: a host fatfs build needs no sd.
         self.assertEqual(resolve("host", None, ["fatfs"]).features, ["fatfs"])
         lines = targets.meson_lines(LOADED, result)

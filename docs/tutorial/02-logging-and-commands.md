@@ -34,7 +34,7 @@ TASUKI_COMMAND(Console, Greet, "greet", "Greet someone", core::arg("name"))
 Rebuild with `meson compile -C build/console` and run the program again.
 Enter `console greet "Ada Lovelace"`. The log should contain
 `Hello, Ada Lovelace!`. Try `console greet` alone to see the dispatcher's
-argument check. Type `console exit` when finished.
+[argument check](../../PROJECT.md#core-026). Type `console exit` when finished.
 
 ## How a line reaches your module
 

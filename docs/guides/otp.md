@@ -5,20 +5,12 @@ STM32H5's real OTP (the H563, H533 and H503 share its 2 KiB OTP area). The real
 adapter defaults to read-only. One explicitly authorized serial write and
 permanent lock have been validated on the H563 DUT.
 The complete hardware contract and qualification sequence are in
-the [OTP service specification](../spec/services.md#otp-storage-agreed-behavior-and-implementation-design)
-and [STM32 OTP integration](../spec/stm32.md#otp-integration).
+the [OTP service specification](../spec/services.md#svc-010)
+and [STM32 OTP integration](../spec/stm32.md#stm32-015).
 
-`tasuki::otp::Store` uses an injected synchronous `otp::Driver`. It scans 32
-64-byte records into a fixed RAM cache during `init()`. Read access never touches
-the backend. Constructors do no I/O, and all operations belong on the scheduler
-thread. The driver and any injected CRC backend must outlive the store.
-
-The only supported record type is a serial number: 1–56 printable ASCII bytes,
-including spaces. Each changed value appends a record, verifies readback, then
-locks that row. Identical values do not consume another row. A lock failure
-returns an error but leaves the verified new value readable; submitting that
-value again retries only its lock. Failed writes can consume rows. There is no
-erase API.
+Use the host backend to try storing a serial number. See the
+[record and cache contract](../spec/services.md#svc-011)
+for the serial format, deduplication, and recovery after a failed lock.
 
 ## Composition
 

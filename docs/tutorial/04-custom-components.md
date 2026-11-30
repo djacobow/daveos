@@ -13,7 +13,7 @@ module. Names identify instances; they do not grant shared hardware ownership.
 
 The usual way to give the console a new source of bytes is a byte-stream
 provider: an object that hands out `io::stream::Port` handles
-([byte streams](../spec/io.md#byte-streams)). The shared
+([byte streams](../spec/io.md#io-015)). The shared
 `console::Console<Event, Platform, N>` (`lib/console/console.hpp`) then does
 line collection, echo, sessions and log output over it, alongside any other
 ports. A provider supplies `peek()`/`consume()` over its input buffer
@@ -99,7 +99,7 @@ The NUCLEO-H533RE was added this way, mostly from files:
    layout), `board_config.h`, `console.cpp`, `board.io.yaml`, and the
    `build:` section of `board.yaml` (HAL components, sources, includes,
    linker script and, on the H5, `system_source`; see
-   [board builds](../spec/targets.md#board-builds)). A board needs no
+   [board builds](../spec/targets.md#tgt-006)). A board needs no
    `meson.build` of its own.
 5. **Optionally describe a bench** in `targets/fixtures/`, then build, add the
    board to CI and the docs, and test it on hardware.

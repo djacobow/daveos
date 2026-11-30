@@ -3,7 +3,7 @@
 What each supported board provides, how to build the console example for it,
 and how its console, clocks and USB are set up. Programming is in
 [Programming STM32 boards](programming.md); the support matrix is in the
-[STM32 specification](../spec/stm32.md#support-and-validation-matrix).
+[STM32 specification](../spec/stm32.md#stm32-003).
 
 ## Building for a board
 
@@ -22,7 +22,7 @@ Every board builds the same `stm32-console` app. Its ELF, HEX and BIN (and,
 with the bootloader, slot B, the update package and the factory image) are
 copied to the top of the build directory (`build/console/stm32-console.elf`);
 `build/console/build-config.json` records where each artifact was built,
-including the link maps ([what Tasuki builds](../spec/apps.md#what-tasuki-builds)). The board-specific CubeMX files and peripheral glue live in
+including the link maps ([what Tasuki builds](../spec/apps.md#app-009)). The board-specific CubeMX files and peripheral glue live in
 `platform/stm32/boards/<board>/`; their Meson files contribute sources,
 dependencies, compiler definitions, and a linker script to the firmware.
 `tools/app.py setup` with another `--board` switches a build directory's board

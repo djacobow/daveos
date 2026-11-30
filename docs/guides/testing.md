@@ -2,8 +2,7 @@
 
 C++ tests use Catch2 and run through Meson. Python checks use pytest, including
 factory/package tooling, programming plans, host process behavior, consumer
-builds, and H563/H755 hardware-in-the-loop (HIL) tests. Existing unittest assertions
-remain compatible with the pytest runner.
+builds, and [board-specific hardware-in-the-loop tests](../spec/stm32.md#stm32-014).
 
 ## Portable tests
 
@@ -90,8 +89,8 @@ Edit `local/hil/nucleo-h563zi.toml` with the board's ST-LINK serial
 `/dev/serial/by-id/`, the build directory, and GDB path. Use
 `/dev/serial/by-id/` paths rather than numbered `ttyACM` devices. The HIL
 fixtures require the features the `hil` variant selects (they read the
-build's `build-config.json`, which records every artifact's path); add
-others, such as `sd` for the SD cases, with `--features sd`. The suite
+build's `build-config.json`, which records every artifact's path); select
+the matching bench fixture to include attached devices such as the SD reader. The suite
 recompiles the selected build before programming, so the factory HEX, both
 slot ELFs and OTA package match.
 
@@ -274,7 +273,7 @@ automated real-OTP checks remain read-only. Use emulators for mutation tests.
 ### Two-board remote bus
 
 `tests/hil/pair/test_remote.py` uses both boards at once: each serves its I2C1
-and LD3 over UDP and uses the other's ([remote bus](../spec/io.md#remote-bus)).
+and LD3 over UDP and uses the other's ([remote bus](../spec/io.md#io-018)).
 Configure a HIL build per board with the `hil` variant and the board's pair
 fixture (`--fixture pair-h563` or `pair-h755`, which add the remote bus to
 the other board and turn on `remote-bus`), and a single-board HIL TOML for
@@ -312,7 +311,7 @@ them on a build without `stream-bridge`.
 
 These tests run through the `io` runtime's commands
 ([IO specification](../spec/io.md)). Each needs its bench: build with the board's
-fixture (`-Dfixture=bench-h563` or `bench-h755`, [targets](../spec/targets.md#fixtures)),
+fixture (`-Dfixture=bench-h563` or `bench-h755`, [targets](../spec/targets.md#tgt-008)),
 whose facts `build-config.json` records. A test whose fact the build's
 fixture lacks skips and names it.
 Select them by file as for the bridge.

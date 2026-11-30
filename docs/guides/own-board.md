@@ -1,8 +1,8 @@
 # Your own board
 
 How to build for a board that lives in your project instead of in Tasuki.
-The rules are in [an app's own board](../spec/apps.md#an-apps-own-board) and
-the [board description](../spec/targets.md#boards);
+The rules are in [an app's own board](../spec/apps.md#app-010) and
+the [board description](../spec/targets.md#tgt-005);
 [tasuki-app](https://github.com/djacobow/tasuki-app) is a complete product
 laid out this way, on an STM32H533RE with a display, an SD card and A/B
 updates.
@@ -46,7 +46,7 @@ then `generate`), and give a bus whose pins Tasuki's shared traits do not
 cover its own traits header, named in `board.io.yaml`'s `headers:`
 (tasuki-app's `acme_spi1.hpp` puts SPI1 on PB3/PB4/PB5).
 
-Blinky uses the Nucleo board's [optional console startup helper](../spec/apps.md#optional-board-console-startup).
+Blinky uses the Nucleo board's [optional console startup helper](../spec/apps.md#app-003).
 Keep it if the new board uses the same timer and console setup. A board
 with its own startup can provide its own helper, or let the app assemble
 its modules and call `Application::run()` directly.
@@ -60,7 +60,7 @@ target: {board: boards/acme-h533}
 ```
 
 and keep the board block in `meson.build` before `subproject('tasuki')`, as
-every Tasuki example has it ([the shape of an app](../spec/apps.md#the-shape-of-an-app)).
+every Tasuki example has it ([the shape of an app](../spec/apps.md#app-002)).
 The block hands the board's code to Tasuki; without it the configure stops
 and says so. Then set up and build as usual:
 

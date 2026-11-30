@@ -11,19 +11,10 @@ from [the board tutorial](03-hardware-console.md), on an H5 or H7 board.
 
 ## What each board supports
 
-`python3 tools/target.py list` shows every board with what it supports and
-the reason for anything it refuses. In summary:
-
-| Board | Console ports | Health | A/B boot and updates | Ethernet | SD card | OTP | Run on hardware |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| NUCLEO-H563ZI | USART3, USB, TCP | yes, with early warning | yes | yes | bench reader on SPI1 | the chip's, or an emulator | the full HIL suite |
-| NUCLEO-H755ZI-Q | USART3, USB, TCP | yes, no early warning | yes (the M4's image is fixed) | yes | bench reader on SPI1 | none on the part | the full HIL suite |
-| NUCLEO-H533RE | USART2, USB | yes, with early warning | no layout in Tasuki's board; [tasuki-app](https://github.com/djacobow/tasuki-app)'s own board has one | no | no board code; tasuki-app's board has a reader | the chip's | the small-board suite and read-only OTP |
-| NUCLEO-H503RB | USART3, USB | yes, with early warning | no: 128 KiB is too small | no | no | the chip's | the small-board suite, except the display |
-| NUCLEO-G0B1RE | USART2 | not yet | no | no | no | none | not yet |
-
-[TODO.md](../../TODO.md) records exactly what has been checked on hardware;
-a successful cross-build is not a hardware test.
+Use an H563 or H755 for the complete exercise, including A/B rollback. On
+an H503 or H533 you can try the watchdog and fault capture. For board-specific
+limits and hardware results, see the [STM32 support matrix](../spec/stm32.md#stm32-003).
+Run `python3 tools/target.py list` to check which features your board accepts.
 
 ## Add health
 
@@ -147,5 +138,5 @@ examples for now:
   board of its own that installs updates from an SD card; copy its `src/boot.hpp`
   and `src/ota.hpp` to add them to your app.
 
-The [services specification](../spec/services.md#bootloader-ota-and-reliability-services)
+The [services specification](../spec/services.md#svc-004)
 gives the rules: image eligibility, interrupted installs and rollback.
