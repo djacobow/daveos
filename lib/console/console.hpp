@@ -80,6 +80,27 @@ namespace tasuki::console {
       }
     }
 
+    // Whether every connected port has room for this whole record now (the
+    // log subscriber's ready check). Unconnected and lossy ports never hold
+    // logs back.
+    bool ready(const core::LogRecord& record) {
+      core::LogPrefix prefix(record);
+      const core::LogLocation location(record);
+      const std::size_t size = prefix.view().size() + record.message.size() +
+                               (locations_ ? location.view().size() : 0) + 2;
+      for (auto& state : ports_) {
+        if (state.port.session() == 0 || state.port.lossy()) {
+          continue;
+        }
+        const std::size_t erase =
+            state.port.echo() ? state.display.before_log_size() : 0;
+        if (!state.port.room_for(erase + size)) {
+          return false;
+        }
+      }
+      return true;
+    }
+
     // Show records' source locations after the message (on by default).
     void locations(bool show) { locations_ = show; }
 
@@ -200,6 +221,8 @@ namespace tasuki::console {
     bool poll_line(Line& line) { return ports_.poll_line(line); }
 
     void output(const core::LogRecord& record) { ports_.output(record); }
+
+    bool ready(const core::LogRecord& record) { return ports_.ready(record); }
 
     // Show where warnings and errors were logged (" (file.cpp:123)" after the
     // message); on by default.

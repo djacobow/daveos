@@ -1,6 +1,8 @@
 #pragma once
 
 
+#include <concepts>
+
 #include "core/command/source.hpp"
 #include "core/schedule/module.hpp"
 #include "input.hpp"
@@ -9,9 +11,11 @@ namespace tasuki::console {
 
 
   // Shared console task and registration. Derived supplies name(),
-  // poll_line(Line&), take_dropped(), and output(LogRecord). Transport work
-  // stays in Derived; tokenization remains exclusively in CommandDispatcher.
-  // One line per invocation, polled every millisecond once dispatch starts.
+  // poll_line(Line&), take_dropped(), output(LogRecord) and optionally
+  // ready(LogRecord), which holds records in the log queue until it is true.
+  // Transport work stays in Derived; tokenization remains exclusively in
+  // CommandDispatcher. One line per invocation, polled every millisecond once
+  // dispatch starts.
   template <typename Derived, typename Event>
   class Module : public core::Module<Derived, Event> {
    public:
@@ -24,10 +28,18 @@ namespace tasuki::console {
     core::CommandSource& command_source() { return source_; }
 
     core::Subscriber subscriber() {
-      return {static_cast<Derived*>(this),
-              [](void* context, const core::LogRecord& record) {
-                static_cast<Derived*>(context)->output(record);
-              }};
+      core::Subscriber result{static_cast<Derived*>(this),
+                              [](void* context, const core::LogRecord& record) {
+                                static_cast<Derived*>(context)->output(record);
+                              }};
+      if constexpr (requires(Derived & d, const core::LogRecord& r) {
+                      { d.ready(r) } -> std::same_as<bool>;
+                    }) {
+        result.ready = [](void* context, const core::LogRecord& record) {
+          return static_cast<Derived*>(context)->ready(record);
+        };
+      }
+      return result;
     }
 
    protected:

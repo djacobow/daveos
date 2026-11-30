@@ -376,3 +376,54 @@ TEST_CASE("average log display uses bounded integer arithmetic") {
     }
   }
 }
+
+TEST_CASE("a record waits in the queue until every subscriber is ready") {
+  test::Fake platform;
+  test::TestModule module;
+
+  struct Gate {
+    bool open = false;
+    std::vector<std::string> out;
+  } gate;
+
+  core::Subscriber sink{
+      &gate,
+      [](void* p, const core::LogRecord& record) {
+        static_cast<Gate*>(p)->out.emplace_back(record.message);
+      },
+      [](void* p, const core::LogRecord&) {
+        return static_cast<Gate*>(p)->open;
+      }};
+  // A subscriber that is always ready still gets every record.
+  test::Sink always;
+  auto logger = core::make_logger<2>(
+      platform, core::SubscriberList{sink, always.subscriber()});
+  auto scheduler = core::make_scheduler<test::Event>(
+      platform, core::ModuleList{&module}, logger);
+  REQUIRE(scheduler.log(core::Level::info, "a") == core::Status::ok);
+  REQUIRE(scheduler.log(core::Level::info, "b") == core::Status::ok);
+  // The queue is where logs spill: the full queue refuses the third.
+  CHECK(scheduler.log(core::Level::info, "c") == core::Status::full);
+  module.first_action = [&] {
+    CHECK(gate.out.empty());  // held, not dropped, while the gate is shut
+    CHECK(always.records.empty());
+    gate.open = true;
+  };
+  module.second_action = [&] {
+    CHECK(gate.out == std::vector<std::string>{"a", "b"});
+    gate.open = false;
+    REQUIRE(scheduler.log(core::Level::info, "d") == core::Status::ok);
+    scheduler.stop();
+  };
+  REQUIRE(scheduler.schedule<&test::TestModule::first>(
+              module, std::chrono::milliseconds{1}) == core::Status::ok);
+  REQUIRE(scheduler.schedule<&test::TestModule::second>(
+              module, std::chrono::milliseconds{2}) == core::Status::ok);
+  REQUIRE(scheduler.run() == core::Status::ok);
+  // Shutdown flushes regardless of readiness.
+  CHECK(gate.out == std::vector<std::string>{"a", "b", "d"});
+  CHECK(always.records.size() == 3);
+  CHECK(logger.counters().dropped == 1);
+  // Held records did not keep the scheduler from waiting for its tasks.
+  CHECK(platform.now() >= 2000);
+}

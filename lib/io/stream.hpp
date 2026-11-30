@@ -29,11 +29,16 @@ namespace tasuki::io::stream {
   //   drops new bytes and counts them; the sender is never blocked.
   // Output: write(pieces) copies every piece before returning, or none of
   //   them (a log line is never split); false when they do not fit now.
+  //   writable() is the most one write can take now; room_for(n) asks
+  //   whether n bytes fit.
   // Sessions: session() is 0 while nothing is connected, and a new value on
   //   every connection, link reset or reconfiguration. Buffers are flushed
   //   at a change, so a consumer seeing a new session starts afresh.
   // echo: the far end is a terminal that expects the device to echo what is
   //   typed (UART, USB); false where the client echoes locally (TCP).
+  // lossy: output that finds no room is simply lost, as on a serial line
+  //   nobody listens to, so consumers such as the console's log output do
+  //   not wait for room here. Otherwise they wait (docs/spec/io.md).
   // Lifetime: the provider outlives every handle.
   class Port {
    public:
@@ -45,6 +50,7 @@ namespace tasuki::io::stream {
       std::uint32_t (*session)(void*, std::size_t);
       Counters (*counters)(void*, std::size_t);
       bool echo;
+      bool lossy = false;
     };
 
     constexpr Port() = default;
@@ -75,6 +81,11 @@ namespace tasuki::io::stream {
     std::size_t writable() const {
       return operations_ ? operations_->writable(owner_, index_) : 0;
     }
+
+    bool lossy() const { return operations_ && operations_->lossy; }
+
+    // Whether one write() of this many bytes would be taken now.
+    bool room_for(std::size_t bytes) const { return writable() >= bytes; }
 
     std::uint32_t session() const {
       return operations_ ? operations_->session(owner_, index_) : 0;

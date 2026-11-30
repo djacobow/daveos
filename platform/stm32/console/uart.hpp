@@ -12,12 +12,13 @@ description: The board's console USART as a byte stream; RX interrupt per byte, 
 driver:
   type: tasuki::platform::stm32::UartStream
   header: platform/stm32/console/uart.hpp
-  init: "{platform}"
+  init: "{platform, $lossy}"
 properties:
   instance: {type: instance, required: true, enum: [USART2, USART3]}
   tx: {type: pin, required: true}
   rx: {type: pin, required: true}
   baud: {type: frequency, required: true, description: Line rate in baud (symbols per second).}
+  lossy: {type: bool, default: false, description: "Like a serial line nobody may be listening to: log output that finds no room is lost, instead of holding every console port's logs to this line's rate."}
 provides:
   stream:
     interface: stream
@@ -42,7 +43,8 @@ namespace tasuki::platform::stm32 {
   // HAL's callbacks have no context. DMA storage is board-owned.
   class UartStream final {
    public:
-    explicit UartStream(Platform& platform);
+    // lossy: see the `lossy` property above and io::stream::Port.
+    explicit UartStream(Platform& platform, bool lossy = false);
 
     ~UartStream() { deinit(); }
 
@@ -51,7 +53,9 @@ namespace tasuki::platform::stm32 {
 
     static constexpr const char* name() { return "uart"; }
 
-    io::stream::Port stream() { return {this, 0, &kOperations}; }
+    io::stream::Port stream() {
+      return {this, 0, lossy_ ? &kLossyOperations : &kOperations};
+    }
 
     hal::Status init();
     void deinit();
@@ -74,8 +78,9 @@ namespace tasuki::platform::stm32 {
 
     void StartReceive();
 
-    static const io::stream::Port::Operations kOperations;
+    static const io::stream::Port::Operations kOperations, kLossyOperations;
 
+    bool lossy_;
     Driver driver_;
     io::stream::Ring<1024> rx_;
     console::BufferedOutput<Platform, Driver, board::kTxCapacity> output_;
@@ -109,6 +114,8 @@ namespace tasuki::platform::stm32 {
     bool poll_line(console::Line& line) { return ports_.poll_line(line); }
 
     void output(const core::LogRecord& record) { ports_.output(record); }
+
+    bool ready(const core::LogRecord& record) { return ports_.ready(record); }
 
     std::uint32_t take_dropped() { return ports_.take_dropped(); }
 

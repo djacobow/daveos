@@ -342,6 +342,15 @@ namespace tasuki::core {
         EventRecord event;
         bool has_event = false;
         [[maybe_unused]] bool deliver_log = false;
+        // Subscriber ready checks run here, outside the guard. Only this loop
+        // removes records and room only grows meanwhile, so a true answer
+        // still holds when the record is delivered below.
+        bool log_ready = false;
+        [[maybe_unused]] bool log_held = false;
+        if constexpr (kHasLogging) {
+          log_ready = logging_.ready();
+          log_held = !log_ready && !logging_.empty();
+        }
         Time scheduled = 0;
         std::uint64_t generation = 0;
         {
@@ -373,7 +382,7 @@ namespace tasuki::core {
             task_index = kTasks;
           } else {
             if (task_index == kTasks) {
-              task_index = SelectBackground(now);
+              task_index = SelectBackground(now, log_ready);
               deliver_log = task_index == kTasks;
             }
             if (task_index < kTasks) {
@@ -398,7 +407,7 @@ namespace tasuki::core {
         }
         if constexpr (kHasLogging) {
           if (deliver_log) {
-            (void)logging_.dispatch();  // Selected because a record is queued.
+            (void)logging_.dispatch();  // Selected because a record is ready.
             continue;
           }
         }
@@ -416,8 +425,12 @@ namespace tasuki::core {
           if (stop_requested_) {
             continue;
           }
+          // A record queued since this pass began prevents sleep. Records
+          // held for a full port wait like any other work instead: the
+          // port's transfer completion notifies the platform, so idle()
+          // returns as soon as room appears.
           if constexpr (kHasLogging) {
-            if (!logging_.empty()) {
+            if (!log_held && !logging_.empty()) {
               continue;
             }
           }
@@ -683,9 +696,10 @@ namespace tasuki::core {
       Time nested = 0;
     };
 
-    // Caller holds the guard. Slot kTasks represents the logger; kTasks + 1
-    // means idle. Resume the scan after the last source that took a turn.
-    std::size_t SelectBackground(Time now) {
+    // Caller holds the guard. Slot kTasks represents the logger, eligible when
+    // its oldest record is ready for every subscriber; kTasks + 1 means idle.
+    // Resume the scan after the last source that took a turn.
+    std::size_t SelectBackground(Time now, bool log_ready) {
       constexpr std::size_t slots = kTasks + 1;
       auto index = next_background_;
       for (std::size_t visited = 0; visited < slots; ++visited) {
@@ -697,11 +711,9 @@ namespace tasuki::core {
             next_background_ = next;
             return index;
           }
-        } else if constexpr (kHasLogging) {
-          if (!logging_.empty()) {
-            next_background_ = next;
-            return index;
-          }
+        } else if (log_ready) {
+          next_background_ = next;
+          return index;
         }
         index = next;
       }

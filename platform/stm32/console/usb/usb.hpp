@@ -11,13 +11,14 @@ driver:
   # UsbStreamFor checks tx_buffer against the board's kUsbTxCapacity.
   type: tasuki::platform::stm32::UsbStreamFor<$tx_buffer>
   header: platform/stm32/console/usb/usb.hpp
-  init: "{platform}"
+  init: "{platform, $lossy}"
 properties:
   instance: {type: instance, required: true}
   dm: {type: pin, required: true}
   dp: {type: pin, required: true}
   vbus: {type: pin, description: VBUS sense input; absent when the core needs none.}
   tx_buffer: {type: information, default: 4096 bytes, min: 1024 bytes, description: Output buffered while the host is slow; must equal the board's kUsbTxCapacity.}
+  lossy: {type: bool, default: false, description: "Like a serial line: log output that finds no room (a host that is not reading) is lost, instead of being held in the log queue until it fits."}
 provides:
   stream:
     interface: stream
@@ -46,7 +47,8 @@ namespace tasuki::platform::stm32 {
   // middleware routes callbacks through one pointer.
   class UsbStream {
    public:
-    explicit UsbStream(Platform& platform);
+    // lossy: see the `lossy` property above and io::stream::Port.
+    explicit UsbStream(Platform& platform, bool lossy = false);
 
     ~UsbStream() { deinit(); }
 
@@ -55,7 +57,9 @@ namespace tasuki::platform::stm32 {
 
     static constexpr const char* name() { return "usb"; }
 
-    io::stream::Port stream() { return {this, 0, &kOperations}; }
+    io::stream::Port stream() {
+      return {this, 0, lossy_ ? &kLossyOperations : &kOperations};
+    }
 
     hal::Status init();
     void deinit();
@@ -86,9 +90,10 @@ namespace tasuki::platform::stm32 {
     // Full-speed bulk packets; the ring must hold at least one.
     static constexpr std::size_t kPacketSize = 64;
 
-    static const io::stream::Port::Operations kOperations;
+    static const io::stream::Port::Operations kOperations, kLossyOperations;
 
     Platform& platform_;
+    bool lossy_;
     io::stream::Ring<512> rx_;
     static_assert(512 >= kPacketSize, "the receive ring must hold a packet");
     Driver driver_;

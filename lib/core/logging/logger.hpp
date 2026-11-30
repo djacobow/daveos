@@ -77,8 +77,29 @@ namespace tasuki::core {
       return truncated ? Status::truncated : Status::ok;
     }
 
-    // Deliver one record to all subscribers outside the lock; false means
-    // empty.
+    // Whether the oldest record can be delivered now: one is queued and every
+    // subscriber with a ready check can take it. A record nobody is ready
+    // for stays queued; a full queue then drops new records (counted), so
+    // that is the one place logs spill. Call outside the scheduler guard.
+    bool ready() {
+      Stored record;
+      {
+        Guard guard(platform_);
+        if (records_.peek(record) != Status::ok) {
+          return false;
+        }
+      }
+      const LogRecord view = View(record);
+      for (const auto& subscriber : subscribers_.items) {
+        if (subscriber.ready && !subscriber.ready(subscriber.context, view)) {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    // Deliver one record to all subscribers outside the lock, ready or not;
+    // false means empty.
     bool dispatch() {
       Stored record;
       {
@@ -88,12 +109,7 @@ namespace tasuki::core {
         }
       }
       const Time start = platform_.now();
-      LogRecord view{record.timestamp,
-                     record.severity,
-                     record.context.module,
-                     record.context.task,
-                     {record.text.data(), record.length},
-                     record.location};
+      const LogRecord view = View(record);
       ContextGuard context(platform_,
                            {"core", "logging", CallbackKind::logging});
       for (const auto& subscriber : subscribers_.items) {
@@ -143,6 +159,15 @@ namespace tasuki::core {
     }
 
    private:
+    static LogRecord View(const Stored& record) {
+      return {record.timestamp,
+              record.severity,
+              record.context.module,
+              record.context.task,
+              {record.text.data(), record.length},
+              record.location};
+    }
+
     P& platform_;
     SubscriberList<Subscribers> subscribers_;
     Queue<Stored, Capacity> records_;
@@ -155,6 +180,8 @@ namespace tasuki::core {
     Status write(Level, SourceLocation, const FormatArgs&) {
       return Status::ok;
     }
+
+    bool ready() { return false; }
 
     bool dispatch() { return false; }
 

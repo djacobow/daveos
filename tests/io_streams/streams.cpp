@@ -197,3 +197,49 @@ TEST_CASE("a receive error on a port discards the line being typed") {
   CHECK(line.view() == "help");  // "board led 1 on" never ran
   CHECK(console.take_dropped() == 1);
 }
+
+TEST_CASE("the console is ready for a record only when every port has room") {
+  test::Fake platform;
+  FakeStream uart, usb;
+  tasuki::console::Console<test::Event, test::Fake, 2> console{
+      platform, {uart.port(), usb.port()}};
+  const auto record = Record("hello");
+  console.output(record);
+  const auto line = uart.output.size();  // what one record takes
+  uart.output.clear();
+  usb.output.clear();
+  usb.capacity = line - 1;
+  CHECK_FALSE(console.ready(record));
+  usb.capacity = line;
+  CHECK(console.ready(record));
+  // An unconnected port never holds records back.
+  usb.capacity = 0;
+  usb.session = 0;
+  CHECK(console.ready(record));
+  // A shown input line is erased first, so the erase must fit too.
+  usb.session = 1;
+  usb.capacity = line;
+  uart.capacity = line;
+  uart.type("ab");
+  tasuki::console::Line typed;
+  CHECK_FALSE(console.poll_line(typed));  // echoes "ab", no complete line
+  uart.capacity = uart.output.size() + line;
+  CHECK_FALSE(console.ready(record));
+  uart.capacity += 5;
+  CHECK(console.ready(record));
+}
+
+TEST_CASE("a lossy port never holds records back and drops what does not fit") {
+  test::Fake platform;
+  FakeStream uart, usb;
+  usb.lossy = true;
+  usb.capacity = 0;  // a host that is not reading
+  tasuki::console::Console<test::Event, test::Fake, 2> console{
+      platform, {uart.port(), usb.port()}};
+  const auto record = Record("hello");
+  CHECK(console.ready(record));
+  console.output(record);
+  CHECK(uart.output.ends_with("hello\r\n"));
+  CHECK(usb.output.empty());
+  CHECK(usb.counters.tx_dropped == 1);
+}

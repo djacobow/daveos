@@ -12,8 +12,10 @@ namespace {
 namespace tasuki::platform::stm32 {
 
 
-  UsbStream::UsbStream(Platform& platform)
-      : platform_(platform), output_(platform, driver_, storage_) {}
+  UsbStream::UsbStream(Platform& platform, bool lossy)
+      : platform_(platform),
+        lossy_(lossy),
+        output_(platform, driver_, storage_) {}
 
   bool UsbStream::Driver::start(const std::uint8_t* bytes, std::size_t size) {
     return UsbDeviceTransmit(bytes, static_cast<std::uint32_t>(size));
@@ -118,6 +120,13 @@ namespace tasuki::platform::stm32 {
         return counters;
       },
       true};
+
+  // Defined after kOperations in this file, so it is initialized first.
+  const io::stream::Port::Operations UsbStream::kLossyOperations = [] {
+    auto operations = UsbStream::kOperations;
+    operations.lossy = true;
+    return operations;
+  }();
 
 
 }  // namespace tasuki::platform::stm32

@@ -63,6 +63,7 @@ namespace tasuki::console {
                      : tasuki::core::Status::initialization_failed;
     }
 
+    // Wakes an idle scheduler: log records held for room can now go out.
     void complete() {
       tasuki::core::Guard guard(platform_);
       if (!active_) {
@@ -72,6 +73,7 @@ namespace tasuki::console {
       ++counters_.transfers;
       active_ = 0;
       Start();
+      platform_.notify();
     }
 
     // A failed transfer has uncertain progress. Discard the queued tail rather

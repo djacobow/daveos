@@ -125,13 +125,21 @@ namespace tasuki::console {
 
     void before_log() {
       if (shown_.size) {
-        write_(context_, "\r\x1b[2K");
+        write_(context_, kErase);
       }
+    }
+
+    // Bytes before_log() writes now. The redraw after the record is
+    // best-effort and not counted.
+    std::size_t before_log_size() const {
+      return shown_.size ? kErase.size() : 0;
     }
 
     void after_log() { WriteVisible(shown_.view()); }
 
    private:
+    static constexpr std::string_view kErase = "\r\x1b[2K";
+
     void WriteVisible(std::string_view text) {
       // Echo printable ASCII only; typed terminal escapes must not move the
       // cursor.

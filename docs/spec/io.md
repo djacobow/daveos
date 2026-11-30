@@ -584,10 +584,24 @@ port they have.
 **`io::stream::Port`** (`lib/io/stream.hpp`), a handle used in task context:
 `peek()` (the oldest unread bytes, contiguous) and `consume(n)`;
 `write(pieces)`, all-or-nothing (a log line is never split), false when it
-does not fit; `writable()`; `session()`, 0 while nothing is connected and a
-new value on every connection or reset, when buffers are flushed; `counters()`
-(bytes each way, dropped input bytes, dropped writes, line errors); and
-`echo()`, whether the far end is a terminal that expects device echo.
+does not fit; `writable()`, the most one write takes now, and `room_for(n)`;
+`session()`, 0 while nothing is connected and a new value on every connection
+or reset, when buffers are flushed; `counters()` (bytes each way, dropped input
+bytes, dropped writes, line errors); `echo()`, whether the far end is a
+terminal that expects device echo; and `lossy()`.
+
+Log lines wait for room. The console delivers a log record only when every
+connected port has room for the whole line (plus the erase of a shown input
+line), so a burst waits in the logger's queue instead of being dropped at a
+port, and only a full queue drops records. The slowest connected port sets the
+rate for all of them, and a connected far end that never reads (a host that
+opens the USB port but does not read it) stops log output on every port. A
+port whose node sets `lossy: true` behaves like a serial line nobody may be
+listening to: the console does not wait for it, and a line that finds no room
+there is dropped and counted as a dropped write. The UART and USB bindings
+take `lossy` (default false); the H503 and H533 bench fixtures set it on the
+UART, which their suites do not read. Providers' transfer completion notifies
+the platform, so held records go out as soon as room appears.
 `io::stream::Ring<N>` is the interrupt-to-task input buffer providers use: a
 full ring drops and counts, never blocks.
 

@@ -546,7 +546,14 @@ Scheduler snapshots and resets cover only task, event, and timer statistics;
 the scheduler's table helper uses the optional logging API. A scheduler without
 an attached logger has no log-draining work. An attached logger is a background
 source: it delivers one record in its turn, after which the scheduler checks due
-normal tasks/events again. Pending records prevent sleep. Successful enqueue, including from interrupt
+normal tasks/events again. Its turn comes only when the oldest record is ready:
+every subscriber with a ready check (`Subscriber::ready`) can take it whole now.
+A record nobody is ready for stays queued, so a full queue is the one place
+records are dropped; ready checks run outside the scheduler guard. A record
+queued during a pass prevents sleep; records held for a subscriber wait like
+any other work, and the subscriber notifies the platform when room appears
+(the console's ports do, on transfer completion). See
+[byte streams](docs/spec/io.md#byte-streams) for the console's rule. Successful enqueue, including from interrupt
 context, notifies the platform so idle delivery cannot be stranded by a race with
 sleep entry. Initialization failure and shutdown flush remaining records.
 
@@ -590,7 +597,9 @@ sleep entry. Initialization failure and shutdown flush remaining records.
 - each record captures the platform's monotonic microsecond timestamp when the
   logging call occurs; subscribers receive that original timestamp for later output
 - when the log buffer is full, reject the new message and increment a dropped-log
-  counter, preserving records already queued
+  counter, preserving records already queued. Records waiting for a subscriber's
+  room count toward the buffer; shutdown and failure-path flushes deliver them
+  regardless of readiness
 - messages exceeding the per-record storage size are truncated, preserving the
   beginning of the message, and increment a truncated-message counter
 
@@ -1098,7 +1107,9 @@ These checks follow from the agreed behavior; they do not introduce additional A
 * Exercise all four combinations of commands and logging. Disabled macros must
   skip argument evaluation; disabled logger instances must have no buffer storage.
 * Verify logger counters reset independently of scheduler statistics, interrupt
-  enqueue notifies idle dispatch, and pending records prevent sleep.
+  enqueue notifies idle dispatch, records queued during a pass prevent sleep, and
+  records a subscriber is not ready for stay queued (dropping only at a full
+  queue) without stopping the scheduler from waiting.
 * Verify background tasks: eligibility before their time, start-based repeats,
   replacement and cancellation (including from interrupts), round-robin turns with
   equal times and a log backlog, normal work rechecked after each turn, sleep
