@@ -68,5 +68,7 @@ longer match the implementation.
   `design/reviews/`.
 - A behavior is specified once, in its specification; guides link to it
   rather than restating it.
-- `tests/docs/test_docs.py` checks both rules and that every relative link
-  and heading anchor resolves.
+- The [documentation tests](../tests/docs/test_docs.py) check relative links,
+  heading anchors and allowed link destinations. They also compare Tutorial 1
+  with the Hello example and the features guide with the resolver and console
+  variant descriptions. Meson runs these checks in the host unit suite.

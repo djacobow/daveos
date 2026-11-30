@@ -1,15 +1,9 @@
-"""The documentation's links and its organization (docs/README.md).
-
-Every relative link in a maintained Markdown file must name an existing file
-and, for a Markdown target, an existing heading. Readers' documents (the
-README files, tutorials, guides and specifications) never link into
-docs/design/, which is for people working on Tasuki itself; only the design
-documents and TODO.md link into docs/design/reviews/, whose snapshots are not
-kept up to date.
-"""
+"""Check maintained Markdown links, document organization and examples (docs/README.md)."""
 import os
 from pathlib import Path
 import re
+import subprocess
+import sys
 
 import pytest
 
@@ -112,3 +106,24 @@ def test_tutorial_one_is_examples_hello():
     tutorial = (ROOT / 'docs/tutorial/01-hello.md').read_text()
     shown = re.search(r'```cpp\n(.*?)```', tutorial, re.S).group(1)
     assert shown == (ROOT / 'examples/hello/hello.cpp').read_text()
+
+
+def test_features_guide_shows_resolved_features_and_sources():
+    guide = (ROOT / 'docs/guides/features.md').read_text()
+    example = re.search(r'^```text\nFeatures for ([^:\n]+):\n(.*?)^```$', guide, re.M | re.S)
+    assert example, 'Expected a setup feature report in docs/guides/features.md'
+    variant, rows = example.groups()
+    output = subprocess.check_output(
+        [sys.executable, '-B', ROOT / 'tools/target.py', 'meson', '--platform', 'stm32',
+         '--app', ROOT / 'examples' / variant], text=True)
+    expected = [line.split()[1:] for line in output.splitlines() if line.startswith('feature_source ')]
+    assert [line.split() for line in rows.splitlines() if line.strip()] == expected
+
+
+def test_features_guide_lists_console_variants():
+    guide = (ROOT / 'docs/guides/features.md').read_text()
+    table = re.search(r'^\| Variant \|[^\n]*\n(?:\|[^\n]*\n)+', guide, re.M)
+    assert table, 'Expected the console variant table in docs/guides/features.md'
+    generated = subprocess.check_output(
+        [sys.executable, '-B', ROOT / 'tools/docs/console_variants.py'], text=True)
+    assert table.group() == generated, 'Regenerate the table with python3 tools/docs/console_variants.py'

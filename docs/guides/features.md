@@ -18,14 +18,18 @@ asks for and nothing more:
 - **Required features are added:** `tcp` brings `net`, `fatfs` brings `sd` on
   STM32.
 
-Setup prints each feature with where it came from:
+Setup prints each feature and its source. For example, running
+`python3 tools/app.py setup build/h563-hil --app examples/stm32_console/hil.io.yaml` prints
+the following report.
 
 ```text
 Features for stm32_console/hil.io.yaml:
   uart    target.features
+  usb     target.features
   net     target.features
   tcp     target.features
-  sd      implied by sd0 (tasuki/sd-spi)
+  health  target.features
+  ota     target.features
 ```
 
 A feature the board cannot support stops setup, with every problem listed,
@@ -44,14 +48,19 @@ python3 tools/app.py setup build/h563-storage --app examples/stm32_console/stora
 python3 tools/app.py setup build/h563-mix --app examples/stm32_console --features uart,health,net
 ```
 
-| Variant | Features |
-| --- | --- |
-| `console.io.yaml` | `uart,usb,health` |
-| `network.io.yaml` | console plus `net,tcp` |
-| `storage.io.yaml` | console plus `sd,sd-dma,fatfs` |
-| `hil.io.yaml` | A/B, console plus `net,tcp,ota`: what `tests/hil` requires |
-| `full.io.yaml` | A/B, console plus `net,tcp,sd,sd-dma,fatfs,file-transfer,ota` |
-| `bitbang.io.yaml` | I2C1 as software I2C on the same pins (an overlay); no features of its own |
+<!-- Generate the table with python3 tools/docs/console_variants.py -->
+
+| Variant | Requested features | A/B bootloader |
+| --- | --- | --- |
+| `bitbang.io.yaml` | None | No |
+| `console.io.yaml` | `uart`, `usb`, `health` | No |
+| `full.io.yaml` | `uart`, `usb`, `health`, `net`, `tcp`, `sd`, `sd-dma`, `fatfs`, `file-transfer`, `ota` | Yes |
+| `hil.io.yaml` | `uart`, `usb`, `health`, `net`, `tcp`, `ota` | Yes |
+| `network.io.yaml` | `uart`, `usb`, `health`, `net`, `tcp` | No |
+| `storage.io.yaml` | `uart`, `usb`, `health`, `sd`, `sd-dma`, `fatfs` | No |
+
+The H563 and H755 hardware test suites use `hil.io.yaml`. The
+`bitbang.io.yaml` overlay runs I2C1 in software on the same pins.
 
 Tasuki's own builds have no description: `-Dfeatures=` is their whole list.
 

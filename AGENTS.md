@@ -24,7 +24,15 @@ with a build system in meson and tools written in Python
   Only design documents and TODO.md link into `docs/design/reviews/`, whose
   dated snapshots are not maintained and are not updated when files move.
 * Specify a behavior once, in its specification; guides link to it.
-* `tests/docs/test_docs.py` checks these rules and every relative link.
+* When starting a user-visible change, identify the owning specification in
+  [the spec map](docs/spec/README.md) and the test that demonstrates the
+  behavior. Update the specification as you work and add a test if needed.
+* Before finishing, search maintained docs and examples for the old command,
+  value, or behavior. Update each affected passage.
+* When fixing stale documentation, remove duplicated claims where a link
+  suffices. Generate reference tables from their source data when practical.
+  For examples of observable behavior, add a regression check against the
+  implementation in `tests/docs/test_docs.py`.
 
 ## Before Pushing 
 
