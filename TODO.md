@@ -307,13 +307,16 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
   the H503's reference manual (RM0492) is not the H563/H533's (RM0481).
 - [x] Bring up the NUCLEO-H503RB (`-Dboard=nucleo-h503rb`): USB CDC console and the
   SSD1306 on I2C1 PB6/PB7, checked by hand on hardware.
-- [ ] H503 follow-up: run the HIL suite (tests/hil/nucleo-h503rb: USB console,
-  health and SSD1306) on the board; the H533 runs the same suite. Done since:
+- [x] H503 follow-up: run the HIL suite (tests/hil/nucleo-h503rb) on the board:
+  7/7 twice on 2026-11-30 with `-k "not display"`. The bench has no SSD1306
+  now, so its build keeps the panel on a dead bus (automatic I2C resets give
+  up after three). Done before:
   the USART3 ST-LINK console (PA4 TX / PA3 RX), the suite itself, and health
   (IWDG, retained faults, hardware CRC; on by default, about 4 KiB of RAM left
   for the stack); no bootloader by decision (target design, boot options; the
   resident updater item covers small-part updates). The `st/stm32h503rb` pin
   list follows DS14053 (no PB9 or PB11).
+- [ ] H503: run `test_display` with an SSD1306 attached.
 - [x] Health on the H533 and H503: the boards use the H5 reliability adapter
   (`board::reliability`) and enable `health` by default. The small-board HIL
   suite checks watchdog status, hardware CRC, and a usage fault and an IWDG
@@ -330,8 +333,8 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
 - [x] H503 and H533: the UART consoles (USART3 / USART2, CubeMX-configured
   with GPDMA transmit); tested on the H533.
 - [x] H503 and H533: USB console and SSD1306 HIL suite (tests/hil/small_cases.py);
-  run on the H533 (5/5, three times). The H503 suite is the same code, not yet
-  run on its board.
+  run on the H533 (5/5, three times) and on the H503 (all but the display
+  test; see above).
 - [x] Apps (docs/design/apps.md): every example is an app (blinky, counter,
   storage, the host examples and the full console example, with the
   bootloader), tools/app.py configures them, HIL and CI use the app layout,

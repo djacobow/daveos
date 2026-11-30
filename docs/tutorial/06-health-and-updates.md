@@ -19,7 +19,7 @@ the reason for anything it refuses. In summary:
 | NUCLEO-H563ZI | USART3, USB, TCP | yes, with early warning | yes | yes | bench reader on SPI1 | the chip's, or an emulator | the full HIL suite |
 | NUCLEO-H755ZI-Q | USART3, USB, TCP | yes, no early warning | yes (the M4's image is fixed) | yes | bench reader on SPI1 | none on the part | the full HIL suite |
 | NUCLEO-H533RE | USART2, USB | yes, with early warning | no layout in Tasuki's board; [tasuki-app](https://github.com/djacobow/tasuki-app)'s own board has one | no | no board code; tasuki-app's board has a reader | the chip's | the small-board suite and read-only OTP |
-| NUCLEO-H503RB | USART3, USB | yes, with early warning | no: 128 KiB is too small | no | no | the chip's | not yet |
+| NUCLEO-H503RB | USART3, USB | yes, with early warning | no: 128 KiB is too small | no | no | the chip's | the small-board suite, except the display |
 | NUCLEO-G0B1RE | USART2 | not yet | no | no | no | none | not yet |
 
 [TODO.md](../../TODO.md) records exactly what has been checked on hardware;
