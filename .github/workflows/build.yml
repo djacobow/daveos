@@ -95,7 +95,7 @@ jobs:
           console nucleo-h563zi bitbang.io.yaml --features uart,usb,health
           console nucleo-h503rb console.io.yaml --fixture bench-h503
           meson compile -C build/console-nucleo-h503rb flash-plan
-          console nucleo-h533re console.io.yaml --fixture bench-h533
+          console nucleo-h533re console.io.yaml --fixture bench-h533 --features machine-check
           meson compile -C build/console-nucleo-h533re flash-plan
           console nucleo-g0b1re . --features uart
           meson compile -C build/console-nucleo-g0b1re flash-plan
@@ -121,7 +121,8 @@ jobs:
             console "$board" full.io.yaml --fixture "$fixture"
             meson compile -C "build/console-$board" flash-plan
           done
-          console nucleo-h563zi . --fixture bench-h563 --features uart,usb,health,sd,fatfs,ota --bootloader
+          python -m pytest -q tests/machine_check/test_image.py
+          console nucleo-h563zi . --fixture bench-h563 --features uart,usb,health,sd,fatfs,ota,machine-check --bootloader
           # The two-board bench: each board with the remote bus to the other.
           console nucleo-h563zi hil.io.yaml --fixture pair-h563
           console nucleo-h755zi-q hil.io.yaml --fixture pair-h755

@@ -52,7 +52,7 @@ _Min_Stack_Size = 0x10000; /* Minimum headroom, not the stack limit. */
 /* Sections */
 SECTIONS
 {
-  .eth_dma (NOLOAD) : { . = ALIGN(32); *(.eth_dma) . = ALIGN(32); } >RAM
+  .eth_dma (NOLOAD) : { . = ALIGN(32); *(.eth_dma) *(.machine_check_exclude) . = ALIGN(32); } >RAM
 
   /* The startup code into "FLASH" Rom type memory */
   .isr_vector :

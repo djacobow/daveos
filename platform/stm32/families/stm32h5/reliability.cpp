@@ -90,7 +90,8 @@ namespace tasuki::platform::stm32h5 {
     return core::Status::ok;
   }
 
-  core::Status Flash::Read(std::uint32_t address, std::span<std::byte> bytes) {
+  core::Status detail::read_flash(std::uint32_t address,
+                                  std::span<std::byte> bytes) {
     if (!Range(address, bytes.size())) {
       return core::Status::invalid_argument;
     }
@@ -192,8 +193,8 @@ namespace tasuki::platform::stm32h5 {
   boot::Flash Flash::driver() {
     return {
         this,
-        [](void* p, std::uint32_t address, std::span<std::byte> bytes) {
-          return static_cast<Flash*>(p)->Read(address, bytes);
+        [](void*, std::uint32_t address, std::span<std::byte> bytes) {
+          return detail::read_flash(address, bytes);
         },
         [](void* p, std::uint32_t address) {
           return static_cast<Flash*>(p)->Erase(address);

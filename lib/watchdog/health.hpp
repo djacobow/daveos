@@ -48,6 +48,12 @@ namespace tasuki::watchdog {
     // outlive the module (normally the build's version-stamp constant).
     HealthModule(Platform& platform, const util::Version& version,
                  const char* name = nullptr)
+        : HealthModule(platform, version, watchdog::Check{}, name) {}
+
+    // An application check is borrowed for the lifetime of the module. Its
+    // callback reads status without doing any of the supervised work.
+    HealthModule(Platform& platform, const util::Version& version,
+                 watchdog::Check application_check, const char* name = nullptr)
         : core::Module<Self, Event>(name),
           platform_(platform),
           version_(version),
@@ -58,8 +64,10 @@ namespace tasuki::watchdog {
                    {"task_progress", this,
                     [](void* p) {
                       return static_cast<Self*>(p)->ProgressHealth();
-                    }}}},
-          controller_(hardware_.driver(), checks_,
+                    }},
+                   application_check}},
+          controller_(hardware_.driver(),
+                      std::span(checks_).first(application_check.test ? 3 : 2),
                       {this, [](void* p, const Failure& f) {
                          static_cast<Self*>(p)->Record(
                              f, util::fault::Kind::watchdog);
@@ -216,6 +224,12 @@ namespace tasuki::watchdog {
          !confirms_image_ ? "not configured"
          : confirmation_.state() == Confirmation::State::confirmed ? "confirmed"
                                                                    : "waiting");
+      const auto& application = checks_.back();
+      if (application.test) {
+        const auto result = application.test(application.context);
+        I_("{}: {}", application.name, enum_name(result.status));
+        return result.status;
+      }
       return core::Status::ok;
     }
 
@@ -260,7 +274,7 @@ namespace tasuki::watchdog {
     Platform& platform_;
     const util::Version& version_;
     typename Hardware::Watchdog hardware_;
-    std::array<watchdog::Check, 2> checks_;
+    std::array<watchdog::Check, 3> checks_;
     Controller controller_;
     void* scheduler_ = nullptr;
     Failure (*progress_)(void*) = nullptr;

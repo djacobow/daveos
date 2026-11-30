@@ -55,6 +55,24 @@ python3 tools/app.py setup build/h563-mix --app examples/stm32_console --feature
 
 Tasuki's own builds have no description: `-Dfeatures=` is their whole list.
 
+To include the [machine checks](../spec/services.md#machine-checks) on the H563
+console, build with a UART port and use `machine status` to see sweep progress.
+
+```sh
+python3 tools/app.py setup build/machine --app examples/stm32_console --features uart,machine-check
+meson compile -C build/machine
+```
+
+For shorter slices, this example uses 64-byte RAM chunks and one flash CRC
+per 256 bytes. Pass the sizes after `--` and use `board stats` to read the maximum
+`machine/Check` duration under your application's load.
+
+```sh
+python3 tools/app.py setup build/machine --app examples/stm32_console --features uart,machine-check -- \
+  -Dtasuki:machine_check_ram_bytes=64 -Dtasuki:machine_check_flash_bytes=256
+meson compile -C build/machine
+```
+
 ## Test benches are fixtures
 
 Hardware wired to a test bench is not a feature. It is described by a

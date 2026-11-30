@@ -3,6 +3,7 @@
 #include <cstdlib>
 
 #include "core/command/command.hpp"
+#include "machine_check/module.hpp"
 #include "support.hpp"
 
 namespace core = tasuki::core;
@@ -93,6 +94,97 @@ TEST_CASE("health module starts the watchdog, feeds it and confirms an image") {
       std::all_of(sink.records.begin(), sink.records.end(), [](const auto& r) {
         return r.module == "health" || r.module == "core";
       }));
+#endif
+}
+
+TEST_CASE(
+    "machine status exposes running addresses and health supervises a failed "
+    "block") {
+  using namespace std::chrono_literals;
+  namespace mc = tasuki::machine_check;
+
+  struct Backend {
+    unsigned reads = 0;
+
+    core::Status registers() const { return core::Status::ok; }
+
+    std::uintptr_t ram_address(std::size_t offset) const {
+      return 0x20000800 + offset;
+    }
+
+    std::uintptr_t flash_address(std::size_t offset) const {
+      return 0x08000000 + offset;
+    }
+
+    mc::Slice ram(std::size_t offset) const {
+      return {core::Status::ok, offset ? 0u : 64u};
+    }
+
+    mc::Slice flash(std::size_t offset) {
+      return {++reads == 5 ? core::Status::checksum_error : core::Status::ok,
+              offset + 256};
+    }
+  };
+
+  Hardware::Reset();
+  test::Fake platform;
+  mc::Module<Backend, test::Event> machine;
+  Health health(platform, kVersion, machine.health_check());
+  test::TestModule control;
+  test::Sink sink;
+  auto modules = core::ModuleList{&machine, &health, &control};
+  auto logger =
+      core::make_logger(platform, core::SubscriberList{sink.subscriber()});
+  auto scheduler = core::make_scheduler<test::Event>(platform, modules, logger);
+  core::CommandDispatcher<test::Event, decltype(modules)> dispatcher{modules,
+                                                                     scheduler};
+  int confirmations = 0;
+  health.confirmation(&confirmations, [](void* p) {
+    ++*static_cast<int*>(p);
+    return core::Status::ok;
+  });
+  health.early(scheduler);
+  const auto initial = machine.snapshot();
+  control.first_action = [&] {
+    const auto current = machine.snapshot();
+    CHECK(current.activity_since(initial) == mc::Activity::advancing);
+    CHECK(current.slices == 4);
+    CHECK(current.ram_address == 0x20000840);
+    CHECK(current.flash_address == 0x08000100);
+    CHECK(dispatcher.dispatch("machine status") == core::Status::ok);
+    CHECK(dispatcher.dispatch("health status") == core::Status::ok);
+  };
+  control.second_action = [&] {
+    const auto current = machine.snapshot();
+    CHECK(current.activity_since(initial) == mc::Activity::failed);
+    CHECK(current.failed_check == mc::Phase::flash);
+    CHECK(current.flash_address == 0x08000400);
+    CHECK(dispatcher.dispatch("machine status") ==
+          core::Status::checksum_error);
+    CHECK(dispatcher.dispatch("health status") == core::Status::checksum_error);
+    scheduler.stop();
+  };
+  REQUIRE(scheduler.schedule<&test::TestModule::first>(control, 45ms) ==
+          core::Status::ok);
+  REQUIRE(scheduler.schedule<&test::TestModule::second>(control, 6s) ==
+          core::Status::ok);
+  REQUIRE(scheduler.run() == core::Status::ok);
+  CHECK(confirmations == 0);
+  CHECK(Hardware::feeds == 1);
+  util::fault::Data failure;
+  REQUIRE(util::fault::read(Hardware::record, failure));
+  CHECK(std::string_view(failure.check) == "machine_check");
+  CHECK(std::string_view(failure.module) == "machine");
+  CHECK(std::string_view(failure.task) == "flash");
+  CHECK(failure.status ==
+        static_cast<std::uint32_t>(core::Status::checksum_error));
+#if TASUKI_LOGGING
+  CHECK(Logged(sink.records, "Register passes 2"));
+  CHECK(Logged(sink.records, "RAM 0x20000840, chunks 1, sweeps 0"));
+  CHECK(Logged(sink.records, "Flash 0x08000100, chunks 1, sweeps 0"));
+  CHECK(Logged(sink.records, "Flash 0x08000400, chunks 4, sweeps 0"));
+  CHECK(Logged(sink.records, "machine_check: ok"));
+  CHECK(Logged(sink.records, "machine_check: checksum_error"));
 #endif
 }
 

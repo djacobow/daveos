@@ -17,8 +17,14 @@ option('probe_serial', type: 'string', value: '', description: 'ST-LINK serial n
 # they are the whole list. Required features are added either way.
 option('features', type: 'array', value: [],
   choices: ['uart', 'usb', 'net', 'tcp', 'health', 'sd', 'sd-dma',
-            'fatfs', 'file-transfer', 'ssd1306', 'remote-bus', 'stream-bridge', 'ota', 'otp-emulator', 'otp'],
+            'fatfs', 'file-transfer', 'ssd1306', 'remote-bus', 'stream-bridge', 'ota', 'otp-emulator', 'otp', 'machine-check'],
   description: 'Features to add (docs/spec/apps.md#feature-resolution)')
+option('machine_check_ram_bytes', type: 'integer', min: 4, value: 1024,
+  description: 'Maximum bytes per atomic March C-minus slice (multiple of four)')
+option('machine_check_flash_bytes', type: 'integer', min: 1, value: 2048,
+  description: 'Flash bytes checked per slice and covered by each CRC table entry')
+option('machine_check_stack_guard_bytes', type: 'integer', min: 1024, value: 1024,
+  description: 'Bytes excluded below the active stack pointer during a RAM slice (H5 minimum 1024)')
 # A test bench: a board plus what is wired to it (targets/fixtures/). Its
 # devices join the IO description; empty builds the bare board.
 option('fixture', type: 'string', value: '', description: 'Test fixture (targets/fixtures/ file name), or empty')

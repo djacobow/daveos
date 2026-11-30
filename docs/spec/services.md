@@ -9,9 +9,136 @@ are listed in the [STM32 support matrix](stm32.md#support-and-validation-matrix)
 
 ## Contents
 
+- [Machine checks](#machine-checks)
 - [Optional networking](#optional-networking)
 - [Bootloader, OTA, and reliability services](#bootloader-ota-and-reliability-services)
 - [OTP storage (agreed behavior and implementation design)](#otp-storage-agreed-behavior-and-implementation-design)
+
+## Machine checks
+
+The optional `machine-check` feature builds the self-test support and seals the
+application image. The STM32 console example registers the `machine` module
+when selected. Other apps register
+`tasuki::machine_check::Module<tasuki::platform::stm32h5::MachineCheck, Event>`
+with their scheduler. Every 10 ms the module runs one phase. It cycles through
+registers, RAM and flash, so each cursor normally advances every 30 ms.
+`machine status` reports the phase, dispatched slices and successful register
+passes. For RAM and flash it reports the address of the next chunk, successful
+chunks and completed sweeps since reset. A mismatch or read failure stops the
+scan and preserves the failing phase, status and cursor until reset.
+
+`machine.snapshot()` returns those values by copy. To supervise a background
+checker, take a baseline at startup, then sample from an independent task at
+the longest interval your application allows without a slice. For example,
+with a 100 ms allowance, keep `previous = machine.snapshot()` across calls
+and run this in the supervisor every 100 ms:
+
+```cpp
+const auto current = machine.snapshot();
+const auto activity = current.activity_since(previous);
+previous = current;
+if (activity == tasuki::machine_check::Activity::starved) {
+  report_starvation();  // Application policy.
+}
+```
+
+| Activity in the observation interval | Meaning |
+| --- | --- |
+| `starved` | Zero slices ran in the interval, including when the checker has yet to run its first slice. |
+| `deferred` | The checker ran, but no area advanced. A busy flash reader can produce this result. |
+| `advancing` | At least one register pass, RAM or flash chunk, or sweep completed. |
+| `failed` | A fault is latched. Inspect `failure` and `failed_check`. |
+
+Before the first dispatch, `slices` is zero. The difference between slice
+counts gives the dispatch rate over a known interval. Compare individual
+chunk and sweep counters to detect a single area falling behind, even when
+the cursor returns to the same address. Apps that schedule slices themselves
+can call `Scan<Backend>::tick(backend)` in their background task and use
+`scan.snapshot()` from another cooperative task. This portable snapshot
+reports offsets. The module also resolves them to `ram_address` and
+`flash_address`. Take snapshots between slices on the same dispatcher.
+
+When the STM32 console example also includes `health`, it passes
+`machine.health_check()` to the health module constructor. Other apps can
+wire the same check. `health status` includes the machine-check result.
+Before each feed, the watchdog checks for a latched fault. A failure blocks
+trial confirmation, records the failing phase and status in retained memory,
+and stops watchdog feeds. Busy slices are retried. A full RAM sweep can
+extend beyond the normal trial confirmation delay.
+
+- **Registers.** The Cortex-M33 adapter writes register-specific patterns and
+  their complements to R0–R12, LR and S0–S31, then checks every readback.
+  It masks configurable interrupts across both patterns and restores the
+  caller's interrupt mask. A pending
+  lazy FP save defers the check. SP, PC and special registers are outside
+  the pattern test.
+- **RAM.** On the H503, H533 and H563 Nucleo boards the checker walks from
+  `_sdata` through static data and unused stack. Each slice takes up to the
+  configured RAM chunk size. It masks configurable interrupts, makes and cross-checks two
+  complementary copies in reserved scratch RAM, runs word-oriented March C-minus,
+  restores and verifies the words even after a mismatch, and restores PRIMASK.
+  The range ends below the sampled MSP by the configured stack guard, rounded
+  down to a word boundary, to protect working frames and exception entry. The retained fault area, emergency stack and DMA storage
+  precede the checked range. Place additional DMA or asynchronously accessed
+  staging buffers in static storage with `TASUKI_MACHINE_CHECK_EXCLUDE`
+  from `platform/stm32/machine_check/exclude.h`. This section is NOLOAD;
+  initialize its contents before use. An NMI that returns must access only
+  storage safe during the test. March exercises transitions and coupling
+  within each chunk. To shorten interrupt latency, reduce the RAM chunk
+  size. Each chunk must be restored before an interrupt handler can safely
+  read or update its contents.
+- **Flash.** Each slice checks one configured block against its indexed CRC-32/ISO-HDLC
+  using the H5 flash reader for both data and expected CRC. The reads and CRC
+  calculation leave interrupts enabled during normal task execution. A busy controller
+  defers the slice with its cursor intact. The post-link step covers the
+  contiguous load image from the vector table through code, constants, padding
+  and initialized RAM's flash copy, including a short final block. Four-byte
+  little-endian entries follow the payload. A standalone image carries one
+  table. Both A/B images carry the same pair of independently computed tables;
+  the executing bank selects the matching one. A changed active table entry
+  is detected when its block is checked.
+
+The following Tasuki Meson options take byte counts.
+
+| Option | Default | Supported values |
+| --- | ---: | --- |
+| `machine_check_ram_bytes` | 1024 | Positive multiple of four. Two backups of this size must fit in the board's RAM alongside the application and its minimum stack. |
+| `machine_check_flash_bytes` | 2048 | From one byte through the size of the linked flash region or A/B slot. The image and its tables must fit that region. |
+| `machine_check_stack_guard_bytes` | 1024 | At least the H5 adapter's 1 KiB working and exception margin, and smaller than the linked stack. The remaining headroom is checked against the live MSP each RAM slice. |
+
+The linker reserves the two RAM backups outside the sweep. The flash phase
+reuses that workspace to read successive portions of a single CRC block within
+one task call. Each table occupies `4 × ceil(image_bytes / machine_check_flash_bytes)`
+bytes, including an entry for a short final block. With the default blocks,
+one table takes about 1/512 of the covered image. Larger RAM
+chunks increase the interrupt-masked interval. Larger flash blocks reduce the
+table size and increase the work in a flash slice.
+
+The sub-millisecond slice duration is a measurement target. `board stats`
+reports the maximum elapsed time for `machine/Check` in microseconds,
+including interrupts. This statistic combines all three phases. On a
+Nucleo-H563ZI running the standalone UART console with health enabled,
+the default 1 KiB RAM chunks and 2 KiB flash blocks
+recorded a 665 µs maximum over 4,708 calls. That run used a 1536-byte stack
+guard and completed two RAM sweeps and 41 flash sweeps. A separate run with
+64-byte RAM chunks and 256-byte flash blocks recorded a 104 µs maximum over
+30,685 calls. Injecting a bad first CRC entry exercised watchdog latching
+and retained fault reporting after reset.
+
+To measure RAM interrupt latency on the same H563, a bench image read the
+1 MHz TIM2 counter immediately after `cpsid i` and immediately before
+restoring PRIMASK. It also sampled immediately outside those instructions.
+Over two RAM sweeps with the default 1 KiB stack guard, the 1,252 full
+1 KiB chunks held interrupts masked for 130–131 µs (130.1 µs mean).
+The outer samples also peaked at 131 µs. With 256-byte RAM chunks, a
+second two-sweep run measured 33–34 µs across 5,024 full chunks. These
+figures include backup, March C-minus, restoration and verification.
+
+For another chip, implement the backend's register,
+RAM-slice and flash-slice operations, supply its safe memory ranges and flash
+reader, and enable its board after checking stack, DMA, cache and interrupt
+behavior. The March routine, indexed CRC comparison and scheduler module are
+shared.
 
 ## Optional networking
 

@@ -38,3 +38,4 @@ features:
   otp-emulator: {stm32: true, boards: [nucleo-h563zi], bootloader: true, conflicts: [otp]}
   # The chip's own OTP (STM32H5 adapter); read-only unless otp_programming.
   otp: {stm32: true, requires: {peripherals: [OTP]}}
+  machine-check: {stm32: true, boards: [nucleo-h503rb, nucleo-h533re, nucleo-h563zi]}

@@ -317,6 +317,7 @@ ETH; stm32h533re has none`.
 | `net` | lwIP service and library; Ethernet on STM32 | |
 | `tcp` | TCP 1000 as a console port (`tcp1000` stream) | `net` |
 | `health` | Watchdog, health checks and retained faults | STM32 |
+| `machine-check` | [Incremental register, RAM and flash tests](services.md#machine-checks) | H503, H533 and H563 Nucleo |
 | `sd` | SPI1 SD card session and `sd` diagnostic commands | STM32 |
 | `sd-dma` | DMA for SD payloads | `sd` |
 | `fatfs` | FatFs library; on STM32 the `fs` module on the SD card | `sd` on STM32 |

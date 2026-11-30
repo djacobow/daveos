@@ -4,6 +4,7 @@
 // PG9 MISO, PB5 MOSI on the Arduino header (the bench's SD card).
 #include "board_config.h"
 #include "platform/stm32/families/stm32h5/spi_dma.h"
+#include "platform/stm32/machine_check/exclude.h"
 
 namespace board {
 
@@ -13,7 +14,7 @@ namespace board {
   using Spi1DmaEngine = tasuki::platform::stm32h5::Spi1Dma;
 
   // GPDMA staging for SPI1 (SRAM is DMA-accessible on the H5).
-  inline Spi1DmaEngine::Buffers spi1_dma_storage;
+  inline Spi1DmaEngine::Buffers spi1_dma_storage TASUKI_MACHINE_CHECK_EXCLUDE;
 
   inline void PrepareSpi1Miso(GPIO_InitTypeDef gpio) {
     gpio.Pin = GPIO_PIN_9;

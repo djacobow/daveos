@@ -1,4 +1,5 @@
 #include "board_config.h"
+#include "platform/stm32/machine_check/exclude.h"
 extern "C" UART_HandleTypeDef huart3;
 
 namespace board {
@@ -28,7 +29,8 @@ namespace board {
   }
 
   // H7 requires AXI SRAM; H5's normal SRAM is GPDMA-accessible (no D-cache).
-  alignas(32) std::array<std::uint8_t, 2 * kTxCapacity> tx_storage{};
+  alignas(32) std::array<std::uint8_t, 2 * kTxCapacity> tx_storage
+      TASUKI_MACHINE_CHECK_EXCLUDE{};
 
   bool StartTransmit(const std::uint8_t* bytes, std::size_t size) {
     __DSB();

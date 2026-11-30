@@ -100,11 +100,17 @@ components = {
   },
   'health': {
     'include': ['platform/stm32/boards/health.hpp', 'util/version_stamp.h'],
-    'members': ['stm32::Health<Event> health{platform, tasuki::build::kApplicationVersion};'],
+    'members': ['stm32::Health<Event> health{platform, tasuki::build::kApplicationVersion'
+                + ('machine-check' in features ? ', machine.health_check()' : '') + '};'],
     'modules': ['health'],
     'early': (bootloader ? ['boot.attach(health);'] : [])
              + ['health.early(scheduler);'],
     'failure': ['health.initialization_failed(status, module);'],
+  },
+  'machine-check': {
+    'include': ['machine_check/module.hpp', 'platform/stm32/families/stm32h5/machine_check.h'],
+    'members': ['tasuki::machine_check::Module<tasuki::platform::stm32h5::MachineCheck, Event> machine{};'],
+    'modules': ['machine'],
   },
   'boot': {
     'include': ['boot.hpp'], 'members': ['Boot boot{platform};'],
@@ -144,7 +150,7 @@ components = {
   'uart': {},
   'usb': {},
 }
-component_order = ['io', 'console', 'i2c-bus', 'mcp3425', 'ssd1306', 'nca9555', 'line-loopback', 'remote-ssd1306', 'sd', 'fatfs', 'health', 'boot', 'otp-emulator',
+component_order = ['io', 'console', 'i2c-bus', 'mcp3425', 'ssd1306', 'nca9555', 'line-loopback', 'remote-ssd1306', 'sd', 'fatfs', 'machine-check', 'health', 'boot', 'otp-emulator',
                    'otp', 'ota', 'net', 'ota-net', 'file-transfer', 'tcp', 'uart', 'usb']
 # Software features select their components; bench devices select theirs by
 # the fixture facts they give (a display's component needs the display).

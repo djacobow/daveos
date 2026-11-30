@@ -74,10 +74,42 @@ app_sources = [] + (('health' in features and platform == 'stm32h5')
 # same objects at its own address, and both go into the update package.
 app_linker = board_linker_script
 app_link_args = []
+machine_check = 'machine-check' in features
+machine_link_args = []
+machine_link_depends = []
+machine_cpp_args = []
+linked_suffix = 'elf'
+if machine_check
+  machine_ram = get_option('machine_check_ram_bytes')
+  if machine_ram % 4 != 0
+    error('machine_check_ram_bytes must be a multiple of four bytes')
+  endif
+  machine_block = get_option('machine_check_flash_bytes').to_string()
+  machine_guard = get_option('machine_check_stack_guard_bytes').to_string()
+  machine_tables = get_option('bootloader') ? '2' : '1'
+  linked_suffix = 'unsealed'
+  machine_cpp_args = ['-DTASUKI_MACHINE_RAM_BYTES=' + machine_ram.to_string(),
+                      '-DTASUKI_MACHINE_STACK_GUARD_BYTES=' + machine_guard,
+                      '-DTASUKI_MACHINE_FLASH_BYTES=' + machine_block,
+                      '-DTASUKI_MACHINE_TABLES=' + machine_tables]
+  app_sources += files('../../platform/stm32/families/stm32h5/machine_check.cpp',
+                       '../../platform/stm32/machine_check/cortex_m33.S')
+  machine_script = '../../platform/stm32/machine_check/table.ld'
+  machine_link_depends = files(machine_script)
+  machine_link_args = ['-Wl,--defsym=tasuki_machine_block=' + machine_block,
+                       '-Wl,--defsym=tasuki_machine_guard=' + machine_guard,
+                       '-Wl,--defsym=tasuki_machine_tables=' + machine_tables,
+                       '-T' + meson.current_source_dir() / machine_script]
+  seal_command = [python, files('../../tools/machine_crc.py'), '--nm', find_program('nm'),
+                  '--inputs', '@INPUT@', '--outputs', '@OUTPUT@']
+endif
 if get_option('bootloader')
   app_deps += [stm32_board_sources_dep, boot_layout_dep]
   app_linker = boot_layout[2]
   app_link_args = ['-T' + boot_layout_directory / 'slot_a.ld']
+elif machine_check
+  app_deps += stm32_board_sources_dep
+  app_link_args = ['-T' + board_linker_path]
 else
   app_deps += stm32_board_dep
 endif
@@ -113,18 +145,44 @@ if app_graphviz.found()
     command: [app_graphviz, '-Tsvg', '@INPUT@', '-o', '@OUTPUT@'], build_by_default: true)
 endif
 
-app_firmware = executable(app_name, app_sources + [app_io[1]],
-  dependencies: app_deps, name_suffix: 'elf',
+app_linked = executable(app_name, app_sources + [app_io[1]],
+  dependencies: app_deps, name_suffix: linked_suffix,
   # libstdc++ assertion reporting pulls in allocating stdio on this toolchain.
   override_options: ['b_ndebug=true'],
   c_args: board_args,
   # TASUKI_OTP_PROGRAMMING: the explicit, board-altering otp_programming option.
-  cpp_args: board_args + ['-D_GLIBCXX_NO_ASSERTIONS', '-fno-freestanding', '-fno-rtti',
+  cpp_args: board_args + machine_cpp_args + ['-D_GLIBCXX_NO_ASSERTIONS', '-fno-freestanding', '-fno-rtti',
                           '-fstack-usage',
                           '-DTASUKI_OTP_PROGRAMMING=' + (get_option('otp_programming') ? '1' : '0')],
-  link_args: app_link_args + ['-Wl,--print-memory-usage',
+  link_args: app_link_args + machine_link_args + ['-Wl,--print-memory-usage',
               '-Wl,-Map=' + meson.current_build_dir() / app_name + '.map'],
-  link_depends: app_linker)
+  link_depends: [app_linker, machine_link_depends])
+app_firmware = app_linked
+if get_option('bootloader')
+  slot_b_dependencies = []
+  foreach dep : app_deps
+    slot_b_dependencies += dep.partial_dependency(links: true, link_args: true)
+  endforeach
+  app_slot_b = executable(app_name + '-b',
+    objects: app_linked.extract_all_objects(recursive: false),
+    dependencies: slot_b_dependencies, name_suffix: linked_suffix,
+    link_args: ['-T' + boot_layout_directory / 'slot_b.ld'] + machine_link_args + ['-Wl,--print-memory-usage',
+      '-Wl,-Map=' + meson.current_build_dir() / app_name + '-b.map'],
+    link_depends: [boot_layout[3], machine_link_depends])
+endif
+if machine_check
+  inputs = [app_linked]
+  outputs = [app_name + '.elf']
+  if get_option('bootloader')
+    inputs += app_slot_b
+    outputs += app_name + '-b.elf'
+  endif
+  sealed = custom_target(app_name + '-sealed', input: inputs, output: outputs, command: seal_command)
+  app_firmware = sealed[0]
+  if get_option('bootloader')
+    app_slot_b = sealed[1]
+  endif
+endif
 # Every artifact a tool or test may need, by name: build-config.json records
 # their paths, so nothing outside this recipe knows the build layout. The
 # images among them are exported (app_images) for the app's project to copy
@@ -151,16 +209,6 @@ endif
 memory_audit_images += [app_firmware]
 
 if get_option('bootloader')
-  slot_b_dependencies = []
-  foreach dep : app_deps
-    slot_b_dependencies += dep.partial_dependency(links: true, link_args: true)
-  endforeach
-  app_slot_b = executable(app_name + '-b',
-    objects: app_firmware.extract_all_objects(recursive: false),
-    dependencies: slot_b_dependencies, name_suffix: 'elf',
-    link_args: ['-T' + boot_layout_directory / 'slot_b.ld', '-Wl,--print-memory-usage',
-      '-Wl,-Map=' + meson.current_build_dir() / app_name + '-b.map'],
-    link_depends: boot_layout[3])
   app_slot_b_binary = custom_target(app_name + '-b-bin', input: app_slot_b,
     output: app_name + '-b.bin', command: [objcopy, '-O', 'binary', '@INPUT@', '@OUTPUT@'],
     build_by_default: true)

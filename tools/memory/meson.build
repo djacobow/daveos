@@ -5,8 +5,9 @@ objdump = find_program('objdump')
 # that CI adds to its job summary (docs/guides/memory.md).
 memory_reports = []
 foreach image : memory_audit_images
-  memory_reports += custom_target(image.name() + '-memory',
-    input: image, output: image.name() + '-memory.json',
+  image_name = fs.stem(image.full_path())
+  memory_reports += custom_target(image_name + '-memory',
+    input: image, output: image_name + '-memory.json',
     command: [python, files('../memory_report.py'), '--elf', '@INPUT@',
       '--nm', nm, '--objdump', objdump, '--output', '@OUTPUT@'],
     build_by_default: true)

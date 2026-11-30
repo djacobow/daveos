@@ -23,7 +23,6 @@ namespace tasuki::platform::stm32h5 {
 
    private:
     friend class Otp;
-    core::Status Read(std::uint32_t address, std::span<std::byte> bytes);
     core::Status Erase(std::uint32_t address);
     core::Status Program(std::uint32_t address,
                          std::span<const std::byte> bytes);
