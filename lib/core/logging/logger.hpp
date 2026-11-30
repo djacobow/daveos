@@ -1,6 +1,7 @@
 #pragma once
 
 #include <algorithm>
+#include <limits>
 
 #include "core/logging/log.hpp"
 #if TASUKI_LOGGING
@@ -145,6 +146,14 @@ namespace tasuki::core {
       return records_.empty();
     }
 
+    // Records write() can still queue before it drops, and the total.
+    std::size_t room() {
+      Guard guard(platform_);
+      return records_.capacity() - records_.size();
+    }
+
+    static constexpr std::size_t capacity() { return Capacity; }
+
     // Return a synchronized copy; the caller owns the result.
     LogCounters counters() {
       Guard guard(platform_);
@@ -190,6 +199,9 @@ namespace tasuki::core {
     void minimum(Level) {}
 
     bool empty() { return true; }
+
+    // Everything is discarded, so nothing is ever dropped for lack of room.
+    std::size_t room() { return std::numeric_limits<std::size_t>::max(); }
 
     LogCounters counters() { return {}; }
 

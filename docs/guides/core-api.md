@@ -461,6 +461,32 @@ in spare time at least 10 ms after the preceding start. See
 [task timing statistics](../../PROJECT.md#task-timing-statistics) for fairness
 and for observing a task waiting for its first turn.
 
+For a long listing, or other work you start from a command and finish in
+pieces, use a job instead of a task: it needs no task slot, and each step sees
+how much room the log queue has.
+
+```cpp
+struct Lister : core::Module<Lister, Event> {
+  static constexpr std::size_t kRows = 200;
+  core::Job job = core::Job::bind<&Lister::Step>(*this, "lister", "list");
+  std::size_t next = 0;
+
+  core::Status List(core::CommandArguments) {
+    next = 0;
+    return scheduler().start(job);  // busy while a listing is printing
+  }
+
+  core::JobStep Step(const core::JobTurn& turn) {
+    for (auto room = turn.log_room(); room && next < kRows; --room) {
+      I_("row {}", next++);
+    }
+    return next == kRows ? core::JobStep::done : core::JobStep::log_full;
+  }
+};
+```
+
+The built-in `help` works this way. See [jobs](../../PROJECT.md#jobs).
+
 ## Cooperative task yielding
 
 `scheduler().yield()` dispatches at most one other due normal task and returns; it

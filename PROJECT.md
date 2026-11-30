@@ -299,6 +299,30 @@ do not accumulate. Explicit replacements and cancellations win. Future
 background deadlines participate in sleep like other deadlines. Under sustained
 normal load a background task or log record can wait indefinitely.
 
+### Jobs
+
+A job (`core::Job`, `core/schedule/job.hpp`) is resumable task-context work that
+does one bounded step per spare turn until it reports `done`: a long listing
+printed as the log drains, for example. It needs no task slot. The job, its
+context and state belong to whoever starts it (a module or the command
+dispatcher); nothing is allocated, and it must outlive its activity.
+
+- `scheduler().start(job)` makes it active and returns: `busy` while it is
+  already active, `not_running` after stop, `invalid_context` from an interrupt.
+  `cancel(job)` ends it (`not_found` if inactive); a step already running
+  finishes. `job.active()` reports the state.
+- The active jobs together take one place in the background rotation, round
+  robin among them, and never run in nested `yield()`. A step runs with its
+  job's module and name as logging context.
+- Each step receives `JobTurn::log_room()`, how many records it can log without
+  the queue dropping any, less a quarter of the queue kept free for other
+  logging, such as a command's reply while a listing prints (unlimited without
+  a buffering logger). It returns
+  `done`, `more`, or `log_full`: more to do once the queue has room, with no turn
+  until then. A step that reports `more` keeps the scheduler from idling.
+- Cancelling and restarting a job during its own step restarts it; that step's
+  result no longer applies. Stop and initialization failure discard every job.
+
 ### Task timing statistics
 
 For each task (module instance and schedulable callback), track execution count,
@@ -796,10 +820,15 @@ case is preserved. `help` prints the complete tree, while `<module>` and
 `<module> help` print that module's commands. Extra arguments to these help forms
 are errors. Help includes short command descriptions.
 
+A help listing is a [job](#jobs): the command logs its first line (for `help`)
+and returns `ok`, and the listing follows in spare time, as many lines per turn
+as the log queue has room for, so it never overflows the queue. One listing runs
+at a time; another help command meanwhile returns `busy`. Stopping the scheduler
+discards an unfinished listing.
+
 Help and errors use existing buffered logging under `core.command`. Handler logs
 use the target module and its C++ handler function name; the previous logging
-context is restored afterward. Normal filtering, truncation, and overflow apply,
-including best-effort help output as for statistics tables. Logging failure does
+context is restored afterward. Normal filtering, truncation, and overflow apply. Logging failure does
 not replace the command result. Without logging, handlers still execute and return
 their statuses; help and diagnostics produce no output. There are no per-input
 reply callbacks or sessions.
@@ -1110,6 +1139,9 @@ These checks follow from the agreed behavior; they do not introduce additional A
   enqueue notifies idle dispatch, records queued during a pass prevent sleep, and
   records a subscriber is not ready for stay queued (dropping only at a full
   queue) without stopping the scheduler from waiting.
+* Verify jobs: steps in spare time after due normal work, `busy` restarts, log
+  room and `log_full` waits without drops, round-robin turns, cancel and restart
+  from a step, yield exclusion, and discard at stop; and help as a job.
 * Verify background tasks: eligibility before their time, start-based repeats,
   replacement and cancellation (including from interrupts), round-robin turns with
   equal times and a log backlog, normal work rechecked after each turn, sleep

@@ -63,7 +63,9 @@ TEST_CASE(
     CHECK(first.initialized);
     CHECK(second.initialized);
     CHECK(one.command_source().dispatch("help") == core::Status::ok);
-    CHECK(two.command_source().dispatch("help") == core::Status::ok);
+    // Both sources reach the one dispatcher, whose help listing (a job)
+    // is still printing.
+    CHECK(two.command_source().dispatch("help") == core::Status::busy);
     group.log_statistics(app.scheduler());
     CHECK(app.scheduler().stop() == core::Status::ok);
   };

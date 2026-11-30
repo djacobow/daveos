@@ -22,7 +22,8 @@ namespace tasuki::core {
     event,
     command,
     logging,
-    idle
+    idle,
+    job
   };
 
   // Borrowed names used for log attribution; strings must outlive their use.

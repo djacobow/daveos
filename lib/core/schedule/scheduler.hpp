@@ -271,6 +271,7 @@ namespace tasuki::core {
             task.active = false;
           }
           event_count_ = 0;
+          DropJobs();
         }
       }
       if constexpr (kHasLogging) {
@@ -342,6 +343,7 @@ namespace tasuki::core {
         EventRecord event;
         bool has_event = false;
         [[maybe_unused]] bool deliver_log = false;
+        Job* job = nullptr;
         // Subscriber ready checks run here, outside the guard. Only this loop
         // removes records and room only grows meanwhile, so a true answer
         // still holds when the record is delivered below.
@@ -384,6 +386,9 @@ namespace tasuki::core {
             if (task_index == kTasks) {
               task_index = SelectBackground(now, log_ready);
               deliver_log = task_index == kTasks;
+              if (task_index == kJobSlot) {
+                job = TakeJob();
+              }
             }
             if (task_index < kTasks) {
               TakeTask(task_index, scheduled, generation);
@@ -403,6 +408,10 @@ namespace tasuki::core {
         }
         if (task_index < kTasks) {
           RunTask(task_index, scheduled, generation);
+          continue;
+        }
+        if (job) {
+          StepJob(*job);
           continue;
         }
         if constexpr (kHasLogging) {
@@ -460,6 +469,7 @@ namespace tasuki::core {
           task.active = false;
         }
         event_count_ = 0;
+        DropJobs();
       }
       platform_.quiesce();
       if constexpr (kHasLogging) {
@@ -697,14 +707,20 @@ namespace tasuki::core {
     };
 
     // Caller holds the guard. Slot kTasks represents the logger, eligible when
-    // its oldest record is ready for every subscriber; kTasks + 1 means idle.
-    // Resume the scan after the last source that took a turn.
+    // its oldest record is ready for every subscriber, and kJobSlot the active
+    // jobs together; kJobSlot + 1 means idle. Resume the scan after the last
+    // source that took a turn.
     std::size_t SelectBackground(Time now, bool log_ready) {
-      constexpr std::size_t slots = kTasks + 1;
+      constexpr std::size_t slots = kJobSlot + 1;
       auto index = next_background_;
       for (std::size_t visited = 0; visited < slots; ++visited) {
-        const auto next = index == kTasks ? 0 : index + 1;
-        if (index < kTasks) {
+        const auto next = index == kJobSlot ? 0 : index + 1;
+        if (index == kJobSlot) {
+          if (JobEligible()) {
+            next_background_ = next;
+            return index;
+          }
+        } else if (index < kTasks) {
           const auto& task = tasks_[index];
           if (task.task_class == TaskClass::background && task.active &&
               task.due <= now) {
@@ -720,6 +736,151 @@ namespace tasuki::core {
       return slots;
     }
 
+    // Jobs (core/schedule/job.hpp). A singly linked FIFO of the jobs started
+    // and not yet unlinked; a stepped job is taken off the front and, still
+    // active, goes back on the end, so active jobs take turns. Cancelled and
+    // finished jobs are unlinked lazily. Task context only; the guard keeps
+    // snapshots and interrupts' notify() consistent.
+    static constexpr std::size_t kJobSlot = kTasks + 1;
+
+    bool Runnable(const Job& job) {
+      return job.active_ && (!job.waiting_log_ || LogRoom() > 0);
+    }
+
+    // Caller holds the guard.
+    bool JobEligible() {
+      for (auto* job = jobs_head_; job; job = job->next_) {
+        if (Runnable(*job)) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    // Caller holds the guard: unlink and return the first runnable job,
+    // dropping inactive ones it passes.
+    Job* TakeJob() {
+      Job* previous = nullptr;
+      for (auto* job = jobs_head_; job;) {
+        auto* next = job->next_;
+        if (!job->active_ || Runnable(*job)) {
+          (previous ? previous->next_ : jobs_head_) = next;
+          if (jobs_tail_ == job) {
+            jobs_tail_ = previous;
+          }
+          job->next_ = nullptr;
+          if (job->active_) {
+            job->stepping_ = true;  // stays linked_ while it steps
+            return job;
+          }
+          job->linked_ = false;
+        } else {
+          previous = job;
+        }
+        job = next;
+      }
+      return nullptr;
+    }
+
+    // Caller holds the guard.
+    void AppendJob(Job& job) {
+      job.next_ = nullptr;
+      (jobs_tail_ ? jobs_tail_->next_ : jobs_head_) = &job;
+      jobs_tail_ = &job;
+      job.linked_ = true;
+    }
+
+    void StepJob(Job& job) {
+      std::uint32_t generation;
+      {
+        Guard guard(platform_);
+        generation = job.generation_;
+      }
+      const JobTurn turn(LogRoom());
+      JobStep result;
+      {
+        ContextGuard context(platform_,
+                             {job.module_, job.name_, CallbackKind::job, this});
+        result = job.step_(job.context_, turn);
+      }
+      Guard guard(platform_);
+      job.stepping_ = false;
+      if (job.generation_ == generation) {
+        // Not cancelled and restarted meanwhile: the step's answer stands.
+        if (result == JobStep::done) {
+          job.active_ = false;
+        }
+        job.waiting_log_ = job.active_ && result == JobStep::log_full;
+      }
+      if (job.active_ && !stop_requested_) {
+        AppendJob(job);
+      } else {
+        job.active_ = false;
+        job.linked_ = false;
+      }
+    }
+
+    // Caller holds the guard: stop and initialization failure discard jobs.
+    void DropJobs() {
+      for (auto* job = jobs_head_; job;) {
+        auto* next = job->next_;
+        job->next_ = nullptr;
+        job->active_ = job->linked_ = job->waiting_log_ = false;
+        job = next;
+      }
+      jobs_head_ = jobs_tail_ = nullptr;
+    }
+
+    // What a job step may log: the queue's free records less a quarter of
+    // its capacity, kept for everyone else (a command's reply while a
+    // listing prints).
+    std::size_t LogRoom() {
+      if constexpr (kHasLogging) {
+        const auto room = logging_.room();
+        const auto reserve = logging_.capacity() / 4;
+        return room > reserve ? room - reserve : 0;
+      } else {
+        return JobTurn::kUnlimited;
+      }
+    }
+
+   public:
+    // SchedulerInterface::start(Job&) and cancel(Job&).
+    Status StartJob(Job& job) {
+      if (platform_.in_interrupt()) {
+        return Status::invalid_context;
+      }
+      Guard guard(platform_);
+      if (!AcceptsWork() || stop_requested_) {
+        return Status::not_running;
+      }
+      if (job.active_) {
+        return Status::busy;
+      }
+      job.active_ = true;
+      job.waiting_log_ = false;
+      ++job.generation_;
+      if (!job.linked_) {
+        AppendJob(job);
+      }
+      platform_.notify();
+      return Status::ok;
+    }
+
+    Status CancelJob(Job& job) {
+      if (platform_.in_interrupt()) {
+        return Status::invalid_context;
+      }
+      Guard guard(platform_);
+      if (!job.active_) {
+        return Status::not_found;
+      }
+      job.active_ = false;
+      ++job.generation_;
+      return Status::ok;
+    }
+
+   private:
     // Caller holds the platform guard. Rescheduling/cancellation during the
     // callback wins through the existing generation mechanism.
     void TakeTask(std::size_t index, Time& scheduled,
@@ -1025,6 +1186,8 @@ namespace tasuki::core {
     Frame* frame_ = nullptr;
     std::size_t task_depth_ = 0;
     std::size_t next_background_ = 0;
+    Job* jobs_head_ = nullptr;
+    Job* jobs_tail_ = nullptr;
     P& platform_;
     [[no_unique_address]] Logging logging_;
     std::array<Registration, sizeof...(Modules)> modules_{};

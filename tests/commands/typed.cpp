@@ -146,12 +146,13 @@ namespace {
         core::make_scheduler<test::Event>(platform, modules, logger);
     core::CommandDispatcher<test::Event, decltype(modules)> dispatcher{
         modules, scheduler};
-    input.first_action = [&] {
-      action(module, dispatcher);
-      scheduler.stop();
-    };
+    input.first_action = [&] { action(module, dispatcher); };
+    // Stop once listings the action started (help is a job) have finished.
+    input.second_action = [&] { scheduler.stop(); };
     REQUIRE(scheduler.schedule<&test::TestModule::first>(
                 input, std::chrono::microseconds{0}) == core::Status::ok);
+    REQUIRE(scheduler.schedule<&test::TestModule::second>(
+                input, std::chrono::milliseconds{1}) == core::Status::ok);
     REQUIRE(scheduler.run() == core::Status::ok);
     return sink.records;
   }

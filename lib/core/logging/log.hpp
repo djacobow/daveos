@@ -2,6 +2,7 @@
 
 #include <array>
 #include <concepts>
+#include <limits>
 #include <string_view>
 
 #include "core/format/format.hpp"
@@ -183,6 +184,29 @@ namespace tasuki::core {
     void flush() { logger_.flush(); }
 
     bool empty() { return logger_.empty(); }
+
+    // Records the queue holds in all; 0 for a logger that does not say.
+    std::size_t capacity() {
+      if constexpr (requires(L & logger) {
+                      { logger.capacity() } -> std::convertible_to<std::size_t>;
+                    }) {
+        return logger_.capacity();
+      } else {
+        return 0;
+      }
+    }
+
+    // Records that can still be queued; unlimited for a logger that does not
+    // say.
+    std::size_t room() {
+      if constexpr (requires(L & logger) {
+                      { logger.room() } -> std::convertible_to<std::size_t>;
+                    }) {
+        return logger_.room();
+      } else {
+        return std::numeric_limits<std::size_t>::max();
+      }
+    }
 
    private:
     L& logger_;

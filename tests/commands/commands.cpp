@@ -50,10 +50,22 @@ namespace {
         core::make_scheduler<test::Event>(platform, modules, logger);
     core::CommandDispatcher<test::Event, List> dispatcher{modules, scheduler};
 
-    void Run(std::function<void()> action) {
+    // Run action in a task, then stop a millisecond later, once listings it
+    // started (help is a job) have finished.
+    void Run(std::function<void()> action) { RunEach({std::move(action)}); }
+
+    // Each action in its own task turn, a millisecond apart.
+    void RunEach(std::vector<std::function<void()>> actions) {
+      std::size_t next = 0;
       input.first_action = [&] {
-        action();
-        scheduler.stop();
+        if (next < actions.size()) {
+          actions[next++]();
+        } else {
+          scheduler.stop();
+          return;
+        }
+        REQUIRE(scheduler.schedule<&test::TestModule::first>(
+                    input, std::chrono::milliseconds{1}) == core::Status::ok);
       };
       REQUIRE(scheduler.schedule<&test::TestModule::first>(
                   input, std::chrono::microseconds{0}) == core::Status::ok);
@@ -155,15 +167,19 @@ TEST_CASE("routing prefers exact names and diagnoses unique-prefix failures") {
 
 TEST_CASE("help dumps the tree and supports only the agreed forms") {
   Fixture f;
-  f.Run([&] {
-    CHECK(f.dispatcher.dispatch("help") == core::Status::ok);
-    CHECK(f.dispatcher.dispatch("motor") == core::Status::ok);
-    CHECK(f.dispatcher.dispatch("motor h") == core::Status::ok);
-    CHECK(f.dispatcher.dispatch("help motor") ==
-          core::Status::invalid_argument);
-    CHECK(f.dispatcher.dispatch("motor help extra") ==
-          core::Status::invalid_argument);
-  });
+  f.RunEach({[&] {
+               CHECK(f.dispatcher.dispatch("help") == core::Status::ok);
+               // One listing at a time.
+               CHECK(f.dispatcher.dispatch("motor") == core::Status::busy);
+             },
+             [&] { CHECK(f.dispatcher.dispatch("motor") == core::Status::ok); },
+             [&] {
+               CHECK(f.dispatcher.dispatch("motor h") == core::Status::ok);
+               CHECK(f.dispatcher.dispatch("help motor") ==
+                     core::Status::invalid_argument);
+               CHECK(f.dispatcher.dispatch("motor help extra") ==
+                     core::Status::invalid_argument);
+             }});
 #if TASUKI_LOGGING
   int headings = 0, descriptions = 0;
   for (const auto& record : f.sink.records) {
@@ -267,11 +283,51 @@ TEST_CASE("logging overflow does not replace command results") {
   Fixture f;
   f.Run([&] {
     for (int i = 0; i < 40; ++i) {
-      CHECK(f.dispatcher.dispatch("help") == core::Status::ok);
+      CHECK(f.dispatcher.dispatch("motor speed 1") == core::Status::ok);
     }
     CHECK(f.dispatcher.dispatch("motor special") == core::Status::full);
   });
   CHECK((f.logger.counters().dropped > 0) == bool(TASUKI_LOGGING));
+}
+
+TEST_CASE("help waits for log room instead of overflowing the queue") {
+  test::Fake platform;
+  test::TestModule input;
+  Motor<"motor"> motor;
+  Motor<"motorboat"> boat;
+  test::Sink sink;
+  auto modules = core::ModuleList{&input, &motor, &boat};
+  // Two records of room for a listing of twelve lines.
+  auto logger =
+      core::make_logger<2>(platform, core::SubscriberList{sink.subscriber()});
+  auto scheduler = core::make_scheduler<test::Event>(platform, modules, logger);
+  core::CommandDispatcher<test::Event, decltype(modules)> dispatcher{modules,
+                                                                     scheduler};
+  input.first_action = [&] {
+    CHECK(dispatcher.dispatch("help") == core::Status::ok);
+  };
+  input.second_action = [&] { scheduler.stop(); };
+  REQUIRE(scheduler.schedule<&test::TestModule::first>(
+              input, std::chrono::microseconds{0}) == core::Status::ok);
+  REQUIRE(scheduler.schedule<&test::TestModule::second>(
+              input, std::chrono::milliseconds{1}) == core::Status::ok);
+  REQUIRE(scheduler.run() == core::Status::ok);
+#if TASUKI_LOGGING
+  std::vector<std::string> lines;
+  for (const auto& record : sink.records) {
+    lines.push_back(record.message);
+  }
+  CHECK(lines ==
+        std::vector<std::string>{
+            "help - list all commands",
+            "motor:", "  help - list module commands",
+            "  speed - Set motor speed", "  special - Special operation",
+            "  set - Set value", "  settings - Show settings",
+            "motorboat:", "  help - list module commands",
+            "  speed - Set motor speed", "  special - Special operation",
+            "  set - Set value", "  settings - Show settings"});
+  CHECK(logger.counters().dropped == 0);
+#endif
 }
 
 TEST_CASE("Independent console sources share parsing and command dispatch") {

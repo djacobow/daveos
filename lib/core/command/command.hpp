@@ -52,11 +52,18 @@ namespace tasuki::core {
 
     static_assert((ValidModule<Modules>() && ...), "invalid command metadata");
 
+    // Lines one help call logged, and whether the module's help ended.
+    struct HelpLines {
+      std::size_t logged = 0;
+      bool done = true;
+    };
+
     struct Entry {
       void* module;
       const char* (*route)(const void*);
       Status (*dispatch)(CommandDispatcher&, void*, CommandArguments, bool&);
-      void (*help)(CommandDispatcher&, void*);
+      HelpLines (*help)(CommandDispatcher&, const void*, std::size_t from,
+                        std::size_t limit);
     };
 
    public:
@@ -153,8 +160,9 @@ namespace tasuki::core {
                bool& diagnosed) {
               return self.Handle(*static_cast<M*>(object), args, diagnosed);
             },
-            [](CommandDispatcher& self, void* object) {
-              self.Help(*static_cast<M*>(object));
+            [](CommandDispatcher& self, const void* object, std::size_t from,
+               std::size_t limit) {
+              return self.Help(*static_cast<const M*>(object), from, limit);
             }};
       }
     }
@@ -252,11 +260,11 @@ namespace tasuki::core {
         if (argc_ != 1) {
           return Status::invalid_argument;
         }
-        TASUKI_LOG(scheduler_, Level::info, "help - list all commands");
-        for (std::size_t i = 0; i < count_; ++i) {
-          entries_[i].help(*this, entries_[i].module);
+        if (help_job_.active()) {
+          return Status::busy;
         }
-        return Status::ok;
+        TASUKI_LOG(scheduler_, Level::info, "help - list all commands");
+        return StartHelp(0, count_);
       }
       auto& entry = entries_[match.index];
       return entry.dispatch(*this, entry.module,
@@ -264,29 +272,99 @@ namespace tasuki::core {
                             diagnosed);
     }
 
+    // Help listings are a job (core/schedule/job.hpp): the command starts it
+    // and returns, and each step logs only as many lines as the log queue
+    // has room for, so a long listing waits for the console instead of
+    // overflowing the queue. Help for entries [first, end), one at a time.
+    Status StartHelp(std::size_t first, std::size_t end) {
+      help_entry_ = first;
+      help_end_ = end;
+      help_line_ = 0;
+      return scheduler_.start(help_job_);
+    }
+
+    JobStep HelpStep(const JobTurn& turn) {
+      std::size_t room = turn.log_room();
+      while (help_entry_ < help_end_ && room) {
+        const auto& entry = entries_[help_entry_];
+        const auto lines = entry.help(*this, entry.module, help_line_, room);
+        room -= lines.logged;
+        help_line_ += lines.logged;
+        if (lines.done) {
+          ++help_entry_;
+          help_line_ = 0;
+        }
+      }
+      return help_entry_ == help_end_ ? JobStep::done : JobStep::log_full;
+    }
+
+    // Log lines [from, from + limit) of the module's help.
     template <typename M>
-    void Help([[maybe_unused]] const M& module) {
+    HelpLines Help([[maybe_unused]] const M& module,
+                   [[maybe_unused]] std::size_t from,
+                   [[maybe_unused]] std::size_t limit) {
+      HelpLines result;
 #if TASUKI_LOGGING
-      scheduler_.log(Level::info, "{}:", module.command_route());
-      scheduler_.log(Level::info, "  help - list module commands");
+      // Whether the next line is in [from, from + limit); counts it.
+      std::size_t line = 0;
+      auto take = [&] {
+        const bool past = line++ >= from;
+        if (past && result.logged == limit) {
+          result.done = false;
+          return false;
+        }
+        result.logged += past;
+        return past;
+      };
+      if (take()) {
+        scheduler_.log(Level::info, "{}:", module.command_route());
+      }
+      if (take()) {
+        scheduler_.log(Level::info, "  help - list module commands");
+      }
       static constexpr const auto& commands =
           detail::CommandTable<M>::descriptors;
       for (const auto& command : commands) {
-        scheduler_.log(Level::info, "  {} - {}", command.name, command.help);
+        if (take()) {
+          scheduler_.log(Level::info, "  {} - {}", command.name, command.help);
+        }
         for (std::size_t i = 0; i < command.count; ++i) {
           const auto& argument = command.arguments[i];
-          scheduler_.log(Level::info, "    {}{}{}: {}",
-                         argument.optional ? '[' : '<', argument.name,
-                         argument.optional ? ']' : '>', argument.type);
+          if (take()) {
+            scheduler_.log(Level::info, "    {}{}{}: {}",
+                           argument.optional ? '[' : '<', argument.name,
+                           argument.optional ? ']' : '>', argument.type);
+          }
           if (const auto* choices =
                   std::get_if<detail::ChoicePolicy>(&argument.policy)) {
             for (std::size_t choice = 0; choice < choices->count; ++choice) {
-              scheduler_.log(Level::info, "      {}", choices->name(choice));
+              if (take()) {
+                scheduler_.log(Level::info, "      {}", choices->name(choice));
+              }
             }
           }
         }
       }
 #endif
+      return result;
+    }
+
+    template <typename M>
+    Status ModuleHelp(const M& module) {
+      if (help_job_.active()) {
+        return Status::busy;
+      }
+      const auto entry = EntryOf(&module);
+      return StartHelp(entry, entry + 1);
+    }
+
+    // The help entry for module, which is registered.
+    std::size_t EntryOf(const void* module) const {
+      std::size_t index = 0;
+      while (index < count_ && entries_[index].module != module) {
+        ++index;
+      }
+      return index;
     }
 
     template <typename M>
@@ -294,8 +372,7 @@ namespace tasuki::core {
       static constexpr const auto& commands =
           detail::CommandTable<M>::descriptors;
       if (args.empty()) {
-        Help(module);
-        return Status::ok;
+        return ModuleHelp(module);
       }
       auto match = lazy_match(args[0], commands.size() + 1, [&](std::size_t i) {
         return std::string_view(i == commands.size() ? "help"
@@ -308,8 +385,7 @@ namespace tasuki::core {
         if (args.size() != 1) {
           return Status::invalid_argument;
         }
-        Help(module);
-        return Status::ok;
+        return ModuleHelp(module);
       }
 
       struct Call {
@@ -399,6 +475,12 @@ namespace tasuki::core {
     std::array<std::string_view, ArgumentCapacity> arguments_{};
     std::size_t count_ = 0, argc_ = 0;
     bool busy_ = false, valid_ = true;
+    // The help listing in progress: entries [help_entry_, help_end_), resuming
+    // at line help_line_ of help_entry_. Logged as core.command, like the
+    // command that started it.
+    Job help_job_ =
+        Job::bind<&CommandDispatcher::HelpStep>(*this, "core", "command");
+    std::size_t help_entry_ = 0, help_end_ = 0, help_line_ = 0;
   };
 
   template <typename... Modules, typename Event>

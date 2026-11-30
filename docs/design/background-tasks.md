@@ -110,6 +110,29 @@ detect a task still waiting for its first turn, distinguish cancellation
 from starvation and measure the current wait independently of completed-run
 statistics. The machine check's counters separately show which tests advanced.
 
+## Jobs
+
+Long console listings (`help`, `io tree`) wrote every line from one command
+callback. A listing longer than the 32-record log queue lost its tail, however
+fast the console. An RTOS-based firmware we drew on solves this with a "sliced job": a slice
+function plus context, a busy check, and a pump that calls the slice once per
+pass of the RTOS task that started it, each slice stopping after a 20 ms budget
+and draining the console synchronously after every row.
+
+Tasuki keeps the shape (a job object owned by its caller, a step function,
+`busy` on a second start) and drops what depended on RTOS tasks or blocking:
+
+- The scheduler runs jobs itself, as one more background source, so there is
+  no pump subscription, same-task check or run-it-all-now fallback, and a job
+  needs no task slot (the command dispatcher, which is not a module, has one).
+- A step's budget is log room, not time. It logs at most what the queue can
+  take and reports `log_full`, so it never overflows the queue or waits for
+  the console; the logger's own background turns drain it in between.
+- There is no deferred/immediate build switch; jobs always run later.
+
+"Job" and "step" replace "sliced job" and "slice": the unit is a resumable
+piece of work, not a time slice.
+
 ## Alternatives considered
 
 - **N priority levels.** Strict priority among normal tasks would undo what

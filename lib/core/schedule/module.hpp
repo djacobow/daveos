@@ -13,6 +13,7 @@
 #include "core/foundation/duration.hpp"
 #include "core/logging/log.hpp"
 #include "core/platform/platform.hpp"
+#include "core/schedule/job.hpp"
 
 namespace tasuki::core {
 
@@ -115,6 +116,8 @@ namespace tasuki::core {
       Status (*log)(void*, Level, SourceLocation, const FormatArgs&);
 #endif
       Status (*invoke)(void*, Context, Status (*)(void*), void*);
+      Status (*start_job)(void*, Job&);
+      Status (*cancel_job)(void*, Job&);
     };
 
    public:
@@ -154,6 +157,12 @@ namespace tasuki::core {
                void* argument) {
               return static_cast<Impl*>(self)->Invoke(context, callback,
                                                       argument);
+            },
+            [](void* self, Job& job) {
+              return static_cast<Impl*>(self)->StartJob(job);
+            },
+            [](void* self, Job& job) {
+              return static_cast<Impl*>(self)->CancelJob(job);
             }
       };
       object_ = &implementation;
@@ -186,6 +195,18 @@ namespace tasuki::core {
     [[nodiscard]] Status cancel(M& module) {
       return operations_->cancel(object_, &module, TaskIndex<M, Function>());
     }
+
+    // Make a job active: it runs a step per spare turn until it reports done
+    // (see core/schedule/job.hpp). Task context, before or during run();
+    // busy while the job is already active, invalid_context from an
+    // interrupt.
+    [[nodiscard]] Status start(Job& job) {
+      return operations_->start_job(object_, job);
+    }
+
+    // End an active job; a step already running finishes. not_found when
+    // inactive, invalid_context from an interrupt.
+    Status cancel(Job& job) { return operations_->cancel_job(object_, job); }
 
     // Copy a variant broadcast, optionally excluding a registered sender.
     // Accepted before run() and from interrupts; full rejects the newest event.
