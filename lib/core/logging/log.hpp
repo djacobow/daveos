@@ -102,7 +102,7 @@ namespace tasuki::core {
   SubscriberList(Items...) -> SubscriberList<sizeof...(Items)>;
 
   // Cumulative diagnostics until logger reset, including delivery time and
-  // queue wait in microseconds.
+  // queue wait (from the record's timestamp) in microseconds.
   struct LogCounters {
     std::uint64_t dropped = 0;
     std::uint64_t truncated = 0;

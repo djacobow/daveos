@@ -25,7 +25,6 @@ namespace tasuki::core {
 
     struct Stored {
       Time timestamp{};
-      Time queued{};
       Level severity{};
       SourceLocation location{};
       Context context{};
@@ -73,7 +72,6 @@ namespace tasuki::core {
       if (truncated) {
         ++counters_.truncated;
       }
-      record.queued = platform_.now();
       records_.push(record);
       platform_.notify();
       return truncated ? Status::truncated : Status::ok;
@@ -106,7 +104,8 @@ namespace tasuki::core {
       const Time duration = platform_.now() - start;
       Guard guard(platform_);
       ++counters_.delivered;
-      counters_.max_wait = std::max(counters_.max_wait, start - record.queued);
+      counters_.max_wait =
+          std::max(counters_.max_wait, start - record.timestamp);
       counters_.total_delivery += duration;
       return true;
     }

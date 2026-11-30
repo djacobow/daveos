@@ -149,8 +149,8 @@ TEST_CASE("statistics table contains task names and diagnostic summary") {
   REQUIRE(sink.records.size() == 6);
   CHECK(sink.records[0].message.find("wait max avg | duration min max avg") !=
         std::string::npos);
-  CHECK(sink.records[4].message.find("Logs (bg): delivered 0") !=
-        std::string::npos);
+  CHECK(sink.records[4].message.find(
+            "Logs (bg, since logger reset): delivered 0") != std::string::npos);
   CHECK(sink.records[1].message.find("module/first") != std::string::npos);
   CHECK(sink.records.back().message.find("Overflow events=0") !=
         std::string::npos);

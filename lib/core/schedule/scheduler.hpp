@@ -15,16 +15,16 @@
 namespace tasuki::core {
 
 
-  // Completed task iterations since reset. Durations/lateness are microseconds;
-  // min/max/average are zero before the first completion. Late starts count
-  // for normal tasks. Both classes track elapsed wait after eligibility. Name
-  // pointers are borrowed from the registered module/task descriptors.
+  // Completed task iterations since reset, in microseconds; min/max/average
+  // are zero before the first completion. Wait runs from eligibility (the due
+  // time) to the actual start, so for a normal task it is its lateness. Only
+  // normal tasks count late starts. Name pointers are borrowed from the
+  // registered module/task descriptors.
   struct TaskStatistics {
     const char* module = "";
     const char* task = "";
     std::uint64_t executions = 0;
     std::uint64_t late_starts = 0;
-    Time max_lateness = 0;
     Time min_duration = 0;
     Time max_duration = 0;
     Time total_duration = 0;
@@ -398,7 +398,7 @@ namespace tasuki::core {
         }
         if constexpr (kHasLogging) {
           if (deliver_log) {
-            logging_.dispatch();
+            (void)logging_.dispatch();  // Selected because a record is queued.
             continue;
           }
         }
@@ -598,9 +598,10 @@ namespace tasuki::core {
       return result;
     }
 
-    // Reset timing/counters while retaining names, pending work and buffered
-    // logs. An in-progress task records its whole iteration when it
-    // subsequently finishes.
+    // Reset timing/counters while retaining names, pending work, buffered logs
+    // and the logger's own counters (logger.reset() clears those). An
+    // in-progress task records its whole iteration when it subsequently
+    // finishes.
     void reset_statistics() {
       Guard guard(platform_);
       statistics_ = {};
@@ -631,8 +632,8 @@ namespace tasuki::core {
       if constexpr (requires { logging_.counters(); }) {
         const auto logs = logging_.counters();
         this->log(Level::info,
-                  "Logs (bg): delivered {} wait max {} us delivery total {} us "
-                  "dropped {}",
+                  "Logs (bg, since logger reset): delivered {} wait max {} us "
+                  "delivery total {} us dropped {}",
                   logs.delivered, logs.max_wait, logs.total_delivery,
                   logs.dropped);
       }
@@ -769,9 +770,6 @@ namespace tasuki::core {
       stats.max_wait = std::max(stats.max_wait, wait);
       if (task.task_class == TaskClass::normal && wait) {
         ++stats.late_starts;
-        if (start - scheduled > stats.max_lateness) {
-          stats.max_lateness = start - scheduled;
-        }
       }
     }
 

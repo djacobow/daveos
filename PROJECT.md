@@ -109,7 +109,8 @@ A module also has:
 Each module may override `tasks()` to expose a constexpr array of task descriptors
 and `commands()` to expose command descriptors (see [Command System](#command-system)).
 Each task descriptor pairs a human-readable string name with its schedulable member
-function. The array defines the task callbacks and their names; its size provides
+function and declares its class, normal or background (see
+[Dispatch ordering](#dispatch-ordering)). The array defines the task callbacks and their names; its size provides
 the task count without a separate count accessor. Statistics tables identify tasks
 by module name and task name.
 Module instance names must be nonempty and unique ignoring ASCII case within a
@@ -265,7 +266,8 @@ There is no catch-up cap or additional fairness policy. For example, ten overdue
 iterations remain ten executions unless their schedule is explicitly replaced or
 cancelled. Other tasks and events interleave according to their due times; they do
 not wait for the entire backlog if their due times precede remaining iterations.
-Sustained overload may keep later-due work waiting and prevent idle log dispatch.
+Sustained overload may keep later-due work waiting and prevent background tasks
+and log delivery from running at all.
 
 ### Dispatch ordering
 
@@ -300,30 +302,34 @@ normal load a background task or log record can wait indefinitely.
 ### Task timing statistics
 
 For each task (module instance and schedulable callback), track execution count,
-late-start count, maximum start lateness, and minimum and maximum execution
+late-start count, total and maximum wait (from the due time to the actual start,
+which for a normal task is its start lateness), and minimum and maximum execution
 duration. Retain total execution duration so average execution duration can be
 provided from the total and execution count.
 
-For normal tasks, every measured start time later than the scheduled due time counts as late;
-there is no tolerance. Execution duration is measured from callback entry to
+For normal tasks, every measured start time later than the scheduled due time
+counts as late; there is no tolerance. Execution duration is measured from callback entry to
 return using the platform's microsecond clock.
 
-Provide an API to obtain a snapshot of per-task statistics and diagnostic counters,
-and an explicit operation to reset them. Also provide a helper that logs a readable
-table from a snapshot, identifying tasks by module and task name and showing
-execution counts, late-start counts, maximum lateness, and minimum, maximum, and
-average execution duration. Include event and timer overflow counters. Logging
-counters (dropped and truncated messages) belong to the logger and have their own
-snapshot/reset API. Every task reports total and maximum wait from due time to
-actual start. Background waits leave late-start counters at zero. A live snapshot
-includes `now`, class, `scheduled`, `executing`, `last_start` and `next_eligible`.
-`kForever` denotes no previous start or no current absolute deadline (including
-before run). Resetting diagnostics preserves scheduling state and the last start.
-For a pending task, compare the snapshot time with its eligibility to measure
-starvation even before its first callback. The built-in logger's counters also
-include delivered records, maximum enqueue-to-delivery wait and total delivery
-time across subscribers. These use the logger's own reset, including when
-delivery occurs during shutdown.
+Provide an API to obtain a snapshot of per-task statistics and diagnostic
+counters, and an explicit operation to reset them. Also provide a helper that logs
+a readable table from a snapshot, identifying tasks by module and task name and
+showing execution counts, late-start counts, maximum and average wait, and
+minimum, maximum, and average execution duration, with background tasks marked
+`(bg)`. With the built-in logger attached, the table adds a log row (delivered,
+maximum wait, total delivery time and drops) labelled as counted since the
+logger's own reset. Include event and timer overflow counters. Logging counters
+(dropped and truncated messages) belong to the logger and have their own
+snapshot/reset API. Background waits leave late-start counters at zero. A live
+snapshot includes `now`, class, `scheduled`, `executing`, `last_start` and
+`next_eligible`. `kForever` denotes no previous start or no current absolute
+deadline (including before run). Resetting diagnostics preserves scheduling state
+and the last start. For a pending task, compare the snapshot time with its
+eligibility to measure starvation even before its first callback. The built-in
+logger's counters also include delivered records, maximum wait from the record's
+timestamp (its write call) to delivery, and total delivery time across
+subscribers. These use the logger's own reset, including when delivery occurs
+during shutdown.
 
 ### Error reporting
 
@@ -347,10 +353,11 @@ the operation's explicit failure result.
 
 ### Idle and sleep
 
-When no task or event is due and no logs await delivery, the scheduler may sleep
-if the platform provides sleep support and every module's `can_sleep()` returns
-true. The requested sleep duration is limited by the earlier of the next scheduled
-task and the next pending timer. If the platform actually remains asleep past a
+When no normal task, event or background task is eligible and no logs await
+delivery, the scheduler may sleep if the platform provides sleep support and every
+module's `can_sleep()` returns true. The requested sleep duration is limited by the
+earlier of the next scheduled task of either class (a background task's next
+eligibility) and the next pending timer. If the platform actually remains asleep past a
 timer's due time despite that bounded request, behavior is undefined; timer delivery
 and recovery are not guaranteed. This covers a platform sleep overrun, not normal
 timer dispatch. Plan sleep to end no later than the next timer due time rather
@@ -363,8 +370,8 @@ Wait notification mechanics are internal to the platform; no separate public
 `wait()`/`wake()` API is required. Awake waits respond to timer expiry and incoming
 interrupts, while sleep follows the platform's timed and interrupt-wakeup contract.
 
-If no tasks or timers are pending, no events are pending, and no logs await
-delivery, the scheduler sleeps indefinitely until a waking interrupt arrives,
+If no tasks of either class or timers are pending, no events are pending, and no
+logs await delivery, the scheduler sleeps indefinitely until a waking interrupt arrives,
 provided the same sleep conditions are met. Otherwise, it continues waiting
 without sleeping.
 
@@ -537,9 +544,9 @@ The logger owns its severity threshold (`minimum()`), diagnostic snapshot
 (`counters()`), and counter reset (`reset()`).
 Scheduler snapshots and resets cover only task, event, and timer statistics;
 the scheduler's table helper uses the optional logging API. A scheduler without
-an attached logger has no log-draining work. An attached logger delivers one
-record during idle dispatch, after which the scheduler checks due tasks/events
-again. Pending records prevent sleep. Successful enqueue, including from interrupt
+an attached logger has no log-draining work. An attached logger is a background
+source: it delivers one record in its turn, after which the scheduler checks due
+normal tasks/events again. Pending records prevent sleep. Successful enqueue, including from interrupt
 context, notifies the platform so idle delivery cannot be stranded by a race with
 sleep entry. Initialization failure and shutdown flush remaining records.
 
@@ -957,6 +964,12 @@ iteration is due one period after normal dispatch starts, then follows the
 existing repeat cadence and overdue-iteration rules. Immediate-first execution
 and dynamic periods continue to use explicit schedule().
 
+Declare background tasks with `TASUKI_BACKGROUND(Worker, Chunk)`, scheduled only
+explicitly, or `TASUKI_BACKGROUND_PERIODIC(Worker, Chunk, 10ms)`. A periodic
+background task is first eligible one period after normal dispatch starts, then
+one period after each actual start (see [Dispatch ordering](#dispatch-ordering)).
+Its class does not change how `schedule()` and `cancel()` are called.
+
 Install these default schedules once after registration validation and module
 binding, before any stage1 hook. Thus any explicit schedule/cancel during either
 stage overrides the default, including cancellation from another module's init.
@@ -1086,6 +1099,10 @@ These checks follow from the agreed behavior; they do not introduce additional A
   skip argument evaluation; disabled logger instances must have no buffer storage.
 * Verify logger counters reset independently of scheduler statistics, interrupt
   enqueue notifies idle dispatch, and pending records prevent sleep.
+* Verify background tasks: eligibility before their time, start-based repeats,
+  replacement and cancellation (including from interrupts), round-robin turns with
+  equal times and a log backlog, normal work rechecked after each turn, sleep
+  deadlines, nested yield skipping them, watchdog exclusion, and live statistics.
 * Verify console EOF does not stop the scheduler; `console exit` does.
 * Verify exact chrono conversion, invalid-delay preservation, compile-time task
   selection, bound-timer identity/cancellation, and retained initialization errors.

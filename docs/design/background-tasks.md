@@ -1,6 +1,6 @@
 # Background tasks
 
-**Design agreed 2026-11-30.** The [core API guide](../guides/core-api.md)
+**Implemented 2026-11-30.** The [core API guide](../guides/core-api.md)
 and specifications describe the public interface. This document records why
 the scheduler gives background work a separate dispatch class. The first
 users are buffered log delivery and the machine check.

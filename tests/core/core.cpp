@@ -143,7 +143,7 @@ TEST_CASE(
   auto stats = scheduler.snapshot();
   CHECK(stats.tasks[0].executions == 4);
   CHECK(stats.tasks[0].late_starts == 2);
-  CHECK(stats.tasks[0].max_lateness == 15);
+  CHECK(stats.tasks[0].max_wait == 15);
   CHECK(stats.tasks[0].min_duration == 1);
   CHECK(stats.tasks[0].max_duration == 25);
   CHECK(stats.tasks[0].average() == 7);
