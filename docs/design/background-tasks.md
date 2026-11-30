@@ -7,8 +7,8 @@ users are buffered log delivery and the machine check.
 
 ## The problem
 
-The scheduler has no priorities today. Each pass of `Scheduler::run()`
-(`lib/core/schedule/scheduler.hpp`) does one of these, in order:
+Before this change, each pass of `Scheduler::run()` in
+`lib/core/schedule/scheduler.hpp` chose work in this order:
 
 1. the earliest-due event or task;
 2. when nothing is due, one queued log record;

@@ -81,7 +81,7 @@ commands, both, or neither.
 Module callbacks run to completion; the scheduler does not preempt them.
 Long-running tasks should split work across callbacks using state machines.
 A task call chain may instead call `scheduler().yield()` to run at most one
-other due task on the same stack, then return. This is nested execution, not
+other due normal task on the same stack, then return. This is nested execution, not
 preemption or independently suspended tasks. See [task yielding](docs/guides/yield.md)
 for context checks, nesting limits, return values and dependency restrictions.
 
@@ -255,10 +255,10 @@ A task may reschedule or cancel itself during its callback. That explicit action
 takes precedence over automatic repetition; callback completion must not restore
 the previous schedule or overwrite the replacement.
 
-If a task repeatedly takes too long, the scheduler continues running it on a
+If a normal task repeatedly takes too long, the scheduler continues running it on a
 best-effort basis to keep up while recording the timing problems.
 A missed deadline means that the iteration runs late; it is not skipped or combined
-with another iteration. Repeating tasks retain their scheduled cadence: each next
+with another iteration. Repeating normal tasks retain their scheduled cadence: each next
 due time advances from the previous scheduled due time by the repeat interval,
 not from the actual completion time. Every overdue iteration remains due until run.
 There is no catch-up cap or additional fairness policy. For example, ten overdue
@@ -270,10 +270,10 @@ Sustained overload may keep later-due work waiting and prevent idle log dispatch
 ### Dispatch ordering
 
 After a task callback returns or an event broadcast completes, the scheduler
-selects the earliest due item across scheduled tasks and events. This also applies
+selects the earliest due item across normal tasks and events. This also applies
 when multiple task iterations are overdue.
 
-Event delivery uses the event's posting time as its due time. Events and scheduled
+Event delivery uses the event's posting time as its due time. Events and normal
 task iterations follow the same earliest-due-time-first ordering.
 Ordering is unspecified for equal due times, whether between tasks, between
 events, or between a task and an event.
@@ -283,6 +283,20 @@ are queued for later dispatch.
 The initial implementation visits recipients in module registration order, but
 reception order is not guaranteed by the API. Modules must not depend on it.
 
+A task descriptor declares its class, normal by default. A background task
+becomes eligible at its scheduled time. Each time no normal task or event is
+due, dispatch one eligible background source in round-robin order. Tasks get
+one place each in registration order and a logger gets one place for its FIFO.
+Resume after the last source served, including when eligible times are equal.
+Recheck normal work after each turn. Subscriber delivery happens outside the
+scheduler guard. Nested yield dispatches only eligible normal tasks.
+
+A repeating background task becomes eligible one interval after its **actual
+start**. The first eligibility uses the usual initial delay. Missed intervals
+do not accumulate. Explicit replacements and cancellations win. Future
+background deadlines participate in sleep like other deadlines. Under sustained
+normal load a background task or log record can wait indefinitely.
+
 ### Task timing statistics
 
 For each task (module instance and schedulable callback), track execution count,
@@ -290,7 +304,7 @@ late-start count, maximum start lateness, and minimum and maximum execution
 duration. Retain total execution duration so average execution duration can be
 provided from the total and execution count.
 
-Every measured start time later than the scheduled due time counts as late;
+For normal tasks, every measured start time later than the scheduled due time counts as late;
 there is no tolerance. Execution duration is measured from callback entry to
 return using the platform's microsecond clock.
 
@@ -300,7 +314,16 @@ table from a snapshot, identifying tasks by module and task name and showing
 execution counts, late-start counts, maximum lateness, and minimum, maximum, and
 average execution duration. Include event and timer overflow counters. Logging
 counters (dropped and truncated messages) belong to the logger and have their own
-snapshot/reset API.
+snapshot/reset API. Every task reports total and maximum wait from due time to
+actual start. Background waits leave late-start counters at zero. A live snapshot
+includes `now`, class, `scheduled`, `executing`, `last_start` and `next_eligible`.
+`kForever` denotes no previous start or no current absolute deadline (including
+before run). Resetting diagnostics preserves scheduling state and the last start.
+For a pending task, compare the snapshot time with its eligibility to measure
+starvation even before its first callback. The built-in logger's counters also
+include delivered records, maximum enqueue-to-delivery wait and total delivery
+time across subscribers. These use the logger's own reset, including when
+delivery occurs during shutdown.
 
 ### Error reporting
 
@@ -548,7 +571,7 @@ sleep entry. Initialization failure and shutdown flush remaining records.
   occurs and retained for deferred delivery. Calls outside a module task use
   descriptive context labels such as `core.init` or `core.interrupt`. Interrupt logs
   must identify interrupt context rather than inherit the interrupted task's name.
-- During normal operation, dispatch logs only when no tasks or events are due,
+- During normal operation, dispatch logs in the background rotation when no normal tasks or events are due,
   checking for due work between records. Initialization failure and normal host
   shutdown flush buffered logs before returning, as specified in the lifecycle rules.
 - buffered records must retain the message data needed for later delivery

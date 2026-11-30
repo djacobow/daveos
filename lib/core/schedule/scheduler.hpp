@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cstring>
 #include <type_traits>
@@ -15,9 +16,9 @@ namespace tasuki::core {
 
 
   // Completed task iterations since reset. Durations/lateness are microseconds;
-  // min/max/average are zero before the first completion. Any late start
-  // counts. Name pointers are borrowed from the registered module/task
-  // descriptors.
+  // min/max/average are zero before the first completion. Late starts count
+  // for normal tasks. Both classes track elapsed wait after eligibility. Name
+  // pointers are borrowed from the registered module/task descriptors.
   struct TaskStatistics {
     const char* module = "";
     const char* task = "";
@@ -31,6 +32,15 @@ namespace tasuki::core {
     // includes interrupt time and any busy waiting in this callback.
     Time total_self_duration = 0;
     Time total_nested_duration = 0;
+
+    Time total_wait = 0;
+    Time max_wait = 0;
+    // Absolute timestamps. kForever marks no start or no pending deadline.
+    Time last_start = kForever;
+    Time next_eligible = kForever;
+    TaskClass task_class = TaskClass::normal;
+    bool scheduled = false;
+    bool executing = false;
 
     double average() const {
       return executions ? static_cast<double>(total_duration) /
@@ -47,6 +57,7 @@ namespace tasuki::core {
     std::uint64_t timer_overflows = 0;
     std::uint64_t invalid_yields = 0;
     std::uint64_t yield_depth_errors = 0;
+    Time now = 0;
   };
 
   // First initialization failure. module==nullptr denotes registration
@@ -156,6 +167,8 @@ namespace tasuki::core {
       const char* name = "";
       bool active = false;
       bool executing = false;
+      TaskClass task_class = TaskClass::normal;
+      Time last_start = kForever;
       Mode mode = Mode::once;
       Time interval = 0;
       Time due = 0;
@@ -284,11 +297,11 @@ namespace tasuki::core {
 
     // Single-use dispatch loop; initialize automatically when still fresh.
     // Due tasks/events run earliest-first, with unspecified tie order.
-    // Repeating tasks retain every overdue iteration and advance from their
-    // scheduled times. Logs dispatch one record at a time when no task/event is
-    // due. Idle considers both task and timer deadlines and sleeps only when
-    // every module permits it. A supported stop waits for active callbacks,
-    // discards work, then flushes logs.
+    // Normal repeats retain overdue iterations. In spare time, dispatch one
+    // background task or log record, rotating among eligible sources. Idle
+    // considers both task and timer deadlines and sleeps only when every module
+    // permits it. A supported stop waits for active callbacks, discards work,
+    // then flushes logs.
     [[nodiscard]] Status run() {
       bool initialize = false;
       {
@@ -328,6 +341,7 @@ namespace tasuki::core {
         std::size_t task_index = kTasks;
         EventRecord event;
         bool has_event = false;
+        [[maybe_unused]] bool deliver_log = false;
         Time scheduled = 0;
         std::uint64_t generation = 0;
         {
@@ -338,7 +352,8 @@ namespace tasuki::core {
           Time now = platform_.now();
           Time earliest = kForever;
           for (std::size_t index = 0; index < kTasks; ++index) {
-            if (tasks_[index].active && tasks_[index].due <= now &&
+            if (tasks_[index].task_class == TaskClass::normal &&
+                tasks_[index].active && tasks_[index].due <= now &&
                 tasks_[index].due < earliest) {
               earliest = tasks_[index].due;
               task_index = index;
@@ -356,8 +371,14 @@ namespace tasuki::core {
             events_[event_index] = events_[--event_count_];
             has_event = true;
             task_index = kTasks;
-          } else if (task_index < kTasks) {
-            TakeTask(task_index, scheduled, generation);
+          } else {
+            if (task_index == kTasks) {
+              task_index = SelectBackground(now);
+              deliver_log = task_index == kTasks;
+            }
+            if (task_index < kTasks) {
+              TakeTask(task_index, scheduled, generation);
+            }
           }
         }
         if (has_event) {
@@ -376,7 +397,8 @@ namespace tasuki::core {
           continue;
         }
         if constexpr (kHasLogging) {
-          if (logging_.dispatch()) {
+          if (deliver_log) {
+            logging_.dispatch();
             continue;
           }
         }
@@ -458,8 +480,8 @@ namespace tasuki::core {
         Time earliest = kForever;
         for (std::size_t i = 0; i < kTasks; ++i) {
           const auto& task = tasks_[i];
-          if (task.active && !task.executing && task.due <= now &&
-              task.due < earliest) {
+          if (task.task_class == TaskClass::normal && task.active &&
+              !task.executing && task.due <= now && task.due < earliest) {
             earliest = task.due;
             selected = i;
           }
@@ -538,7 +560,20 @@ namespace tasuki::core {
     // borrowed.
     Statistics<kTasks> snapshot() {
       Guard guard(platform_);
-      return statistics_;
+      auto result = statistics_;
+      result.now = platform_.now();
+      for (std::size_t i = 0; i < kTasks; ++i) {
+        const auto& task = tasks_[i];
+        auto& status = result.tasks[i];
+        status.task_class = task.task_class;
+        status.executing = task.executing;
+        status.scheduled = task.active;
+        status.last_start = task.last_start;
+        if (task.active && lifecycle_.state() == State::running) {
+          status.next_eligible = task.due;
+        }
+      }
+      return result;
     }
 
     // Health snapshots do not share counters with reset_statistics(). The
@@ -557,7 +592,8 @@ namespace tasuki::core {
                            task.first_due,
                            task.interval,
                            task.completed,
-                           task.generation};
+                           task.generation,
+                           task.task_class};
       }
       return result;
     }
@@ -580,14 +616,25 @@ namespace tasuki::core {
 #if TASUKI_LOGGING
       auto stats = snapshot();
       this->log(Level::info,
-                "Module/task | calls late | lateness min max avg | self-total "
-                "nested-total (us)");
+                "Module/task | calls late | wait max avg | duration min max "
+                "avg | self-total nested-total (us)");
       for (const auto& task : stats.tasks) {
-        this->log(Level::info, "{}/{} | {} {} | {} {} {} {} | {} {}",
-                  task.module, task.task, task.executions, task.late_starts,
-                  task.max_lateness, task.min_duration, task.max_duration,
+        this->log(Level::info, "{}/{}{} | {} {} | {} {} | {} {} {} | {} {}",
+                  task.module, task.task,
+                  task.task_class == TaskClass::background ? " (bg)" : "",
+                  task.executions, task.late_starts, task.max_wait,
+                  LogAverage(task.total_wait, task.executions),
+                  task.min_duration, task.max_duration,
                   LogAverage(task.total_duration, task.executions),
                   task.total_self_duration, task.total_nested_duration);
+      }
+      if constexpr (requires { logging_.counters(); }) {
+        const auto logs = logging_.counters();
+        this->log(Level::info,
+                  "Logs (bg): delivered {} wait max {} us delivery total {} us "
+                  "dropped {}",
+                  logs.delivered, logs.max_wait, logs.total_delivery,
+                  logs.dropped);
       }
       this->log(Level::info,
                 "Overflow events={} timers={}; yield context={} depth={}",
@@ -635,6 +682,31 @@ namespace tasuki::core {
       Time nested = 0;
     };
 
+    // Caller holds the guard. Slot kTasks represents the logger; kTasks + 1
+    // means idle. Resume the scan after the last source that took a turn.
+    std::size_t SelectBackground(Time now) {
+      constexpr std::size_t slots = kTasks + 1;
+      auto index = next_background_;
+      for (std::size_t visited = 0; visited < slots; ++visited) {
+        const auto next = index == kTasks ? 0 : index + 1;
+        if (index < kTasks) {
+          const auto& task = tasks_[index];
+          if (task.task_class == TaskClass::background && task.active &&
+              task.due <= now) {
+            next_background_ = next;
+            return index;
+          }
+        } else if constexpr (kHasLogging) {
+          if (!logging_.empty()) {
+            next_background_ = next;
+            return index;
+          }
+        }
+        index = next;
+      }
+      return slots;
+    }
+
     // Caller holds the platform guard. Rescheduling/cancellation during the
     // callback wins through the existing generation mechanism.
     void TakeTask(std::size_t index, Time& scheduled,
@@ -643,10 +715,10 @@ namespace tasuki::core {
       scheduled = task.due;
       generation = task.generation;
       task.executing = true;
-      if (task.mode == Mode::repeat) {
-        task.due = After(task.due, task.interval);
-      } else {
+      if (task.mode == Mode::once) {
         task.active = false;
+      } else if (task.task_class == TaskClass::normal) {
+        task.due = After(task.due, task.interval);
       }
     }
 
@@ -656,7 +728,15 @@ namespace tasuki::core {
       auto* parent = frame_;
       frame_ = &frame;
       ++task_depth_;
-      const Time start = platform_.now();
+      Time start;
+      {
+        Guard guard(platform_);
+        task.last_start = start = platform_.now();
+        if (task.task_class == TaskClass::background &&
+            task.mode == Mode::repeat && task.generation == generation) {
+          task.due = After(start, task.interval);
+        }
+      }
       {
         ContextGuard context(
             platform_, {task.module_name, task.name, CallbackKind::task, this});
@@ -684,7 +764,10 @@ namespace tasuki::core {
       stats.total_duration += duration;
       stats.total_self_duration += duration - frame.nested;
       stats.total_nested_duration += frame.nested;
-      if (start > scheduled) {
+      const auto wait = start - scheduled;
+      stats.total_wait += wait;
+      stats.max_wait = std::max(stats.max_wait, wait);
+      if (task.task_class == TaskClass::normal && wait) {
         ++stats.late_starts;
         if (start - scheduled > stats.max_lateness) {
           stats.max_lateness = start - scheduled;
@@ -743,6 +826,7 @@ namespace tasuki::core {
             },
             index,
             descriptors[index].name};
+        tasks_[task_count_].task_class = descriptors[index].task_class;
         tasks_[task_count_].default_period = descriptors[index].period;
         statistics_.tasks[task_count_++] = {M::name(), descriptors[index].name};
         if (!descriptors[index].callback ||
@@ -930,6 +1014,7 @@ namespace tasuki::core {
 
     Frame* frame_ = nullptr;
     std::size_t task_depth_ = 0;
+    std::size_t next_background_ = 0;
     P& platform_;
     [[no_unique_address]] Logging logging_;
     std::array<Registration, sizeof...(Modules)> modules_{};

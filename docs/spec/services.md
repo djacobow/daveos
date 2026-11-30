@@ -20,8 +20,10 @@ The optional `machine-check` feature builds the self-test support and seals the
 application image. The STM32 console example registers the `machine` module
 when selected. Other apps register
 `tasuki::machine_check::Module<tasuki::platform::stm32h5::MachineCheck, Event>`
-with their scheduler. Every 10 ms the module runs one phase. It cycles through
-registers, RAM and flash, so each cursor normally advances every 30 ms.
+with their scheduler. The module runs one phase per background turn, cycling through
+registers, RAM and flash with a minimum of 10 ms between actual starts.
+Normal work can delay any slice indefinitely. Compare snapshots from an
+independent normal task to supervise progress.
 `machine status` reports the phase, dispatched slices and successful register
 passes. For RAM and flash it reports the address of the next chunk, successful
 chunks and completed sweeps since reset. A mismatch or read failure stops the
@@ -64,7 +66,8 @@ wire the same check. `health status` includes the machine-check result.
 Before each feed, the watchdog checks for a latched fault. A failure blocks
 trial confirmation, records the failing phase and status in retained memory,
 and stops watchdog feeds. Busy slices are retried. A full RAM sweep can
-extend beyond the normal trial confirmation delay.
+extend beyond the normal trial confirmation delay. Starvation alone does not
+block trial confirmation or watchdog feeds. Applications can impose a coverage policy.
 
 - **Registers.** The Cortex-M33 adapter writes register-specific patterns and
   their complements to R0–R12, LR and S0–S31, then checks every readback.
@@ -274,7 +277,7 @@ condition recovers. Failed pre-start checks also latch without enabling hardware
 Timeout and check/feed period are explicit chrono durations. Configure IWDG to
 freeze while a debugger halts the CPU.
 
-In addition to the independent heartbeat, check every active repeating task's
+In addition to the independent heartbeat, check every active repeating normal task's
 completed count against its actual cadence: every iteration due more than the
 completion allowance ago must have completed. Expose scheduler progress data to
 an optional health helper, handling initial delays, cancellation, period changes,

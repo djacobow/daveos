@@ -2,9 +2,9 @@
 
 A task may call `scheduler().yield()` directly or through a helper, including
 inside a synchronous library's disk adapter. It executes at most one other
-due task, chosen earliest-scheduled-first among eligible tasks, and returns.
+due normal task, chosen earliest-scheduled-first among eligible tasks, and returns.
 No work means an immediate return. Interrupts remain enabled during callbacks.
-Events and logging delivery stay with the outer dispatch loop; yield never
+Background work, events and logging delivery stay with the outer dispatch loop; yield never
 sleeps or advances the fake clock.
 
 This uses the existing C++ call stack. If A yields to B and B yields to C,

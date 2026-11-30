@@ -30,6 +30,7 @@ namespace tasuki::core {
     const char* name;
     void (M::*callback)();
     Time period = 0;  // Zero leaves scheduling entirely to the application.
+    TaskClass task_class = TaskClass::normal;
   };
 
   // Declarative repeat interval: validated at compile time, never rounded.
@@ -38,12 +39,13 @@ namespace tasuki::core {
   template <typename M, DurationRep Rep, typename Period>
   consteval TaskDescriptor<M> periodic_task(
       const char* name, void (M::*callback)(),
-      std::chrono::duration<Rep, Period> interval) {
+      std::chrono::duration<Rep, Period> interval,
+      TaskClass task_class = TaskClass::normal) {
     Time micros = 0;
     if (to_microseconds(interval, micros) != Status::ok || !micros) {
       std::abort();
     }
-    return {name, callback, micros};
+    return {name, callback, micros, task_class};
   }
 
 // Register and repeat, first due one interval after normal dispatch starts.
@@ -56,6 +58,16 @@ namespace tasuki::core {
   ::tasuki::core::TaskDescriptor<ModuleType> { \
 #function, &ModuleType::function           \
   }
+
+// Register idle-only work, optionally paced from its actual start time.
+#define TASUKI_BACKGROUND(ModuleType, function)                                \
+  ::tasuki::core::TaskDescriptor<ModuleType> {                                 \
+#function, &ModuleType::function, 0, ::tasuki::core::TaskClass::background \
+  }
+#define TASUKI_BACKGROUND_PERIODIC(ModuleType, function, interval) \
+  ::tasuki::core::periodic_task<ModuleType>(                       \
+      #function, &ModuleType::function, interval,                  \
+      ::tasuki::core::TaskClass::background)
 
   // Validate compile-time task selection after the derived module is complete.
   template <typename M, auto Function>
@@ -223,11 +235,11 @@ namespace tasuki::core {
     // Request cooperative stop if supported; returns not_running outside run().
     Status stop() { return operations_->stop(object_); }
 
-    // Task-call-chain only. Run at most one other due task, without sleeping
-    // or dispatching events/logs. Never wait for resources held by a suspended
-    // ancestor. empty means no eligible task; not_running means stop requested.
-    // The caller must still finish/cancel its own borrowed-buffer operations
-    // before returning. Fake time is not advanced by yield().
+    // Task-call-chain only. Run at most one other due normal task, without
+    // sleeping or dispatching events/logs. Never wait for resources held by a
+    // suspended ancestor. empty means no eligible task; not_running means stop
+    // requested. The caller must still finish/cancel its own borrowed-buffer
+    // operations before returning. Fake time is not advanced by yield().
     Status yield() {
       return operations_ ? operations_->yield(object_)
                          : Status::invalid_context;

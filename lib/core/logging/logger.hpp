@@ -1,5 +1,7 @@
 #pragma once
 
+#include <algorithm>
+
 #include "core/logging/log.hpp"
 #if TASUKI_LOGGING
 #include "core/queue/queue.hpp"
@@ -23,6 +25,7 @@ namespace tasuki::core {
 
     struct Stored {
       Time timestamp{};
+      Time queued{};
       Level severity{};
       SourceLocation location{};
       Context context{};
@@ -70,6 +73,7 @@ namespace tasuki::core {
       if (truncated) {
         ++counters_.truncated;
       }
+      record.queued = platform_.now();
       records_.push(record);
       platform_.notify();
       return truncated ? Status::truncated : Status::ok;
@@ -85,6 +89,7 @@ namespace tasuki::core {
           return false;
         }
       }
+      const Time start = platform_.now();
       LogRecord view{record.timestamp,
                      record.severity,
                      record.context.module,
@@ -98,6 +103,11 @@ namespace tasuki::core {
           subscriber.write(subscriber.context, view);
         }
       }
+      const Time duration = platform_.now() - start;
+      Guard guard(platform_);
+      ++counters_.delivered;
+      counters_.max_wait = std::max(counters_.max_wait, start - record.queued);
+      counters_.total_delivery += duration;
       return true;
     }
 

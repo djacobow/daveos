@@ -452,9 +452,18 @@ words and GPIO chip selects; I2C uses unshifted seven-bit addresses.
 See [SPI/I2C API and wiring](spi-i2c.md) and the
 [platform contract](../spec/platforms.md#spi-and-i2c-hal).
 
+## Background work
+
+Use `TASUKI_BACKGROUND(Worker, Chunk)` for a task you schedule explicitly, or
+`TASUKI_BACKGROUND_PERIODIC(Worker, Chunk, 10ms)` to run one bounded chunk
+in spare time at least 10 ms after the preceding start. See
+[dispatch ordering](../../PROJECT.md#dispatch-ordering) and
+[task timing statistics](../../PROJECT.md#task-timing-statistics) for fairness
+and for observing a task waiting for its first turn.
+
 ## Cooperative task yielding
 
-`scheduler().yield()` dispatches at most one other due task and returns; it
+`scheduler().yield()` dispatches at most one other due normal task and returns; it
 never sleeps, advances fake time, dispatches events, or drains logs. Calls
 outside this scheduler's task call chain return and count `invalid_context`.
 Active task callbacks cannot reenter, even if rescheduled. Nesting is bounded

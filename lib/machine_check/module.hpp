@@ -15,8 +15,8 @@ namespace tasuki::machine_check {
     static constexpr const char* name() { return "machine"; }
 
     static constexpr auto tasks() {
-      return std::array{
-          TASUKI_PERIODIC(Module, Check, std::chrono::milliseconds{10})};
+      return std::array{TASUKI_BACKGROUND_PERIODIC(
+          Module, Check, std::chrono::milliseconds{10})};
     }
 
     static constexpr auto commands() {

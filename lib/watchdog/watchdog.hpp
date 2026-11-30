@@ -45,7 +45,8 @@ namespace tasuki::watchdog {
     }
     const auto cutoff = progress.now - allowance;
     for (const auto& task : progress.tasks) {
-      if (!task.repeating || !task.period || task.first_due >= cutoff) {
+      if (task.task_class == core::TaskClass::background || !task.repeating ||
+          !task.period || task.first_due >= cutoff) {
         continue;
       }
       const auto expected = (cutoff - 1 - task.first_due) / task.period + 1;

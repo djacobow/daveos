@@ -101,11 +101,14 @@ namespace tasuki::core {
   template <typename... Items>
   SubscriberList(Items...) -> SubscriberList<sizeof...(Items)>;
 
-  // Cumulative counts until reset: rejected full-buffer writes and stored
-  // truncations.
+  // Cumulative diagnostics until logger reset, including delivery time and
+  // queue wait in microseconds.
   struct LogCounters {
     std::uint64_t dropped = 0;
     std::uint64_t truncated = 0;
+    std::uint64_t delivered = 0;
+    Time max_wait = 0;
+    Time total_delivery = 0;
   };
 
   // Empty scheduler policy: no storage, formatting, idle work or shutdown work.
@@ -153,6 +156,14 @@ namespace tasuki::core {
     }
 
     bool dispatch() { return logger_.dispatch(); }
+
+    auto counters()
+      requires requires(L& logger) {
+                 { logger.counters() } -> std::same_as<LogCounters>;
+               }
+    {
+      return logger_.counters();
+    }
 
     void flush() { logger_.flush(); }
 

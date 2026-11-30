@@ -145,47 +145,68 @@ TEST_CASE(
   });
   health.early(scheduler);
   const auto initial = machine.snapshot();
-  control.first_action = [&] {
-    const auto current = machine.snapshot();
-    CHECK(current.activity_since(initial) == mc::Activity::advancing);
-    CHECK(current.slices == 4);
-    CHECK(current.ram_address == 0x20000840);
-    CHECK(current.flash_address == 0x08000100);
-    CHECK(dispatcher.dispatch("machine status") == core::Status::ok);
-    CHECK(dispatcher.dispatch("health status") == core::Status::ok);
-  };
-  control.second_action = [&] {
-    const auto current = machine.snapshot();
-    CHECK(current.activity_since(initial) == mc::Activity::failed);
-    CHECK(current.failed_check == mc::Phase::flash);
-    CHECK(current.flash_address == 0x08000400);
-    CHECK(dispatcher.dispatch("machine status") ==
-          core::Status::checksum_error);
-    CHECK(dispatcher.dispatch("health status") == core::Status::checksum_error);
-    scheduler.stop();
-  };
-  REQUIRE(scheduler.schedule<&test::TestModule::first>(control, 45ms) ==
-          core::Status::ok);
-  REQUIRE(scheduler.schedule<&test::TestModule::second>(control, 6s) ==
-          core::Status::ok);
-  REQUIRE(scheduler.run() == core::Status::ok);
-  CHECK(confirmations == 0);
-  CHECK(Hardware::feeds == 1);
-  util::fault::Data failure;
-  REQUIRE(util::fault::read(Hardware::record, failure));
-  CHECK(std::string_view(failure.check) == "machine_check");
-  CHECK(std::string_view(failure.module) == "machine");
-  CHECK(std::string_view(failure.task) == "flash");
-  CHECK(failure.status ==
-        static_cast<std::uint32_t>(core::Status::checksum_error));
+  SECTION(
+      "continuous normal work can confirm while the machine check is starved") {
+    control.first_action = [&] {
+      platform.advance(5000);
+      REQUIRE(scheduler.schedule<&test::TestModule::first>(control, 0ms) ==
+              core::Status::ok);
+    };
+    control.second_action = [&] { scheduler.stop(); };
+    REQUIRE(scheduler.schedule<&test::TestModule::first>(control, 0ms) ==
+            core::Status::ok);
+    REQUIRE(scheduler.schedule<&test::TestModule::second>(control, 6s) ==
+            core::Status::ok);
+    REQUIRE(scheduler.run() == core::Status::ok);
+    CHECK(machine.snapshot().slices == 0);
+    CHECK(machine.snapshot().activity_since(initial) == mc::Activity::starved);
+    CHECK(confirmations == 1);
+    CHECK(Hardware::feeds > 1);
+  }
+  SECTION("a failed background slice prevents confirmation") {
+    control.first_action = [&] {
+      const auto current = machine.snapshot();
+      CHECK(current.activity_since(initial) == mc::Activity::advancing);
+      CHECK(current.slices == 4);
+      CHECK(current.ram_address == 0x20000840);
+      CHECK(current.flash_address == 0x08000100);
+      CHECK(dispatcher.dispatch("machine status") == core::Status::ok);
+      CHECK(dispatcher.dispatch("health status") == core::Status::ok);
+    };
+    control.second_action = [&] {
+      const auto current = machine.snapshot();
+      CHECK(current.activity_since(initial) == mc::Activity::failed);
+      CHECK(current.failed_check == mc::Phase::flash);
+      CHECK(current.flash_address == 0x08000400);
+      CHECK(dispatcher.dispatch("machine status") ==
+            core::Status::checksum_error);
+      CHECK(dispatcher.dispatch("health status") ==
+            core::Status::checksum_error);
+      scheduler.stop();
+    };
+    REQUIRE(scheduler.schedule<&test::TestModule::first>(control, 45ms) ==
+            core::Status::ok);
+    REQUIRE(scheduler.schedule<&test::TestModule::second>(control, 6s) ==
+            core::Status::ok);
+    REQUIRE(scheduler.run() == core::Status::ok);
+    CHECK(confirmations == 0);
+    CHECK(Hardware::feeds == 1);
+    util::fault::Data failure;
+    REQUIRE(util::fault::read(Hardware::record, failure));
+    CHECK(std::string_view(failure.check) == "machine_check");
+    CHECK(std::string_view(failure.module) == "machine");
+    CHECK(std::string_view(failure.task) == "flash");
+    CHECK(failure.status ==
+          static_cast<std::uint32_t>(core::Status::checksum_error));
 #if TASUKI_LOGGING
-  CHECK(Logged(sink.records, "Register passes 2"));
-  CHECK(Logged(sink.records, "RAM 0x20000840, chunks 1, sweeps 0"));
-  CHECK(Logged(sink.records, "Flash 0x08000100, chunks 1, sweeps 0"));
-  CHECK(Logged(sink.records, "Flash 0x08000400, chunks 4, sweeps 0"));
-  CHECK(Logged(sink.records, "machine_check: ok"));
-  CHECK(Logged(sink.records, "machine_check: checksum_error"));
+    CHECK(Logged(sink.records, "Register passes 2"));
+    CHECK(Logged(sink.records, "RAM 0x20000840, chunks 1, sweeps 0"));
+    CHECK(Logged(sink.records, "Flash 0x08000100, chunks 1, sweeps 0"));
+    CHECK(Logged(sink.records, "Flash 0x08000400, chunks 4, sweeps 0"));
+    CHECK(Logged(sink.records, "machine_check: ok"));
+    CHECK(Logged(sink.records, "machine_check: checksum_error"));
 #endif
+  }
 }
 
 TEST_CASE("health commands report, verify CRC and clear retained failures") {

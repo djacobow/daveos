@@ -8,7 +8,8 @@ namespace tasuki::core {
 
 
   // Progress within the current scheduling generation, independent of
-  // resettable diagnostic statistics. first_due/period describe actual cadence.
+  // resettable diagnostic statistics. first_due/period give the first
+  // eligibility and repeat interval.
   struct TaskProgress {
     const char* module = "";
     const char* task = "";
@@ -17,6 +18,7 @@ namespace tasuki::core {
     Time period = 0;
     std::uint64_t completed = 0;
     std::uint64_t generation = 0;
+    TaskClass task_class = TaskClass::normal;
   };
 
   template <std::size_t Tasks>

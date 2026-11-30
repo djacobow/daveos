@@ -10,6 +10,8 @@
 namespace tasuki::core {
 
 
+  enum class TaskClass : std::uint8_t { normal, background };
+
   // Monotonic microseconds: timestamps, delays, and measured durations.
   using Time = std::uint64_t;
   // Sentinel for no deadline or an indefinite wait; never a real timestamp.
