@@ -405,8 +405,20 @@ debugger halts to avoid false task-progress failures after resuming.
 H563 Nucleo board support supplies the assembly handlers and enables configurable
 fault exceptions before application initialization. CubeMX USER CODE weak
 pragmas keep generated fallback handlers from replacing the assembly entry points.
-The console reports fault identity, CFSR/HFSR, stack pointer and available frame
-registers at the next boot; health clear explicitly removes the record.
+At the next boot (and on `health fault`), health reports the record:
+
+- the failure's identity and status, and for a late task how many runs were
+  expected and completed;
+- CFSR, HFSR and the stack pointer in hex, then the names of their set bits
+  (`Fault bits: UNDEFINSTR`);
+- MMFAR or BFAR, only while CFSR's MMARVALID or BFARVALID says the address is
+  real;
+- the stacked frame (PC, LR, xPSR, then R0-R3, R12 and EXC_RETURN) when it was
+  readable, or `Exception frame unavailable`;
+- the version, Git commit and installation of the image that failed, marked
+  `(not this image)` when that is not the running image.
+
+`health clear` explicitly removes the record.
 
 ## Implementation and validation gates
 

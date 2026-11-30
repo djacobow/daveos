@@ -233,22 +233,122 @@ namespace tasuki::watchdog {
       return core::Status::ok;
     }
 
+    // Report the retained failure at boot (stage2) and for `health fault`.
+    // The raw registers come first; the decoded lines follow and only add to
+    // them (scripts and tests match the raw lines).
     core::Status Fault() {
       util::fault::Data data;
-      if (util::fault::read(Hardware::retained_fault(), data)) {
-        W_("Retained failure: {} {}.{} status {}", data.check, data.module,
-           data.task, enum_name(static_cast<core::Status>(data.status)));
-        W_("CFSR={08x} HFSR={08x} SP={08x}", data.cfsr, data.hfsr, data.stack);
-        if (data.frame_valid) {
-          W_("Frame PC={08x} LR={08x} xPSR={08x}", data.frame[6], data.frame[5],
-             data.frame[7]);
-        } else {
-          W_("Exception frame unavailable");
-        }
-      } else {
+      if (!util::fault::read(Hardware::retained_fault(), data)) {
         I_("No retained failure");
+        return core::Status::ok;
       }
+      W_("Retained failure: {} {}.{} status {}", data.check, data.module,
+         data.task, enum_name(static_cast<core::Status>(data.status)));
+      if (data.expected || data.completed) {
+        W_("Task runs: expected {} completed {}", data.expected,
+           data.completed);
+      }
+      W_("CFSR={08x} HFSR={08x} SP={08x}", data.cfsr, data.hfsr, data.stack);
+      std::array<char, 96> names{};
+      if (const auto bits = FaultBits(data, names); !bits.empty()) {
+        W_("Fault bits: {}", bits);
+      }
+      // The address registers hold a real address only while CFSR says so.
+      if (data.cfsr & kMmarValid) {
+        W_("MemManage address {08x}", data.mmfar);
+      }
+      if (data.cfsr & kBfarValid) {
+        W_("Bus fault address {08x}", data.bfar);
+      }
+      if (data.frame_valid) {
+        W_("Frame PC={08x} LR={08x} xPSR={08x}", data.frame[6], data.frame[5],
+           data.frame[7]);
+        W_("Frame R0={08x} R1={08x} R2={08x} R3={08x} R12={08x} "
+           "EXC_RETURN={08x}",
+           data.frame[0], data.frame[1], data.frame[2], data.frame[3],
+           data.frame[4], data.exc_return);
+      } else {
+        W_("Exception frame unavailable");
+      }
+      ReportVersion(data);
       return core::Status::ok;
+    }
+
+    // Which image failed: a record survives an update, so it may name the
+    // image before this one.
+    void ReportVersion(const util::fault::Data& data) {
+      const auto& v = data.version;
+      // Used only by the log calls, which -Dlogging=false removes.
+      [[maybe_unused]] const char* note =
+          SameVersion(v, version_) ? "" : " (not this image)";
+      [[maybe_unused]] const char* dirty = v.dirty ? " dirty" : "";
+      if (v.build == util::Version::kLocal) {
+        W_("Failed in {}.{}.local; Git {}{}; installation {}{}", v.major,
+           v.minor, v.commit, dirty, data.installation, note);
+      } else {
+        W_("Failed in {}.{}.{}; Git {}{}; installation {}{}", v.major, v.minor,
+           v.build, v.commit, dirty, data.installation, note);
+      }
+    }
+
+    static bool SameVersion(const util::Version& a, const util::Version& b) {
+      return a.major == b.major && a.minor == b.minor && a.build == b.build &&
+             a.dirty == b.dirty &&
+             std::string_view(a.commit) == std::string_view(b.commit);
+    }
+
+    // The set bits of the Cortex-M fault status registers by their
+    // architecture names: CFSR's MemManage (bits 0-7), BusFault (8-15) and
+    // UsageFault (16-31) fields, then HFSR. Names that do not fit are left
+    // out; the raw registers are always logged too.
+    struct FaultBit {
+      std::uint32_t mask;
+      std::string_view name;
+    };
+
+    static constexpr std::uint32_t kMmarValid = 1u << 7;
+    static constexpr std::uint32_t kBfarValid = 1u << 15;
+    static constexpr std::array kCfsrBits{
+        FaultBit{1u << 0, "IACCVIOL"},   FaultBit{1u << 1, "DACCVIOL"},
+        FaultBit{1u << 3, "MUNSTKERR"},  FaultBit{1u << 4, "MSTKERR"},
+        FaultBit{1u << 5, "MLSPERR"},    FaultBit{1u << 8, "IBUSERR"},
+        FaultBit{1u << 9, "PRECISERR"},  FaultBit{1u << 10, "IMPRECISERR"},
+        FaultBit{1u << 11, "UNSTKERR"},  FaultBit{1u << 12, "STKERR"},
+        FaultBit{1u << 13, "LSPERR"},    FaultBit{1u << 16, "UNDEFINSTR"},
+        FaultBit{1u << 17, "INVSTATE"},  FaultBit{1u << 18, "INVPC"},
+        FaultBit{1u << 19, "NOCP"},      FaultBit{1u << 20, "STKOF"},
+        FaultBit{1u << 24, "UNALIGNED"}, FaultBit{1u << 25, "DIVBYZERO"}};
+    static constexpr std::array kHfsrBits{FaultBit{1u << 1, "VECTTBL"},
+                                          FaultBit{1u << 30, "FORCED"},
+                                          FaultBit{1u << 31, "DEBUGEVT"}};
+
+    template <std::size_t N>
+    static std::string_view FaultBits(const util::fault::Data& data,
+                                      std::array<char, N>& out) {
+      std::size_t size = 0;
+      const auto add = [&](std::string_view name) {
+        const std::size_t gap = size ? 1 : 0;
+        if (size + gap + name.size() > out.size()) {
+          return;
+        }
+        if (gap) {
+          out[size++] = ' ';
+        }
+        for (const char c : name) {
+          out[size++] = c;
+        }
+      };
+      for (const auto& bit : kCfsrBits) {
+        if (data.cfsr & bit.mask) {
+          add(bit.name);
+        }
+      }
+      for (const auto& bit : kHfsrBits) {
+        if (data.hfsr & bit.mask) {
+          add(bit.name);
+        }
+      }
+      return {out.data(), size};
     }
 
     core::Status Crc(std::string_view text) {

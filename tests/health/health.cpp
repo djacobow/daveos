@@ -196,6 +196,8 @@ TEST_CASE("health commands report, verify CRC and clear retained failures") {
   util::fault::copy_name(data.check, "task_progress");
   util::fault::copy_name(data.module, "sensor");
   util::fault::copy_name(data.task, "Poll");
+  data.expected = 10;
+  data.completed = 8;
   Hardware::record_failure(data);
   test::Fake platform;
   Health health(platform, kVersion);
@@ -225,10 +227,70 @@ TEST_CASE("health commands report, verify CRC and clear retained failures") {
   CHECK(Logged(sink.records,
                "Retained failure: task_progress sensor.Poll status "
                "health_failed"));
+  CHECK(Logged(sink.records, "Task runs: expected 10 completed 8"));
+  // The record carries no version, so it is not this image's.
+  CHECK(Logged(sink.records,
+               "Failed in 0.0.local; Git ; installation 0 (not this image)"));
+  CHECK(Logged(sink.records, "Exception frame unavailable"));
   CHECK(Logged(sink.records, "Watchdog running; confirmation not configured"));
   CHECK(Logged(sink.records,
                "CRC32 3610a686 (hardware/software/incremental agree)"));
   CHECK(Logged(sink.records, "Retained failure cleared"));
   CHECK(Logged(sink.records, "No retained failure"));
+#endif
+}
+
+TEST_CASE("health decodes a retained exception record") {
+  Hardware::Reset();
+  util::fault::Data data;
+  data.kind = util::fault::Kind::bus_fault;
+  data.version = kVersion;
+  data.installation = 7;
+  data.status = static_cast<std::uint32_t>(core::Status::health_failed);
+  util::fault::copy_name(data.check, "bus_fault");
+  util::fault::copy_name(data.module, "core");
+  util::fault::copy_name(data.task, "exception");
+  data.cfsr = (1u << 9) | (1u << 15);  // PRECISERR, BFARVALID
+  data.hfsr = 1u << 30;                // FORCED
+  data.bfar = 0xfffffffc;
+  data.mmfar = 0x12345678;  // MMARVALID is clear, so this is not reported
+  data.stack = 0x2009fa60;
+  data.exc_return = 0xffffffbc;
+  data.frame = {1, 2, 3, 4, 5, 0x08000881, 0x08000906, 0x69000000};
+  data.frame_valid = true;
+  Hardware::record_failure(data);
+  test::Fake platform;
+  Health health(platform, kVersion);
+  test::TestModule control;
+  test::Sink sink;
+  auto modules = core::ModuleList{&health, &control};
+  auto logger =
+      core::make_logger(platform, core::SubscriberList{sink.subscriber()});
+  auto scheduler = core::make_scheduler<test::Event>(platform, modules, logger);
+  health.early(scheduler);
+  control.first_action = [&] { scheduler.stop(); };
+  REQUIRE(scheduler.schedule<&test::TestModule::first>(
+              control, std::chrono::milliseconds{1}) == core::Status::ok);
+  REQUIRE(scheduler.run() == core::Status::ok);
+#if TASUKI_LOGGING
+  CHECK(Logged(sink.records,
+               "Retained failure: bus_fault core.exception status "
+               "health_failed"));
+  CHECK(Logged(sink.records, "CFSR=00008200 HFSR=40000000 SP=2009fa60"));
+  CHECK(Logged(sink.records, "Fault bits: PRECISERR FORCED"));
+  CHECK(Logged(sink.records, "Bus fault address fffffffc"));
+  CHECK_FALSE(
+      std::any_of(sink.records.begin(), sink.records.end(), [](const auto& r) {
+        return r.message.find("MemManage address") != std::string::npos;
+      }));
+  CHECK(Logged(sink.records, "Frame PC=08000906 LR=08000881 xPSR=69000000"));
+  CHECK(Logged(sink.records,
+               "Frame R0=00000001 R1=00000002 R2=00000003 R3=00000004 "
+               "R12=00000005 EXC_RETURN=ffffffbc"));
+  CHECK(Logged(sink.records, "Failed in 1.2.3; Git ; installation 7"));
+  CHECK_FALSE(
+      std::any_of(sink.records.begin(), sink.records.end(), [](const auto& r) {
+        return r.message.find("Task runs") != std::string::npos;
+      }));
 #endif
 }
