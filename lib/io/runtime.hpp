@@ -39,8 +39,11 @@ namespace tasuki::io {
     std::uint16_t id;      // io.lock identity
     std::uint16_t member;  // index into the Runtime's node pack
     // Automatic recovery of a faulted provider: first backoff and its cap,
-    // doubling between attempts. 0 disables it (`auto_reset: off`).
+    // doubling between attempts, and how many attempts before giving up
+    // until the member recovers or `io reset` asks again. 0 disables it
+    // (`auto_reset: off`).
     std::uint32_t backoff_ms = 100, max_backoff_ms = 5000;
+    std::uint8_t attempts = 3;
   };
 
   // A generated dependency between two members: `consumer` uses `provider`.
@@ -122,6 +125,7 @@ namespace tasuki::io {
       for (const auto& row : table_) {
         if (row.member < kCount) {
           backoff_ms_[row.member] = row.backoff_ms;
+          max_attempts_[row.member] = row.attempts;
         }
       }
     }
@@ -597,7 +601,8 @@ namespace tasuki::io {
     // every member that consumes it gets invalidate(), so it re-establishes
     // its device state. A faulted I2C provider with a nonzero backoff is
     // reset through the bus tools after that backoff, doubling up to the
-    // cap; a manual `io reset` and the automatic one share the same path.
+    // cap, at most `attempts` times; a manual `io reset` and the automatic
+    // one share the same path, and a manual one grants fresh attempts.
     void Readiness(core::Time now) {
       for (std::size_t index = 0; index < kCount; ++index) {
         const bool ready = health(index) == Health::ready;
@@ -608,6 +613,7 @@ namespace tasuki::io {
           }
           backoff_us_[index] = 0;  // a recovered member backs off afresh
           retry_at_[index] = 0;
+          attempts_[index] = 0;
         } else if (!ready) {
           member_ready_[index] = false;
         }
@@ -615,9 +621,19 @@ namespace tasuki::io {
         // initialize stays down until reset.
         if (!ready && initialized_[index] && kI2cMembers[index] &&
             backoff_ms_[index] && !requested_ && now >= retry_at_[index]) {
+          if (attempts_[index] >= max_attempts_[index]) {
+            if (attempts_[index] == max_attempts_[index]) {
+              ++attempts_[index];  // say so once
+              E_("{} still faulted after {} automatic resets: giving up "
+                 "(io reset tries again)",
+                 BusName(index), static_cast<unsigned>(max_attempts_[index]));
+            }
+            continue;
+          }
           std::array<bool, kCount> one{};
           one[index] = true;
           if (Request(one, true) == core::Status::ok) {
+            ++attempts_[index];
             const std::uint64_t first =
                 std::uint64_t{backoff_ms_[index]} * 1000;
             const std::uint64_t cap = std::uint64_t{MaxBackoffMs(index)} * 1000;
@@ -668,7 +684,17 @@ namespace tasuki::io {
         E_("no I2C bus {}", bus ? *bus : std::string_view{});
         return core::Status::invalid_argument;
       }
-      return Request(selected, reset);
+      const auto status = Request(selected, reset);
+      if (status == core::Status::ok && reset) {
+        for (std::size_t index = 0; index < kCount; ++index) {
+          if (selected[index]) {
+            attempts_[index] = 0;  // automatic recovery may try again
+            backoff_us_[index] = 0;
+            retry_at_[index] = 0;
+          }
+        }
+      }
+      return status;
     }
 
     core::Status Request(const std::array<bool, kCount>& selected, bool reset) {
@@ -914,6 +940,9 @@ namespace tasuki::io {
     // Readiness and recovery state per member.
     std::array<bool, kCount> member_ready_{};
     std::array<std::uint32_t, kCount> generation_{}, backoff_ms_{};
+    // Automatic resets since the member was last ready (one past the limit
+    // once giving up has been logged), and the limit.
+    std::array<std::uint8_t, kCount> attempts_{}, max_attempts_{};
     std::array<std::uint64_t, kCount> backoff_us_{}, retry_at_{};
     // Bus tools state (scan/reset); the state machine is the only transition.
     Tools tools_;

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <optional>
 
 #include "core/state_machine/state_machine.hpp"
@@ -29,7 +30,10 @@ namespace tasuki::hal::i2c {
   // Single-controller bus clear: up to nine clocks, then STOP. Driven by the
   // controller's reset timer, with >=5 us low/high/setup/bus-free intervals.
   // The owner enforces a total deadline and must abort on expiry/timer failure.
-  // A low SCL is never forced high: wait for release or that deadline.
+  // A low SCL is never forced high: wait for release or that deadline. While
+  // it waits, poll_delay() grows from kPollUs to kMaxWaitPollUs, so a line
+  // held low (a missing device and no pull-ups) costs about a hundred timer
+  // interrupts per reset rather than one every 10 us.
   class BusClear {
    public:
     explicit constexpr BusClear(const BusClearPins& pins = {}) : pins_(pins) {}
@@ -42,9 +46,23 @@ namespace tasuki::hal::i2c {
     }
 
     std::optional<Status> poll(std::uint64_t now) {
+      const auto before = machine_.state();
       machine_.tick(*this, now);
+      const auto after = machine_.state();
+      const bool waiting = after == before && now - edge_ >= kEdgeUs &&
+                           (after == State::initial || after == State::rising ||
+                            after == State::stop_rising);
+      wait_us_ = waiting
+                     ? std::min(std::max(wait_us_ * 2, kPollUs), kMaxWaitPollUs)
+                     : 0;
       return result_;
     }
+
+    // Microseconds until the next poll is useful.
+    std::uint64_t poll_delay() const { return wait_us_ ? wait_us_ : kPollUs; }
+
+    static constexpr std::uint64_t kPollUs = 10;
+    static constexpr std::uint64_t kMaxWaitPollUs = 1000;
 
     // Bounded immediate pin release. One tick takes any active waveform
     // state back to idle; the state machine remains reusable after abort.
@@ -199,6 +217,7 @@ namespace tasuki::hal::i2c {
     Machine machine_;
     std::optional<Status> result_;
     std::uint64_t edge_ = 0;
+    std::uint64_t wait_us_ = 0;  // current poll interval while waiting
     std::uint8_t pulses_ = 0;
     bool requested_ = false, abort_ = false;
   };

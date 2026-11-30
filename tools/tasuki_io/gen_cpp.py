@@ -257,9 +257,9 @@ def generate(model: Model, ids: dict[str, int], namespace: str, lock_path: str |
         member = str(members.index(path)) if path in members else \
             "tasuki::io::NodeInfo::kNoMember"
         entry = device.node.entries.get("auto_reset")
-        backoff, cap = recovery_policy(entry.value) if entry else DEFAULT_RECOVERY
+        backoff, cap, attempts = recovery_policy(entry.value) if entry else DEFAULT_RECOVERY
         out.append(f'      {{"{path}", "{device.compatible}", {ids.get(path, 0)}, {member}, '
-                   f'{backoff}, {cap}}},\n')
+                   f'{backoff}, {cap}, {attempts}}},\n')
     out.append("  }};\n\n")
     edges = sorted({(members.index(path), members.index(connection.provider.node))
                     for path in members

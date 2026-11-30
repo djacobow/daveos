@@ -66,12 +66,16 @@ namespace {
     Pins pins;
     i2c::BusClear clear{pins.operations()};
     bool stuck = true, aborted = false;
+    std::size_t polls = 0;
 
     bool needs_reset() const { return stuck; }
 
     void start_reset() { clear.start(); }
 
+    std::uint64_t reset_poll_delay() const { return clear.poll_delay(); }
+
     std::optional<hal::Status> poll_reset(std::uint64_t now) {
+      ++polls;
       pins.now = now;
       const auto result = clear.poll(now);
       if (result) {
@@ -169,6 +173,23 @@ TEST_CASE(
   REQUIRE(f.result == (permanent ? hal::Status::timeout : hal::Status::ok));
   REQUIRE(f.backend.aborted == permanent);
   REQUIRE(f.bus.faulted() == permanent);
+}
+
+TEST_CASE("a clock held low is polled ever more slowly until the deadline") {
+  // A missing device and no pull-ups: SCL never rises. Polling every 10 us
+  // for the whole 100 ms deadline kept the CPU in timer interrupts.
+  Fixture f;
+  f.backend.pins.stretch_until = 1000000;
+  REQUIRE(f.bus.reset(hal::Callback<hal::ResetResult>::bind<&Fixture::Done>(f),
+                      chrono::milliseconds{100}) == hal::Status::ok);
+  f.pump();
+  for (std::size_t i = 0; i < 2000 && !f.completions; ++i) {
+    f.advance(100);
+  }
+  REQUIRE(f.completions == 1);
+  REQUIRE(f.result == hal::Status::timeout);
+  REQUIRE(f.backend.polls < 150);  // ~10,000 at a fixed 10 us
+  REQUIRE_FALSE(f.backend.pins.gpio);
 }
 
 TEST_CASE("I2C reset timer failure releases GPIO and allows another reset") {

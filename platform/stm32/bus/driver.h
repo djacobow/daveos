@@ -662,6 +662,8 @@ namespace tasuki::platform::stm32::detail {
       (void)reset();
     }
 
+    std::uint64_t reset_poll_delay() const { return recovery_.poll_delay(); }
+
     hal::Status start(const Action& action, bool, bool last) {
       action_ = action;
       offset_ = 0;

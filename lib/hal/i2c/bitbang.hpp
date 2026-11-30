@@ -201,6 +201,8 @@ namespace tasuki::hal::i2c {
       (void)reset();
     }
 
+    std::uint64_t reset_poll_delay() const { return clear_.poll_delay(); }
+
     void pend() { (void)Arm(timing_.now()); }
 
    private:

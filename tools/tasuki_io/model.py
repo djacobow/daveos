@@ -198,15 +198,18 @@ def build(description: Description, bindings: dict[str, Binding],
 
 
 # ----- recovery policy -------------------------------------------------------
-DEFAULT_RECOVERY = (100, 5000)  # first backoff and cap, milliseconds
+# First backoff and cap (milliseconds), and attempts before giving up.
+DEFAULT_RECOVERY = (100, 5000, 3)
 
 
-def recovery_policy(node: Node) -> tuple[int, int]:
-    """`auto_reset: off` or `auto_reset: {backoff: 100 ms, max: 5 s}` -> (ms, ms)."""
+def recovery_policy(node: Node) -> tuple[int, int, int]:
+    """`auto_reset: off` or `auto_reset: {backoff: 100 ms, max: 5 s, attempts: 3}`
+    -> (ms, ms, attempts)."""
     if isinstance(node, Scalar):
         if node.value != "off":
-            raise error(node.location, "auto_reset is 'off' or {backoff: <time>, max: <time>}")
-        return (0, 0)
+            raise error(node.location, "auto_reset is 'off' or {backoff: <time>, "
+                        "max: <time>, attempts: <count>}")
+        return (0, 0, 0)
     body = mapping(node, "recovery policy")
     values = list(DEFAULT_RECOVERY)
     for index, key in enumerate(("backoff", "max")):
@@ -218,12 +221,20 @@ def recovery_policy(node: Node) -> tuple[int, int]:
                 raise error(body.get(key).location, f"auto_reset {key} must be whole "
                             "milliseconds from 1 ms to 10 min")
             values[index] = int(ms)
+    if "attempts" in body:
+        value = body.get("attempts")
+        text = value.value if isinstance(value, Scalar) else ""
+        if not text.isdigit() or not 1 <= int(text) <= 254:
+            raise error(value.location, "auto_reset attempts must be a whole number "
+                        "from 1 to 254")
+        values[2] = int(text)
     for key, _ in body.entries:
-        if key.value not in ("backoff", "max"):
-            raise error(key.location, f"unknown auto_reset key '{key.value}' (backoff, max)")
+        if key.value not in ("backoff", "max", "attempts"):
+            raise error(key.location, f"unknown auto_reset key '{key.value}' "
+                        "(backoff, max, attempts)")
     if values[0] > values[1]:
         raise error(body.location, "auto_reset backoff exceeds max")
-    return (values[0], values[1])
+    return (values[0], values[1], values[2])
 
 
 # ----- check 2: schema -------------------------------------------------------

@@ -18,7 +18,8 @@ namespace tasuki::hal {
   // status. finish/reset are bounded register operations: never wait for
   // hardware. They must stop all buffer access even when returning an error.
   // Optional start_reset()/poll_reset(now)/abort_reset() enable asynchronous
-  // recovery, polled at least 5 us apart under the original reset deadline.
+  // recovery, polled at least 5 us apart under the original reset deadline;
+  // an optional reset_poll_delay() says how long until the next poll.
   // abort_reset must immediately release recovery pins on every failure path.
   // Backend callbacks cannot invoke application code; IRQ wrappers call
   // interrupt() after vendor handling returns. pend() schedules that wrapper,
@@ -416,7 +417,11 @@ namespace tasuki::hal {
                 result = c.backend_.poll_reset(c.timing_.now());
                 if (!result) {
                   auto next = c.timing_.now();
-                  if (!detail::Add(next, kResetPollUs) ||
+                  std::uint64_t delay = kResetPollUs;
+                  if constexpr (requires { c.backend_.reset_poll_delay(); }) {
+                    delay = c.backend_.reset_poll_delay();
+                  }
+                  if (!detail::Add(next, delay) ||
                       c.timing_.arm(next, c.PauseAlarm()) != Status::ok) {
                     c.backend_.abort_reset();
                     result = Status::timer_error;

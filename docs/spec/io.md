@@ -432,8 +432,17 @@ namespace app::gen {
   leased path as `io reset`, logging `I2C1 faulted: automatic reset`.
   - The first attempt is immediate, then the backoff doubles from 100 ms to
     5 s, starting afresh after each recovery.
+  - After three failed attempts it gives up, logging `I2C1 still faulted after
+    3 automatic resets: giving up (io reset tries again)` once. A recovery, or
+    an `io reset` of that bus, grants fresh attempts. Consumers see the bus
+    faulted meanwhile; the SSD1306 module turns its live display off after
+    the first failed automatic update, so later frames cost nothing.
   - A node sets its own policy with `auto_reset: {backoff: <time>, max:
-    <time>}`, or turns it off with `auto_reset: off`.
+    <time>, attempts: <1..254>}`, or turns it off with `auto_reset: off`.
+  - A reset's bus clear never drives SCL high. While SCL is held low
+    (a missing device on a bus without pull-ups) it polls ever more slowly,
+    from 10 µs up to 1 ms, until the 100 ms reset deadline, so a dead bus
+    costs about a hundred timer interrupts per attempt, not ten thousand.
   - A bus held low at startup is the first case of this policy; nothing runs
     during module initialization.
 

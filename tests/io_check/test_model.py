@@ -106,7 +106,7 @@ class Accepted(unittest.TestCase):
     def test_auto_reset_policy(self):
         result = model("""
             overlays:
-              - set: {node: i2c1, auto_reset: {backoff: 50 ms, max: 2 s}}
+              - set: {node: i2c1, auto_reset: {backoff: 50 ms, max: 2 s, attempts: 5}}
               - set: {node: spi1, auto_reset: off}
             devices:
               a: {compatible: microchip/mcp3425, bus: i2c1 @ 0x68}
@@ -114,15 +114,15 @@ class Accepted(unittest.TestCase):
             """)
         from tasuki_io.gen_cpp import generate
         text = generate(result, {}, "app", None)
-        self.assertIn('{"i2c1", "st/stm32-i2c", 0, 1, 50, 2000}', text)
-        self.assertIn('{"spi1", "st/stm32-spi", 0, 2, 0, 0}', text)
+        self.assertIn('{"i2c1", "st/stm32-i2c", 0, 1, 50, 2000, 5}', text)
+        self.assertIn('{"spi1", "st/stm32-spi", 0, 2, 0, 0, 0}', text)
         # The SPI controller is generated with each device's configuration:
         # chip select (active low), rate, mode and bit order.
         self.assertIn("using Spi1 = tasuki::platform::stm32::SpiController<Event, Platform, "
                       "board::io::SPI1Traits, 1>;", text)
         self.assertIn("Spi1 spi1{platform, false, "
                       "{{{{GPIOD, GPIO_PIN_14, false}, 1000000, 0, false}}}};", text)
-        self.assertIn('{"mcu", "st/stm32h563zi", 0, 0, 100, 5000}', text)  # defaults
+        self.assertIn('{"mcu", "st/stm32h563zi", 0, 0, 100, 5000, 3}', text)  # defaults
 
     def test_sd_card_on_spi(self):
         result = model("""
@@ -151,6 +151,8 @@ class Accepted(unittest.TestCase):
         for policy, message in (("sometimes", "is 'off' or"),
                                 ("{backoff: 5 s, max: 1 s}", "backoff exceeds max"),
                                 ("{backoff: 0.5 ms}", "whole milliseconds"),
+                                ("{attempts: 0}", "attempts must be"),
+                                ("{attempts: many}", "attempts must be"),
                                 ("{every: 1 s}", "unknown auto_reset key")):
             with self.subTest(policy):
                 problem = failure(f"overlays:\n  - set: {{node: i2c1, auto_reset: {policy}}}\n")
