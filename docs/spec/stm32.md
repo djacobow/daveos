@@ -145,8 +145,13 @@ ECC, or brownout behavior. Physical power-cut testing remains deferred. See
 [TODO.md](../../TODO.md) for outstanding qualification and [testing instructions](../guides/testing.md)
 for repeatable checks. Security work remains deferred.
 
-<a name="stm32-003-14" href="#stm32-003-14">STM32-003-14</a> **NUCLEO-G0B1RE** supports the USART2 console. The board is build-validated.
-Health, A/B boot, Ethernet, SD and user OTP are unavailable on this Tasuki target.
+<a name="stm32-003-14" href="#stm32-003-14">STM32-003-14</a> **NUCLEO-G0B1RE** (STM32G0B1RE: Cortex-M0+, 512 KiB flash, 144 KiB RAM)
+supports the console and logs on USART2, the ST-LINK virtual COM port (PA2 TX /
+PA3 RX, 1 Mbaud, DMA transmit), and the board's LED and button signals. On
+2026-12-05 its small-board HIL suite (`tests/hil/nucleo-g0b1re/test_g0.py`:
+commands and the timer, signals, 16-command UART bursts, software reset) passed
+on hardware. Health, USB, I2C, A/B boot, Ethernet, SD and user OTP are
+unavailable on this Tasuki target.
 
 <a name="remaining-platform-validation"></a>
 <a name="stm32-004"></a>

@@ -34,8 +34,10 @@ class Board:
         self.group = WatcherGroup(colorize=False)
         self.sequence = 0
         self.uart = None
-        # The console stream on small boards (USB CDC, reopened after resets).
         self.usb = None
+        # A small board's one console: its USB CDC or UART stream (reopened
+        # after resets; build_config.console_transport).
+        self.console = None
         self.ip = None
 
     def artifact(self, name):
@@ -82,6 +84,25 @@ class Board:
         stream.send(raw=command.encode() + b'\r')
         return stream.watch_for(pattern, timeout=timeout)
 
+    def console_ready(self, timeout=20):
+        """Reopen a small board's console after a reset, once it answers."""
+        if build_config.console_transport(self.config) == 'usb':
+            return self.usb_ready(timeout)
+        # The ST-LINK VCP stays put across target resets: reopen and ask.
+        if self.uart is not None:
+            self.uart.close()
+        self.uart = self.connect('uart')
+        deadline = time.monotonic() + timeout
+        while True:
+            try:
+                self.query(self.uart, 'board version', 'Application ', timeout=1)
+                self.console = self.uart
+                return self.console
+            except Exception:
+                if time.monotonic() > deadline:
+                    raise TimeoutError(f'UART console {self.config["uart"]} did not answer '
+                                       f'within {timeout} s')
+
     def usb_ready(self, timeout=20):
         """Open the USB console once the board has enumerated, and check it answers."""
         if self.usb is not None:
@@ -95,6 +116,7 @@ class Board:
                 try:
                     self.usb = self.connect('usb')
                     self.query(self.usb, 'board version', 'Application ', timeout=2)
+                    self.console = self.usb
                     return self.usb
                 except Exception:
                     if self.usb is not None:
@@ -106,7 +128,7 @@ class Board:
 
     def ready(self, slot='A', trial=False):
         if build_config.small(self.config):
-            self.usb_ready()
+            self.console_ready()
             return
         if build_config.family(self.config) == 'stm32h7' and not self.config.get('bootloader', False):
             self.uart.watch_for('Tasuki STM32H755 M7; type help', timeout=35)
@@ -131,13 +153,13 @@ class Board:
         # No reuse option: even a single selected test starts from factory state.
         target = self.control('capture {targets}')
         family = build_config.family(self.config)
-        expected = 'stm32h5x' if family == 'stm32h5' else 'stm32h7x'
+        expected = family + 'x'  # OpenOCD's target and flash driver names
         if expected not in target:
             raise RuntimeError(f'OpenOCD must target the configured {family}')
         if build_config.small(self.config):
             # No bootloader: the console image alone, from erased flash.
             image = tcl_word(str(self.artifact('firmware')))
-            self.control(f'reset halt; stm32h5x mass_erase 0; flash write_image {image}; verify_image {image}')
+            self.control(f'reset halt; {expected} mass_erase 0; flash write_image {image}; verify_image {image}')
             self.control('reset run')
             self.ready()
             return
@@ -175,6 +197,7 @@ class Board:
 
     def close(self):
         self.group.close()
+        self.uart = self.usb = self.console = None
 
     def stub(self, name, assembly):
         """Assemble a RAM-only test injection and return its binary and labels."""

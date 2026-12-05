@@ -1,5 +1,5 @@
 # STM32G0: Cortex-M0+ (ARMv6-M) parts on STM32CubeG0 (docs/spec/targets.md,
-# "The Cortex-M0+ family layer"). Build-validated only: no G0 board attached.
+# "The Cortex-M0+ family layer"). The NUCLEO-G0B1RE console runs on hardware.
 schema: tasuki-family/1
 family: stm32g0
 platform: platform/stm32/families/stm32g0  # platform adapter, CMSIS and HAL Meson files

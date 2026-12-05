@@ -423,7 +423,24 @@ criteria: [docs/design/io-plan.md](docs/design/io-plan.md).
   for small parts measured, and the H503 kept without a bootloader. Phase 5:
   the NUCLEO-G0B1RE UART console builds (Cortex-M0+, not run on hardware).
   Phase 6: per-region memory reports and a build summary, published by CI.
-  Next: G0 hardware bring-up when a board is available.
+  Phase 7: the NUCLEO-G0B1RE console and logs run on hardware (UART on the
+  ST-LINK VCP) and pass tests/hil/nucleo-g0b1re (2026-12-05). Bring-up found
+  the shared TIM2 init could take UIF from its forced update after clearing
+  SR, storming the update interrupt before the platform was ready; URS now
+  keeps UG from setting UIF.
+- [ ] Burst regressions since fb830a4 (log records held until every port has
+  room), found by the 2026-12-05 H563/H755 HIL runs. USB bursts
+  (`test_usb_burst`) fail on both boards: all 200 commands arrive and run,
+  but with the non-lossy UART open as well, every record waits for the
+  1 Mbaud UART, the log queue fills and drops replies for USB too (H563:
+  193 records dropped). The console keeps working. Proposed: when the queue
+  is full, deliver the oldest record to the ports with room and count it
+  dropped only on those without. Separately, the H755's UART stress
+  `16 long` bursts lose input (7,212 bytes dropped from the receive ring,
+  no log drops), not yet explained. The H503/H533 benches set the UART
+  lossy, which is why their suites pass.
+- [ ] G0 at the bench: press B1 and watch `io read button` go true; check LD4
+  lights for `board led 1 on` (HIL checks the readback only).
 - [ ] G0: stack guard (MPU region), HardFault-only fault record and health,
   unaligned-access audit, I2C and the shared bus driver, USB on PA11/PA12.
 - [x] The STM32 bootloaders build with `-Dlogging=false` (they named

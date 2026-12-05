@@ -40,7 +40,8 @@ def hil_config(request):
         pytest.fail('One board requires serial test execution; do not use pytest-xdist')
     config = tomllib.loads(Path(path).read_text())
     build_config.ABSENT = set(config.get('absent', []))
-    keys = ('usb', 'build') if build_config.small(config) else ('uart', 'usb', 'build', 'gdb')
+    keys = ((build_config.console_transport(config), 'build') if build_config.small(config)
+            else ('uart', 'usb', 'build', 'gdb'))
     for key in keys:
         if key not in config:
             pytest.fail(f'Missing HIL configuration: {key}')
@@ -53,7 +54,15 @@ def hil_config(request):
     for key, value in dict(board=board_name, bootloader=bootloader).items():
         if options.get(key) != value:
             pytest.fail(f'HIL build requires {key}={value}')
-    if build_config.small(config):
+    if not build_config.load(build).get('logging', True):
+        # Every check reads command replies, which are log records.
+        pytest.fail('HIL build requires logging; configure without --no-logging')
+    if build_config.small(config) and build_config.console_transport(config) == 'uart':
+        if 'uart' not in build_config.features(build):
+            pytest.fail('HIL build requires the uart feature; configure with tools/app.py setup '
+                        f'BUILD --app examples/stm32_console/app.io.yaml --board {board_name} '
+                        '--features uart')
+    elif build_config.small(config):
         # The USB console (software) and the bench's SSD1306 (its fixture).
         if 'usb' not in build_config.features(build) or \
                 'ssd1306' not in build_config.fixture_has(build):

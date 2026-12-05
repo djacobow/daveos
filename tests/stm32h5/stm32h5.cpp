@@ -28,6 +28,9 @@ namespace {
 
 TEST_CASE_METHOD(Fixture, "STM32 initialization and nested interrupt masks") {
   REQUIRE(TIM2->PSC == 124);
+  // URS: the forced update loading PSC must not raise UIF (on the G0 it
+  // landed after the SR clear and stormed the update interrupt).
+  REQUIRE(TIM2->CR1 == (TIM_CR1_URS | TIM_CR1_CEN));
   REQUIRE(platform.init(125000000) == Status::already_initialized);
   platform.enter();
   platform.enter();

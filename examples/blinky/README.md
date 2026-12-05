@@ -58,7 +58,7 @@ package, console ports and the features it refuses. The console runs at
 | `nucleo-h755zi-q` | USART3, PD8 TX / PD9 RX | STM32CubeH7 | Also programs the M4 image, which completes startup synchronization and sleeps |
 | `nucleo-h533re` | USART2, PA2 TX / PA3 RX | STM32CubeH5 | Its STLINK-V3EC's VCP is the probe's `-if01` interface; Linux needs a udev rule for USB ID `0483:3754` |
 | `nucleo-h503rb` | USART3, PA4 TX / PA3 RX | STM32CubeH5 | 32 KiB RAM: 1 KiB console output buffers |
-| `nucleo-g0b1re` | USART2, PA2 TX / PA3 RX | STM32CubeG0 | Cortex-M0+; build-checked only, never run on hardware |
+| `nucleo-g0b1re` | USART2, PA2 TX / PA3 RX | STM32CubeG0 | Cortex-M0+. Its ST-LINK/V2.1 needs a Linux udev rule for USB ID `0483:374b` |
 
 Initialize the board's vendor package and its CMSIS device and HAL
 submodules. For the H5 boards:

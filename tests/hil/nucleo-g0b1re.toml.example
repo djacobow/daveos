@@ -1,0 +1,11 @@
+# NUCLEO-G0B1RE: the UART console on the ST-LINK/V2.1 virtual COM port only
+# (the board has no user USB connector). Every test mass-erases main flash and
+# installs the console image. OpenOCD must already be serving this board; use
+# distinct ports if another board's server runs. Configure the build with
+#   python3 tools/app.py setup build/hil-g0 --app examples/stm32_console/app.io.yaml \
+#     --board nucleo-g0b1re --features uart --probe-serial <ST-LINK-serial>
+board = "nucleo-g0b1re"
+build = "build/hil-g0"
+uart = "/dev/serial/by-id/usb-STMicroelectronics_STM32_STLink_<serial>-if02"
+probe_serial = "<ST-LINK-serial>"
+tcl_port = 6666

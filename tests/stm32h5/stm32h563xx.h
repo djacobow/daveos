@@ -68,7 +68,7 @@ inline constexpr std::uint32_t RCC_APB1LENR_TIM2EN = 1,
                                RCC_APB1LLPENR_TIM2LPEN = 1,
                                RCC_APB1LRSTR_TIM2RST = 1, TIM_EGR_UG = 1,
                                TIM_DIER_UIE = 1, TIM_DIER_CC1IE = 2,
-                               TIM_CR1_CEN = 1, TIM_SR_UIF = 1,
+                               TIM_CR1_CEN = 1, TIM_CR1_URS = 4, TIM_SR_UIF = 1,
                                TIM_SR_CC1IF = 2, SCB_SCR_SLEEPDEEP_Msk = 4,
                                __NVIC_PRIO_BITS = 4;
 inline constexpr int TIM2_IRQn = 45;

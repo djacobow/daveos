@@ -51,7 +51,11 @@ namespace tasuki::platform::detail {
     RCC->APB1LRSTR = RCC->APB1LRSTR | RCC_APB1LRSTR_TIM2RST;
     RCC->APB1LRSTR = RCC->APB1LRSTR & ~RCC_APB1LRSTR_TIM2RST;
 #endif
-    TIM2->CR1 = 0;
+    // URS: the forced update below loads the prescaler without setting UIF
+    // (only overflow does). Without it, the G0's UIF from UG can land after
+    // the SR clear and fire the update interrupt before the platform is
+    // ready to count an epoch.
+    TIM2->CR1 = TIM_CR1_URS;
     TIM2->PSC = timer_hz / 1000000 - 1;
     TIM2->ARR = 0xffffffffu;
     TIM2->EGR = TIM_EGR_UG;
@@ -62,7 +66,7 @@ namespace tasuki::platform::detail {
     NVIC_ClearPendingIRQ(TIM2_IRQn);
     NVIC_SetPriority(TIM2_IRQn, (1u << __NVIC_PRIO_BITS) - 1);
     NVIC_EnableIRQ(TIM2_IRQn);
-    TIM2->CR1 = TIM_CR1_CEN;
+    TIM2->CR1 = TIM_CR1_URS | TIM_CR1_CEN;
     return core::Status::ok;
   }
 

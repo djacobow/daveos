@@ -61,8 +61,11 @@ The NUCLEO-G0B1RE (`--board nucleo-g0b1re`, `platform/stm32/boards/nucleo-g0b1re
 an STM32G0B1RE: Cortex-M0+, 512 KiB flash, 144 KiB RAM) is the first ARMv6-M
 target. It builds the `uart` console on the ST-LINK virtual COM
 port, USART2 PA2 TX / PA3 RX at 1,000,000 baud with DMA1 channel 1 transmit,
-and nothing else yet: no USB connector, I2C, health or bootloader. No G0 board
-has been attached, so it is checked by building only. Its vendor package is
+and nothing else yet: no USB connector, I2C, health or bootloader. The console
+and logs run on hardware and pass the board's HIL suite
+([STM32-003-14](../spec/stm32.md#stm32-003-14)). The board's probe is an older
+ST-LINK/V2.1 (USB ID `0483:374b`): on Linux, OpenOCD needs a udev rule for it,
+like the STLINK-V3's. Its vendor package is
 the `third_party/STM32CubeG0` submodule (initialize `Drivers/CMSIS/Device/ST/STM32G0xx`
 and `Drivers/STM32G0xx_HAL_Driver` inside it). Read-modify-write atomics, which
 the M0+ cannot do in hardware, come from `platform/stm32/families/stm32g0/atomic.c` (PRIMASK

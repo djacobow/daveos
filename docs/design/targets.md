@@ -3,8 +3,8 @@
 **Status: design rationale.** The [targets specification](../spec/targets.md)
 states the built behavior and wins where the two differ; this document keeps
 the reasoning, the alternatives considered, the phased plan and its
-measurements. Phases 1 to 6 are done; phase 7 (G0 hardware bring-up) waits for
-a board, so the G0 path is designed and build-validated only. The work
+measurements. Phases 1 to 6 are done; phase 7 (G0 hardware bring-up) has
+begun: the NUCLEO-G0B1RE's UART console runs on hardware. The work
 followed the NUCLEO-H503RB bring-up (commit `b3afc64`), which showed how much
 board knowledge was scattered. G0B1 and H503 facts here were checked against
 DS13560 Rev 6 (G0B1 datasheet), RM0444 Rev 6 (G0 reference manual), UM2324
@@ -272,7 +272,7 @@ wiring to PA11/PA12 on the morpho header; the UART console comes first.
 Without hardware the G0 is validated by: a G0B1 build in CI; the host and fake
 suites; ARM compile checks of shared drivers for `armv6-m`; and link maps
 against the memory regions. Hardware qualification is listed as outstanding
-until a board is attached.
+until a board is attached. (One was attached on 2026-12-05: see phase 7.)
 
 ## Flash layouts
 
@@ -437,7 +437,7 @@ feature, on the I2C1 pins the board file gives.
 | NUCLEO-H755ZI-Q | Second family, two cores and images, different flash geometry |
 | NUCLEO-H503RB | Small chip of a known family: missing peripherals, 32 KiB RAM, feature limits |
 | NUCLEO-H533RE | A new chip of a known family added by files alone, then tested on the attached board: the acceptance test for phases 1 and 2. STM32H533RE: 250 MHz Cortex-M33 with FPU, 512 KiB flash in two banks, 272 KiB contiguous SRAM (128 + 80 + 64 KiB from 0x20000000), USB FS and UCPD, no Ethernet; its LQFP64 pinout is the H503RB's (49 I/Os, no PB9 or PB11). The NUCLEO-H533RE is the same MB1814 board as the NUCLEO-H503RB (UM3121): LD2 on PA5 (high lights it), B1 on PC13 (high when pressed), Arduino D15/D14 on I2C1 PB6/PB7, 24 MHz HSE crystal, user USB-C; its default ST-LINK virtual COM port is USART2 on PA2/PA3, where the H503's is USART3 on PA4 TX / PA3 RX |
-| NUCLEO-G0B1RE | A new family and architecture: the family layer and ARMv6-M capabilities; build-validated only |
+| NUCLEO-G0B1RE | A new family and architecture: the family layer and ARMv6-M capabilities; UART console on hardware |
 
 ## Phasing
 
@@ -522,7 +522,12 @@ feature, on the I2C1 pins the board file gives.
    estimates (measured costs per feature and board) were measured to be
    additive on the H563 but deferred until a small G0 part needs them; see
    [docs/guides/memory.md](../guides/memory.md#build-reports).
-7. **G0 hardware bring-up** when a board is available.
+7. **G0 hardware bring-up.** Started 2026-12-05 with a NUCLEO-G0B1RE: the
+   UART console and logs run and pass `tests/hil/nucleo-g0b1re`. The only fix
+   needed was in the shared TIM2 adapter, whose forced update could leave UIF
+   set on the G0 after its SR clear and storm the update interrupt before the
+   platform was ready; it now sets URS first. The TIM2 carry-over predicted
+   above otherwise held. Health, I2C and USB remain (TODO.md).
 
 ## Decisions
 

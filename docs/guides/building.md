@@ -106,7 +106,8 @@ The shared `meson/stm32.ini` cross file selects the ARM toolchain and
 takes ST's Nucleo board names: `nucleo-h563zi` (the default, Cortex-M33/FPv5
 single precision), `nucleo-h503rb` and `nucleo-h533re` (the same core),
 `nucleo-h755zi-q` (Cortex-M7/FPv5 double precision) or `nucleo-g0b1re`
-(Cortex-M0+, soft float; build-validated only). `python3 tools/target.py
+(Cortex-M0+, soft float; its status is in
+[STM32-003-14](../spec/stm32.md#stm32-003-14)). `python3 tools/target.py
 list` shows them. The H755 sleeping M4 has its own Cortex-M4/FPv4 flags.
 Board selection applies to the platform libraries as well as the application.
 

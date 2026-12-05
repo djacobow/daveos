@@ -1,5 +1,5 @@
-# NUCLEO-G0B1RE (MB1360, UM2324 Rev 5). Build-validated only: no board has
-# been attached. The UART console on the ST-LINK virtual COM port comes first;
+# NUCLEO-G0B1RE (MB1360, UM2324 Rev 5). The UART console on the ST-LINK
+# virtual COM port runs on hardware (docs/spec/stm32.md STM32-003-14);
 # the board has no user USB connector (USB would need PA11/PA12 wired from the
 # morpho header).
 schema: tasuki-board/1

@@ -1,11 +1,13 @@
-"""NUCLEO-H503RB and NUCLEO-H533RE: the USB console and the bench's SSD1306.
+"""Small boards: one console, and on the H5s the bench's SSD1306.
 
-These boards are tested only through their USB CDC console (board.usb): no
-UART, network, bootloader or GDB. Each test starts from a mass erase and the
-console image (board.factory). Health faults are provoked through OpenOCD
-(halt, plant an instruction in RAM, resume there) and read back over USB
-after the reset. The SSD1306 checks are I2C transport counts; what the panel
-shows still needs a person to look.
+The NUCLEO-H503RB and NUCLEO-H533RE are tested through their USB CDC
+console, the NUCLEO-G0B1RE through its ST-LINK UART (board.console, opened
+by board.console_ready; build_config.console_transport): no network,
+bootloader or GDB. Each test starts from a mass erase and the console image
+(board.factory). Health faults are provoked through OpenOCD (halt, plant an
+instruction in RAM, resume there) and read back over the console after the
+reset. The SSD1306 checks are I2C transport counts; what the panel shows
+still needs a person to look.
 """
 import binascii
 import re
@@ -15,25 +17,43 @@ import time
 
 from board import ROOT
 
+import build_config
 import usb_cases
 
 
+def _port(board):
+    """The console port the transport is on (examples/stm32_console/app.io.yaml):
+    the UART is port0, USB port1."""
+    return 0 if build_config.console_transport(board.config) == 'uart' else 1
+
+
+def port_counters(board, stream):
+    """The console port's rx bytes and dropped input bytes from board stats."""
+    match = board.query(stream, 'board stats', rf'console port{_port(board)}: rx (\d+) tx \d+ '
+                        r'bytes, (\d+) dropped input bytes, (\d+) dropped writes, (\d+) line errors')
+    assert match.group(3, 4) == ('0', '0'), match[0]
+    return int(match[1]), int(match[2])
+
+
 def check_commands(board):
-    usb = board.usb
+    usb = board.console
     board.query(usb, 'help', 'list all commands')
     board.query(usb, 'board version', 'Application ')
     board.query(usb, 'board timer 200000', 'Timer fired', timeout=5)
     board.query(usb, 'board led 1 toggle', 'LED 1')
     board.query(usb, 'board button', 'Button')
-    rx, dropped = usb_cases.port1_counters(board, usb)
+    rx, dropped = port_counters(board, usb)
     assert rx > 0 and dropped == 0
 
 
-def check_signals(board):
-    """B1 reads low while not pressed (active high); LD2 follows writes."""
-    usb = board.usb
-    board.query(usb, 'io signals', r'button id \d+ in level ')
-    board.query(usb, 'io read button', r'button: low, \d+ us old \(last attempt ok\)')
+def check_signals(board, button_kind='level', released='low'):
+    """B1 reads as not pressed, and the user LED follows writes. The H5
+    boards declare the button without a polarity, so it is a level that
+    reads low; the G0 declares it active low, so it is a boolean that reads
+    false (each board's board.io.yaml)."""
+    usb = board.console
+    board.query(usb, 'io signals', rf'button id \d+ in {button_kind} ')
+    board.query(usb, 'io read button', rf'button: {released}, \d+ us old \(last attempt ok\)')
     for state in ('true', 'false', 'true', 'false'):
         board.query(usb, f'io write led1 {state}', re.escape(f'> io write led1 {state}'))
         time.sleep(0.25)  # two readback periods
@@ -44,9 +64,28 @@ def check_burst(board):
     usb_cases.check_burst(board, board.usb)
 
 
+def check_uart_burst(board):
+    """Bursts of 16 back-to-back commands over the UART, as on the H563
+    (tests/hil/nucleo-h563zi/uart_stress.py).
+
+    The UART has no flow control. Commands arrive about ten times faster
+    than their echoes and replies drain at 1 Mbaud, so a longer burst
+    outruns the log queue and its replies are dropped (and counted).
+    """
+    uart = board.console
+    command = b'board version\r'
+    uart.drain()
+    for _ in range(5):
+        uart.send(raw=command * 16)
+        for _ in range(16):
+            uart.watch_for(r'board\.Version\s*: Application ', timeout=5)
+        assert port_counters(board, uart)[1] == 0
+    board.query(uart, 'board timer 10000', 'Timer fired')
+
+
 def check_health(board):
     """The watchdog runs, nothing is retained, and hardware CRC agrees."""
-    usb = board.usb
+    usb = board.console
     board.query(usb, 'health status', 'Watchdog running')
     board.query(usb, 'health fault', 'No retained failure')
     for text in ['', '123456789', 'x' * 117]:
@@ -82,8 +121,8 @@ def _run_planted(board, halfword, bkpt_required=True):
     step over it and resume into the reset. A watchdog capture can lose that
     race (the IWDG may expire between the early warning's save and its
     `bkpt`), so there the reset alone is accepted: the record is saved first."""
-    board.usb.close()
-    board.usb = None
+    board.console.close()
+    board.usb = board.uart = board.console = None
     heartbeat = _heartbeat(board)
     board.control(f'halt; bp {heartbeat:#x} 2 hw; resume')
     board.control('wait_halt 5000')
@@ -107,7 +146,7 @@ def check_fault_capture(board):
     """A fault (UDF in a task: a usage fault, whose handler Tasuki enables) is
     captured and retained across the reset it causes."""
     _run_planted(board, 0xde00)  # udf #0
-    usb = board.usb_ready()
+    usb = board.console_ready()
     board.query(usb, 'health fault', 'Retained failure: usage_fault')
     board.query(usb, 'health clear', 'cleared')
     board.query(usb, 'health fault', 'No retained failure')
@@ -117,20 +156,30 @@ def check_watchdog_capture(board):
     """A hang with interrupts enabled stops the watchdog feed; its early-warning
     interrupt captures the frame before the reset."""
     _run_planted(board, 0xe7fe, bkpt_required=False)  # b . (spin; branches to itself)
-    usb = board.usb_ready()
+    usb = board.console_ready()
     board.query(usb, 'health fault', 'iwdg_early_warning')
     board.query(usb, 'health clear', 'cleared')
 
 
 def check_reset_and_reconnect(board):
-    board.usb.send(raw=b'board reset\r')
-    time.sleep(0.5)
-    board.usb_ready()
-    board.query(board.usb, 'board timer 10000', 'Timer fired')
+    """`board reset` restarts the MCU and the console answers again. USB
+    re-enumerates, so a reconnect shows the reset. The ST-LINK UART stays
+    open across it, so there the fresh startup banner on the same stream is
+    the proof (a reconnect alone would pass if nothing reset)."""
+    console = board.console
+    if build_config.console_transport(board.config) == 'uart':
+        console.drain()
+        console.send(raw=b'board reset\r')
+        console.watch_for(r'board\.init\s*: Tasuki STM32\w+; type help', timeout=5)
+    else:
+        console.send(raw=b'board reset\r')
+        time.sleep(0.5)
+        board.console_ready()
+    board.query(board.console, 'board timer 10000', 'Timer fired')
 
 
 def check_display(board, label):
-    usb = board.usb
+    usb = board.console
 
     def counters():
         match = board.query(usb, 'io stats',

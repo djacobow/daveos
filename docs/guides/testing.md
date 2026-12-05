@@ -179,6 +179,26 @@ build/hil-venv/bin/python -B -m pytest --hil --hil-config local/hil/nucleo-h533r
   tests/hil/nucleo-h533re -q
 ```
 
+### NUCLEO-G0B1RE
+
+The G0 has no user USB connector, so its suite (`tests/hil/nucleo-g0b1re/test_g0.py`,
+also from `small_cases.py`) talks to the UART console on the ST-LINK's virtual
+COM port: commands and the timer, the button and LED signals, bursts of 16
+commands, and software reset. There's no health module on the G0 yet, so
+there are no fault or watchdog cases. Bursts stay at 16 commands, as in the
+H563's UART stress test: the UART has no flow control, and a longer burst
+arrives faster than its replies can drain, so the log queue drops some (and
+counts them).
+
+```sh
+python3 tools/app.py setup build/hil-g0 --app examples/stm32_console/app.io.yaml \
+  --board nucleo-g0b1re --features uart --probe-serial <ST-LINK-serial>
+cp tests/hil/nucleo-g0b1re.toml.example local/hil/nucleo-g0b1re.toml   # then edit
+python3 tools/hil.py up nucleo-g0b1re
+build/hil-venv/bin/python -B -m pytest --hil --hil-config local/hil/nucleo-g0b1re.toml \
+  tests/hil/nucleo-g0b1re -q
+```
+
 The USB console is flow controlled: when its 512-byte receive ring cannot take
 another 64-byte packet, the device NAKs the host until the console has consumed
 input, so nothing is dropped. The burst test sends 34 commands (476 bytes,

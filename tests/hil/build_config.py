@@ -6,10 +6,14 @@ import pytest
 
 # HIL boards (ST Nucleo names, as -Dboard) and their chip families.
 FAMILIES = {'nucleo-h563zi': 'stm32h5', 'nucleo-h755zi-q': 'stm32h7',
-            'nucleo-h503rb': 'stm32h5', 'nucleo-h533re': 'stm32h5'}
-# Boards tested only through their USB CDC console and SSD1306 bench: no
-# UART, network, bootloader or debugger checks (tests/hil/small_cases.py).
-SMALL_BOARDS = {'nucleo-h503rb', 'nucleo-h533re'}
+            'nucleo-h503rb': 'stm32h5', 'nucleo-h533re': 'stm32h5',
+            'nucleo-g0b1re': 'stm32g0'}
+# Boards tested only through one console (and, on the H5s, the SSD1306
+# bench): no network, bootloader or GDB checks (tests/hil/small_cases.py).
+SMALL_BOARDS = {'nucleo-h503rb', 'nucleo-h533re', 'nucleo-g0b1re'}
+# A small board's console transport, the HIL configuration key naming its
+# device: USB CDC unless listed. The G0 has no user USB connector.
+SMALL_CONSOLE = {'nucleo-g0b1re': 'uart'}
 DEFAULT_BOARD = 'nucleo-h563zi'
 
 
@@ -23,8 +27,13 @@ def family(config):
 
 
 def small(config):
-    """True for a board tested through USB and its SSD1306 only."""
+    """True for a board tested through one console only."""
     return board_name(config) in SMALL_BOARDS
+
+
+def console_transport(config):
+    """A small board's console: 'usb' (CDC) or 'uart' (ST-LINK VCP)."""
+    return SMALL_CONSOLE.get(board_name(config), 'usb')
 
 
 def config_file(build):
